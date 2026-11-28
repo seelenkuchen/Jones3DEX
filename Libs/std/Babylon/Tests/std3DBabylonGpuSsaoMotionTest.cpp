@@ -145,6 +145,75 @@ TEST(std3DBabylonGpu, SsaoDarkensACreaseAndLeavesOpenFlatAreas)
     TEST_ASSERT_FLOAT_WITHIN(1.0f, offOpen, onOpen);
 }
 
+namespace
+{
+    // A floor plane across x = 0..256 from y = 128 to 256, its eye depth rising from bottomEyeDepth
+    // at the bottom edge to topEyeDepth at the top one. Scene depth is linear in screen y, so the
+    // four corners describe one plane; at 90 degrees over 256x256 the vertical tangent is 0.75 and
+    // the camera's view direction meets the plane at about 37 degrees. The half-res pass steps 1/128
+    // in uv (1/64 in NDC) between neighbours, so at eye depth 0.06 one step along u is
+    // 0.015625 * 0.75 * 0.06 = 7.0e-4 view units (4.9e-7 squared) and one along v is about the same:
+    // their squared-length product is about 2.6e-13, under the old fixed 1.0e-12 degenerate test.
+    void DrawSsaoFloorScene(float topEyeDepth, float bottomEyeDepth)
+    {
+        const uint32_t grey = 0xFF808080u;
+        const float top = SceneDepthForEyeDepth(topEyeDepth, 0.001f, 100.0f);
+        const float bottom = SceneDepthForEyeDepth(bottomEyeDepth, 0.001f, 100.0f);
+        StdVertexTL aVerts[4] = { Vertex(0.0f, 128.0f, top, 1.0f, grey),
+            Vertex(256.0f, 128.0f, top, 1.0f, grey), Vertex(256.0f, 256.0f, bottom, 1.0f, grey),
+            Vertex(0.0f, 256.0f, bottom, 1.0f, grey) };
+        uint16_t aIndices[6] = { 0u, 1u, 2u, 0u, 2u, 3u };
+        std3D_DrawRenderList(nullptr, (Std3DRenderState)0, aVerts, 4u, aIndices, 6u);
+    }
+}
+
+TEST(std3DBabylonGpu, SsaoLeavesANearFlatFloorAlone)
+{
+    if ( !OpenGpuStd3D(256u, 256u) )
+    {
+        TEST_IGNORE_MESSAGE("no SDL GPU device");
+    }
+
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(0));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetAntiAliasing(false));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetSharpening(0.0f));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(false, false, 1.0f));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(false));
+    stdRenderBabylon_SetProjection(90.0f, 0.001f, 100.0f);
+
+    const auto meanBrightness = [](const std::vector<std::byte>& pixels)
+    {
+        return SsaoMeanBrightness(pixels, 256u, 16u, 152u, 240u, 200u);
+    };
+
+    // The floor around the gameplay camera's near-object distance.
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(0));
+    RenderScene([] { DrawSsaoFloorScene(0.080f, 0.040f); });
+    const std::vector<std::byte> nearOff = CapturePresented(256u, 256u);
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(1));
+    RenderScene([] { DrawSsaoFloorScene(0.080f, 0.040f); });
+    const std::vector<std::byte> nearOn = CapturePresented(256u, 256u);
+    const float nearOffMean = meanBrightness(nearOff);
+    const float nearOnMean = meanBrightness(nearOn);
+    std::printf("M9.17b SSAO near floor: %.2f off, %.2f on\n",
+        (double)nearOffMean, (double)nearOnMean);
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, nearOffMean, nearOnMean);
+
+    // The same plane 25 times farther away: the result must not depend on the neighbour spacing.
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(0));
+    RenderScene([] { DrawSsaoFloorScene(2.0f, 1.0f); });
+    const std::vector<std::byte> farOff = CapturePresented(256u, 256u);
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(1));
+    RenderScene([] { DrawSsaoFloorScene(2.0f, 1.0f); });
+    const std::vector<std::byte> farOn = CapturePresented(256u, 256u);
+    const float farOffMean = meanBrightness(farOff);
+    const float farOnMean = meanBrightness(farOn);
+    std::printf("M9.17b SSAO normal-distance floor: %.2f off, %.2f on\n",
+        (double)farOffMean, (double)farOnMean);
+    TEST_ASSERT_FLOAT_WITHIN(1.0f, farOffMean, farOnMean);
+}
+
 TEST(std3DBabylonGpu, SsaoNearObjectLeavesTheBackgroundRingAlone)
 {
     if ( !OpenGpuStd3D(64u, 64u) )

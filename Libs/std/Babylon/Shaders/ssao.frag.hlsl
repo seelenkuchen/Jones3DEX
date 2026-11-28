@@ -9,6 +9,9 @@
 // holds rdCamera's sz: 0.1 at the near plane and 1.0 at the far plane, 1/z-linear in between; the
 // first-person overlay uses 0..0.1 and gets no occlusion. The normal comes from the neighbouring
 // depths, taking the smaller-difference neighbour on each axis so a depth edge does not tilt it.
+// Its degenerate test is relative to the neighbour spacings, so a texture-space offset does not
+// decide it: only two directions that are parallel within 1e-4 rad fall back to the camera-facing
+// normal, however near or far the surface is.
 //
 // Only ordinary surface-tagged pixels take part: the normal target's alpha is 0 where nothing was
 // drawn, 1 for ordinary geometry, 1/3 for water and 2/3 for sky, and water and sky return 1.
@@ -75,7 +78,8 @@ float3 ReconstructNormal(float2 uv, float3 center, float centerZ)
 
     const float3 normal = cross(alongU, alongV);
     const float lengthSquared = dot(normal, normal);
-    return lengthSquared > 1.0e-12 ? normal * rsqrt(lengthSquared) : float3(0.0, 0.0, -1.0);
+    const float spacingSquared = dot(alongU, alongU) * dot(alongV, alongV);
+    return spacingSquared > 0.0 && lengthSquared > 1.0e-8 * spacingSquared ? normal * rsqrt(lengthSquared) : float3(0.0, 0.0, -1.0);
 }
 
 // A deterministic hemisphere sample: a golden-angle spiral with a cosine-ish height, no time noise.

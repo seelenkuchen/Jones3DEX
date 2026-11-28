@@ -55,9 +55,74 @@ Jones3D EX is at the start of its own road. See the [roadmap](Docs/Roadmap.md).
 - **Released:** `v0.6.0-alpha` (2026-11-24) with the M9 presentation effects and M10 per-pixel lighting, as a
   Linux AppImage and a Windows zip. The first start's setup wizard installs the game data into `GameData` from
   Steam, GOG, a GOG installer file, the CDs or a chosen folder.
-- **Now:** M11, shadows. Contact shadows are in (M11.1); character shadows from an overhead shadow map are next.
+- **Now:** M11, shadows. Contact shadows (M11.1), character shadows from an overhead shadow map (M11.2) and level
+  geometry shading the characters (M11.3) are in; torch and lighter shadows are next.
+
+## Enhancements
+
+Every enhancement is a row in **Options** and is on by default in the Enhanced profile. The Retail profile turns
+them off and keeps the original look and behavior. The graphics options are presentation only: they never change
+the simulation, and the headless traces stay identical. The [changelog](CHANGELOG.md) has the details and the
+`Jones.cfg` key of each one.
+
+### Graphics
+
+- **Resolution and image quality:** any resolution and aspect ratio, with hor+ widescreen and a 16:9 HUD safe area
+  on ultrawide screens. Render scale from 50 to 200 percent, SMAA anti-aliasing, CAS sharpening, anisotropic
+  filtering up to 16x, generated mipmaps and a field-of-view slider. A **Crisp pixels** row brings back the
+  original blocky textures. The HUD and every menu draw sharp at the window's native resolution.
+- **Lighting and shadows:** dynamic lights computed per pixel, baked light blended smoothly across large polygons,
+  real character shadows from a 2048 shadow map in place of the blob, overhangs and ledges shading the characters,
+  contact shadows that ground characters and props, and screen-space ambient occlusion.
+- **Colour and tone:** an HDR scene with Neutral or Filmic tone mapping, exposure, a brightness calibration
+  screen on first start, and colour grading presets.
+- **Atmosphere:** bloom, light shafts and a lens flare from the sky, and animated water ripples.
+- **Camera:** depth of field for cutscenes and the far background, motion blur, and optional vignette and film
+  grain.
+- **Frame rate:** a fixed 50 Hz simulation tick with interpolated drawing, so motion stays smooth at any refresh
+  rate, jumps and falls without stutter, and a frame rate limit from 30 fps to unlimited.
+
+### Controls
+
+- **Modern controls:** camera-relative movement, a free camera on the mouse or right stick, target lock, quick
+  steps, and swimming that steers with the camera. The keyboard and the gamepad each choose Classic or Modern.
+- **Quick whip** on LB: the whip is in hand at once, cracks or swings, and the previous weapon is back when the
+  attack ends.
+- **Interaction prompts** show the input icon for Use, Pick up, Push, Pull, Climb and Swing when Indy can act.
+- Gamepads always work alongside the keyboard and mouse, with rumble and a gamepad-friendly inventory.
+- **Button Layout** screens for the controller and for keyboard and mouse rebind every action.
+
+### Menus, setup and saving
+
+- In-game menus replace the original Windows dialogs: a main menu, a pause menu, one tabbed Options screen,
+  save and load screens with thumbnails, statistics and the store.
+- A **setup wizard** on first start copies the game files from an installed Steam or GOG copy, a GOG installer
+  file, the two CDs or any folder. **Options > Game data** runs it again later.
+- Settings and saves go to a per-user folder, so the game runs from a read-only install. Linux AppImage and
+  Windows zip releases need nothing else installed.
+
+### Platform
+
+- 64-bit Linux and Windows, rendering on Vulkan, Direct3D 12 or Metal through SDL3 GPU, with sound through
+  miniaudio.
+- Many bug and crash fixes, from OpenJones3D and new ones. A headless build replays savegames deterministically,
+  and the behavior checks compare it frame by frame.
 
 ## Screenshots
+
+The same moment rendered twice at 1920x1080 by the current build. The left image has every graphics enhancement off,
+which is the original look; the right one uses the Enhanced defaults. More frames and the settings used are in the
+[overview set](Docs/References/overview/README.md).
+
+| Classic look | Enhanced defaults |
+|---|---|
+| ![Ruins, classic look](Docs/References/overview/ruins-classic.png) | ![Ruins, Enhanced defaults](Docs/References/overview/ruins-enhanced.png) |
+| ![Canyon, classic look](Docs/References/overview/canyon-pillar-classic.png) | ![Canyon, Enhanced defaults](Docs/References/overview/canyon-pillar-enhanced.png) |
+| ![Indy close up, classic look](Docs/References/overview/indy-classic.png) | ![Indy close up, Enhanced defaults](Docs/References/overview/indy-enhanced.png) |
+
+In the Enhanced images Indy casts a real shadow in place of the old blob, his hat shades his face, and the
+overhead light shades his figure. Ambient occlusion darkens the creases of the rock, and bloom and light shafts
+soften the bright sky.
 
 The redesigned menus (M7.6), captured from the windowed Babylon build; the [full set](Docs/References/M7.6/README.md)
 has ten screens, and the [M7 set](Docs/References/M7/README.md) shows the first version.

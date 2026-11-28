@@ -646,6 +646,27 @@ int J3DAPI std3D_SetProjection(float fov, float nearPlane, float farPlane)
     return result;
 }
 
+// Added: a side-effect-free presentation query, forwarded without a capture record. The replay
+// draws from recorded calls and never asks it, so no record id is needed.
+int std3D_DrawsThingShadows(void)
+{
+    return std3DBackend_DrawsThingShadows();
+}
+
+// Added: presentation-only caster input, forwarded without a capture record. The replay draws from
+// recorded calls and never submits casters, so no record id is needed.
+void J3DAPI std3D_AddShadowCasterPolygon(const float* aPositions, size_t numVertices)
+{
+    std3DBackend_AddShadowCasterPolygon(aPositions, numVertices);
+}
+
+// Added: M11.3. Presentation-only static caster input, forwarded without a capture record. The replay draws
+// from recorded calls and never uploads level casters, so no record id is needed.
+void J3DAPI std3D_SetStaticShadowCasters(const float* aPositions, size_t numVertices)
+{
+    std3DBackend_SetStaticShadowCasters(aPositions, numVertices);
+}
+
 void J3DAPI std3D_EnableFog(int bEnabled, float density)
 {
     if ( !stdRenderCapture_IsOpen() )

@@ -1,4 +1,4 @@
-// The BMP writers and stdDisplay_SaveScreen.
+// The BMP writers, stdDisplay_SaveScreen and the bug report directory.
 // Part of the Babylon column's display adapter; see stdDisplayBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
 #include <std/General/stdRenderBackend.h>
 #include <std/General/std3D.h>
@@ -20,9 +20,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "stdBabylon.h"
@@ -135,7 +137,10 @@ namespace
         std_g_pHS->pFileClose(fh);
         return result;
     }
+}
 
+namespace stdDisplayBabylonInternal
+{
     // A 24-bit BMP of Bgra8 pixels, rows top first in pBgra: the same file the back buffer writer
     // makes, for a capture that is not the back buffer. 0 on success, 1 on failure.
     int stdDisplay_WriteBgraBmp(const char* pFilename, const uint8_t* pBgra,
@@ -194,7 +199,10 @@ namespace
         std_g_pHS->pFileClose(fh);
         return result;
     }
+}
 
+namespace
+{
     // The window-sized frame including the present overlay, for a screenshot of a menu. False when
     // the target cannot be made or the capture fails; the caller falls back to the back buffer.
     bool stdDisplay_TrySaveOverlayBmp(const char* pFilename, uint32_t width, uint32_t height)
@@ -234,12 +242,37 @@ namespace
     }
 }
 
+const char* stdDisplay_GetBugReportDir(void)
+{
+    static std::string aDirectory;
+
+#ifdef _WIN32
+    char* pValue = nullptr;
+    size_t size  = 0;
+    if ( _dupenv_s(&pValue, &size, "JONES3D_REPORT_DIR") != 0 || !pValue )
+    {
+        aDirectory.clear();
+        return NULL;
+    }
+
+    aDirectory = pValue;
+    std::free(pValue);
+#else
+    const char* pValue = std::getenv("JONES3D_REPORT_DIR");
+    aDirectory        = pValue ? pValue : "";
+#endif
+
+    return aDirectory.empty() ? NULL : aDirectory.c_str();
+}
+
 int J3DAPI stdDisplay_SaveScreen(const char* pFilename)
 {
     if ( !pFilename || !stdDisplay_state.bModeSet || stdRenderBabylon_GetColorTarget().isNull() )
     {
         return 1;
     }
+
+    int result = 1;
 
     // Added: menus and the HUD prompt record onto the swapchain, which a back-buffer read cannot
     // see. While either overlay is installed, save the window-sized frame including them in the
@@ -254,10 +287,29 @@ int J3DAPI stdDisplay_SaveScreen(const char* pFilename)
                 && stdDisplay_TrySaveOverlayBmp(pFilename, (uint32_t)size.width,
                     (uint32_t)size.height) )
             {
-                return 0;
+                result = 0;
             }
         }
     }
 
-    return stdDisplay_WriteBackBufferBmp(pFilename);
+    // Without a window (the headless GPU run) save the composed present frame at the back buffer's
+    // size: the CPU copy of the back buffer is only read back when a 2D draw needs it, so it can
+    // hold an old frame.
+    StdBabylonContext* pHeadlessContext = stdBabylon_GetContext();
+    if ( result != 0 && (!pHeadlessContext || !pHeadlessContext->pWindow) )
+    {
+        const uint32_t width  = (uint32_t)stdDisplay_g_backBuffer.rasterInfo.width;
+        const uint32_t height = (uint32_t)stdDisplay_g_backBuffer.rasterInfo.height;
+        if ( width > 0 && height > 0 && stdDisplay_TrySaveOverlayBmp(pFilename, width, height) )
+        {
+            result = 0;
+        }
+    }
+
+    if ( result != 0 )
+    {
+        result = stdDisplay_WriteBackBufferBmp(pFilename);
+    }
+
+    return result;
 }
