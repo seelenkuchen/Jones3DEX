@@ -773,6 +773,7 @@ TEST_GROUP_RUNNER(std3DBabylonGpu)
     RUN_TEST_CASE(std3DBabylonGpu, WaterRipplesLeaveTheHudLayerPixelExact);
     RUN_TEST_CASE(std3DBabylonGpu, SsaoOffLeavesTheImageByteIdentical);
     RUN_TEST_CASE(std3DBabylonGpu, SsaoDarkensACreaseAndLeavesOpenFlatAreas);
+    RUN_TEST_CASE(std3DBabylonGpu, SsaoLeavesANearFlatFloorAlone);
     RUN_TEST_CASE(std3DBabylonGpu, SsaoNearObjectLeavesTheBackgroundRingAlone);
     RUN_TEST_CASE(std3DBabylonGpu, SsaoLeavesSkyAndTheHudLayerPixelExact);
     RUN_TEST_CASE(std3DBabylonGpu, SsaoLevelsDarkenMonotonically);

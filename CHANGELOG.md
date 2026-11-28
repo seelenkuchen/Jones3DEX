@@ -18,6 +18,10 @@
     shadow map, and the blob is not drawn while the option is on. Off, or when the map cannot be made, the blob
     stays and the image is unchanged. **Options > Display** has a **Shadows** row. Presentation only: traces are
     unchanged.
+  - Fixed: **ambient occlusion** darkened all floor nearer than a set distance at high resolutions (visible at
+    2560x1440), leaving a straight light/dark line across the floor that moved with Indy. The surface direction
+    rebuilt from depth was thrown away as degenerate when neighbouring pixels were very close together; that test
+    now no longer depends on resolution or distance.
   - Vignette and film grain are now drawn by the Babylon Engine's new post-processing module; they look the same
     as before.
   - **Flight recorder** (`engine.debug.flightRecorder`, on by default): Shift+F12 writes the last ~2 seconds at
