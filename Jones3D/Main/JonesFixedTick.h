@@ -128,6 +128,9 @@ typedef struct sJonesFixedTickCameraState
     float      fov;
     float      aspectRatio;
 
+    // Added: the world current at the tick; the sector pointer belongs to it.
+    const SithWorld* pWorld;
+
     // Added: the camera sector at the tick. A drawn frame moves the camera to an interpolated pose
     // that may lie in the sector the camera just left, so the draw resolves the interpolated eye's
     // (lookPos) sector and the restore puts the tick's sector back.

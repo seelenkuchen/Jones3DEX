@@ -269,8 +269,14 @@ TEST(JonesFixedTick, BlendThingSnapsACreatedThingAndATeleport)
     TEST_ASSERT_EQUAL_FLOAT(10.0f, thing.pos.x);
 }
 
+// Added: the camera snapshot tests need a loaded world; the two-sector world further down is reused.
+static void JonesFixedTickTest_BuildTwoSectorWorld(void);
+
 TEST(JonesFixedTick, BlendCameraInterpolatesAndRestoresFovAspectAndLook)
 {
+    SithWorld* pSavedWorld = sithWorld_g_pCurrentWorld;
+    JonesFixedTickTest_BuildTwoSectorWorld();
+
     SithCamera camera;
     memset(&camera, 0, sizeof(camera));
 
@@ -323,46 +329,51 @@ TEST(JonesFixedTick, BlendCameraInterpolatesAndRestoresFovAspectAndLook)
     TEST_ASSERT_EQUAL_FLOAT(7.0f, sithCamera_g_camSpot.x);
     TEST_ASSERT_EQUAL_FLOAT(12.0f, sithCamera_g_camLookSpot.z);
     TEST_ASSERT_EQUAL_MEMORY(&cur.orient, &camera.orient, sizeof(camera.orient));
+    sithWorld_g_pCurrentWorld = pSavedWorld;
 }
 
 TEST(JonesFixedTick, RestoreCameraRestoresTickSector)
 {
-    SithSector sectorA;
-    SithSector sectorB;
-    memset(&sectorA, 0, sizeof(sectorA));
-    memset(&sectorB, 0, sizeof(sectorB));
+    SithWorld* pSavedWorld = sithWorld_g_pCurrentWorld;
+    JonesFixedTickTest_BuildTwoSectorWorld();
+
+    SithSector* pSectorA = &sithWorld_g_pCurrentWorld->aSectors[0];
+    SithSector* pSectorB = &sithWorld_g_pCurrentWorld->aSectors[1];
 
     SithCamera camera;
     memset(&camera, 0, sizeof(camera));
-    camera.pSector = &sectorA;
+    camera.pSector = pSectorA;
 
     JonesFixedTickCameraState cur;
     JonesFixedTick_CaptureCamera(&cur, &camera);
-    TEST_ASSERT_EQUAL_PTR(&sectorA, cur.pSector);
+    TEST_ASSERT_EQUAL_PTR(pSectorA, cur.pSector);
 
     // No previous tick: the draw keeps the tick sector.
     JonesFixedTick_BlendCamera(NULL, &cur, &camera, 0.5f);
-    TEST_ASSERT_EQUAL_PTR(&sectorA, camera.pSector);
+    TEST_ASSERT_EQUAL_PTR(pSectorA, camera.pSector);
 
     // A drawn frame may have moved the camera to another sector; the restore puts the tick's back.
-    camera.pSector = &sectorB;
+    camera.pSector = pSectorB;
     JonesFixedTick_RestoreCamera(&cur, &camera);
-    TEST_ASSERT_EQUAL_PTR(&sectorA, camera.pSector);
+    TEST_ASSERT_EQUAL_PTR(pSectorA, camera.pSector);
+
+    sithWorld_g_pCurrentWorld = pSavedWorld;
 }
 
 TEST(JonesFixedTick, BlendCameraTeleportKeepsTickSector)
 {
-    SithSector sectorA;
-    SithSector sectorB;
-    memset(&sectorA, 0, sizeof(sectorA));
-    memset(&sectorB, 0, sizeof(sectorB));
+    SithWorld* pSavedWorld = sithWorld_g_pCurrentWorld;
+    JonesFixedTickTest_BuildTwoSectorWorld();
+
+    SithSector* pSectorA = &sithWorld_g_pCurrentWorld->aSectors[0];
+    SithSector* pSectorB = &sithWorld_g_pCurrentWorld->aSectors[1];
 
     SithCamera camera;
     memset(&camera, 0, sizeof(camera));
     camera.pos.x         = 10.0f;
     camera.orient        = JonesFixedTickTest_Identity();
     camera.orient.dvec.x = 10.0f;
-    camera.pSector       = &sectorA;
+    camera.pSector       = pSectorA;
 
     JonesFixedTickCameraState cur;
     JonesFixedTick_CaptureCamera(&cur, &camera);
@@ -370,23 +381,29 @@ TEST(JonesFixedTick, BlendCameraTeleportKeepsTickSector)
     JonesFixedTickCameraState prev;
     memset(&prev, 0, sizeof(prev));
     prev.valid     = true;
+    prev.pWorld    = sithWorld_g_pCurrentWorld;
     prev.orient    = JonesFixedTickTest_Identity();
-    prev.pSector   = &sectorB;
+    prev.pSector   = pSectorB;
 
     // The pose moved beyond the teleport threshold, so the draw snaps to the current tick sector.
-    camera.pSector = &sectorB;
+    camera.pSector = pSectorB;
     JonesFixedTick_BlendCamera(&prev, &cur, &camera, 0.5f);
-    TEST_ASSERT_EQUAL_PTR(&sectorA, camera.pSector);
+    TEST_ASSERT_EQUAL_PTR(pSectorA, camera.pSector);
 
     // An invalid previous tick takes the same path.
     prev.valid     = false;
-    camera.pSector = &sectorB;
+    camera.pSector = pSectorB;
     JonesFixedTick_BlendCamera(&prev, &cur, &camera, 0.5f);
-    TEST_ASSERT_EQUAL_PTR(&sectorA, camera.pSector);
+    TEST_ASSERT_EQUAL_PTR(pSectorA, camera.pSector);
+
+    sithWorld_g_pCurrentWorld = pSavedWorld;
 }
 
 TEST(JonesFixedTick, BlendCameraSnapsWhenTheCurrentCameraChanged)
 {
+    SithWorld* pSavedWorld = sithWorld_g_pCurrentWorld;
+    JonesFixedTickTest_BuildTwoSectorWorld();
+
     SithCamera prevCamera;
     memset(&prevCamera, 0, sizeof(prevCamera));
     prevCamera.orient    = JonesFixedTickTest_Identity();
@@ -418,10 +435,15 @@ TEST(JonesFixedTick, BlendCameraSnapsWhenTheCurrentCameraChanged)
     TEST_ASSERT_EQUAL_FLOAT(cur.lookPos.x, camera.lookPos.x);
     TEST_ASSERT_EQUAL_FLOAT(cur.lookPos.y, camera.lookPos.y);
     TEST_ASSERT_EQUAL_FLOAT(cur.lookPos.z, camera.lookPos.z);
+
+    sithWorld_g_pCurrentWorld = pSavedWorld;
 }
 
 TEST(JonesFixedTick, BlendCameraSnapsOnAnInstantFovChange)
 {
+    SithWorld* pSavedWorld = sithWorld_g_pCurrentWorld;
+    JonesFixedTickTest_BuildTwoSectorWorld();
+
     SithCamera camera;
     memset(&camera, 0, sizeof(camera));
     camera.orient = JonesFixedTickTest_Identity();
@@ -442,10 +464,15 @@ TEST(JonesFixedTick, BlendCameraSnapsOnAnInstantFovChange)
     TEST_ASSERT_EQUAL_FLOAT(cur.pos.x, camera.pos.x);
     TEST_ASSERT_EQUAL_MEMORY(&cur.orient, &camera.orient, sizeof(camera.orient));
     TEST_ASSERT_EQUAL_FLOAT(45.0f, camera.fov);
+
+    sithWorld_g_pCurrentWorld = pSavedWorld;
 }
 
 TEST(JonesFixedTick, BlendCameraSnapsOnAShortCut)
 {
+    SithWorld* pSavedWorld = sithWorld_g_pCurrentWorld;
+    JonesFixedTickTest_BuildTwoSectorWorld();
+
     SithCamera camera;
     memset(&camera, 0, sizeof(camera));
     camera.orient = JonesFixedTickTest_Identity();
@@ -465,10 +492,15 @@ TEST(JonesFixedTick, BlendCameraSnapsOnAShortCut)
     TEST_ASSERT_EQUAL_FLOAT(cur.pos.x, camera.pos.x);
     TEST_ASSERT_EQUAL_MEMORY(&cur.orient, &camera.orient, sizeof(camera.orient));
     TEST_ASSERT_EQUAL_FLOAT(cur.fov, camera.fov);
+
+    sithWorld_g_pCurrentWorld = pSavedWorld;
 }
 
 TEST(JonesFixedTick, BlendCameraStillBlendsSlowMotion)
 {
+    SithWorld* pSavedWorld = sithWorld_g_pCurrentWorld;
+    JonesFixedTickTest_BuildTwoSectorWorld();
+
     SithCamera camera;
     memset(&camera, 0, sizeof(camera));
     camera.orient = JonesFixedTickTest_Identity();
@@ -489,6 +521,8 @@ TEST(JonesFixedTick, BlendCameraStillBlendsSlowMotion)
     TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.1f, camera.pos.x);
     TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.1f, camera.orient.dvec.x);
     TEST_ASSERT_FLOAT_WITHIN(1e-4f, 45.1125f, camera.fov);
+
+    sithWorld_g_pCurrentWorld = pSavedWorld;
 }
 
 TEST(JonesFixedTick, ResolveCameraSectorNullArgsReturnFromSector)
@@ -601,6 +635,7 @@ TEST(JonesFixedTick, BlendCameraResolvesTheSectorAtTheEyeNotTheSmoothingTarget)
     JonesFixedTickCameraState prev;
     memset(&prev, 0, sizeof(prev));
     prev.valid   = true;
+    prev.pWorld  = sithWorld_g_pCurrentWorld;
     prev.orient  = JonesFixedTickTest_Identity();
     prev.pos     = (rdVector3){ -0.8f, 0.0f, 0.0f };
     prev.lookPos = (rdVector3){ -0.8f, 0.0f, 0.0f };
@@ -609,6 +644,7 @@ TEST(JonesFixedTick, BlendCameraResolvesTheSectorAtTheEyeNotTheSmoothingTarget)
     JonesFixedTickCameraState cur;
     memset(&cur, 0, sizeof(cur));
     cur.valid   = true;
+    cur.pWorld  = sithWorld_g_pCurrentWorld;
     cur.orient  = JonesFixedTickTest_Identity();
     cur.pos     = (rdVector3){ 0.2f, 0.0f, 0.0f };
     cur.lookPos = (rdVector3){ 2.0f, 0.0f, 0.0f };
@@ -620,6 +656,7 @@ TEST(JonesFixedTick, BlendCameraResolvesTheSectorAtTheEyeNotTheSmoothingTarget)
     // The mirror: the drawn eye is in A while the interpolated pos is in B, and the tick sector is A.
     memset(&prev, 0, sizeof(prev));
     prev.valid   = true;
+    prev.pWorld  = sithWorld_g_pCurrentWorld;
     prev.orient  = JonesFixedTickTest_Identity();
     prev.pos     = (rdVector3){ 0.8f, 0.0f, 0.0f };
     prev.lookPos = (rdVector3){ 0.8f, 0.0f, 0.0f };
@@ -627,6 +664,7 @@ TEST(JonesFixedTick, BlendCameraResolvesTheSectorAtTheEyeNotTheSmoothingTarget)
 
     memset(&cur, 0, sizeof(cur));
     cur.valid   = true;
+    cur.pWorld  = sithWorld_g_pCurrentWorld;
     cur.orient  = JonesFixedTickTest_Identity();
     cur.pos     = (rdVector3){ -0.2f, 0.0f, 0.0f };
     cur.lookPos = (rdVector3){ -2.0f, 0.0f, 0.0f };
@@ -640,6 +678,133 @@ TEST(JonesFixedTick, BlendCameraResolvesTheSectorAtTheEyeNotTheSmoothingTarget)
 
     TEST_ASSERT_EQUAL_PTR(pB, pDrawnSector);
     TEST_ASSERT_EQUAL_PTR(pA, pMirrorDrawnSector);
+}
+
+TEST(JonesFixedTick, BlendCameraIgnoresSnapshotsFromAnotherWorld)
+{
+    SithWorld* pSavedWorld = sithWorld_g_pCurrentWorld;
+
+    SithSector sectorA;
+    SithWorld  worldA;
+    memset(&sectorA, 0, sizeof(sectorA));
+    memset(&worldA, 0, sizeof(worldA));
+    worldA.aSectors   = &sectorA;
+    worldA.numSectors = 1;
+
+    SithSector sectorB;
+    SithWorld  worldB;
+    memset(&sectorB, 0, sizeof(sectorB));
+    memset(&worldB, 0, sizeof(worldB));
+    worldB.aSectors   = &sectorB;
+    worldB.numSectors = 1;
+
+    sithWorld_g_pCurrentWorld = &worldA;
+
+    SithCamera camera;
+    memset(&camera, 0, sizeof(camera));
+    camera.orient  = JonesFixedTickTest_Identity();
+    camera.pos.x   = 1.0f;
+    camera.fov     = 45.0f;
+    camera.pSector = &sectorA;
+
+    JonesFixedTickCameraState prev;
+    JonesFixedTick_CaptureCamera(&prev, &camera);
+
+    camera.pos.x = 2.0f;
+    camera.fov   = 46.0f;
+
+    JonesFixedTickCameraState cur;
+    JonesFixedTick_CaptureCamera(&cur, &camera);
+
+    // The level changed; both snapshots describe the freed world.
+    sithWorld_g_pCurrentWorld = &worldB;
+
+    // Leave the camera where the simulation just put it.
+    camera.pos     = (rdVector3){ 5.0f, 6.0f, 7.0f };
+    camera.fov     = 60.0f;
+    camera.pSector = &sectorB;
+
+    JonesFixedTick_BlendCamera(&prev, &cur, &camera, 0.5f);
+    JonesFixedTick_RestoreCamera(&cur, &camera);
+
+    sithWorld_g_pCurrentWorld = pSavedWorld;
+
+    TEST_ASSERT_EQUAL_FLOAT(5.0f, camera.pos.x);
+    TEST_ASSERT_EQUAL_FLOAT(6.0f, camera.pos.y);
+    TEST_ASSERT_EQUAL_FLOAT(7.0f, camera.pos.z);
+    TEST_ASSERT_EQUAL_FLOAT(60.0f, camera.fov);
+    TEST_ASSERT_EQUAL_PTR(&sectorB, camera.pSector);
+}
+
+TEST(JonesFixedTick, BlendCameraSnapsWhenOnlyThePrevSnapshotIsFromAnotherWorld)
+{
+    SithWorld* pSavedWorld = sithWorld_g_pCurrentWorld;
+
+    SithSector sectorA;
+    SithWorld  worldA;
+    memset(&sectorA, 0, sizeof(sectorA));
+    memset(&worldA, 0, sizeof(worldA));
+    worldA.aSectors   = &sectorA;
+    worldA.numSectors = 1;
+
+    SithSector sectorB;
+    SithWorld  worldB;
+    memset(&sectorB, 0, sizeof(sectorB));
+    memset(&worldB, 0, sizeof(worldB));
+    worldB.aSectors   = &sectorB;
+    worldB.numSectors = 1;
+
+    sithWorld_g_pCurrentWorld = &worldA;
+
+    SithCamera camera;
+    memset(&camera, 0, sizeof(camera));
+    camera.orient  = JonesFixedTickTest_Identity();
+    camera.pos.x   = 0.0f;
+    camera.fov     = 40.0f;
+    camera.pSector = &sectorA;
+
+    JonesFixedTickCameraState prev;
+    JonesFixedTick_CaptureCamera(&prev, &camera);
+
+    sithWorld_g_pCurrentWorld = &worldB;
+
+    camera.pos.x   = 2.0f;
+    camera.fov     = 46.0f;
+    camera.pSector = &sectorB;
+
+    JonesFixedTickCameraState cur;
+    JonesFixedTick_CaptureCamera(&cur, &camera);
+
+    JonesFixedTick_BlendCamera(&prev, &cur, &camera, 0.5f);
+
+    sithWorld_g_pCurrentWorld = pSavedWorld;
+
+    TEST_ASSERT_EQUAL_FLOAT(cur.pos.x, camera.pos.x);
+    TEST_ASSERT_EQUAL_FLOAT(cur.fov, camera.fov);
+}
+
+TEST(JonesFixedTick, ResolveCameraSectorKeepsASectorOutsideTheWorld)
+{
+    SithWorld* pSavedWorld = sithWorld_g_pCurrentWorld;
+
+    SithSector worldSector;
+    SithWorld  world;
+    memset(&worldSector, 0, sizeof(worldSector));
+    memset(&world, 0, sizeof(world));
+    world.aSectors   = &worldSector;
+    world.numSectors = 1;
+    sithWorld_g_pCurrentWorld = &world;
+
+    SithSector outsideSector;
+    memset(&outsideSector, 0, sizeof(outsideSector));
+
+    const rdVector3 from = { 0.0f, 0.0f, 0.0f };
+    const rdVector3 to   = { 1.0f, 1.0f, 1.0f };
+    SithSector* pResult = JonesFixedTick_ResolveCameraSector(&outsideSector, &from, &to);
+
+    sithWorld_g_pCurrentWorld = pSavedWorld;
+
+    TEST_ASSERT_EQUAL_PTR(&outsideSector, pResult);
 }
 
 TEST(JonesFixedTick, ConfigureHonoursTheOptionOnlyInQOLBuilds)
@@ -1727,6 +1892,9 @@ TEST_GROUP_RUNNER(JonesFixedTick)
     RUN_TEST_CASE(JonesFixedTick, BlendCameraStillBlendsSlowMotion);
     RUN_TEST_CASE(JonesFixedTick, ResolveCameraSectorNullArgsReturnFromSector);
     RUN_TEST_CASE(JonesFixedTick, BlendCameraResolvesTheSectorAtTheEyeNotTheSmoothingTarget);
+    RUN_TEST_CASE(JonesFixedTick, BlendCameraIgnoresSnapshotsFromAnotherWorld);
+    RUN_TEST_CASE(JonesFixedTick, BlendCameraSnapsWhenOnlyThePrevSnapshotIsFromAnotherWorld);
+    RUN_TEST_CASE(JonesFixedTick, ResolveCameraSectorKeepsASectorOutsideTheWorld);
     RUN_TEST_CASE(JonesFixedTick, ConfigureHonoursTheOptionOnlyInQOLBuilds);
     RUN_TEST_CASE(JonesFixedTick, ConfigureAcceptsZeroAsOff);
     RUN_TEST_CASE(JonesFixedTick, ConfigureDevOverrideKeepsTheComparisonRates);
