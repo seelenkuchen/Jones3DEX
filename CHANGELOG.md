@@ -22,6 +22,9 @@
     characters and level geometry onto the per-pixel lit scene (up to four lights). Wall torches whose glow is
     baked into the level have no dynamic light and cast none. Needs Lighting set to Per-pixel. Presentation
     only: traces are unchanged.
+  - **Torch shadows** (Options > Display): torches, flame bowls, lanterns and lamps cast Indy's and other
+    characters' shadows by darkening their baked glow. Needs Lighting set to Per-pixel. Presentation only:
+    traces are unchanged.
   - Fixed: **ambient occlusion** darkened all floor nearer than a set distance at high resolutions (visible at
     2560x1440), leaving a straight light/dark line across the floor that moved with Indy. The surface direction
     rebuilt from depth was thrown away as degenerate when neighbouring pixels were very close together; that test

@@ -169,3 +169,24 @@ profile and QOL-off builds keep the original blob shadow.
 - **Space.** The maps run in the lit shader's view space, so the uniforms pass through unchanged: the adapter
   gives the lights, the character casters and the world-space static triangles their transforms into that
   space and hands `PointShadowUniforms` to the binding as recorded.
+
+## Amendment (2026-11-29, M11.4b): torch shadows
+
+- **Flames are shadow-only emitters.** The wall torches, flame bowls, lanterns and lamps have no dynamic
+  light: their glow is baked into the level, and the sector lights do not sit on the flames (a headless
+  survey of the volcano found 9 of 37 within 0.05 of a flame). Giving each flame an additive light would
+  double its baked glow, so a flame instead becomes an emitter that adds no light and only shadows the
+  characters that block it. The owner set the rules: characters only, its own option, and every flame type.
+- **The game layer lists the models.** `sithRenderShadowEmitters` holds a table of 15 flame and lamp models
+  with each one's flame offset and a strength scale, and turns a drawn, enabled, visible listed model
+  without a dynamic light of its own within the camera reach into a world-space `StdShadowEmitter`.
+  `std3D_SetShadowEmitters` hands the accumulated list to the renderer in world space; nothing enters the
+  camera light list, the CPU lighting or the simulation.
+- **The adapter shares the point-shadow slots.** The emitters are ranked with the dynamic lights in the same
+  four point-shadow slots, and an emitter's map records only the frame's character casters, never the static
+  level triangles. Each slot carries the emitter's strength next to the dynamic lights' binding.
+- **The lit shader darkens the baked colour.** For each emitter slot the shadowed lit shader multiplies the
+  baked colour by `1 - s * fade * ramp * max(N.L, 0) * (1 - visibility)`, where `s` is the per-model
+  strength, `fade` the slot fade and `ramp = 1 - smoothstep(0, reach, d)` over the emitter's reach. An
+  emitter thus darkens the baked light by up to a fixed fraction of it rather than adding a light. Babylon is
+  unchanged: no new Babylon interface, no new pass, only the adapter and the shader.

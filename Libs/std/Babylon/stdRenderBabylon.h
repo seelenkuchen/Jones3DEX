@@ -352,8 +352,9 @@ bool stdRenderBabylon_GetLightShadows();
 // whose shadow darkens the baked colour of the per-pixel lit surfaces near them from the frame's
 // characters. A flame takes one of the same four point-shadow slots as a real light; only has an
 // effect while Lighting is Per-pixel. Off, or any failure, leaves the command stream exactly as
-// without the option. Off by default; a setter before the frame owner is open fails, logging why,
-// and this setter changes the flag and frees the stage's maps and slot choice until the next open.
+// without the option. Opening reads engine.renderer.torchShadows (default on in Enhanced builds,
+// off in Retail/QOL-off ones); a setter before the frame owner is open fails, logging why, and this
+// setter changes the flag and frees the stage's maps and slot choice until the next open.
 bool stdRenderBabylon_SetTorchShadows(bool bEnabled);
 bool stdRenderBabylon_GetTorchShadows();
 

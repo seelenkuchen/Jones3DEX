@@ -156,7 +156,7 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
     model.ssao = std::clamp(JonesUiDisplay_ReadConfigInt(
         JONESDISPLAY_CFG_ENGINE_RENDER_SSAO, J3D_QOL_VALUE(1, 0)), 0,
         (int)STD_ARRAYLEN(kJonesDisplaySsaoValues) - 1);
-    // Added: M11.5. Retail/QOL-off builds always report all three shadow toggles off, whatever the
+    // Added: M11.5. Retail/QOL-off builds always report all four shadow toggles off, whatever the
     // file says.
     model.bShadows = J3D_QOL_VALUE(JonesUiDisplay_ReadConfigBool(
         JONESDISPLAY_CFG_ENGINE_RENDER_SHADOWS, kJonesDisplayShadowsDefault) != 0, 0) != 0;
@@ -165,6 +165,9 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
         0) != 0;
     model.bLightShadows = J3D_QOL_VALUE(JonesUiDisplay_ReadConfigBool(
         JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTSHADOWS, kJonesDisplayLightShadowsDefault) != 0,
+        0) != 0;
+    model.bTorchShadows = J3D_QOL_VALUE(JonesUiDisplay_ReadConfigBool(
+        JONESDISPLAY_CFG_ENGINE_RENDER_TORCHSHADOWS, kJonesDisplayTorchShadowsDefault) != 0,
         0) != 0;
     model.motionBlur = std::clamp(JonesUiDisplay_ReadConfigInt(
         JONESDISPLAY_CFG_ENGINE_RENDER_MOTIONBLUR, J3D_QOL_VALUE(1, 0)), 0,
@@ -217,6 +220,7 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
     values.bShadows = model.bShadows;
     values.bContactShadows = model.bContactShadows;
     values.bLightShadows = model.bLightShadows;
+    values.bTorchShadows = model.bTorchShadows;
     values.motionBlur = JonesUiDisplay_MotionBlurIndex(model.motionBlur);
     values.bLensFlare = model.bLensFlare;
     values.bVignette = model.bVignette;
@@ -403,18 +407,21 @@ int JonesUiDisplay_Apply(const JonesUiDisplayModel& model,
         kJonesDisplaySsaoValues[ssao]);
 
     // Added: M11.5. The keys are read when the frame owner opens; while it is open the setters
-    // switch the stages at once. Retail/QOL-off builds keep all three off, like the Lighting row.
+    // switch the stages at once. Retail/QOL-off builds keep all four off, like the Lighting row.
     const bool bShadows = J3D_QOL_VALUE(values.bShadows ? 1 : 0, 0) != 0;
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_SHADOWS, bShadows);
     const bool bContactShadows = J3D_QOL_VALUE(values.bContactShadows ? 1 : 0, 0) != 0;
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_CONTACTSHADOWS, bContactShadows);
     const bool bLightShadows = J3D_QOL_VALUE(values.bLightShadows ? 1 : 0, 0) != 0;
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTSHADOWS, bLightShadows);
+    const bool bTorchShadows = J3D_QOL_VALUE(values.bTorchShadows ? 1 : 0, 0) != 0;
+    JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_TORCHSHADOWS, bTorchShadows);
     if ( stdRenderBabylon_IsOpen() )
     {
         static_cast<void>(stdRenderBabylon_SetShadows(bShadows));
         static_cast<void>(stdRenderBabylon_SetContactShadows(bContactShadows));
         static_cast<void>(stdRenderBabylon_SetLightShadows(bLightShadows));
+        static_cast<void>(stdRenderBabylon_SetTorchShadows(bTorchShadows));
     }
 
     // Added: M9.18. Read when the frame owner opens, like bloom.

@@ -139,6 +139,11 @@ namespace stdRenderBabylonInternal
     // Per-pixel. Enhanced only.
     inline constexpr const char* stdRenderBabylon_kLightShadowsKey = "engine.renderer.lightShadows";
 
+    // Added: the M11.4b torch-shadow option (engine.renderer.torchShadows): shadows of the flames
+    // that have no dynamic light (torches, flame bowls, lanterns, lamps) in the per-pixel lit
+    // shader, only while Lighting is Per-pixel. Enhanced only.
+    inline constexpr const char* stdRenderBabylon_kTorchShadowsKey = "engine.renderer.torchShadows";
+
     // Added: the built-in screen-space ambient occlusion stage (M9.17b), after the contact shadows
     // and before depth of field. engine.renderer.ssao is 0 off, 1 Low, 2 Medium, 3 High. Each level's
     // sample count, world-space radius, self-occlusion bias and intensity live here in one table;

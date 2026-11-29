@@ -48,6 +48,7 @@ J3D_EXTERN_C_START
 #define JONESDISPLAY_CFG_ENGINE_RENDER_SHADOWS                   "engine.renderer.shadows" // Added: M11.5 Options > Display, "Shadows"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_CONTACTSHADOWS            "engine.renderer.contactShadows" // Added: M11.5 Options > Display, "Contact shadows"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTSHADOWS              "engine.renderer.lightShadows" // Added: M11.4 Options > Display, "Light shadows"
+#define JONESDISPLAY_CFG_ENGINE_RENDER_TORCHSHADOWS              "engine.renderer.torchShadows" // Added: M11.4b Options > Display, "Torch shadows"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_VIGNETTE                  "engine.renderer.vignette" // Added: M9.18 vignette
 #define JONESDISPLAY_CFG_ENGINE_RENDER_FILMGRAIN                 "engine.renderer.filmGrain" // Added: M9.18 film grain
 #define JONESDISPLAY_CFG_ENGINE_RENDER_WATER_RIPPLES             "engine.renderer.water.ripples" // Added: M9.17 water ripples

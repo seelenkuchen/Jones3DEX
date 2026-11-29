@@ -56,6 +56,8 @@ namespace
     constexpr const char* kShadowsKey             = "engine.renderer.shadows";
     constexpr const char* kLightShadowsConfigPath = "stdRenderBabylonLightShadowTest.json";
     constexpr const char* kLightShadowsKey        = "engine.renderer.lightShadows";
+    constexpr const char* kTorchShadowsConfigPath = "stdRenderBabylonTorchShadowTest.json";
+    constexpr const char* kTorchShadowsKey        = "engine.renderer.torchShadows";
 
     bool ShadowsFallbackHasStarted(void)
     {
@@ -413,4 +415,44 @@ TEST(std3DBabylonGpu, LightShadowsOptionDefaultsAndSetting)
     stdConfig_Shutdown();
     stdJSON_Shutdown();
     std::remove(kLightShadowsConfigPath);
+}
+
+TEST(std3DBabylonGpu, TorchShadowsOptionDefaultsAndSetting)
+{
+    // The setter refuses before the frame owner is open.
+    TEST_ASSERT_FALSE(stdRenderBabylon_SetTorchShadows(true));
+
+    if ( stdConfig_HasStarted() )
+    {
+        stdConfig_Shutdown();
+    }
+    std::remove(kTorchShadowsConfigPath);
+
+    const StdConfigFallback fallback = { ShadowsFallbackHasStarted,
+        ShadowsFallbackGetInt, ShadowsFallbackGetFloat, ShadowsFallbackGetStr };
+    stdConfig_SetFallback(&fallback);
+    TEST_ASSERT_TRUE(stdJSON_Startup());
+    TEST_ASSERT_TRUE(stdConfig_Startup(kTorchShadowsConfigPath));
+    TEST_ASSERT_FALSE(stdConfig_Contains(kTorchShadowsKey));
+
+    UseNullDevice();
+    TEST_ASSERT_TRUE(stdRenderBabylon_Open(std3DBabylonTest_pDevice.get()));
+
+    // The Enhanced profile defaults the option on, Retail and QOL-off builds off.
+#ifdef J3D_QOL_IMPROVEMENTS
+    TEST_ASSERT_TRUE(stdRenderBabylon_GetTorchShadows());
+#else
+    TEST_ASSERT_FALSE(stdRenderBabylon_GetTorchShadows());
+#endif
+
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetTorchShadows(false));
+    TEST_ASSERT_FALSE(stdRenderBabylon_GetTorchShadows());
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetTorchShadows(true));
+    TEST_ASSERT_TRUE(stdRenderBabylon_GetTorchShadows());
+    stdRenderBabylon_Close();
+    DropDevice();
+
+    stdConfig_Shutdown();
+    stdJSON_Shutdown();
+    std::remove(kTorchShadowsConfigPath);
 }
