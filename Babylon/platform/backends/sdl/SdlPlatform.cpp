@@ -18,7 +18,9 @@
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_gamepad.h>
+#include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_init.h>
+#include <SDL3/SDL_joystick.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_mouse.h>
@@ -30,6 +32,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -37,6 +40,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -477,6 +481,16 @@ namespace
 
         std::optional<Event> pollEvent() override
         {
+            // Events made by a pad swap are handed out before the queue is
+            // read again, so the game hears a raw pad leave before the
+            // virtual pad that replaces it arrives.
+            if ( !m_pendingEvents.empty() )
+            {
+                Event event = std::move(m_pendingEvents.front());
+                m_pendingEvents.pop_front();
+                return event;
+            }
+
             SDL_Event sdlEvent;
             for ( ; ; )
             {
@@ -489,11 +503,42 @@ namespace
                 // keep the handles until the platform dies.
                 if ( sdlEvent.type == SDL_EVENT_GAMEPAD_ADDED )
                 {
-                    openGamepad(sdlEvent.gdevice.which);
+                    const OpenGamepadResult opened = openGamepad(sdlEvent.gdevice.which);
+                    if ( !opened.deliver )
+                    {
+                        continue;   // another open pad stands in for this one
+                    }
+                    if ( opened.replaced != 0 )
+                    {
+                        m_pendingEvents.push_back(GamepadDisconnected{
+                            static_cast<GamepadId>(opened.replaced) });
+                        m_pendingEvents.push_back(GamepadConnected{
+                            static_cast<GamepadId>(sdlEvent.gdevice.which),
+                            sdl::translateGamepadType(
+                                SDL_GetGamepadTypeForID(sdlEvent.gdevice.which)) });
+                        Event event = std::move(m_pendingEvents.front());
+                        m_pendingEvents.pop_front();
+                        return event;
+                    }
                 }
                 else if ( sdlEvent.type == SDL_EVENT_GAMEPAD_REMOVED )
                 {
+                    // A duplicate that was never opened, or the raw pad a
+                    // virtual one replaced, has already left the game.
+                    if ( m_ignoredGamepads.erase(
+                            static_cast<GamepadId>(sdlEvent.gdevice.which)) != 0 )
+                    {
+                        continue;
+                    }
                     closeGamepad(sdlEvent.gdevice.which);
+                }
+                else if ( (sdlEvent.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN
+                        || sdlEvent.type == SDL_EVENT_GAMEPAD_BUTTON_UP
+                        || sdlEvent.type == SDL_EVENT_GAMEPAD_AXIS_MOTION)
+                    && m_ignoredGamepads.contains(
+                        static_cast<GamepadId>(sdlEvent.gdevice.which)) )
+                {
+                    continue;   // input from a pad the game was not told about
                 }
                 if ( std::optional<Event> event = sdl::translateEvent(sdlEvent); event.has_value() )
                 {
@@ -629,9 +674,74 @@ namespace
         }
 
     private:
+        // What one connected pad is, as far as SDL reports it. A Steam
+        // virtual pad is marked by its Steam Input handle; SDL's own virtual
+        // devices are marked by SDL_IsJoystickVirtual.
+        struct GamepadIdentity
+        {
+            Uint16 vendor = 0;
+            Uint16 product = 0;
+            SDL_GamepadType type = SDL_GAMEPAD_TYPE_UNKNOWN;
+            bool virtualJoystick = false;
+            bool steamVirtual = false;
+        };
+
+        struct OpenGamepadResult
+        {
+            bool deliver = false;        // false when another pad stands in for this one
+            SDL_JoystickID replaced = 0; // the raw pad a virtual pad replaced, or 0
+        };
+
+        static GamepadIdentity identifyGamepad(SDL_Gamepad* handle, SDL_JoystickID which)
+        {
+            return GamepadIdentity{
+                SDL_GetGamepadVendor(handle),
+                SDL_GetGamepadProduct(handle),
+                SDL_GetGamepadType(handle),
+                SDL_IsJoystickVirtual(which),
+                SDL_GetGamepadSteamHandle(handle) != 0
+            };
+        }
+
+        static bool isVirtual(const GamepadIdentity& identity)
+        {
+            return identity.virtualJoystick || identity.steamVirtual;
+        }
+
+        // True when the two pads stand for the same physical controller.
+        // Exactly one must be virtual: two physical pads of the same model
+        // are different controllers, and so are two virtual pads. Steam's
+        // virtual pad is paired with the raw Steam Controller it replaces;
+        // SDL gives no such pairing for other pads, so those are left alone.
+        static bool samePhysicalController(const GamepadIdentity& a,
+            const GamepadIdentity& b)
+        {
+            if ( isVirtual(a) == isVirtual(b) )
+            {
+                return false;
+            }
+            if ( a.steamVirtual || b.steamVirtual )
+            {
+                const GamepadIdentity& raw = a.steamVirtual ? b : a;
+                return raw.type == SDL_GAMEPAD_TYPE_STEAM;
+            }
+            return a.vendor == b.vendor && a.product == b.product;
+        }
+
+        static void logGamepad(GamepadId gamepad, SDL_Gamepad* handle,
+            const GamepadIdentity& identity)
+        {
+            const char* pName = SDL_GetGamepadName(handle);
+            const char* pType = SDL_GetGamepadStringForType(identity.type);
+            log::info("platform: gamepad {}: '{}', type {}, vendor 0x{:04x}, "
+                "product 0x{:04x}, {}", gamepad, pName != nullptr ? pName : "",
+                pType != nullptr ? pType : "unknown", identity.vendor, identity.product,
+                isVirtual(identity) ? "virtual" : "physical");
+        }
+
         // SDL ids count up from 1, so the cast to GamepadId never collides
         // with "no gamepad" and maps back without loss.
-        void openGamepad(SDL_JoystickID which)
+        OpenGamepadResult openGamepad(SDL_JoystickID which)
         {
             const GamepadId gamepad = static_cast<GamepadId>(which);
             SDL_Gamepad* const handle = SDL_OpenGamepad(which);
@@ -640,9 +750,47 @@ namespace
                 // The connect event is still delivered; only button and
                 // axis events are missing for this gamepad.
                 log::warning("platform: opening gamepad {} failed: {}", gamepad, SDL_GetError());
-                return;
+                return { true, 0 };
             }
+
+            const GamepadIdentity identity = identifyGamepad(handle, which);
+
+            for ( auto it = m_gamepads.begin(); it != m_gamepads.end(); ++it )
+            {
+                const GamepadIdentity other = identifyGamepad(it->second,
+                    static_cast<SDL_JoystickID>(it->first));
+                if ( !samePhysicalController(identity, other) )
+                {
+                    continue;
+                }
+
+                if ( isVirtual(identity) )
+                {
+                    // Steam's virtual pad wins over the raw controller it
+                    // stands in for. The game hears the raw pad leave first,
+                    // then the virtual one arrive.
+                    const SDL_JoystickID replaced =
+                        static_cast<SDL_JoystickID>(it->first);
+                    SDL_CloseGamepad(it->second);
+                    m_ignoredGamepads.insert(it->first);
+                    m_gamepads.erase(it);
+                    m_gamepads[gamepad] = handle;
+                    logGamepad(gamepad, handle, identity);
+                    return { true, replaced };
+                }
+
+                // A raw pad that a virtual pad already stands in for is
+                // opened only long enough to identify it.
+                SDL_CloseGamepad(handle);
+                m_ignoredGamepads.insert(gamepad);
+                log::info("platform: ignoring gamepad {}: gamepad {} stands in for it",
+                    gamepad, it->first);
+                return {};
+            }
+
             m_gamepads[gamepad] = handle;
+            logGamepad(gamepad, handle, identity);
+            return { true, 0 };
         }
 
         void closeGamepad(SDL_JoystickID which)
@@ -663,9 +811,15 @@ namespace
                 SDL_CloseGamepad(entry.second);
             }
             m_gamepads.clear();
+            m_ignoredGamepads.clear();
         }
 
         std::unordered_map<GamepadId, SDL_Gamepad*> m_gamepads;
+        // Duplicates that were never opened, and raw pads a virtual pad
+        // replaced: their events are dropped until SDL removes them.
+        std::unordered_set<GamepadId> m_ignoredGamepads;
+        // Pad swaps waiting to be handed to the game in order.
+        std::deque<Event> m_pendingEvents;
     };
 
 }
@@ -689,6 +843,15 @@ namespace
             log::warning("platform: initializing the SDL video subsystem failed: {}",
                 SDL_GetError());
             return nullptr;
+        }
+        // Without this hint SDL leaves the Steam Controller to Steam, or to
+        // its lizard mode as a keyboard and mouse; the HIDAPI driver makes
+        // it a real gamepad. It must be set before the gamepad subsystem
+        // starts.
+        if ( !SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAM, "1") )
+        {
+            log::warning("platform: enabling the Steam Controller HIDAPI driver failed: {}",
+                SDL_GetError());
         }
         // Gamepads need their own subsystem; SDL only sends the hotplug,
         // button and axis events this queue carries while it is up.

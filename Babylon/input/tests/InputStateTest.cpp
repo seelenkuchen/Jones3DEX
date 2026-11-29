@@ -10,6 +10,7 @@
 
 #include <doctest.h>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -53,6 +54,11 @@ namespace
     Event mouseButtonEvent(const MouseButton button, const bool down)
     {
         return MouseButtonChanged{kWindow, button, down};
+    }
+
+    std::chrono::nanoseconds ms(const int value)
+    {
+        return std::chrono::milliseconds(value);
     }
 
     // A deterministic 32-bit xorshift generator, so an event sequence never
@@ -260,41 +266,76 @@ TEST_CASE("The last used device follows keys, the mouse and pads of two types")
     // The initial device is the keyboard and mouse with no pad family yet.
     CHECK(state.lastDevice() == LastDevice{});
 
-    state.apply(GamepadConnected{1, GamepadType::Xbox});
-    state.apply(GamepadConnected{2, GamepadType::PlayStation});
+    state.apply(GamepadConnected{1, GamepadType::Xbox}, ms(0));
+    state.apply(GamepadConnected{2, GamepadType::PlayStation}, ms(0));
 
     // Connecting alone does not select the pad.
     CHECK(state.lastDevice().device == DeviceClass::KeyboardMouse);
     CHECK(state.lastDevice().gamepadType == GamepadType::Unknown);
 
-    // A tiny mouse move is noise; a real one selects the keyboard and mouse.
-    state.apply(GamepadButtonChanged{1, GamepadButton::South, true});
+    // A tiny mouse move is noise; a real one after the quiet time selects
+    // the keyboard and mouse.
+    state.apply(GamepadButtonChanged{1, GamepadButton::South, true}, ms(0));
     CHECK(state.lastDevice() == LastDevice{ DeviceClass::Gamepad, GamepadType::Xbox });
 
-    state.apply(MouseMoved{kWindow, 10.0f, 10.0f, 0.25f, -0.25f});
+    state.apply(MouseMoved{kWindow, 10.0f, 10.0f, 0.25f, -0.25f}, ms(100));
     CHECK(state.lastDevice().device == DeviceClass::Gamepad);
-    state.apply(MouseMoved{kWindow, 20.0f, 20.0f, 1.0f, 0.0f});
+    state.apply(MouseMoved{kWindow, 20.0f, 20.0f, 4.0f, 0.0f}, ms(300));
     CHECK(state.lastDevice() == LastDevice{ DeviceClass::KeyboardMouse, GamepadType::Xbox });
 
     // A key or mouse button selects the same class and keeps the family.
-    state.apply(GamepadAxisMoved{2, GamepadAxis::LeftX, -0.9f});
+    state.apply(GamepadAxisMoved{2, GamepadAxis::LeftX, -0.9f}, ms(400));
     CHECK(state.lastDevice() == LastDevice{ DeviceClass::Gamepad, GamepadType::PlayStation });
-    state.apply(keyEvent(Key::W, true));
+    state.apply(keyEvent(Key::W, true), ms(700));
     CHECK(state.lastDevice() == LastDevice{ DeviceClass::KeyboardMouse,
         GamepadType::PlayStation });
 
     // A pad axis inside the dead zone does not select the pad; one past it
     // does. A button release counts as using the pad, like its press.
-    state.apply(GamepadButtonChanged{1, GamepadButton::South, false});
+    state.apply(GamepadButtonChanged{1, GamepadButton::South, false}, ms(800));
     CHECK(state.lastDevice() == LastDevice{ DeviceClass::Gamepad, GamepadType::Xbox });
-    state.apply(keyEvent(Key::W, false));
+    state.apply(keyEvent(Key::W, false), ms(1100));
+    CHECK(state.lastDevice() == LastDevice{ DeviceClass::KeyboardMouse, GamepadType::Xbox });
+    state.apply(GamepadAxisMoved{1, GamepadAxis::LeftX, 0.4f}, ms(1200));
     CHECK(state.lastDevice().device == DeviceClass::KeyboardMouse);
-    state.apply(GamepadAxisMoved{1, GamepadAxis::LeftX, 0.4f});
-    CHECK(state.lastDevice().device == DeviceClass::KeyboardMouse);
-    state.apply(GamepadAxisMoved{1, GamepadAxis::LeftX, 0.5f});
+    state.apply(GamepadAxisMoved{1, GamepadAxis::LeftX, 0.5f}, ms(1200));
     CHECK(state.lastDevice() == LastDevice{ DeviceClass::Gamepad, GamepadType::Xbox });
-    state.apply(GamepadDisconnected{1});
+    state.apply(GamepadDisconnected{1}, ms(1200));
     CHECK(state.lastDevice() == LastDevice{ DeviceClass::Gamepad, GamepadType::Xbox });
+}
+
+TEST_CASE("A mouse twitch after gamepad input waits for the quiet time")
+{
+    InputState state;
+
+    state.apply(GamepadConnected{1, GamepadType::Xbox}, ms(0));
+    state.apply(GamepadButtonChanged{1, GamepadButton::South, true}, ms(1000));
+    CHECK(state.lastDevice() == LastDevice{ DeviceClass::Gamepad, GamepadType::Xbox });
+
+    // A twitch past the normal mouse threshold, but inside the quiet time.
+    state.apply(MouseMoved{kWindow, 10.0f, 10.0f, 2.0f, 0.0f}, ms(1100));
+    CHECK(state.lastDevice() == LastDevice{ DeviceClass::Gamepad, GamepadType::Xbox });
+
+    // Even a large move or a key inside the quiet time leaves the pad.
+    state.apply(MouseMoved{kWindow, 20.0f, 10.0f, 10.0f, 0.0f}, ms(1200));
+    CHECK(state.lastDevice() == LastDevice{ DeviceClass::Gamepad, GamepadType::Xbox });
+    state.apply(keyEvent(Key::W, true), ms(1200));
+    CHECK(state.lastDevice() == LastDevice{ DeviceClass::Gamepad, GamepadType::Xbox });
+
+    // After the quiet time the mouse takes the prompts back.
+    state.apply(MouseMoved{kWindow, 30.0f, 10.0f, 4.0f, 0.0f}, ms(1251));
+    CHECK(state.lastDevice() == LastDevice{ DeviceClass::KeyboardMouse, GamepadType::Xbox });
+
+    // The switch to the pad stays immediate.
+    state.apply(GamepadButtonChanged{1, GamepadButton::South, false}, ms(1252));
+    CHECK(state.lastDevice() == LastDevice{ DeviceClass::Gamepad, GamepadType::Xbox });
+
+    // The quiet time has run out, but the smaller move stays below the
+    // larger threshold while the pad is the last device.
+    state.apply(MouseMoved{kWindow, 40.0f, 10.0f, 2.0f, 0.0f}, ms(1600));
+    CHECK(state.lastDevice() == LastDevice{ DeviceClass::Gamepad, GamepadType::Xbox });
+    state.apply(MouseMoved{kWindow, 50.0f, 10.0f, 4.0f, 0.0f}, ms(1601));
+    CHECK(state.lastDevice() == LastDevice{ DeviceClass::KeyboardMouse, GamepadType::Xbox });
 }
 
 TEST_CASE("Window and quit events are ignored, and focus gained changes nothing")
