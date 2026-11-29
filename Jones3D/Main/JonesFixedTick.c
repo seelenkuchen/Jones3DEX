@@ -507,12 +507,14 @@ void JonesFixedTick_CaptureCamera(JonesFixedTickCameraState* pDst, const SithCam
     {
         if ( pDst )
         {
-            pDst->valid = false;
+            pDst->valid   = false;
+            pDst->pCamera = NULL; // Added: no camera captured.
         }
         return;
     }
 
     pDst->valid       = true;
+    pDst->pCamera     = pCamera; // Added: remember which camera this state belongs to.
     pDst->pos         = pCamera->pos;
     pDst->orient      = pCamera->orient;
     pDst->fov         = pCamera->fov;
@@ -1735,6 +1737,28 @@ void JonesFixedTick_RestoreThing(const JonesFixedTickThingState* pCur, SithThing
     pThing->light.maxRadius = pCur->lightMaxRadius;
 }
 
+// Added: a different current camera, an eye move faster than any camera follows, or an FOV set
+// rather than animated are cuts, not smooth motion, so the draw must snap instead of blending.
+static bool JonesFixedTick_IsCameraCut(const JonesFixedTickCameraState* pPrev,
+    const JonesFixedTickCameraState* pCur)
+{
+    if ( pPrev->pCamera != pCur->pCamera )
+    {
+        return true;
+    }
+
+    const float dx = pCur->orient.dvec.x - pPrev->orient.dvec.x;
+    const float dy = pCur->orient.dvec.y - pPrev->orient.dvec.y;
+    const float dz = pCur->orient.dvec.z - pPrev->orient.dvec.z;
+    const float distSq = dx * dx + dy * dy + dz * dz;
+    if ( distSq > JONESFIXEDTICK_CAMERA_CUT_DISTANCE * JONESFIXEDTICK_CAMERA_CUT_DISTANCE )
+    {
+        return true;
+    }
+
+    return fabsf(pCur->fov - pPrev->fov) > JONESFIXEDTICK_CAMERA_CUT_FOV;
+}
+
 void JonesFixedTick_BlendCamera(const JonesFixedTickCameraState* pPrev,
     const JonesFixedTickCameraState* pCur, SithCamera* pCamera, float alpha)
 {
@@ -1743,7 +1767,8 @@ void JonesFixedTick_BlendCamera(const JonesFixedTickCameraState* pPrev,
         return;
     }
 
-    if ( !pPrev || !pPrev->valid || JonesFixedTick_IsTeleport(&pPrev->orient.dvec, &pCur->orient.dvec) )
+    // Fixed: snap on a camera cut instead of blending it across one tick.
+    if ( !pPrev || !pPrev->valid || JonesFixedTick_IsCameraCut(pPrev, pCur) )
     {
         pCamera->pos         = pCur->pos;
         pCamera->orient      = pCur->orient;

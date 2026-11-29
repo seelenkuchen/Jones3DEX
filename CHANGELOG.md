@@ -22,6 +22,8 @@
     2560x1440), leaving a straight light/dark line across the floor that moved with Indy. The surface direction
     rebuilt from depth was thrown away as degenerate when neighbouring pixels were very close together; that test
     now no longer depends on resolution or distance.
+  - Cutscene camera cuts no longer show one tick of a blended in-between view at frame rates above 50
+    (the volcano opening flashed a wide shot).
   - Vignette and film grain are now drawn by the Babylon Engine's new post-processing module; they look the same
     as before.
   - **Flight recorder** (`engine.debug.flightRecorder`, on by default): Shift+F12 writes the last ~2 seconds at
