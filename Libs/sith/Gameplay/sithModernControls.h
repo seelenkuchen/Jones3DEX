@@ -40,6 +40,10 @@ typedef enum eSithModernClimbDown
 SithModernClimbDown sithModernControls_ClimbDownGesture(float headingDeltaDeg, bool bStill, bool bBackStep,
     float secHeldAhead);
 
+// Added: true when a running push toward the drop is within the ahead cone on the ground. Unlike the
+// standing push this needs no hold: the edge is checked every frame.
+bool sithModernControls_ShouldCheckRunningEdge(float headingDeltaDeg, bool bRun, bool bOnGround);
+
 // Added: one frame of already-gathered input. x is right and y is forward on screen, each -1..1.
 typedef struct sSithModernInput
 {

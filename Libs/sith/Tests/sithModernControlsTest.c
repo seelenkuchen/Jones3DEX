@@ -570,6 +570,26 @@ TEST(sithModernControls, ClimbDownGestureAheadNeedsTheHold)
         sithModernControls_ClimbDownGesture(46.0f, true, false, 0.3f));
 }
 
+// Added: owner report 2026-11-29: a running push into the drop checks at once on the ground, so
+// running off the edge never happens. Without a run (or in the air) the standing hold rule stays.
+TEST(sithModernControls, ClimbDownShouldCheckRunningEdge)
+{
+    // Running ahead within the 45 degree cone on the ground checks every frame.
+    TEST_ASSERT_TRUE(sithModernControls_ShouldCheckRunningEdge(0.0f, true, true));
+    TEST_ASSERT_TRUE(sithModernControls_ShouldCheckRunningEdge(45.0f, true, true));
+
+    // Outside the cone running does not turn Indy toward the drop.
+    TEST_ASSERT_FALSE(sithModernControls_ShouldCheckRunningEdge(46.0f, true, true));
+
+    // Not running keeps the old hold rule: the standing push needs its quarter second.
+    TEST_ASSERT_FALSE(sithModernControls_ShouldCheckRunningEdge(0.0f, false, true));
+    TEST_ASSERT_EQUAL_INT(SITHMODERNCLIMBDOWN_NONE,
+        sithModernControls_ClimbDownGesture(0.0f, true, false, 0.0f));
+
+    // In the air there is no edge to grab.
+    TEST_ASSERT_FALSE(sithModernControls_ShouldCheckRunningEdge(0.0f, true, false));
+}
+
 TEST(sithModernControls, ComputeQuickStepLockedUsesIndysFacing)
 {
     SithModernOutput out = sithModernControlsTest_ComputeQuickStepLocked(0.0f, 1.0f);
@@ -2266,6 +2286,7 @@ TEST_GROUP_RUNNER(sithModernControls)
     RUN_TEST_CASE(sithModernControls, ComputeNoneSetsNothing);
     RUN_TEST_CASE(sithModernControls, ClimbDownGestureBehindFromStill);
     RUN_TEST_CASE(sithModernControls, ClimbDownGestureAheadNeedsTheHold);
+    RUN_TEST_CASE(sithModernControls, ClimbDownShouldCheckRunningEdge);
     RUN_TEST_CASE(sithModernControls, ClassifierKeepsOriginalCameraStatesRelative);
     RUN_TEST_CASE(sithModernControls, ClassifierLeavesJumpAndForcedStatesToRealKeys);
     RUN_TEST_CASE(sithModernControls, ClassifierMakesTransitionsAndUnknownsCameraRelative);
