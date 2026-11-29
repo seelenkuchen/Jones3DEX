@@ -129,3 +129,40 @@ profile and QOL-off builds keep the original blob shadow.
 - **Contact ray (M11.7c).** The contact-shadow ray is narrowed to `0.04` view units with a `0.02`-unit
   sample thickness, down from Babylon's `0.2` and `0.04` defaults, which reached a whole character height and
   made large, view-dependent patches.
+
+## Amendment (2026-11-29, M11.4)
+
+- **Forward shadows in the per-pixel lit shader (item 5).** Each shadowed light's own term is multiplied by
+  its visibility before it joins the pixel's light sum, because a screen-space pass can only darken the whole
+  pixel and cannot remove one light's contribution from the already lit scene. Classic vertices never enter
+  the per-pixel sum, so Classic lighting is unchanged.
+- **One depth array, not cube textures.** Up to `shadow::kMaxPointShadowLights` (4) lights get six 90-degree
+  faces each in one 24-layer depth array (D32F, else D24S8): no cube textures in the Babylon render
+  interface. Each face is 512 x 512, spans from the fixed near plane 0.005 to the light's `minRadius`, and is
+  sampled with a 3x3 PCF. The faces are anchored to the world axes (`setViewToWorld`), so they stay put as
+  the camera turns.
+- **The light choice is the adapter's.** Babylon never learns what a "torch" is: the adapter ranks the
+  enabled lights whose sphere reaches near the focus by `minRadius` over distance from the focus, matches
+  them across passes by world position and radius, requires 0.2 s of game time as a candidate before a light
+  may take a slot (so a muzzle flash never gets one), keeps a held slot by hysteresis, fades a slot in and
+  out over 0.15 s of game time and gives each light a stable slot index while it holds it. Sector point
+  lights never reach the per-pixel light list, so they are never candidates.
+- **ignoreRadius is a per-fragment discard.** The adapter passes 0.016, so caster surface within that distance
+  of the light is discarded from its faces and the hand holding the lighter does not swallow the light while
+  the arm and body still cast. The value is measured: Indy's hand mesh lies within 0.0151 of the lighter's
+  flame (owner decision 2026-11-28). The discard is per fragment, so it applies to static batches too.
+- **Casters.** The frame's character casters (they exist while the Shadows option is on) plus, per light, the
+  static level triangles within its reach from a CPU `shadow::StaticCasterGrid` built once per level. The
+  grid is built from `std3D_SetStaticPointShadowCasters`, a separate list from the M11.3 overhead level
+  map's up-facing one: `sithRender_IsSolidShadowCasterSurface` keeps every solid level surface whatever way
+  it faces (solid geometry, not sky, water or a translucent adjoin, with all its vertices in the world), so
+  walls, pillar sides and overhang undersides cast for the point lights. Each light draws only the triangles
+  the grid returns for its `minRadius` sphere.
+- **Off is byte-identical.** The shadowed draws use a separate lit fragment-shader variant (the same source
+  with `STD3D_LIGHT_SHADOWS`, expanded at configure time because `babylon_add_shaders` compiles one
+  self-contained file) and its own pipelines. The maps open only once a light actually gets a slot, so with
+  the option off, no lights chosen, no lit draws, no camera transform or a failed map the command stream is
+  exactly the path without the option. Presentation only; the traces are unchanged.
+- **Space.** The maps run in the lit shader's view space, so the uniforms pass through unchanged: the adapter
+  gives the lights, the character casters and the world-space static triangles their transforms into that
+  space and hands `PointShadowUniforms` to the binding as recorded.
