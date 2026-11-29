@@ -147,10 +147,13 @@ profile and QOL-off builds keep the original blob shadow.
   may take a slot (so a muzzle flash never gets one), keeps a held slot by hysteresis, fades a slot in and
   out over 0.15 s of game time and gives each light a stable slot index while it holds it. Sector point
   lights never reach the per-pixel light list, so they are never candidates.
-- **ignoreRadius is a per-fragment discard.** The adapter passes 0.016, so caster surface within that distance
+- **ignoreRadius is a per-fragment discard.** The adapter passes 0.03, so caster surface within that distance
   of the light is discarded from its faces and the hand holding the lighter does not swallow the light while
   the arm and body still cast. The value is measured: Indy's hand mesh lies within 0.0151 of the lighter's
-  flame (owner decision 2026-11-28). The discard is per fragment, so it applies to static batches too.
+  flame (owner decision 2026-11-28). The play-test raised it from 0.016: on frames drawn between ticks the
+  light, which is interpolated as a thing, lags the hand, which follows the interpolated pose, by up to 0.011,
+  and the hand then blocked whole cube faces as hard-edged boxes on nearby walls. The discard is per fragment,
+  so it applies to static batches too.
 - **Casters.** The frame's character casters (they exist while the Shadows option is on) plus, per light, the
   static level triangles within its reach from a CPU `shadow::StaticCasterGrid` built once per level. The
   grid is built from `std3D_SetStaticPointShadowCasters`, a separate list from the M11.3 overhead level

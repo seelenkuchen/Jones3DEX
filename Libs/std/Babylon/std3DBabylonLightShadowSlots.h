@@ -44,7 +44,7 @@ namespace std3DLightShadowSlots
     constexpr float       kDistanceFloor = 0.1f;   // keeps the score finite for a light at the focus
     constexpr float       kMinAgeSeconds = 0.2f;   // keeps muzzle flashes out (owner, 2026-11-28)
     constexpr std::size_t kMaxTracked    = 16;     // candidates without a slot whose age is tracked
-    constexpr float       kIgnoreRadius  = 0.016f; // hand of the holder (T1: Indy's hand mesh is within 0.0151 of the lighter)
+    constexpr float       kIgnoreRadius  = 0.03f;  // hand of the holder: Indy's hand mesh reaches 0.0151 from the lighter, and on frames drawn between ticks the light lags the drawn hand by up to 0.011 (play-test 2026-11-29)
 
     // One slot after Update(): lightIndex is an index into the list passed to Update(), or -1 when the
     // slot is free (strength 0). strength is 0..1.

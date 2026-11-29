@@ -12,7 +12,7 @@ the option on and off, and against `develop`).
 - **Off**: `engine.renderer.lightShadows` false, which is today's image.
 - **On**: the lighter (`zippo_glow`, minRadius 0.6) holds one shadow slot. Indy's body and the level within the
   light's reach are drawn into its six 512 x 512 cube faces; the lighter's term in the per-pixel shader is
-  multiplied by the visibility (3x3 PCF). Caster surface within 0.016 of the flame, which is Indy's hand, is skipped
+  multiplied by the visibility (3x3 PCF). Caster surface within 0.03 of the flame, which is Indy's hand and most of his forearm, is skipped
   so the hand doesn't swallow the light.
 - **Difference x6**: where On is darker than Off.
 
