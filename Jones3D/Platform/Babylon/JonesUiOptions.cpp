@@ -234,26 +234,24 @@ namespace
         screen.help.assign(screen.widgets.size(), std::string());
         screen.help[layout.showText] = "Show spoken dialogue as text on screen.";
         screen.help[layout.showHints] = "Show a hint when the game has one for your progress.";
-        screen.help[layout.rotateMap] = "Rotate the overhead map to follow the player's facing.";
+        screen.help[layout.rotateMap] = "The map turns with Indy.";
         screen.help[layout.difficulty] = "Choose how hard combat and puzzles are.";
-        screen.help[layout.defaultRun] = "Start running by default when the player moves.";
+        screen.help[layout.defaultRun] = "Indy runs instead of walking.";
         screen.help[layout.reticle] = "Draw an aim reticle for the equipped weapon.";
         screen.help[layout.blood] = "Show blood splatter effects when enemies are hit.";
         screen.help[layout.interactionPrompts] =
-            "Show a small Use or Pick up hint when the player can interact.";
+            "Show a button hint when Indy can use something.";
         screen.help[layout.quickWhip] =
-            "Swing the whip at a target without drawing it first, then switch back.";
-        screen.help[layout.profile] =
-            "The game profile is fixed by this build and cannot be changed here.";
+            "Swing the whip without putting your weapon away.";
+        screen.help[layout.profile] = "Set by this build.";
         screen.help[layout.fireFlash] = "Show the flash at the weapon muzzle when firing.";
         screen.help[layout.externalMaterials] =
-            "Load material data from external CND files.";
+            "For mods: load textures from loose files.";
         screen.help[layout.externalKeyframes] =
-            "Load animation keyframes from external CND files.";
+            "For mods: load animations from loose files.";
         screen.help[layout.fixedTick] =
-            "Smooth motion above 50 fps by matching the game's 50 Hz physics. Applies when the "
-            "game restarts.";
-        screen.help[layout.ok] = "Apply every change on all tabs and close Options.";
+            "Smoother motion on fast screens. Takes effect after a restart.";
+        screen.help[layout.ok] = "Save and close.";
         return screen;
     }
 
@@ -292,8 +290,7 @@ namespace
         }
 
         screen.help.assign(screen.widgets.size(), std::string());
-        screen.help[layout.scheme] =
-            "Choose the control scheme used for the keyboard and gamepad bindings.";
+        screen.help[layout.scheme] = "Which button layout to use.";
         screen.help[layout.newScheme] = "Create a new custom control scheme.";
         screen.help[layout.deleteScheme] = "Delete the selected custom control scheme.";
         screen.help[layout.controller] = "Change the gamepad button bindings.";
@@ -302,23 +299,19 @@ namespace
         if ( layout.keyboardStyle < screen.help.size() )
         {
             screen.help[layout.keyboardStyle] =
-                "How Indy moves with the keyboard: Classic keeps the camera following Indy; "
-                "Modern lets you turn the camera with the mouse.";
+                "Classic: the camera follows Indy. Modern: free camera with the mouse.";
         }
         if ( layout.gamepadStyle < screen.help.size() )
         {
             screen.help[layout.gamepadStyle] =
-                "How Indy moves with a gamepad: Classic keeps the camera following Indy; "
-                "Modern gives you a free camera on the right stick.";
+                "Classic: the camera follows Indy. Modern: free camera on the right stick.";
         }
         screen.help[layout.rumble] = "Turn gamepad vibration on or off.";
         if ( layout.reset < screen.help.size() )
         {
-            screen.help[layout.reset] =
-                "Restore the selected scheme's default bindings and discard any saved copy of a "
-                "built-in scheme.";
+            screen.help[layout.reset] = "Restore this layout's default buttons.";
         }
-        screen.help[layout.ok] = "Apply every change on all tabs and close Options.";
+        screen.help[layout.ok] = "Save and close.";
         return screen;
     }
 
@@ -342,89 +335,69 @@ namespace
             screen.help[*layout.resolution] = "Choose the screen resolution.";
         }
         screen.help[layout.windowed] = "Run the game in a window instead of fullscreen.";
-        screen.help[layout.filter] = "Choose how textures are filtered when they are scaled.";
-        screen.help[layout.fog] = "Enable distance fog in the world.";
-        screen.help[layout.fogDensity] = "Set how thick the distance fog is.";
+        screen.help[layout.filter] =
+            "How smooth distant textures look. Takes effect after a restart.";
+        screen.help[layout.fog] = "Fog in the distance.";
+        screen.help[layout.fogDensity] = "How thick the fog is.";
         screen.help[layout.hiPoly] =
-            "Use the high-polygon models; the game must restart to apply the change.";
+            "More detailed character models. Takes effect after a restart.";
         screen.help[layout.litFaces] =
-            "Light world faces when the display reopens.";
+            "Needed for Per-pixel lighting. Takes effect after a restart.";
         screen.help[layout.lighting] =
-            "Classic bakes the dynamic lights into the vertices; Per-pixel computes them for "
-            "every pixel, so torches and headlights fade smoothly across surfaces. Needs lit "
-            "faces; applies at once.";
-        screen.help[layout.gameplayFOV] =
-            "Set how wide the view is. It changes only the picture, not the game.";
+            "Per-pixel makes lighters and torches light surfaces smoothly.";
+        screen.help[layout.gameplayFOV] = "How wide the view is.";
         screen.help[layout.renderScale] =
-            "Render the 3D world above (sharper) or below its resolution; menus stay native "
-            "and the display size is unchanged. Applies when the display reopens.";
+            "Sharper above 100 %, faster below. Takes effect after a restart.";
         screen.help[layout.antiAliasing] =
-            "Smooth the 3D scene's edges with SMAA; the HUD, menus and prompts are unchanged. "
-            "Applies when the display reopens.";
+            "Smooths jagged edges. Takes effect after a restart.";
         screen.help[layout.bloom] =
-            "Add a soft glow around bright parts of the 3D scene; the HUD, menus and prompts are "
-            "unchanged. Applies when the display reopens.";
+            "Soft glow around bright light. Higher is stronger. Takes effect after a restart.";
         screen.help[layout.lightShafts] =
-            "Add screen-space light shafts from the visible sky; the HUD, menus and prompts are "
-            "unchanged. Applies when the display reopens.";
+            "Rays of light from the sky. Higher is stronger. Takes effect after a restart.";
         screen.help[layout.ssao] =
-            "Darken the creases where geometry meets itself with screen-space ambient occlusion; "
-            "the HUD, menus and prompts are unchanged. Applies when the display reopens.";
-        screen.help[layout.shadows] =
-            "Characters cast soft shadows from an overhead light; the HUD, menus and prompts are "
-            "unchanged. Applies at once while the display is open.";
+            "Darker corners and creases. Higher is stronger and smoother. Takes effect after a "
+            "restart.";
+        screen.help[layout.shadows] = "Indy and other characters cast shadows.";
         screen.help[layout.contactShadows] =
-            "Darken corners and contact points where nearby geometry blocks the overhead light; "
-            "the HUD, menus and prompts are unchanged. Applies at once while the display is open.";
+            "Small shadows where feet and objects touch the ground.";
         screen.help[layout.lightShadows] =
-            "Torches and the lighter cast shadows. Needs Lighting set to Per-pixel.";
+            "The lighter casts shadows. Needs Per-pixel lighting.";
         screen.help[layout.torchShadows] =
-            "Torches, flame bowls and lamps cast character shadows. Needs Lighting set to Per-pixel.";
+            "Wall torches and lamps cast character shadows. Needs Per-pixel lighting.";
         screen.help[layout.motionBlur] =
-            "Smear the 3D scene along the camera's motion; the HUD, menus and prompts are "
-            "unchanged. Applies when the display reopens.";
+            "Blur when the camera moves fast. Higher is stronger. Takes effect after a restart.";
         screen.help[layout.lensFlare] =
-            "Add tinted lens-flare ghosts and a halo from the visible sky; the HUD, menus and "
-            "prompts are unchanged. Applies when the display reopens.";
+            "Lens flare when looking toward the sun. Takes effect after a restart.";
         screen.help[layout.vignette] =
-            "Darken the corners of the 3D scene slightly; the HUD, menus and prompts are "
-            "unchanged. Applies when the display reopens.";
+            "Slightly darker screen edges. Takes effect after a restart.";
         screen.help[layout.filmGrain] =
-            "Add subtle film grain to the 3D scene; the HUD, menus and prompts are unchanged. "
-            "Applies when the display reopens.";
+            "Subtle film grain. Takes effect after a restart.";
         screen.help[layout.waterRipples] =
-            "Animate water surfaces with small ripples and a faint highlight; the HUD, menus and "
-            "prompts are unchanged. Applies when the display reopens.";
+            "Moving ripples on water. Takes effect after a restart.";
         screen.help[layout.dofCutscenes] =
-            "Soften the picture away from the focus in cutscenes; the HUD, menus and prompts are "
-            "unchanged. Applies when the display reopens.";
+            "Blurs the background in cutscenes. Takes effect after a restart.";
         screen.help[layout.dofGameplay] =
-            "Soften only the far background during play, leaving Indy and the foreground sharp; "
-            "the HUD, menus and prompts are unchanged. Applies when the display reopens.";
+            "Blurs the far background while playing. Takes effect after a restart.";
         screen.help[layout.sharpening] =
-            "Restore detail softened by a low render scale or by anti-aliasing; the HUD, menus "
-            "and prompts are unchanged. Applies when the display reopens.";
+            "Crisper detail. Higher is stronger. Takes effect after a restart.";
         screen.help[layout.toneMapping] =
-            "Choose how bright scene values are mapped into the display: Clamp, Neutral or "
-            "Filmic. Applies when the display reopens.";
+            "How bright light looks. Filmic is softer, Clamp is the original. Takes effect "
+            "after a restart.";
         screen.help[layout.exposure] =
-            "Scale brightness before tone mapping; higher values brighten, lower ones darken. "
-            "Applies when the display reopens.";
+            "Overall brightness of the scene. Takes effect after a restart.";
         screen.help[layout.colorGrading] =
-            "Choose a subtle colour look for the 3D scene after tone mapping; Neutral leaves the "
-            "picture unchanged. Applies when the display reopens.";
+            "A colour look for the picture. Neutral is the original. Takes effect after a "
+            "restart.";
         screen.help[layout.anisotropic] =
-            "Sharpen world and model textures seen at a slant. Higher levels cost more and apply "
-            "when the display reopens.";
+            "Sharper floors and walls at an angle. Higher is sharper. Takes effect after a "
+            "restart.";
         screen.help[layout.crispPixels] =
-            "Use nearest filtering for world and model textures, for the original sharp, blocky "
-            "look. Applies when the display reopens.";
+            "Blocky, unfiltered textures like the original. Takes effect after a restart.";
         screen.help[layout.frameLimit] =
-            "Cap how many frames are drawn each second, or follow the display with V-Sync. "
-            "Unlimited turns V-Sync off; the change applies at once.";
+            "Caps the frame rate. V-Sync matches your screen.";
         screen.help[layout.brightness] =
-            "Calibrate the scene brightness on a dark test pattern; the value applies at once.";
-        screen.help[layout.ok] = "Apply every change on all tabs and close Options.";
+            "Adjust brightness with a test picture.";
+        screen.help[layout.ok] = "Save and close.";
         return screen;
     }
 
@@ -440,7 +413,7 @@ namespace
         screen.help[layout.volume] = "Set the master sound volume.";
         screen.help[layout.reverse] = "Swap the left and right audio channels.";
         screen.help[layout.outputDevice] = "Choose the audio output device.";
-        screen.help[layout.ok] = "Apply every change on all tabs and close Options.";
+        screen.help[layout.ok] = "Save and close.";
         return screen;
     }
 
@@ -481,7 +454,7 @@ namespace
         screen.help[runSetup] = data.bLevelRunning
             ? "Available from the main menu. Your settings and saves are kept."
             : "Choose a new copy of the game. Your settings and saves are kept.";
-        screen.help[ok] = "Apply every change on all tabs and close Options.";
+        screen.help[ok] = "Save and close.";
         return screen;
     }
 
