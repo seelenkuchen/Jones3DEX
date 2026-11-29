@@ -14,7 +14,8 @@ namespace std3DBabylonInternal
     // The point shadows a scene pass draws with. faces is the 2D array of
     // kPointShadowLayers depth faces, compare its comparison sampler, uniforms
     // the matrices and parameters of the frame's PointShadowMaps, strength each
-    // slot's 0..1 fade, and aLightSlot the slot + 1 of every StdLight of
+    // slot's 0..1 fade, emitterStrength 0 for a real-light slot and else the
+    // emitter's strength, and aLightSlot the slot + 1 of every StdLight of
     // std3D_SetLights (0 for none), all in the shader's view space.
     struct Std3DLightShadowBinding
     {
@@ -22,6 +23,7 @@ namespace std3DBabylonInternal
         babylon::render::SamplerHandle compare;
         babylon::shadow::PointShadowUniforms uniforms;
         float strength[4];
+        float emitterStrength[4];
         uint8_t aLightSlot[STD3D_MAXLIGHTS];
     };
 

@@ -23,6 +23,10 @@ namespace
 
     const StdLight kLight = { 0.0f, 5.0f, 0.0f, 8.0f, 1.0f, 1.0f, 1.0f, 0.0f, 4.0f, 0.2f, 0.1f,
         STD_LIGHT_ENABLED };
+    // A torch shadow emitter at the light's rdroid position (0, 5, 0): the identity camera maps that
+    // to world (0, 0, 5).
+    // World space; SetCamera() makes it rdroid camera space, so this flame is at the focus (0, 5, 0).
+    const StdShadowEmitter kEmitter = { 0.0f, 5.0f, 0.0f, 3.0f, 0.5f };
     const uint16_t kIndices[6] = { 0u, 1u, 2u, 0u, 2u, 3u };
 
     // A lit black quad over the whole target at view position (0, 10, 0) in rdroid camera space.
@@ -266,6 +270,55 @@ namespace
         return nullptr;
     }
 
+    const render::PushUniforms* FindUniformsSlot(const RecordedPass& pass, uint32_t slot)
+    {
+        for ( const render::PushUniforms& push : pass.aUniforms )
+        {
+            if ( push.stage == render::ShaderStage::Fragment && push.slot == slot )
+            {
+                return &push;
+            }
+        }
+        return nullptr;
+    }
+
+    // b2's two float4: the per-slot fades, then the per-slot emitter strengths.
+    std::array<float, 8> ShadowStrengthValues(const RecordedPass& pass)
+    {
+        std::array<float, 8> aValues{};
+        const render::PushUniforms* pPush = FindUniformsSlot(pass, 2u);
+        TEST_ASSERT_NOT_NULL(pPush);
+        TEST_ASSERT_EQUAL_size_t(sizeof(float) * aValues.size(), pPush->data.size());
+        std::memcpy(aValues.data(), pPush->data.data(), sizeof(float) * aValues.size());
+        return aValues;
+    }
+
+    // The light buffer upload of the last frame, for the list of numLights StdLights.
+    const render::UpdateBuffer* FindLightBuffer(std::size_t numLights)
+    {
+        const std::size_t expected = 16u + numLights * sizeof(StdLight);
+        for ( const render::RecordedCommand& command : Null().recorded() )
+        {
+            if ( const render::UpdateBuffer* pUpdate = std::get_if<render::UpdateBuffer>(&command) )
+            {
+                if ( pUpdate->data.size() == expected )
+                {
+                    return pUpdate;
+                }
+            }
+        }
+        return nullptr;
+    }
+
+    // The slot + 1 bits of a light buffer's first light.
+    uint32_t LightBufferSlot(const render::UpdateBuffer& update)
+    {
+        StdLight light{};
+        TEST_ASSERT_EQUAL_size_t(16u + sizeof(StdLight), update.data.size());
+        std::memcpy(&light, update.data.data() + 16u, sizeof(light));
+        return (light.flags & STD_LIGHT_SHADOW_SLOT_MASK) >> STD_LIGHT_SHADOW_SLOT_SHIFT;
+    }
+
     const render::PipelineDesc* PipelineDescOf(render::PipelineHandle pipeline)
     {
         for ( const render::RecordedCommand& command : Null().recorded() )
@@ -311,6 +364,7 @@ TEST_TEAR_DOWN(std3DBabylonLightShadowsWiring)
     stdRenderCapture_ResetGlobals();
     std3D_SetStaticShadowCasters(nullptr, 0u);
     std3D_SetStaticPointShadowCasters(nullptr, 0u);
+    std3D_SetShadowEmitters(nullptr, 0u);
     CloseStd3D();
     stdRenderBabylon_Close();
     DropDevice();
@@ -572,6 +626,130 @@ TEST(std3DBabylonLightShadowsWiring, OnlyThePointCasterListFeedsThePointLights)
     TEST_ASSERT_TRUE(CountMapDrawsBefore(aPasses, firstScene) > drawsWithout);
 }
 
+// With light shadows off and torch shadows on, an emitter near the focus takes a slot after the age
+// rule, records its faces, and the binding carries its strength and position but no light slot.
+TEST(std3DBabylonLightShadowsWiring, AnEmitterGetsASlotWithOnlyTorchShadowsOn)
+{
+    OpenStd3D(kSceneSize, kSceneSize);
+    UseShadowOnly();
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(true));
+    SetCamera();
+    std3D_SetFocus(5.0f, false, 0.0f);
+    std3D_SetLights(nullptr, 0u);
+    std3D_SetStaticShadowCasters(nullptr, 0u);
+    std3D_SetStaticPointShadowCasters(nullptr, 0u);
+    std3D_SetShadowEmitters(&kEmitter, 1u);
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShadows(false));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetTorchShadows(true));
+
+    RunLitFrame(0.1f, true);
+    RunLitFrame(0.1f, true);
+    Null().clearRecorded();
+    RunLitFrame(0.1f, true);
+
+    const std::vector<RecordedPass> aPasses = RecordedPasses();
+    const size_t firstScene = FirstScenePass(aPasses);
+    TEST_ASSERT_TRUE(firstScene < aPasses.size());
+    TEST_ASSERT_EQUAL_size_t(6u, CountDepthPassesBefore(aPasses, firstScene));
+    TEST_ASSERT_TRUE(ScenePassBindsShadowPipeline(aPasses[firstScene]));
+
+    // Slot 0 is the emitter: its strength in b2's second float4.
+    const std::array<float, 8> aStrength = ShadowStrengthValues(aPasses[firstScene]);
+    TEST_ASSERT_EQUAL_FLOAT(kEmitter.strength, aStrength[4]);
+
+    // The flame is at rdroid (0, 5, 0), so target (0, 0, -5), with its reach as the far radius.
+    const render::PushUniforms* pPointShadows = FindUniformsSlot(aPasses[firstScene], 1u);
+    TEST_ASSERT_NOT_NULL(pPointShadows);
+    TEST_ASSERT_EQUAL_size_t(sizeof(babylon::shadow::PointShadowUniforms),
+        pPointShadows->data.size());
+    babylon::shadow::PointShadowUniforms uniforms{};
+    std::memcpy(&uniforms, pPointShadows->data.data(), sizeof(uniforms));
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-4f, 0.0f, uniforms.lightPositionFar[0][0]);
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-4f, 0.0f, uniforms.lightPositionFar[0][1]);
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-4f, -5.0f, uniforms.lightPositionFar[0][2]);
+    TEST_ASSERT_FLOAT_WITHIN(1.0e-4f, kEmitter.reach, uniforms.lightPositionFar[0][3]);
+
+    // There are no real lights, so the light buffer holds none to mark with a slot.
+    const render::UpdateBuffer* pLightBuffer = FindLightBuffer(0u);
+    TEST_ASSERT_NOT_NULL(pLightBuffer);
+}
+
+// With torch shadows off, the same emitter is not a candidate: only the real light takes a slot.
+TEST(std3DBabylonLightShadowsWiring, WithTorchShadowsOffAnEmitterNeverGetsASlot)
+{
+    OpenStd3D(kSceneSize, kSceneSize);
+    UseShadowOnly();
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(true));
+    SetCamera();
+    std3D_SetFocus(5.0f, false, 0.0f);
+    std3D_SetLights(&kLight, 1u);
+    std3D_SetStaticShadowCasters(nullptr, 0u);
+    std3D_SetStaticPointShadowCasters(nullptr, 0u);
+    std3D_SetShadowEmitters(&kEmitter, 1u);
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShadows(true));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetTorchShadows(false));
+
+    RunLitFrame(0.1f, false);
+    RunLitFrame(0.1f, false);
+    Null().clearRecorded();
+    RunLitFrame(0.1f, false);
+
+    const std::vector<RecordedPass> aPasses = RecordedPasses();
+    const size_t firstScene = FirstScenePass(aPasses);
+    TEST_ASSERT_TRUE(firstScene < aPasses.size());
+    TEST_ASSERT_EQUAL_size_t(6u, CountDepthPassesBefore(aPasses, firstScene));
+
+    // Only the real light's slot is present, so every emitter strength is zero.
+    const std::array<float, 8> aStrength = ShadowStrengthValues(aPasses[firstScene]);
+    for ( size_t slot = 0; slot < 4u; ++slot )
+    {
+        TEST_ASSERT_EQUAL_FLOAT(0.0f, aStrength[4u + slot]);
+    }
+
+    const render::UpdateBuffer* pLightBuffer = FindLightBuffer(1u);
+    TEST_ASSERT_NOT_NULL(pLightBuffer);
+    TEST_ASSERT_EQUAL_UINT32(1u, LightBufferSlot(*pLightBuffer));
+}
+
+// With both options on, the real light and the emitter each take a slot; only the real light's
+// StdLight entry carries the slot bits.
+TEST(std3DBabylonLightShadowsWiring, BothOptionsShareTheSlotsAndOnlyRealLightsGetSlotBits)
+{
+    OpenStd3D(kSceneSize, kSceneSize);
+    UseShadowOnly();
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(true));
+    SetCamera();
+    std3D_SetFocus(5.0f, false, 0.0f);
+    std3D_SetLights(&kLight, 1u);
+    std3D_SetStaticShadowCasters(nullptr, 0u);
+    std3D_SetStaticPointShadowCasters(nullptr, 0u);
+    std3D_SetShadowEmitters(&kEmitter, 1u);
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShadows(true));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetTorchShadows(true));
+
+    RunLitFrame(0.1f, false);
+    RunLitFrame(0.1f, false);
+    Null().clearRecorded();
+    RunLitFrame(0.1f, false);
+
+    const std::vector<RecordedPass> aPasses = RecordedPasses();
+    const size_t firstScene = FirstScenePass(aPasses);
+    TEST_ASSERT_TRUE(firstScene < aPasses.size());
+    TEST_ASSERT_EQUAL_size_t(12u, CountDepthPassesBefore(aPasses, firstScene));
+    TEST_ASSERT_TRUE(ScenePassBindsShadowPipeline(aPasses[firstScene]));
+
+    // The higher-scored real light is slot 0; the emitter is slot 1 with its strength, and slot 0's
+    // emitter strength stays 0.
+    const std::array<float, 8> aStrength = ShadowStrengthValues(aPasses[firstScene]);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, aStrength[4]);
+    TEST_ASSERT_EQUAL_FLOAT(kEmitter.strength, aStrength[5]);
+
+    // The one real light carries slot 0's bits; the emitter is not in the StdLight list at all.
+    const render::UpdateBuffer* pLightBuffer = FindLightBuffer(1u);
+    TEST_ASSERT_NOT_NULL(pLightBuffer);
+    TEST_ASSERT_EQUAL_UINT32(1u, LightBufferSlot(*pLightBuffer));
+}
+
 TEST_GROUP_RUNNER(std3DBabylonLightShadowsWiring)
 {
     RUN_TEST_CASE(std3DBabylonLightShadowsWiring, OptionOffLeavesTheCommandStreamUnchanged);
@@ -581,4 +759,7 @@ TEST_GROUP_RUNNER(std3DBabylonLightShadowsWiring)
     RUN_TEST_CASE(std3DBabylonLightShadowsWiring, TwoScenePassesShareOneMapRecord);
     RUN_TEST_CASE(std3DBabylonLightShadowsWiring, StaticCastersNearTheLightAreDrawnIntoItsFaces);
     RUN_TEST_CASE(std3DBabylonLightShadowsWiring, OnlyThePointCasterListFeedsThePointLights);
+    RUN_TEST_CASE(std3DBabylonLightShadowsWiring, AnEmitterGetsASlotWithOnlyTorchShadowsOn);
+    RUN_TEST_CASE(std3DBabylonLightShadowsWiring, WithTorchShadowsOffAnEmitterNeverGetsASlot);
+    RUN_TEST_CASE(std3DBabylonLightShadowsWiring, BothOptionsShareTheSlotsAndOnlyRealLightsGetSlotBits);
 }

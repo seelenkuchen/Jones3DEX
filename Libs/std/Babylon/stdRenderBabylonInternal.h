@@ -412,6 +412,11 @@ namespace stdRenderBabylonInternal
         // shader; only has an effect while Lighting is Per-pixel.
         bool bLightShadows = false;
 
+        // Added: M11.4b. Torch shadow emitters (flames that add no light) darken the per-pixel lit
+        // surfaces they would shadow; the emitters come from std3D_SetShadowEmitters. Only has an
+        // effect while Lighting is Per-pixel.
+        bool bTorchShadows = false;
+
         // Added: M11.2g. The caster mask: a scene-sized target, cleared to 0 and marked 1 where a
         // caster draw covers the visible scene, sampled by the receive pass to keep a character's own
         // surface out of its shadow. Made on the first masked frame after a scene size change and
@@ -610,7 +615,8 @@ namespace stdRenderBabylonInternal
     void stdRenderBabylon_WorldToView(const float aCamera[12], babylon::shadow::Matrix4* pOut);
     // Added: M11.4. Records the point-light shadow maps once for a frame and sets the pass's binding.
     // Called from std3D_RecordCollectedPass for a scene pass with lit draws, before its beginPass;
-    // HUD passes never call it. Off, without a camera, without lights, or on failure it sets nothing.
+    // HUD passes never call it. Off, without a camera, without lights (or with torch shadows on,
+    // without emitters), or on failure it sets nothing.
     void stdRenderBabylon_PrepareLightShadows(render::CommandList& frame, const StdLight* aLights,
         std::size_t numLights);
     // Added: M11.4. Destroys the point-light shadow maps, grid and selection state. Called when the

@@ -150,8 +150,9 @@ namespace
                     frame.bindTexture(render::ShaderStage::Fragment, 1, pShadowBinding->faces, pShadowBinding->compare);
                     frame.pushUniforms(render::ShaderStage::Fragment, 1,
                         std::as_bytes(std::span<const babylon::shadow::PointShadowUniforms, 1>(&pShadowBinding->uniforms, 1)));
+                    // b2 is the per-slot fade then the per-slot emitter strength, two float4.
                     frame.pushUniforms(render::ShaderStage::Fragment, 2,
-                        std::as_bytes(std::span<const float, 4>(pShadowBinding->strength, 4)));
+                        std::as_bytes(std::span<const float, 8>(pShadowBinding->strength, 8)));
                     bShadowResourcesBound = true;
                 }
 

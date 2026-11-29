@@ -23,6 +23,11 @@
 // CPU's 0..1 fade; the texture multiplies the saturated sum.
 // Fog stays after, as before. Classic vertices skip the sum, so their pixels are unchanged.
 //
+// Added: M11.4b. A torch shadow emitter is a flame that adds no light. When it holds one of the
+// point-shadow slots, the baked diffuse of a per-pixel lit surface is multiplied by
+// 1 - strength * fade * ramp * max(N.L, 0) * (1 - visibility), with the flame position and reach in
+// gLightPositionFar and its strength in gEmitterStrength (0 for a real light).
+//
 // Fragment texture and sampler slot 0 (SDL GPU: space2) and fragment uniform block 0 (SDL GPU:
 // space3) as std3d.frag.hlsl.
 
@@ -58,7 +63,8 @@ cbuffer PointShadows : register(b1, space3)
 
 cbuffer ShadowStrength : register(b2, space3)
 {
-    float4 gShadowStrength; // [slot] 0..1 fade
+    float4 gShadowStrength;  // [slot] 0..1 fade
+    float4 gEmitterStrength; // [slot] 0 for a real light, else the emitter's strength
 };
 #endif
 
@@ -160,6 +166,43 @@ float PointVisibility(uint slot, float3 viewPos)
 
     return visibility / 9.0;
 }
+
+// Added: M11.4b. The factor the emitter slots apply to the baked diffuse of a per-pixel lit
+// surface: one minus, per emitter slot, its strength times its fade times the distance ramp times
+// N.L and the share of the flame the character casters hide (1 - visibility).
+float EmitterShade(float3 viewPos, float3 normal)
+{
+    float factor = 1.0;
+    uint numSlots = min((uint)gParams.y, 4u); // gParams.y holds the slot count as a float
+
+    for ( uint slot = 0u; slot < numSlots; ++slot )
+    {
+        float strength = gEmitterStrength[slot];
+        if ( !(strength > 0.0f) )
+        {
+            continue;
+        }
+
+        float4 light = gLightPositionFar[slot];
+        float3 toFlame = light.xyz - viewPos;
+        float distance = length(toFlame);
+        if ( distance >= light.w )
+        {
+            continue;
+        }
+        if ( !(distance > 0.0f) )
+        {
+            continue;
+        }
+
+        float ramp = 1.0 - smoothstep(0.0, light.w, distance);
+        float nDotL = max(dot(normal, toFlame / distance), 0.0);
+        float visibility = PointVisibility(slot, viewPos);
+        factor *= 1.0 - strength * gShadowStrength[slot] * ramp * nDotL * (1.0 - visibility);
+    }
+
+    return factor;
+}
 #endif
 
 // rdLight_CalcVertexIntensities evaluated at this fragment, over the uploaded camera list.
@@ -234,7 +277,12 @@ Output main(Input input)
     if ( input.specular.x > 0.5f && normalLengthSquared > 0.0f )
     {
         float3 dynamic = DynamicLight(input.viewPosition, normal * rsqrt(normalLengthSquared));
+#ifdef STD3D_LIGHT_SHADOWS
+        float3 diffuse = input.diffuse.rgb * EmitterShade(input.viewPosition, normal * rsqrt(normalLengthSquared));
+        float3 base = saturate(diffuse + dynamic * gSurfaceTag.y);
+#else
         float3 base = saturate(input.diffuse.rgb + dynamic * gSurfaceTag.y);
+#endif
         float4 finalColor = float4(texColor.rgb * base, texColor.a * input.diffuse.a);
         finalColor = ApplyFog(finalColor, input.rhw.x);
         if ( !(finalColor.a > gAlphaTest.x) )

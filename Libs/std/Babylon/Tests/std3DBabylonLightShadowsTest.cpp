@@ -7,7 +7,9 @@
 
 #include <babylon/shadow/ShadowMath.h>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <vector>
 
@@ -118,6 +120,35 @@ namespace
         binding.strength[0]   = strength;
         binding.aLightSlot[0] = 1u;
         return binding;
+    }
+
+    // An emitter slot: the strength is in emitterStrength, not aLightSlot, and it adds no light.
+    Std3DLightShadowBinding MakeEmitterBinding(const FaceTexture& faces, float strength)
+    {
+        Std3DLightShadowBinding binding{};
+        binding.faces               = faces.texture;
+        binding.compare             = faces.sampler;
+        binding.strength[0]         = 1.0f;
+        binding.emitterStrength[0]  = strength;
+        return binding;
+    }
+
+    // The lit quad with a grey baked colour, so the emitter's darkening is visible.
+    std::array<StdVertexLit, 4> GrayLitQuad()
+    {
+        std::array<StdVertexLit, 4> aLit = LitQuad();
+        for ( StdVertexLit& vertex : aLit )
+        {
+            vertex.tl.color = 0xFFC0C0C0u;
+        }
+        return aLit;
+    }
+
+    void DrawGrayLitQuad()
+    {
+        std::array<StdVertexLit, 4> aLit = GrayLitQuad();
+        std3D_DrawRenderListLit(nullptr, (Std3DRenderState)0, aLit.data(), aLit.size(),
+            const_cast<uint16_t*>(kIndices), 6u);
     }
 
     // The face's view to face texture matrix from ShadowMath.h's comment, in the same space as
@@ -315,7 +346,7 @@ TEST(std3DBabylonLightShadows, ABindingAddsTheShadowPipelineResourcesAndSlotBits
             }
             else if ( pPush->stage == render::ShaderStage::Fragment && pPush->slot == 2u )
             {
-                TEST_ASSERT_EQUAL_size_t(sizeof(float) * 4u, pPush->data.size());
+                TEST_ASSERT_EQUAL_size_t(sizeof(float) * 8u, pPush->data.size());
                 bStrengthPushed = true;
             }
         }
@@ -424,9 +455,98 @@ TEST(std3DBabylonLightShadows, GpuTheFaceDepthScalesTheLightContribution)
     std3DBabylonTest_pDevice->destroyTexture(faces.texture);
 }
 
+// On the GPU, an emitter slot darkens the baked diffuse of a lit surface where a caster blocks the
+// flame, by the emitter's strength times the distance ramp and N.L; an unblocked flame leaves the
+// baked colour exactly as it was.
+TEST(std3DBabylonLightShadows, GpuAnEmitterDarkensTheBakedColourWhereACasterBlocks)
+{
+    if ( !OpenGpuStd3D(64u, 64u) )
+    {
+        TEST_IGNORE_MESSAGE("no SDL GPU device");
+    }
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShadows(false));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetTorchShadows(false));
+
+    const FaceTexture faces = MakeFaceTexture(*std3DBabylonTest_pDevice);
+    if ( faces.texture.isNull() || faces.sampler.isNull() )
+    {
+        TEST_IGNORE_MESSAGE("no sampled depth array on this device");
+    }
+
+    // The quad is at target (0, 0, -10); the flame at (0, 0, -5) is 5 units away with a reach of 8.
+    const float aFlame[3] = { 0.0f, 0.0f, -5.0f };
+    const float nearPlane = 0.1f;
+    const float farPlane  = 8.0f;
+    const float faceSize  = 8.0f;
+
+    RenderScene([]
+    {
+        std3D_SetLights(nullptr, 0u);
+        std3D_SetLightShadowBinding(nullptr);
+        DrawGrayLitQuad();
+    });
+    const std::vector<std::byte> aBaked = std3DBabylonGpuTest_pixels;
+
+    // Faces cleared to 1: the flame is fully visible, so the baked colour is unchanged, exactly.
+    TEST_ASSERT_TRUE(ClearFaceTexture(faces.texture, 1.0f));
+    Std3DLightShadowBinding binding = MakeEmitterBinding(faces, 1.0f);
+    binding.uniforms = MakeUniforms(aFlame, nearPlane, farPlane, faceSize);
+
+    RenderScene([&binding]
+    {
+        std3D_SetLights(nullptr, 0u);
+        std3D_SetLightShadowBinding(&binding);
+        DrawGrayLitQuad();
+    });
+    AssertBytes(aBaked, std3DBabylonGpuTest_pixels);
+
+    // Faces cleared to 0: a caster hides the flame from every tap, so the baked colour falls by the
+    // emitter's strength times ramp = 1 - smoothstep(0, reach, distance).
+    const float t = std::clamp(5.0f / farPlane, 0.0f, 1.0f);
+    const float smooth = t * t * (3.0f - 2.0f * t);
+    const size_t at = (32u * stdRenderBabylon_GetBackBufferWidth() + 32u) * 4u;
+    TEST_ASSERT_TRUE(at + 4u <= aBaked.size());
+    const int baked = (int)aBaked[at + 2u];
+
+    TEST_ASSERT_TRUE(ClearFaceTexture(faces.texture, 0.0f));
+    RenderScene([&binding]
+    {
+        std3D_SetLights(nullptr, 0u);
+        std3D_SetLightShadowBinding(&binding);
+        DrawGrayLitQuad();
+    });
+    TEST_ASSERT_INT_WITHIN(2, (int)std::lround(baked * smooth),
+        (int)std3DBabylonGpuTest_pixels[at + 2u]);
+
+    // Half strength: factor = 1 - 0.5 * (1 - smooth).
+    binding.emitterStrength[0] = 0.5f;
+    RenderScene([&binding]
+    {
+        std3D_SetLights(nullptr, 0u);
+        std3D_SetLightShadowBinding(&binding);
+        DrawGrayLitQuad();
+    });
+    TEST_ASSERT_INT_WITHIN(2, (int)std::lround(baked * (0.5f + 0.5f * smooth)),
+        (int)std3DBabylonGpuTest_pixels[at + 2u]);
+
+    // Strength 0: the shadow is off and the baked colour returns.
+    binding.emitterStrength[0] = 0.0f;
+    RenderScene([&binding]
+    {
+        std3D_SetLights(nullptr, 0u);
+        std3D_SetLightShadowBinding(&binding);
+        DrawGrayLitQuad();
+    });
+    AssertBytes(aBaked, std3DBabylonGpuTest_pixels);
+
+    std3DBabylonTest_pDevice->destroySampler(faces.sampler);
+    std3DBabylonTest_pDevice->destroyTexture(faces.texture);
+}
+
 TEST_GROUP_RUNNER(std3DBabylonLightShadows)
 {
     RUN_TEST_CASE(std3DBabylonLightShadows, WithoutABindingTheCommandsAreUnchanged);
     RUN_TEST_CASE(std3DBabylonLightShadows, ABindingAddsTheShadowPipelineResourcesAndSlotBits);
     RUN_TEST_CASE(std3DBabylonLightShadows, GpuTheFaceDepthScalesTheLightContribution);
+    RUN_TEST_CASE(std3DBabylonLightShadows, GpuAnEmitterDarkensTheBakedColourWhereACasterBlocks);
 }
