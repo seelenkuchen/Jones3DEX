@@ -7,6 +7,7 @@
 
 #include "../../src/FileFilter.h"
 #include "SdlEventTranslation.h"
+#include "SdlSteamInput.h"
 
 #include <babylon/log/Log.h>
 #include <babylon/platform/Event.h>
@@ -483,23 +484,39 @@ namespace
 
         std::optional<Event> pollEvent() override
         {
-            // Events made by a pad swap are handed out before the queue is
-            // read again, so the game hears a raw pad leave before the
-            // virtual pad that replaces it arrives.
-            if ( !m_pendingEvents.empty() )
-            {
-                Event event = std::move(m_pendingEvents.front());
-                m_pendingEvents.pop_front();
-                return event;
-            }
-
-            SDL_Event sdlEvent;
             for ( ; ; )
             {
-                if ( !SDL_PollEvent(&sdlEvent) )
+                // Events made by a pad swap are handed out before the queue
+                // continues, so the game hears a raw pad leave before the
+                // virtual pad that replaces it arrives.
+                if ( !m_pendingEvents.empty() )
                 {
-                    return std::nullopt;   // nothing of ours left in the queue
+                    Event event = std::move(m_pendingEvents.front());
+                    m_pendingEvents.pop_front();
+                    return event;
                 }
+
+                if ( m_batchIndex >= m_sdlBatch.size() )
+                {
+                    // Read one SDL poll batch whole before translating any of
+                    // it: whether the batch shows Steam Controller input
+                    // decides which keyboard and mouse events in it are
+                    // Steam's echo.
+                    m_sdlBatch.clear();
+                    m_batchIndex = 0;
+                    SDL_Event polled;
+                    while ( SDL_PollEvent(&polled) )
+                    {
+                        m_sdlBatch.push_back(polled);
+                    }
+                    if ( m_sdlBatch.empty() )
+                    {
+                        return std::nullopt;   // nothing of ours left in the queue
+                    }
+                    m_batchHasSteamActivity = trackSteamPadActivity();
+                }
+
+                const SDL_Event& sdlEvent = m_sdlBatch[m_batchIndex++];
                 // SDL only sends button and axis events for a gamepad that
                 // is open, so open and close them as they come and go, and
                 // keep the handles until the platform dies.
@@ -561,15 +578,8 @@ namespace
                             device->id, text);
                         name = m_inputDeviceNames.emplace(key, std::move(text)).first;
                     }
-                    if ( !device->virtualOrTouch && sdl::isSteamEmulatedInput(name->second,
-                            steamGamepadOpen()) )
+                    if ( shouldDropSteamInput(sdlEvent, *device, name->second, key) )
                     {
-                        if ( m_filteredInputDevices.insert(key).second )
-                        {
-                            log::info("platform: ignoring {} input from {} while a Steam "
-                                "Controller is connected",
-                                device->mouse ? "mouse" : "keyboard", name->second);
-                        }
                         continue;
                     }
                 }
@@ -738,6 +748,10 @@ namespace
                     return mouseInputDevice(event.button.which);
                 case SDL_EVENT_MOUSE_WHEEL:
                     return mouseInputDevice(event.wheel.which);
+                case SDL_EVENT_TEXT_INPUT:
+                    // SDL's text input names no device, so it is virtual: the
+                    // name filter cannot judge it and only the timing does.
+                    return InputDevice{ false, 0, true };
                 default:
                     return std::nullopt;
             }
@@ -772,6 +786,163 @@ namespace
         }
 
         static constexpr Uint16 kSteamVendor = 0x28de;
+
+        // True when the joystick instance SDL names belongs to a Steam
+        // Controller. SDL's Steam type names one; the vendor id catches a pad
+        // SDL only knows by its HID interface.
+        static bool isSteamPadInstance(SDL_JoystickID which)
+        {
+            return SDL_GetGamepadTypeForID(which) == SDL_GAMEPAD_TYPE_STEAM
+                || SDL_GetGamepadVendorForID(which) == kSteamVendor;
+        }
+
+        // The joystick a gamepad event with pad activity comes from, or
+        // nullopt for any other event.
+        static std::optional<SDL_JoystickID> gamepadEventId(const SDL_Event& event)
+        {
+            switch ( event.type )
+            {
+                case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+                case SDL_EVENT_GAMEPAD_BUTTON_UP:
+                    return event.gbutton.which;
+                case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+                    return event.gaxis.which;
+                case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
+                case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
+                case SDL_EVENT_GAMEPAD_TOUCHPAD_UP:
+                    return event.gtouchpad.which;
+                default:
+                    return std::nullopt;
+            }
+        }
+
+        static std::uint32_t axisKey(std::uint32_t which, std::uint8_t axis)
+        {
+            return (which << 8) | axis;
+        }
+
+        static std::uint32_t axisKey(const SDL_Event& event)
+        {
+            return axisKey(static_cast<std::uint32_t>(event.gaxis.which), event.gaxis.axis);
+        }
+
+        // Reads the poll batch for Steam Controller use, remembering the
+        // timestamp and the last value of every axis. Returns true when the
+        // batch shows activity, which makes every keyboard and mouse event in
+        // it Steam's echo.
+        bool trackSteamPadActivity()
+        {
+            bool hasActivity = false;
+            for ( const SDL_Event& event : m_sdlBatch )
+            {
+                const std::optional<SDL_JoystickID> which = gamepadEventId(event);
+                if ( !which.has_value() || !isSteamPadInstance(*which) )
+                {
+                    continue;
+                }
+
+                Sint16 previous = 0;
+                if ( event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION )
+                {
+                    const auto found = m_lastSteamAxisValues.find(axisKey(event));
+                    if ( found != m_lastSteamAxisValues.end() )
+                    {
+                        previous = found->second;
+                    }
+                }
+
+                if ( sdl::isSteamPadActivity(event, previous) )
+                {
+                    const std::uint64_t timestamp = event.common.timestamp;
+                    if ( !m_lastSteamActivityNs.has_value()
+                        || timestamp > *m_lastSteamActivityNs )
+                    {
+                        m_lastSteamActivityNs = timestamp;
+                    }
+                    hasActivity = true;
+                }
+
+                if ( event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION )
+                {
+                    m_lastSteamAxisValues[axisKey(event)] = event.gaxis.value;
+                }
+            }
+            return hasActivity;
+        }
+
+        // True when this keyboard or mouse event is Steam's echo of the
+        // connected Steam Controller, either because its device name says so
+        // (X11 with XInput2 names the echo) or because it arrived with or just
+        // after pad input (the compositor merges the devices everywhere else).
+        // Keeps the down/up sets consistent, so no key sticks.
+        bool shouldDropSteamInput(const SDL_Event& event, const InputDevice& device,
+            std::string_view name, std::uint64_t deviceKey)
+        {
+            // An up whose down was dropped is dropped too, whatever the time
+            // and even if the pad has gone. An up whose down was delivered is
+            // never dropped.
+            if ( event.type == SDL_EVENT_KEY_UP )
+            {
+                if ( m_droppedScancodes.erase(event.key.scancode) != 0 )
+                {
+                    return true;
+                }
+                return false;
+            }
+            if ( event.type == SDL_EVENT_MOUSE_BUTTON_UP )
+            {
+                if ( m_droppedButtons.erase(event.button.button) != 0 )
+                {
+                    return true;
+                }
+                return false;
+            }
+
+            // A key repeat belongs to the down before it: it stays dropped
+            // with a dropped down and stays delivered with a delivered one,
+            // so a held real key's up is never swallowed.
+            if ( event.type == SDL_EVENT_KEY_DOWN && event.key.repeat )
+            {
+                return m_droppedScancodes.contains(event.key.scancode);
+            }
+
+            if ( !steamGamepadOpen() )
+            {
+                return false;
+            }
+
+            const bool named = !device.virtualOrTouch
+                && sdl::isSteamEmulatedInput(name, true);
+            const bool timed = sdl::isSteamInputEcho(event, m_lastSteamActivityNs,
+                m_batchHasSteamActivity, m_droppedScancodes, m_droppedButtons);
+            if ( !named && !timed )
+            {
+                return false;
+            }
+
+            if ( timed && !m_loggedSteamEcho )
+            {
+                log::info("platform: ignoring keyboard and mouse input that arrives with "
+                    "Steam Controller input (Steam's emulation)");
+                m_loggedSteamEcho = true;
+            }
+            if ( named && m_filteredInputDevices.insert(deviceKey).second )
+            {
+                log::info("platform: ignoring {} input from {} while a Steam "
+                    "Controller is connected",
+                    device.mouse ? "mouse" : "keyboard", name);
+            }
+
+            if ( event.type == SDL_EVENT_KEY_DOWN )
+            {
+                m_droppedScancodes.insert(event.key.scancode);
+            }
+            else if ( event.type == SDL_EVENT_MOUSE_BUTTON_DOWN )
+            {
+                m_droppedButtons.insert(event.button.button);
+            }
+            return true;
+        }
 
         // What one connected pad is, as far as SDL reports it. A Steam
         // virtual pad is marked by its Steam Input handle; SDL's own virtual
@@ -919,6 +1090,22 @@ namespace
         std::unordered_set<GamepadId> m_ignoredGamepads;
         // Pad swaps waiting to be handed to the game in order.
         std::deque<Event> m_pendingEvents;
+        // The SDL poll batch being translated, and how far it has been handed
+        // out. The whole batch is read before any of it is translated.
+        std::vector<SDL_Event> m_sdlBatch;
+        std::size_t m_batchIndex = 0;
+        bool m_batchHasSteamActivity = false;
+        // SDL timestamp of the latest Steam Controller activity, and the last
+        // raw value of each of its axes, so a resting axis is not activity.
+        std::optional<std::uint64_t> m_lastSteamActivityNs;
+        std::unordered_map<std::uint32_t, Sint16> m_lastSteamAxisValues;
+        // Key downs and mouse button downs dropped as Steam's echo: their
+        // matching ups are dropped too, so no key sticks.
+        std::unordered_set<int> m_droppedScancodes;
+        std::unordered_set<int> m_droppedButtons;
+        // Set once the timing filter first drops input, so the message is
+        // logged once per session.
+        bool m_loggedSteamEcho = false;
         // Keyboard and mouse names, keyed by device kind and id, so each is
         // logged once and the Steam check needs no repeated SDL lookup.
         std::unordered_map<std::uint64_t, std::string> m_inputDeviceNames;
