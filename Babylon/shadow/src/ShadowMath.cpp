@@ -326,4 +326,137 @@ namespace
         return result;
     }
 
+namespace
+{
+
+    struct FaceBasis
+    {
+        float forward[3];
+        float up[3];
+        float right[3];
+    };
+
+    // One fixed basis per PointFace, indexed by its enum value. This is the
+    // common cube-map convention: -Y is up for +X, -X, +Z and -Z, +Z for +Y
+    // and -Z for -Y, so adjacent faces meet without a gap.
+    const FaceBasis kPointFaces[6] = {
+        { { 1.0f, 0.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 0.0f, -1.0f } },
+        { { -1.0f, 0.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f } },
+        { { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 1.0f, 0.0f, 0.0f } },
+        { { 0.0f, -1.0f, 0.0f }, { 0.0f, 0.0f, -1.0f }, { 1.0f, 0.0f, 0.0f } },
+        { { 0.0f, 0.0f, 1.0f }, { 0.0f, -1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f } },
+        { { 0.0f, 0.0f, -1.0f }, { 0.0f, -1.0f, 0.0f }, { -1.0f, 0.0f, 0.0f } },
+    };
+
+}
+
+    bool pointFaceOf(const float direction[3], PointFace* pFace)
+    {
+        if ( direction == nullptr || pFace == nullptr )
+        {
+            return false;
+        }
+        for ( int axis = 0; axis < 3; ++axis )
+        {
+            if ( !std::isfinite(direction[axis]) )
+            {
+                return false;
+            }
+        }
+
+        const float absolute[3] = { std::fabs(direction[0]), std::fabs(direction[1]),
+            std::fabs(direction[2]) };
+        if ( absolute[0] == 0.0f && absolute[1] == 0.0f && absolute[2] == 0.0f )
+        {
+            return false;
+        }
+
+        // Largest absolute component; ties favor X, then Y.
+        int axis = 0;
+        if ( absolute[0] >= absolute[1] && absolute[0] >= absolute[2] )
+        {
+            axis = 0;
+        }
+        else if ( absolute[1] >= absolute[2] )
+        {
+            axis = 1;
+        }
+        else
+        {
+            axis = 2;
+        }
+
+        const bool positive = direction[axis] >= 0.0f;
+        switch ( axis )
+        {
+        case 0:
+            *pFace = positive ? PointFace::PositiveX : PointFace::NegativeX;
+            break;
+        case 1:
+            *pFace = positive ? PointFace::PositiveY : PointFace::NegativeY;
+            break;
+        default:
+            *pFace = positive ? PointFace::PositiveZ : PointFace::NegativeZ;
+            break;
+        }
+        return true;
+    }
+
+    bool pointFaceViewProj(PointFace face, const float lightPos[3], float nearPlane,
+        float farPlane, Matrix4* pToFaceClip)
+    {
+        if ( lightPos == nullptr || pToFaceClip == nullptr )
+        {
+            return false;
+        }
+        for ( int axis = 0; axis < 3; ++axis )
+        {
+            if ( !std::isfinite(lightPos[axis]) )
+            {
+                return false;
+            }
+        }
+        if ( !std::isfinite(nearPlane) || !std::isfinite(farPlane) || nearPlane <= 0.0f
+            || farPlane <= nearPlane )
+        {
+            return false;
+        }
+
+        const int faceIndex = static_cast<int>(face);
+        if ( faceIndex < 0 || faceIndex >= 6 )
+        {
+            return false;
+        }
+        const FaceBasis& basis = kPointFaces[faceIndex];
+        const float* forward = basis.forward;
+        const float* up      = basis.up;
+        const float* right   = basis.right;
+
+        // depth is a * (distance along the face axis) + b, so it is 0 at
+        // nearPlane and 1 at farPlane after the perspective divide.
+        const float a = farPlane / (farPlane - nearPlane);
+        const float b = -farPlane * nearPlane / (farPlane - nearPlane);
+
+        Matrix4 result{};
+        result.m[0]  = right[0];
+        result.m[1]  = right[1];
+        result.m[2]  = right[2];
+        result.m[3]  = -dot3(right, lightPos);
+        result.m[4]  = up[0];
+        result.m[5]  = up[1];
+        result.m[6]  = up[2];
+        result.m[7]  = -dot3(up, lightPos);
+        result.m[8]  = a * forward[0];
+        result.m[9]  = a * forward[1];
+        result.m[10] = a * forward[2];
+        result.m[11] = -a * dot3(forward, lightPos) + b;
+        result.m[12] = forward[0];
+        result.m[13] = forward[1];
+        result.m[14] = forward[2];
+        result.m[15] = -dot3(forward, lightPos);
+
+        *pToFaceClip = result;
+        return true;
+    }
+
 }
