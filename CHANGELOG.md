@@ -27,6 +27,8 @@
     now no longer depends on resolution or distance.
   - Cutscene camera cuts no longer show one tick of a blended in-between view at frame rates above 50
     (the volcano opening flashed a wide shot).
+  - Loading another level with the fixed tick on no longer crashes in the first frame (the camera kept a room of
+    the previous level).
   - Vignette and film grain are now drawn by the Babylon Engine's new post-processing module; they look the same
     as before.
   - **Flight recorder** (`engine.debug.flightRecorder`, on by default): Shift+F12 writes the last ~2 seconds at
