@@ -831,6 +831,7 @@ static void runAllTests(void)
     RUN_TEST_GROUP(stdDisplayBabylon);
     RUN_TEST_GROUP(stdDisplayBabylonGpu);
     RUN_TEST_GROUP(std3DBabylonFlightRecorder);
+    RUN_TEST_GROUP(std3DLightShadowSlots);
     UseNullDevice();
     TEST_stdRenderReplay_GROUP_RUNNER();
     DropDevice();
