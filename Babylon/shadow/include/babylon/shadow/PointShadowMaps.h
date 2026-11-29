@@ -48,9 +48,10 @@ namespace babylon::shadow
     // faces reach from desc.nearPlane to farRadius; a receiver at or beyond
     // farRadius is outside the map and reads as lit.
     //
-    // ignoreRadius: a caster triangle whose closest point to the light is
-    // within this distance is not drawn into this light's faces, so the hand
-    // that holds a light does not swallow it. 0 draws every caster. Must be
+    // ignoreRadius: caster surface within this distance of the light is not
+    // drawn into this light's faces (a per-fragment discard, so it applies to
+    // static batches too), so the hand that holds a light does not swallow
+    // it while the rest of the arm still casts. 0 draws every caster. Must be
     // >= 0 and less than farRadius.
     //
     // extraCasters: casters drawn into this light only, after the shared ones
@@ -72,7 +73,7 @@ namespace babylon::shadow
     //
     //   cbuffer PointShadows
     //   {
-    //       row_major float4x4 gViewToFaceTexture[24]; // [slot * 6 + face]: view -> (u, v, depth, 1)
+    //       row_major float4x4 gViewToFaceTexture[24]; // [slot * 6 + face]: view -> homogeneous (u, v, depth) * w
     //       row_major float4x4 gViewToFaceAxes;        // rotation part: view direction -> face-axes direction
     //       float4 gLightPositionFar[4];               // [slot]: xyz view position, w farRadius
     //       float4 gParams;                            // x 1 / faceSize, y numSlots, zw 0
@@ -80,8 +81,9 @@ namespace babylon::shadow
     //
     // Face selection: d = mul(gViewToFaceAxes, float4(p - light, 0)).xyz; the
     // face is the major axis of d, in the order +X, -X, +Y, -Y, +Z, -Z
-    // (pointFaceOf()). The receiver then projects p with that face's matrix
-    // and compares against layer slot * 6 + face with compareSampler(). The
+    // (pointFaceOf()). The receiver then projects p with that face's matrix,
+    // divides xyz by w (the matrix is a perspective projection) and compares
+    // against layer slot * 6 + face with compareSampler(). The
     // texture coordinates are inside 0..1 for every p that pointFaceOf()
     // assigns to the face; a receiver should clamp its PCF taps to the face.
     struct PointShadowUniforms
@@ -128,7 +130,7 @@ namespace babylon::shadow
         // lights.size() is 1..kMaxPointShadowLights; light i uses slot i and
         // its six layers. Every light's faces are cleared to 1, then the drawn
         // casters (shared casters, then its extraCasters) are drawn depth-only,
-        // skipping triangles within its ignoreRadius. Per-frame vertices are
+        // discarding caster fragments within its ignoreRadius. Per-frame vertices are
         // uploaded once per record() into one growing vertex buffer (streamed
         // with updateBuffer); static batches draw from their own buffers.
         // Layers of unused slots keep undefined contents and must not be

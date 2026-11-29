@@ -5,18 +5,20 @@
 
 babylon_add_module(shadow
     SOURCES src/ShadowMath.cpp src/DirectionalShadowMap.cpp src/StaticCasterSet.cpp
+        src/PointShadowMaps.cpp src/PointShadowMapsRecord.cpp
     DEPS log
     PUBLIC_DEPS render)
 
 babylon_add_shaders(babylon_shadow
     NAMESPACE babylon::shadow::shaders
-    SOURCES shaders/shadow_caster.vert.hlsl shaders/shadow_caster.frag.hlsl)
+    SOURCES shaders/shadow_caster.vert.hlsl shaders/shadow_caster.frag.hlsl
+        shaders/point_caster.vert.hlsl shaders/point_caster.frag.hlsl)
 
 babylon_add_module_tests(shadow
     DEPS log render
     SOURCES tests/ShadowMathTest.cpp tests/ShadowMathPointTest.cpp
         tests/DirectionalShadowMapTest.cpp tests/DirectionalShadowMapAnchorTest.cpp
-        tests/StaticCasterSetTest.cpp)
+        tests/StaticCasterSetTest.cpp tests/PointShadowMapsTest.cpp)
 
 if (TARGET babylon_shadow_tests)
     # The GPU case starts SDL's video subsystem; the offscreen driver needs
@@ -32,7 +34,10 @@ if (TARGET babylon_shadow_tests)
         babylon_add_shaders(babylon_shadow_tests
             NAMESPACE babylon::shadow::test::shaders
             SOURCES tests/shaders/shadow_receive.vert.hlsl
-                tests/shaders/shadow_receive.frag.hlsl)
-        target_sources(babylon_shadow_tests PRIVATE tests/DirectionalShadowMapGpuTest.cpp)
+                tests/shaders/shadow_receive.frag.hlsl
+                tests/shaders/point_receive.vert.hlsl
+                tests/shaders/point_receive.frag.hlsl)
+        target_sources(babylon_shadow_tests PRIVATE tests/DirectionalShadowMapGpuTest.cpp
+            tests/PointShadowMapsGpuTest.cpp)
     endif()
 endif()
