@@ -789,6 +789,20 @@ SithAnimationSlot* J3DAPI sithAnimate_CameraZoom(SithCamera* pCamera, float fov,
     return pAnim;
 }
 
+// Added: a running camera zoom owns the current camera's FOV, so an instant FOV set can't stick.
+bool J3DAPI sithAnimate_IsCameraZoomActive(void)
+{
+    for ( int i = 0; i <= lastUsedAnimNum; ++i )
+    {
+        if ( (aAnims[i].flags & SITHANIMATE_CAMERA_ZOOM) != 0 )
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 SithAnimationSlot* J3DAPI sithAnimate_PushItem(SithThing* pActor, SithThing* pItem, const rdVector3* pDirection, int trackNum)
 {
     SithAnimationSlot* pAnim = sithAnimate_NewAnim();

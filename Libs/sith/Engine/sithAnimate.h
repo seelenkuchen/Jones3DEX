@@ -32,6 +32,7 @@ SithAnimationSlot* J3DAPI sithAnimate_StartThingMove(SithThing* pThing, const rd
 SithAnimationSlot* J3DAPI sithAnimate_StartThingMoveToPos(SithThing* pThing, const rdVector3* pPos, float time);
 SithAnimationSlot* J3DAPI sithAnimate_StartThingFadeAnim(SithThing* pThing, const rdVector4* startColor, const rdVector4* endColor, float timeDelta, SithAnimateFlags flags);
 SithAnimationSlot* J3DAPI sithAnimate_CameraZoom(SithCamera* pCamera, float fov, float timeDelta);
+bool J3DAPI sithAnimate_IsCameraZoomActive(void); // Added
 SithAnimationSlot* J3DAPI sithAnimate_PushItem(SithThing* pActor, SithThing* pThing, const rdVector3* pDirection, int trackNum);
 SithAnimationSlot* J3DAPI sithAnimate_PullItem(SithThing* pActor, SithThing* pThing, const rdVector3* pDirection, int trackNum);
 

@@ -1,10 +1,16 @@
 #include <unity_fixture.h>
 
+#include <sith/Cog/sithCog.h>
+#include <sith/Cog/sithCogExec.h>
+#include <sith/Engine/sithAnimate.h>
 #include <sith/Engine/sithCamera.h>
 #include <sith/Gameplay/sithTime.h>
 #include <sith/World/sithThing.h>
 #include <sith/World/sithWorld.h>
 #include <std/General/stdUtil.h>
+
+// Added: registered through sithCogFunctionThing.c's function table, so it has no header prototype.
+void J3DAPI sithCogFunctionThing_ResetCameraFOV(SithCog* pCog);
 
 #define SITHCAMERA_TEST_PRIMARY_X 10.0f
 #define SITHCAMERA_TEST_PRIMARY_Y 20.0f
@@ -18,6 +24,7 @@ static SithWorld sithCameraTest_world;
 static SithSector sithCameraTest_sector;
 static SithThing sithCameraTest_aThings[2];
 static SithCamera sithCameraTest_camera;
+static SithCog sithCameraTest_cog;
 
 static tHostServices* sithCameraTest_pSavedHostServices;
 static SithWorld* sithCameraTest_pSavedWorld;
@@ -69,6 +76,9 @@ TEST_SETUP(sithCamera)
 
     sithCamera_ResetGlobals();
     sithTime_g_frameTimeFlex = 1.0f / 15.0f;
+
+    STD_ZEROMEM(&sithCameraTest_cog, sizeof(sithCameraTest_cog));
+    STD_STRCPY(sithCameraTest_cog.aName, "cameraTest.cog");
 
     STD_ZEROMEM(&sithCameraTest_world, sizeof(sithCameraTest_world));
     STD_ZEROMEM(&sithCameraTest_sector, sizeof(sithCameraTest_sector));
@@ -163,9 +173,66 @@ TEST(sithCamera, TestGameplayFOVAppliesToGameplayCamerasOnly)
         sithCamera_g_aCameras[SITHCAMERA_EXTCAMERANUM].fov);
 }
 
+// Added: a running COG camera zoom owns the current camera's FOV.
+TEST(sithCamera, TestCameraZoomActiveTracksRunningZoom)
+{
+    sithCameraTest_InitCamera(&sithCameraTest_aThings[0], NULL);
+    sithCameraTest_camera.fov = 45.0f;
+    sithCamera_g_pCurCamera   = &sithCameraTest_camera;
+
+    sithAnimate_Startup();
+    TEST_ASSERT_FALSE(sithAnimate_IsCameraZoomActive());
+
+    SithAnimationSlot* pAnim = sithAnimate_CameraZoom(sithCamera_g_pCurCamera, 90.0f, 4.0f);
+    TEST_ASSERT_NOT_NULL(pAnim);
+    TEST_ASSERT_TRUE(sithAnimate_IsCameraZoomActive());
+
+    sithAnimate_Stop(pAnim);
+    TEST_ASSERT_FALSE(sithAnimate_IsCameraZoomActive());
+}
+
+// Added: the fix keeps VOL_Funicular.cog's reset from overwriting the volcano opening's running zoom.
+TEST(sithCamera, TestInstantResetCameraFOVLeavesRunningZoomAlone)
+{
+    sithCameraTest_InitCamera(&sithCameraTest_aThings[0], NULL);
+    sithCameraTest_camera.fov = 45.0f;
+    sithCamera_g_pCurCamera   = &sithCameraTest_camera;
+
+    sithAnimate_Startup();
+
+    // No zoom running, so the instant reset still applies the default.
+    sithCogExec_PushInt(&sithCameraTest_cog, 0);     // bInterp
+    sithCogExec_PushFlex(&sithCameraTest_cog, 0.0f); // time
+    sithCogFunctionThing_ResetCameraFOV(&sithCameraTest_cog);
+    TEST_ASSERT_EQUAL_FLOAT(SITHCAMERA_FOVDEFAULT, sithCameraTest_camera.fov);
+
+    // The same instant reset during a running zoom leaves the current FOV alone.
+    sithCameraTest_camera.fov = 45.0f;
+    SithAnimationSlot* pAnim = sithAnimate_CameraZoom(sithCamera_g_pCurCamera, 90.0f, 4.0f);
+    TEST_ASSERT_NOT_NULL(pAnim);
+
+    sithCogExec_PushInt(&sithCameraTest_cog, 0);
+    sithCogExec_PushFlex(&sithCameraTest_cog, 0.0f);
+    sithCogFunctionThing_ResetCameraFOV(&sithCameraTest_cog);
+#ifdef J3D_QOL_IMPROVEMENTS
+    TEST_ASSERT_EQUAL_FLOAT(45.0f, sithCameraTest_camera.fov);
+#else
+    TEST_ASSERT_EQUAL_FLOAT(SITHCAMERA_FOVDEFAULT, sithCameraTest_camera.fov);
+#endif
+
+    // Once the zoom stops, the instant reset takes effect again.
+    sithAnimate_Stop(pAnim);
+    sithCogExec_PushInt(&sithCameraTest_cog, 0);
+    sithCogExec_PushFlex(&sithCameraTest_cog, 0.0f);
+    sithCogFunctionThing_ResetCameraFOV(&sithCameraTest_cog);
+    TEST_ASSERT_EQUAL_FLOAT(SITHCAMERA_FOVDEFAULT, sithCameraTest_camera.fov);
+}
+
 TEST_GROUP_RUNNER(sithCamera)
 {
     RUN_TEST_CASE(sithCamera, TestCinematicWithoutSecondaryFocusKeepsPosition);
     RUN_TEST_CASE(sithCamera, TestCinematicWithBothFocusesUpdatesPosition);
     RUN_TEST_CASE(sithCamera, TestGameplayFOVAppliesToGameplayCamerasOnly);
+    RUN_TEST_CASE(sithCamera, TestCameraZoomActiveTracksRunningZoom);
+    RUN_TEST_CASE(sithCamera, TestInstantResetCameraFOVLeavesRunningZoomAlone);
 }
