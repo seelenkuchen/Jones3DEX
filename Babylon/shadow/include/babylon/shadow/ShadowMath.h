@@ -66,6 +66,37 @@ namespace babylon::shadow
         float margin, std::uint32_t mapSize, const float worldUp[3],
         Matrix4* pWorldToShadowClip, float towardLightReach = 0.0f);
 
+    // The six cube faces of a point light, in this order. A direction
+    // belongs to the face of its major axis and sign.
+    enum class PointFace : std::uint8_t
+    {
+        PositiveX = 0,
+        NegativeX = 1,
+        PositiveY = 2,
+        NegativeY = 3,
+        PositiveZ = 4,
+        NegativeZ = 5,
+    };
+
+    // The face a direction from the light falls on: the axis with the largest
+    // absolute component, ties broken toward X, then Y; the sign picks
+    // Positive or Negative (a zero component counts as positive). A zero or
+    // non-finite direction returns false.
+    [[nodiscard]] bool pointFaceOf(const float direction[3], PointFace* pFace);
+
+    // The 90-degree square perspective view of one cube face of a point light
+    // at lightPos, in the axes of the space lightPos is given in. The result
+    // maps positions of that space to the face's clip space: x and y in -1..1
+    // across the face, z in 0..1 from nearPlane to farPlane (depth grows with
+    // distance along the face axis), w the distance along the face axis. Every
+    // point that pointFaceOf() assigns to the face, between the planes, lands
+    // inside -1..1 in x and y. The faces' up vectors are fixed, as in the common cube-map
+    // convention: -Y for +X, -X, +Z and -Z, +Z for +Y and -Z for -Y, so adjacent
+    // faces meet with no gap. A non-finite lightPos, nearPlane <= 0 or
+    // farPlane <= nearPlane returns false.
+    [[nodiscard]] bool pointFaceViewProj(PointFace face, const float lightPos[3],
+        float nearPlane, float farPlane, Matrix4* pToFaceClip);
+
     // The shadow clip to texture transform: u = x * 0.5 + 0.5,
     // v = 0.5 - y * 0.5, z unchanged.
     Matrix4 shadowClipToTexture();
