@@ -640,8 +640,9 @@ TEST(std3DBabylonGpu, PerPixelLightsAddNdotLOnlyWhereTheVertexAsks)
     }
 
     // Three black lit quads, left to right, each with a constant view position and normal:
-    // - left: facing the light at view (0, 5, 0), 5 units from view (0, 10, 0), so the ramp is
-    //   (8 - 5) / (8 - 4) = 0.75 and the fragment is 0.75 white;
+    // - left: facing the light at view (0, 5, 0), 5 units from view (0, 10, 0), so the smoothstep
+    //   from maxRadius 4 to minRadius 8 has t = 0.25, a value of 0.15625, and the ramp is 0.84375,
+    //   so the fragment is 215 / 255 white;
     // - middle: the same position but 15 units away, beyond minRadius 8, so dark;
     // - right: the same position as the left one but its normal faces away, so dark.
     // The specular blue byte asks for the lights, as rdCache sets it in per-pixel mode.
@@ -675,7 +676,7 @@ TEST(std3DBabylonGpu, PerPixelLightsAddNdotLOnlyWhereTheVertexAsks)
         std3D_DrawRenderListLit(nullptr, (Std3DRenderState)0, const_cast<StdVertexLit*>(aRight.data()), 4u, const_cast<uint16_t*>(aIndices), 6u);
     });
 
-    AssertPixel(10u, 32u, 191, 191, 191, 255, 2);
+    AssertPixel(10u, 32u, 215, 215, 215, 255, 2);
     AssertPixel(32u, 32u, 0, 0, 0, 255, 0);
     AssertPixel(54u, 32u, 0, 0, 0, 255, 0);
 
@@ -685,6 +686,52 @@ TEST(std3DBabylonGpu, PerPixelLightsAddNdotLOnlyWhereTheVertexAsks)
         std3D_DrawRenderListLit(nullptr, (Std3DRenderState)0, const_cast<StdVertexLit*>(aClassic.data()), 4u, const_cast<uint16_t*>(aIndices), 6u);
     });
     AssertPixel(10u, 32u, 0, 0, 0, 255, 0);
+}
+
+TEST(std3DBabylonGpu, PerPixelLightFadesFromTheLightWhenMaxRadiusReachesMinRadius)
+{
+    if ( !OpenGpuStd3D(64u, 64u) )
+    {
+        TEST_IGNORE_MESSAGE("no SDL GPU device");
+    }
+
+    // Two black lit quads facing the light at view (0, 5, 0), each with a constant view position and
+    // normal. The light's maxRadius 9 is not below its minRadius 8, so the fade starts at the light:
+    // - near: at view (0, 9, 0), 4 units away, so t = 4 / 8 = 0.5, the smoothstep is 0.5 and the
+    //   fragment is 0.5 white;
+    // - far: at view (0, 12.5, 0), 7.5 units away, so t = 7.5 / 8 = 0.9375, the smoothstep is
+    //   0.98877 and the ramp is 0.01123, so the fragment is 3 / 255 white.
+    // The specular blue byte asks for the lights, as rdCache sets it in per-pixel mode.
+    const auto makeLitQuad = [](float x0, float x1, float vy, float ny, bool bAddLights)
+    {
+        const StdVertexTL aTl[4] = { Vertex(x0, 0.0f, 0.5f, 1.0f, 0xFF000000u), Vertex(x1, 0.0f, 0.5f, 1.0f, 0xFF000000u),
+            Vertex(x1, 64.0f, 0.5f, 1.0f, 0xFF000000u), Vertex(x0, 64.0f, 0.5f, 1.0f, 0xFF000000u) };
+        StdVertexLit aLit[4];
+        for ( size_t i = 0; i < 4u; ++i )
+        {
+            aLit[i] = LitVertex(aTl[i], 0.0f, vy, 0.0f, 0.0f, ny, 0.0f);
+            aLit[i].tl.specular = bAddLights ? 0xFFFFFFFFu : 0xFF000000u;
+        }
+
+        return std::array<StdVertexLit, 4>{ aLit[0], aLit[1], aLit[2], aLit[3] };
+    };
+
+    const auto aNear = makeLitQuad(0.0f, 20.0f, 9.0f, -1.0f, true);
+    const auto aFar  = makeLitQuad(22.0f, 42.0f, 12.5f, -1.0f, true);
+
+    // rdroid camera space: (0, 5, 0) is four units behind the near quad at (0, 9, 0) and 7.5 behind
+    // the far one at (0, 12.5, 0).
+    const StdLight light = { 0.0f, 5.0f, 0.0f, 8.0f, 1.0f, 1.0f, 1.0f, 0.0f, 9.0f, 0.2f, 0.1f, STD_LIGHT_ENABLED };
+    std3D_SetLights(&light, 1u);
+    const uint16_t aIndices[6] = { 0u, 1u, 2u, 0u, 2u, 3u };
+    RenderScene([&]
+    {
+        std3D_DrawRenderListLit(nullptr, (Std3DRenderState)0, const_cast<StdVertexLit*>(aNear.data()), 4u, const_cast<uint16_t*>(aIndices), 6u);
+        std3D_DrawRenderListLit(nullptr, (Std3DRenderState)0, const_cast<StdVertexLit*>(aFar.data()), 4u, const_cast<uint16_t*>(aIndices), 6u);
+    });
+
+    AssertPixel(10u, 32u, 128, 128, 128, 255, 2);
+    AssertPixel(32u, 32u, 3, 3, 3, 255, 2);
 }
 
 TEST(std3DBabylonGpu, APostPassChangesThePresentedImageNotTheBackBuffer)
@@ -764,6 +811,7 @@ TEST_GROUP_RUNNER(std3DBabylonGpu)
     RUN_TEST_CASE(std3DBabylonGpu, TheNormalTargetHoldsTheConstantNormalWhereZIsWritten);
     RUN_TEST_CASE(std3DBabylonGpu, ALitQuadInterpolatesItsNormalsAndKeepsTheClassicColor);
     RUN_TEST_CASE(std3DBabylonGpu, PerPixelLightsAddNdotLOnlyWhereTheVertexAsks);
+    RUN_TEST_CASE(std3DBabylonGpu, PerPixelLightFadesFromTheLightWhenMaxRadiusReachesMinRadius);
     RUN_TEST_CASE(std3DBabylonGpu, APostPassChangesThePresentedImageNotTheBackBuffer);
     RUN_TEST_CASE(std3DBabylonGpu, APostPassReadsTheNormalTarget);
     RUN_TEST_CASE(std3DBabylonGpu, SurfaceTagsAreWrittenToTheNormalTargetAlpha);

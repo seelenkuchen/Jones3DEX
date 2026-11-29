@@ -37,6 +37,8 @@
     colour so nothing counts twice: world GOURAUD keeps its baked static light, model GOURAUD and DIFFUSE keep the
     per-draw sector light. It needs lit faces; with them off it behaves as Classic. Classic, sprites, particles,
     polylines, the sky and the HUD are unchanged, and headless traces are identical either way (ADR-0040).
+  - Per-pixel lights now fade smoothly to zero at their edge, so the lighter no longer draws a hard-edged disc
+    on walls.
 ### M9: Presentation
 #### Gameplay
   - **Quick whip** on the Modern gamepad's LB now works wherever the whip can be used and is instant: the
