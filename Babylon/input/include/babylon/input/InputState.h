@@ -8,6 +8,7 @@
 #include <babylon/platform/Event.h>
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -56,7 +57,17 @@ namespace babylon::input
         // this frame) so nothing sticks while another window has focus.
         // Key repeats don't change the state, and events for gamepads that
         // aren't connected are ignored.
-        void apply(const platform::Event& event);
+        //
+        // now is the caller's monotonic time and must not go backwards. It
+        // debounces the last used device: after gamepad input, a key or mouse
+        // button selects the keyboard and mouse only once a quarter second
+        // has passed without gamepad input, and mouse motion must clear a
+        // larger threshold than usual. A gamepad button or a stick past the
+        // dead zone always selects the pad at once. Callers that only read
+        // device state can omit now; it then counts as zero, so the last
+        // device stays as it was after any gamepad input.
+        void apply(const platform::Event& event,
+            std::chrono::nanoseconds now = std::chrono::nanoseconds::zero());
 
         bool keyDown(platform::Key key) const;
         bool keyPressed(platform::Key key) const;     // went down during this frame
@@ -82,7 +93,9 @@ namespace babylon::input
         // pad that produced it when that was a gamepad. Keys, mouse buttons
         // and a significant mouse move select the keyboard and mouse; a
         // gamepad button or a stick past the dead zone selects that pad.
-        // Connecting a pad changes nothing until the player uses it.
+        // Connecting a pad changes nothing until the player uses it. The
+        // switch to the pad is immediate; the switch away from it waits for
+        // the quiet time described at apply().
         LastDevice lastDevice() const;
 
     private:
@@ -125,10 +138,10 @@ namespace babylon::input
         std::size_t indexOfGamepad(platform::GamepadId gamepad) const;
 
         // Records the device class of the most recent input. A gamepad
-        // selects its own family; the keyboard and mouse leave the family
-        // as it was.
+        // selects its own family and records now as its last input time;
+        // the keyboard and mouse leave the family as it was.
         void useKeyboardMouse();
-        void useGamepad(std::size_t index);
+        void useGamepad(std::size_t index, std::chrono::nanoseconds now);
 
         // Indexed by the enums; entry 0 of m_keys is Key::Unknown, which
         // is never set. Keys and buttons outside their tables are ignored.
@@ -149,6 +162,12 @@ namespace babylon::input
         std::vector<platform::GamepadType> m_gamepadTypes;
 
         LastDevice m_lastDevice;
+
+        // When the gamepad last produced input, and whether it ever has.
+        // The quiet time after this point keeps a resting or passing mouse
+        // from stealing the prompts back.
+        std::chrono::nanoseconds m_lastGamepadTime = std::chrono::nanoseconds::zero();
+        bool m_hasGamepadTime = false;
     };
 
 }

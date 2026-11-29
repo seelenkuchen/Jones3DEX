@@ -8,11 +8,13 @@ add_executable(stdBabylonTests
     stdFileBabylonTest.cpp
     stdControlBabylonTest.cpp
     stdBabylonEventsTest.cpp
+    stdBabylonLogSinkTest.cpp
     stdBabylonTourTest.cpp
     stdCvarBabylonTest.cpp
     "${STDBABYLON_SOURCE_DIR}/stdBabylon.cpp"
     "${STDBABYLON_SOURCE_DIR}/stdBabylonCvars.cpp"
     "${STDBABYLON_SOURCE_DIR}/stdBabylonEvents.cpp"
+    "${STDBABYLON_SOURCE_DIR}/stdBabylonLogSink.cpp"
     "${STDBABYLON_SOURCE_DIR}/stdBabylonTour.cpp"
     "${STDBABYLON_SOURCE_DIR}/stdPlatformTimeBabylon.cpp"
     "${STDBABYLON_SOURCE_DIR}/stdBabylonPath.cpp"
@@ -44,6 +46,7 @@ target_link_libraries(stdBabylonTests PRIVATE
     j3dTestSupport
     babylon::time
     babylon::files
+    babylon::log
     babylon::platform
     babylon::input
     babylon::cvars
@@ -58,6 +61,7 @@ source_group("Tested Sources" FILES
     "${STDBABYLON_SOURCE_DIR}/stdBabylon.cpp"
     "${STDBABYLON_SOURCE_DIR}/stdBabylonCvars.cpp"
     "${STDBABYLON_SOURCE_DIR}/stdBabylonEvents.cpp"
+    "${STDBABYLON_SOURCE_DIR}/stdBabylonLogSink.cpp"
     "${STDBABYLON_SOURCE_DIR}/stdBabylonTour.cpp"
     "${STDBABYLON_SOURCE_DIR}/stdPlatformTimeBabylon.cpp"
     "${STDBABYLON_SOURCE_DIR}/stdBabylonPath.cpp"

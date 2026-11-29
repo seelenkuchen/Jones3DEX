@@ -38,6 +38,16 @@ namespace
     // The state every pumped event goes into; owned here, read through stdBabylonEvents_InputState().
     babylon::input::InputState inputState;
 
+    // The time base for the input state's device switching: the headless virtual clock while it is
+    // latched, the real clock otherwise, the same choice stdPlatform_GetTimeMsec makes.
+    babylon::time::Duration stdBabylonEvents_Now(const StdBabylonContext& rContext)
+    {
+        const babylon::time::Clock* pClock = stdBabylon_VirtualClockActive()
+            ? static_cast<const babylon::time::Clock*>(rContext.pVirtualClock)
+            : rContext.pClock;
+        return pClock->now();
+    }
+
     // The events the last pump took, for consumers that need the raw records (the modal ui loop).
     std::vector<babylon::platform::Event> lastEvents;
 
@@ -53,6 +63,7 @@ std::size_t stdBabylonEvents_Pump()
     StdBabylonContext& rContext = stdBabylon_RequireContext("stdBabylonEvents_Pump");
 
     const babylon::platform::WindowId windowId = rContext.pWindow ? rContext.pWindow->id() : 0;
+    const babylon::time::Duration now = stdBabylonEvents_Now(rContext);
 
     // Added: while the scripted tour's input script is active, the script's events replace the
     // platform's key, mouse, gamepad and text events; the window's own events still come through.
@@ -79,7 +90,7 @@ std::size_t stdBabylonEvents_Pump()
 
         // Events that carry no input (window, quit) are ignored by InputState, except the focus
         // loss, which releases every held key and button.
-        inputState.apply(*pEvent);
+        inputState.apply(*pEvent, now);
 
         if ( std::holds_alternative<babylon::platform::QuitRequested>(*pEvent) )
         {
@@ -114,7 +125,7 @@ std::size_t stdBabylonEvents_Pump()
         for ( const babylon::platform::Event& rEvent : stdBabylonTour_TakeInputEvents() )
         {
             lastEvents.push_back(rEvent);
-            inputState.apply(rEvent);
+            inputState.apply(rEvent, now);
             ++numEvents;
         }
     }

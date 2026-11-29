@@ -1,6 +1,10 @@
 ## Unreleased
   - Drawing a weapon after a quick whip brings out that weapon again, not the whip.
   - Options help texts are shorter and plainer; effect levels read Off, Subtle, Normal, Strong.
+  - The Steam Controller works as a gamepad, also with Steam running: keyboard and mouse input that Steam
+    generates from the controller is ignored while you play with it; touching the mouse while playing with
+    a pad no longer flips the button prompts back and forth.
+  - Engine warnings and device information now appear in the game log.
   - Climbing down onto a ledge or climbable wall works with the Modern movement again: push toward the
     drop behind Indy from standing, use the back quick-step, or hold the stick toward the drop for a
     quarter second at the edge. Running at a hangable ledge, Indy now climbs down at the last moment

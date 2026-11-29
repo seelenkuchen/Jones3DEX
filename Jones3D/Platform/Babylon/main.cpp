@@ -120,6 +120,11 @@ int main(int argc, char** argv)
         return 1;
     }
 
+    // Added: the Babylon log's warnings and device information go to the game log from here on.
+    // The log's host services are only installed by stdStartup inside the run, so earlier records
+    // are dropped by the sink rather than crashed on.
+    stdBabylon_AttachLogSink();
+
     // Added: the Null device by default: it draws nothing and keeps no record of the frames, so a run
     // needs no GPU and doesn't grow. --render gpu is the SDL GPU device without a window, for image
     // checks; a run that asked for it fails when there is none.
@@ -130,6 +135,7 @@ int main(int argc, char** argv)
         if ( !pRenderDevice )
         {
             fprintf(stderr, "ERROR: Jones3D-headless: --render gpu: could not create the SDL GPU device!\n");
+            stdBabylon_DetachLogSink();
             return 1;
         }
     }
@@ -157,6 +163,7 @@ int main(int argc, char** argv)
     if ( !stdBabylonCvars_RegisterGame(cvars) )
     {
         fprintf(stderr, "ERROR: Jones3D-headless: could not register the game cvars!\n");
+        stdBabylon_DetachLogSink();
         return 1;
     }
 
@@ -176,11 +183,13 @@ int main(int argc, char** argv)
     {
         fprintf(stderr, "ERROR: Jones3D-headless: %s\n", tourError.c_str());
         stdBabylon_SetContext(nullptr);
+        stdBabylon_DetachLogSink();
         return 1;
     }
 
     int exitCode = JonesHeadless_Run(argc, argv);
     stdBabylonTour_Shutdown();
     stdBabylon_SetContext(nullptr);
+    stdBabylon_DetachLogSink();
     return exitCode;
 }

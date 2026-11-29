@@ -14,9 +14,11 @@
 #include <SDL3/SDL_scancode.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace babylon::platform::sdl
 {
@@ -81,7 +83,28 @@ namespace
         }
     }
 
+    // Case-insensitive substring test for the names Steam gives its devices.
+    bool containsIgnoreCase(std::string_view text, std::string_view word)
+    {
+        const auto same = [](char a, char b) {
+            return std::tolower(static_cast<unsigned char>(a))
+                == std::tolower(static_cast<unsigned char>(b));
+        };
+        return std::search(text.begin(), text.end(), word.begin(), word.end(), same)
+            != text.end();
+    }
+
 }
+
+    bool isSteamEmulatedInput(std::string_view deviceName, bool steamPadConnected)
+    {
+        if ( !steamPadConnected )
+        {
+            return false;
+        }
+        return containsIgnoreCase(deviceName, "steam")
+            || containsIgnoreCase(deviceName, "valve");
+    }
 
     GamepadType translateGamepadType(SDL_GamepadType type)
     {
