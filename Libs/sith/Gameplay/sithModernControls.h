@@ -44,6 +44,20 @@ SithModernClimbDown sithModernControls_ClimbDownGesture(float headingDeltaDeg, b
 // standing push this needs no hold: the edge is checked every frame.
 bool sithModernControls_ShouldCheckRunningEdge(float headingDeltaDeg, bool bRun, bool bOnGround);
 
+// Added: the running edge's last-stretch decision. He keeps running while the push stays ahead on
+// the ground and a ledge is still there one frame ahead; the band ending turns him around.
+typedef enum eSithModernRunEdge
+{
+    SITHMODERNRUNEDGE_KEEP_RUNNING = 0,
+    SITHMODERNRUNEDGE_CANCEL       = 1, // jump pressed, left the ground, or no longer running ahead
+    SITHMODERNRUNEDGE_CLIMB        = 2, // no ledge next frame; turn around and run the climb-down
+} SithModernRunEdge;
+
+// Added: one frame of the running edge's last stretch. bRunAhead is the running push still within
+// the ahead cone; bLedgeNextFrame is the predicted check one frame ahead.
+SithModernRunEdge sithModernControls_RunEdgeStep(bool bJump, bool bRunAhead, bool bOnGround,
+    bool bLedgeNextFrame);
+
 // Added: one frame of already-gathered input. x is right and y is forward on screen, each -1..1.
 typedef struct sSithModernInput
 {

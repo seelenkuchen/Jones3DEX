@@ -188,8 +188,11 @@ from a target lock and a swim, the Modern layer now runs the unchanged
   edge has stopped him turns Indy 180 degrees about the world up axis, checks, and restores his
   exact facing if there is no edge. A failed check waits for the push to be released.
 
-Running toward the drop within the same 45 degree cone is checked every frame without the hold,
-and a hit zeroes his horizontal velocity so he stops at the edge instead of running off.
+Running toward the drop within the same 45 degree cone is checked every frame without the hold. On a
+hit the last stretch begins: he keeps running, so the original run handler still sees a jump and
+leaps, and each frame the layer predicts the edge check one frame ahead at his run speed. When that
+prediction leaves the short hang band he stops at the last moment before running off, turns 180
+degrees and climbs down. The running jump itself is unchanged.
 
 The check keeps its weapon guard, and the Retail profile never runs this layer, so its trace is
 unchanged.

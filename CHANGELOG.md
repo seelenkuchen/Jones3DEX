@@ -1,8 +1,8 @@
 ## Unreleased
   - Climbing down onto a ledge or climbable wall works with the Modern movement again: push toward the
     drop behind Indy from standing, use the back quick-step, or hold the stick toward the drop for a
-    quarter second at the edge. Running toward a drop he can hang from now stops Indy at the edge and he
-    climbs down (jump to leap off).
+    quarter second at the edge. Running at a hangable ledge, Indy now climbs down at the last moment
+    before he would run off, unless the jump is pressed before then; the running jump is unchanged.
 ### M11: Shadows
   - **Smooth surface light** (on in Enhanced, off in Retail): the baked light inside large world polygons is now
     blended smoothly from the polygon's corners instead of per triangle, so the faint light/dark diagonal lines

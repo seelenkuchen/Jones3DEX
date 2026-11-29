@@ -590,6 +590,34 @@ TEST(sithModernControls, ClimbDownShouldCheckRunningEdge)
     TEST_ASSERT_FALSE(sithModernControls_ShouldCheckRunningEdge(0.0f, true, false));
 }
 
+// Added: owner play-test 2026-11-29: the running edge's last stretch. A jump or leaving the ground
+// cancels it so the original run jump or fall runs, and a ledge still one frame ahead keeps him
+// running; the band ending climbs down.
+TEST(sithModernControls, RunEdgeStep)
+{
+    // A jump cancels at any time, so the original run handler still leaps.
+    TEST_ASSERT_EQUAL_INT(SITHMODERNRUNEDGE_CANCEL,
+        sithModernControls_RunEdgeStep(true, true, true, true));
+    TEST_ASSERT_EQUAL_INT(SITHMODERNRUNEDGE_CANCEL,
+        sithModernControls_RunEdgeStep(true, true, true, false));
+
+    // Leaving the ground cancels.
+    TEST_ASSERT_EQUAL_INT(SITHMODERNRUNEDGE_CANCEL,
+        sithModernControls_RunEdgeStep(false, true, false, true));
+
+    // No longer running ahead cancels.
+    TEST_ASSERT_EQUAL_INT(SITHMODERNRUNEDGE_CANCEL,
+        sithModernControls_RunEdgeStep(false, false, true, true));
+
+    // A ledge still there next frame keeps him running.
+    TEST_ASSERT_EQUAL_INT(SITHMODERNRUNEDGE_KEEP_RUNNING,
+        sithModernControls_RunEdgeStep(false, true, true, true));
+
+    // No ledge next frame means the band ends now.
+    TEST_ASSERT_EQUAL_INT(SITHMODERNRUNEDGE_CLIMB,
+        sithModernControls_RunEdgeStep(false, true, true, false));
+}
+
 TEST(sithModernControls, ComputeQuickStepLockedUsesIndysFacing)
 {
     SithModernOutput out = sithModernControlsTest_ComputeQuickStepLocked(0.0f, 1.0f);
@@ -2287,6 +2315,7 @@ TEST_GROUP_RUNNER(sithModernControls)
     RUN_TEST_CASE(sithModernControls, ClimbDownGestureBehindFromStill);
     RUN_TEST_CASE(sithModernControls, ClimbDownGestureAheadNeedsTheHold);
     RUN_TEST_CASE(sithModernControls, ClimbDownShouldCheckRunningEdge);
+    RUN_TEST_CASE(sithModernControls, RunEdgeStep);
     RUN_TEST_CASE(sithModernControls, ClassifierKeepsOriginalCameraStatesRelative);
     RUN_TEST_CASE(sithModernControls, ClassifierLeavesJumpAndForcedStatesToRealKeys);
     RUN_TEST_CASE(sithModernControls, ClassifierMakesTransitionsAndUnknownsCameraRelative);
