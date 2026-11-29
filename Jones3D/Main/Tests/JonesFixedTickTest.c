@@ -277,7 +277,7 @@ TEST(JonesFixedTick, BlendCameraInterpolatesAndRestoresFovAspectAndLook)
     // The previous tick.
     camera.pos.x         = -1.0f;
     camera.orient        = JonesFixedTickTest_Identity();
-    camera.orient.dvec.x = -1.0f;
+    camera.orient.dvec.x = -0.2f;
     camera.fov           = 70.0f;
     camera.aspectRatio   = 1.0f;
     camera.lookPos       = (rdVector3){ -1.0f, -2.0f, -3.0f };
@@ -290,8 +290,8 @@ TEST(JonesFixedTick, BlendCameraInterpolatesAndRestoresFovAspectAndLook)
 
     // The current tick.
     camera.pos.x         = 1.0f;
-    camera.orient.dvec.x = 1.0f;
-    camera.fov           = 90.0f;
+    camera.orient.dvec.x = 0.2f;
+    camera.fov           = 75.0f;
     camera.aspectRatio   = 1.3333333f;
     camera.lookPos       = (rdVector3){ 1.0f, 2.0f, 3.0f };
     camera.focusPos      = (rdVector3){ 4.0f, 5.0f, 6.0f };
@@ -303,7 +303,7 @@ TEST(JonesFixedTick, BlendCameraInterpolatesAndRestoresFovAspectAndLook)
 
     JonesFixedTick_BlendCamera(&prev, &cur, &camera, 0.5f);
     TEST_ASSERT_EQUAL_FLOAT(0.0f, camera.pos.x);
-    TEST_ASSERT_EQUAL_FLOAT(80.0f, camera.fov);
+    TEST_ASSERT_EQUAL_FLOAT(72.5f, camera.fov);
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.1666666f, camera.aspectRatio);
     TEST_ASSERT_EQUAL_FLOAT(0.0f, camera.lookPos.x);
     TEST_ASSERT_EQUAL_FLOAT(0.0f, camera.lookPos.y);
@@ -316,7 +316,7 @@ TEST(JonesFixedTick, BlendCameraInterpolatesAndRestoresFovAspectAndLook)
 
     JonesFixedTick_RestoreCamera(&cur, &camera);
     TEST_ASSERT_EQUAL_FLOAT(1.0f, camera.pos.x);
-    TEST_ASSERT_EQUAL_FLOAT(90.0f, camera.fov);
+    TEST_ASSERT_EQUAL_FLOAT(75.0f, camera.fov);
     TEST_ASSERT_EQUAL_FLOAT(1.3333333f, camera.aspectRatio);
     TEST_ASSERT_EQUAL_FLOAT(1.0f, camera.lookPos.x);
     TEST_ASSERT_EQUAL_FLOAT(6.0f, camera.focusPos.z);
@@ -383,6 +383,112 @@ TEST(JonesFixedTick, BlendCameraTeleportKeepsTickSector)
     camera.pSector = &sectorB;
     JonesFixedTick_BlendCamera(&prev, &cur, &camera, 0.5f);
     TEST_ASSERT_EQUAL_PTR(&sectorA, camera.pSector);
+}
+
+TEST(JonesFixedTick, BlendCameraSnapsWhenTheCurrentCameraChanged)
+{
+    SithCamera prevCamera;
+    memset(&prevCamera, 0, sizeof(prevCamera));
+    prevCamera.orient    = JonesFixedTickTest_Identity();
+    prevCamera.pos.x     = 0.0f;
+    prevCamera.fov       = 45.0f;
+    prevCamera.lookPos   = (rdVector3){ 1.0f, 2.0f, 3.0f };
+
+    SithCamera curCamera;
+    memset(&curCamera, 0, sizeof(curCamera));
+    curCamera.orient        = JonesFixedTickTest_Identity();
+    curCamera.orient.dvec.x = 0.5f;
+    curCamera.pos.x         = 0.5f;
+    curCamera.fov           = 45.0f;
+    curCamera.lookPos       = prevCamera.lookPos;
+
+    JonesFixedTickCameraState prev;
+    JonesFixedTick_CaptureCamera(&prev, &prevCamera);
+
+    JonesFixedTickCameraState cur;
+    JonesFixedTick_CaptureCamera(&cur, &curCamera);
+
+    SithCamera camera;
+    memset(&camera, 0, sizeof(camera));
+    JonesFixedTick_BlendCamera(&prev, &cur, &camera, 0.5f);
+
+    TEST_ASSERT_EQUAL_FLOAT(cur.pos.x, camera.pos.x);
+    TEST_ASSERT_EQUAL_MEMORY(&cur.orient, &camera.orient, sizeof(camera.orient));
+    TEST_ASSERT_EQUAL_FLOAT(cur.fov, camera.fov);
+    TEST_ASSERT_EQUAL_FLOAT(cur.lookPos.x, camera.lookPos.x);
+    TEST_ASSERT_EQUAL_FLOAT(cur.lookPos.y, camera.lookPos.y);
+    TEST_ASSERT_EQUAL_FLOAT(cur.lookPos.z, camera.lookPos.z);
+}
+
+TEST(JonesFixedTick, BlendCameraSnapsOnAnInstantFovChange)
+{
+    SithCamera camera;
+    memset(&camera, 0, sizeof(camera));
+    camera.orient = JonesFixedTickTest_Identity();
+    camera.pos.x  = 0.0f;
+    camera.fov    = 90.0f;
+
+    JonesFixedTickCameraState prev;
+    JonesFixedTick_CaptureCamera(&prev, &camera);
+
+    camera.orient.dvec.x = 0.1f;
+    camera.pos.x         = 0.1f;
+    camera.fov           = 45.0f;
+
+    JonesFixedTickCameraState cur;
+    JonesFixedTick_CaptureCamera(&cur, &camera);
+
+    JonesFixedTick_BlendCamera(&prev, &cur, &camera, 0.5f);
+    TEST_ASSERT_EQUAL_FLOAT(cur.pos.x, camera.pos.x);
+    TEST_ASSERT_EQUAL_MEMORY(&cur.orient, &camera.orient, sizeof(camera.orient));
+    TEST_ASSERT_EQUAL_FLOAT(45.0f, camera.fov);
+}
+
+TEST(JonesFixedTick, BlendCameraSnapsOnAShortCut)
+{
+    SithCamera camera;
+    memset(&camera, 0, sizeof(camera));
+    camera.orient = JonesFixedTickTest_Identity();
+    camera.pos.x  = 0.0f;
+    camera.fov    = 45.0f;
+
+    JonesFixedTickCameraState prev;
+    JonesFixedTick_CaptureCamera(&prev, &camera);
+
+    camera.orient.dvec.x = 2.0f;
+    camera.pos.x         = 2.0f;
+
+    JonesFixedTickCameraState cur;
+    JonesFixedTick_CaptureCamera(&cur, &camera);
+
+    JonesFixedTick_BlendCamera(&prev, &cur, &camera, 0.5f);
+    TEST_ASSERT_EQUAL_FLOAT(cur.pos.x, camera.pos.x);
+    TEST_ASSERT_EQUAL_MEMORY(&cur.orient, &camera.orient, sizeof(camera.orient));
+    TEST_ASSERT_EQUAL_FLOAT(cur.fov, camera.fov);
+}
+
+TEST(JonesFixedTick, BlendCameraStillBlendsSlowMotion)
+{
+    SithCamera camera;
+    memset(&camera, 0, sizeof(camera));
+    camera.orient = JonesFixedTickTest_Identity();
+    camera.pos.x  = 0.0f;
+    camera.fov    = 45.0f;
+
+    JonesFixedTickCameraState prev;
+    JonesFixedTick_CaptureCamera(&prev, &camera);
+
+    camera.orient.dvec.x = 0.2f;
+    camera.pos.x         = 0.2f;
+    camera.fov           = 45.225f;
+
+    JonesFixedTickCameraState cur;
+    JonesFixedTick_CaptureCamera(&cur, &camera);
+
+    JonesFixedTick_BlendCamera(&prev, &cur, &camera, 0.5f);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.1f, camera.pos.x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.1f, camera.orient.dvec.x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 45.1125f, camera.fov);
 }
 
 TEST(JonesFixedTick, ResolveCameraSectorNullArgsReturnFromSector)
@@ -1615,6 +1721,10 @@ TEST_GROUP_RUNNER(JonesFixedTick)
     RUN_TEST_CASE(JonesFixedTick, BlendCameraInterpolatesAndRestoresFovAspectAndLook);
     RUN_TEST_CASE(JonesFixedTick, RestoreCameraRestoresTickSector);
     RUN_TEST_CASE(JonesFixedTick, BlendCameraTeleportKeepsTickSector);
+    RUN_TEST_CASE(JonesFixedTick, BlendCameraSnapsWhenTheCurrentCameraChanged);
+    RUN_TEST_CASE(JonesFixedTick, BlendCameraSnapsOnAnInstantFovChange);
+    RUN_TEST_CASE(JonesFixedTick, BlendCameraSnapsOnAShortCut);
+    RUN_TEST_CASE(JonesFixedTick, BlendCameraStillBlendsSlowMotion);
     RUN_TEST_CASE(JonesFixedTick, ResolveCameraSectorNullArgsReturnFromSector);
     RUN_TEST_CASE(JonesFixedTick, BlendCameraResolvesTheSectorAtTheEyeNotTheSmoothingTarget);
     RUN_TEST_CASE(JonesFixedTick, ConfigureHonoursTheOptionOnlyInQOLBuilds);
