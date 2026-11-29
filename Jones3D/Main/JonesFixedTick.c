@@ -15,6 +15,7 @@
 #include <sith/Engine/sithCamera.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithTime.h>
+#include <sith/World/sithSector.h>
 #include <sith/World/sithWorld.h>
 
 #include <std/General/stdConfig.h>
@@ -507,12 +508,16 @@ void JonesFixedTick_CaptureCamera(JonesFixedTickCameraState* pDst, const SithCam
     {
         if ( pDst )
         {
-            pDst->valid = false;
+            pDst->valid   = false;
+            pDst->pCamera = NULL; // Added: no camera captured.
+            pDst->pWorld  = NULL;
         }
         return;
     }
 
     pDst->valid       = true;
+    pDst->pCamera     = pCamera; // Added: remember which camera this state belongs to.
+    pDst->pWorld      = sithWorld_g_pCurrentWorld; // Added: the world the sector belongs to.
     pDst->pos         = pCamera->pos;
     pDst->orient      = pCamera->orient;
     pDst->fov         = pCamera->fov;
@@ -1735,15 +1740,51 @@ void JonesFixedTick_RestoreThing(const JonesFixedTickThingState* pCur, SithThing
     pThing->light.maxRadius = pCur->lightMaxRadius;
 }
 
+// Added: a camera snapshot is only usable while the world it was captured in is still current. A
+// level load frees the old world, so its sector pointer must never be resolved or restored.
+static bool JonesFixedTick_IsCameraStateCurrent(const JonesFixedTickCameraState* pState)
+{
+    return pState
+        && pState->valid
+        && pState->pWorld
+        && pState->pWorld == sithWorld_g_pCurrentWorld
+        && (!pState->pSector
+            || sithSector_ValidateSectorPointer(pState->pWorld, pState->pSector));
+}
+
+// Added: a different current camera, an eye move faster than any camera follows, or an FOV set
+// rather than animated are cuts, not smooth motion, so the draw must snap instead of blending.
+static bool JonesFixedTick_IsCameraCut(const JonesFixedTickCameraState* pPrev,
+    const JonesFixedTickCameraState* pCur)
+{
+    if ( pPrev->pCamera != pCur->pCamera )
+    {
+        return true;
+    }
+
+    const float dx = pCur->orient.dvec.x - pPrev->orient.dvec.x;
+    const float dy = pCur->orient.dvec.y - pPrev->orient.dvec.y;
+    const float dz = pCur->orient.dvec.z - pPrev->orient.dvec.z;
+    const float distSq = dx * dx + dy * dy + dz * dz;
+    if ( distSq > JONESFIXEDTICK_CAMERA_CUT_DISTANCE * JONESFIXEDTICK_CAMERA_CUT_DISTANCE )
+    {
+        return true;
+    }
+
+    return fabsf(pCur->fov - pPrev->fov) > JONESFIXEDTICK_CAMERA_CUT_FOV;
+}
+
 void JonesFixedTick_BlendCamera(const JonesFixedTickCameraState* pPrev,
     const JonesFixedTickCameraState* pCur, SithCamera* pCamera, float alpha)
 {
-    if ( !pCur || !pCur->valid || !pCamera )
+    // Fixed: a snapshot from a previous level is never used (crash after loading another level).
+    if ( !JonesFixedTick_IsCameraStateCurrent(pCur) || !pCamera )
     {
         return;
     }
 
-    if ( !pPrev || !pPrev->valid || JonesFixedTick_IsTeleport(&pPrev->orient.dvec, &pCur->orient.dvec) )
+    // Fixed: snap on a camera cut instead of blending it across one tick.
+    if ( !JonesFixedTick_IsCameraStateCurrent(pPrev) || JonesFixedTick_IsCameraCut(pPrev, pCur) )
     {
         pCamera->pos         = pCur->pos;
         pCamera->orient      = pCur->orient;
@@ -1799,7 +1840,7 @@ void JonesFixedTick_BlendCamera(const JonesFixedTickCameraState* pPrev,
 
 void JonesFixedTick_RestoreCamera(const JonesFixedTickCameraState* pCur, SithCamera* pCamera)
 {
-    if ( !pCur || !pCur->valid || !pCamera )
+    if ( !JonesFixedTick_IsCameraStateCurrent(pCur) || !pCamera )
     {
         return;
     }

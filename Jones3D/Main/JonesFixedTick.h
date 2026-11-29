@@ -36,6 +36,13 @@ J3D_EXTERN_C_START
 // and is drawn at the post-tick state instead of being interpolated across the level.
 #define JONESFIXEDTICK_TELEPORT_DISTANCE 5.0f
 
+// Added: eye movement per tick above which the camera cut; 50 units/s, faster than any camera follows.
+#define JONESFIXEDTICK_CAMERA_CUT_DISTANCE 1.0f
+
+// Added: FOV change in degrees per tick above which it was set, not animated; a COG FOV animation of
+// 45 degrees over 4 s moves 0.225 per tick.
+#define JONESFIXEDTICK_CAMERA_CUT_FOV 10.0f
+
 // Added: the accumulator state is exposed so the tick-count and alpha rules can be tested without a
 // running game. The module owns one instance internally.
 typedef struct sJonesFixedTickAccumulator
@@ -115,10 +122,14 @@ typedef struct sJonesFixedTickSectorState
 typedef struct sJonesFixedTickCameraState
 {
     bool       valid;
+    const SithCamera* pCamera; // Added: which camera was current at the tick; a different one is a cut.
     rdVector3  pos;
     rdMatrix34 orient;
     float      fov;
     float      aspectRatio;
+
+    // Added: the world current at the tick; the sector pointer belongs to it.
+    const SithWorld* pWorld;
 
     // Added: the camera sector at the tick. A drawn frame moves the camera to an interpolated pose
     // that may lie in the sector the camera just left, so the draw resolves the interpolated eye's

@@ -376,6 +376,8 @@ namespace
         screen.help[layout.contactShadows] =
             "Darken corners and contact points where nearby geometry blocks the overhead light; "
             "the HUD, menus and prompts are unchanged. Applies at once while the display is open.";
+        screen.help[layout.lightShadows] =
+            "Torches and the lighter cast shadows. Needs Lighting set to Per-pixel.";
         screen.help[layout.motionBlur] =
             "Smear the 3D scene along the camera's motion; the HUD, menus and prompts are "
             "unchanged. Applies when the display reopens.";

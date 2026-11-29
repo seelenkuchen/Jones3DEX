@@ -292,6 +292,8 @@ void sithRender_Close(void)
     sithRender_FreeSmoothNormals(); // Added
     // Added: M11.3. Drop the level's static shadow casters with the level.
     std3D_SetStaticShadowCasters(NULL, 0);
+    // Added: M11.4. The point lights' static casters go with the level too.
+    std3D_SetStaticPointShadowCasters(NULL, 0);
     sithRenderSky_Close();
 }
 
@@ -1775,12 +1777,10 @@ void sithRender_RenderAlphaAdjoins(void)
     }
 }
 
-// Added: M11.3. True when the renderer draws the surface as solid level geometry that should shadow the
-// characters: it has geometry, is not sky or water, is not a translucent adjoin, faces up and every one of
-// its vertices is in the world. It faces up because the light is a fixed overhead light and a room's
-// ceiling faces down into the room, so letting it cast would put every indoor character in full shadow;
-// the top of a ledge or overhang faces up and still casts. Only presentation state is read.
-static bool sithRender_IsStaticShadowCasterSurface(const SithSurface* pSurface, const SithWorld* pWorld)
+// Added: M11.4. True when the renderer draws the surface as solid level geometry that can cast a shadow: it has
+// geometry, is not sky or water, is not a translucent adjoin and every one of its vertices is in the world.
+// Whatever way the face points. Only presentation state is read.
+static bool sithRender_IsSolidShadowCasterSurface(const SithSurface* pSurface, const SithWorld* pWorld)
 {
     const rdFace* pFace = &pSurface->face;
     if ( pFace->geometryMode == RD_GEOMETRY_NONE
@@ -1788,12 +1788,6 @@ static bool sithRender_IsStaticShadowCasterSurface(const SithSurface* pSurface, 
         || !pFace->aVertices
         || (pSurface->pAdjoin && (pFace->flags & RD_FF_TEX_TRANSLUCENT) != 0)
         || (pSurface->flags & (SITH_SURFACE_HORIZONSKY | SITH_SURFACE_CEILINGSKY | SITH_SURFACE_WATER)) != 0 )
-    {
-        return false;
-    }
-
-    // Only an up-facing face casts; Z is up in the level.
-    if ( pFace->normal.z <= 0.0f )
     {
         return false;
     }
@@ -1810,25 +1804,37 @@ static bool sithRender_IsStaticShadowCasterSurface(const SithSurface* pSurface, 
     return true;
 }
 
-// Added: M11.3. Uploads the level's static surfaces as world-space shadow casters for the characters,
-// fan-triangulated from each surface's first vertex. It counts and fills in two passes, so the backend
-// gets one triangle list; a size that cannot be held clears the casters instead. Presentation only: it
-// touches no world, thing, RNG or savegame state.
-static void sithRender_UploadStaticShadowCasters(void)
+// Added: M11.3. True when the fixed overhead light may use the solid surface as a caster: it faces up. It faces
+// up because the light is a fixed overhead light and a room's ceiling faces down into the room, so letting it
+// cast would put every indoor character in full shadow; the top of a ledge or overhang faces up and still casts.
+static bool sithRender_IsStaticShadowCasterSurface(const SithSurface* pSurface, const SithWorld* pWorld)
 {
-    const SithWorld* pWorld = sithWorld_g_pCurrentWorld;
-    if ( !pWorld || !pWorld->aSurfaces || !pWorld->aVertices || pWorld->numSurfaces == 0
-        || pWorld->numVertices == 0 )
+    // Only an up-facing face casts; Z is up in the level.
+    return sithRender_IsSolidShadowCasterSurface(pSurface, pWorld) && pSurface->face.normal.z > 0.0f;
+}
+
+// Added: M11.4. True when the list selected by bPointLights accepts the surface. The dynamic point lights use
+// every solid surface; the M11.3 overhead light uses only the up-facing ones.
+static bool sithRender_IsShadowCasterSurfaceForList(const SithSurface* pSurface, const SithWorld* pWorld,
+    bool bPointLights)
+{
+    if ( bPointLights )
     {
-        std3D_SetStaticShadowCasters(NULL, 0);
-        return;
+        return sithRender_IsSolidShadowCasterSurface(pSurface, pWorld);
     }
 
+    return sithRender_IsStaticShadowCasterSurface(pSurface, pWorld);
+}
+
+// Added: M11.4. Counts the fan-triangulated world-space vertices of the surfaces the selected list accepts, or
+// SIZE_MAX when the count overflows. Presentation only.
+static size_t sithRender_CountShadowCasterVertices(const SithWorld* pWorld, bool bPointLights)
+{
     size_t numVertices = 0;
     for ( size_t i = 0; i < pWorld->numSurfaces; ++i )
     {
         const SithSurface* pSurface = &pWorld->aSurfaces[i];
-        if ( !sithRender_IsStaticShadowCasterSurface(pSurface, pWorld) )
+        if ( !sithRender_IsShadowCasterSurfaceForList(pSurface, pWorld, bPointLights) )
         {
             continue;
         }
@@ -1836,37 +1842,22 @@ static void sithRender_UploadStaticShadowCasters(void)
         const size_t numTriangles = pSurface->face.numVertices - 2u;
         if ( numTriangles > (SIZE_MAX - numVertices) / 3u )
         {
-            SITHLOG_WARNING("sithRender: the static shadow caster count overflows.\n");
-            std3D_SetStaticShadowCasters(NULL, 0);
-            return;
+            return SIZE_MAX;
         }
         numVertices += numTriangles * 3u;
     }
+    return numVertices;
+}
 
-    if ( numVertices == 0
-        || numVertices > SIZE_MAX / (3u * sizeof(float)) )
-    {
-        if ( numVertices != 0 )
-        {
-            SITHLOG_WARNING("sithRender: the static shadow caster vertices are too large.\n");
-        }
-        std3D_SetStaticShadowCasters(NULL, 0);
-        return;
-    }
-
-    float* aPositions = (float*)STDMALLOC(numVertices * 3u * sizeof(float));
-    if ( !aPositions )
-    {
-        SITHLOG_WARNING("sithRender: could not allocate the static shadow caster vertices.\n");
-        std3D_SetStaticShadowCasters(NULL, 0);
-        return;
-    }
-
+// Added: M11.4. Fills aPositions with the fan-triangulated world-space vertices of the surfaces the selected list
+// accepts, from each surface's first vertex. The caller has already counted them with the same list.
+static void sithRender_FillShadowCasterVertices(const SithWorld* pWorld, float* aPositions, bool bPointLights)
+{
     size_t out = 0;
     for ( size_t i = 0; i < pWorld->numSurfaces; ++i )
     {
         const SithSurface* pSurface = &pWorld->aSurfaces[i];
-        if ( !sithRender_IsStaticShadowCasterSurface(pSurface, pWorld) )
+        if ( !sithRender_IsShadowCasterSurfaceForList(pSurface, pWorld, bPointLights) )
         {
             continue;
         }
@@ -1884,9 +1875,95 @@ static void sithRender_UploadStaticShadowCasters(void)
             }
         }
     }
+}
 
-    std3D_SetStaticShadowCasters(aPositions, numVertices);
-    STDFREE(aPositions);
+// Added: M11.3. Uploads the level's static surfaces as world-space shadow casters for the characters,
+// fan-triangulated from each surface's first vertex. It counts and fills in two passes, so the backend
+// gets one triangle list; a size that cannot be held clears the casters instead. Presentation only: it
+// touches no world, thing, RNG or savegame state.
+// Added: M11.4. Also uploads the point lights' static casters, which accept every solid surface rather than only
+// the up-facing ones; the two lists are counted and filled separately and a failure clears both.
+static void sithRender_UploadStaticShadowCasters(void)
+{
+    const SithWorld* pWorld = sithWorld_g_pCurrentWorld;
+    if ( !pWorld || !pWorld->aSurfaces || !pWorld->aVertices || pWorld->numSurfaces == 0
+        || pWorld->numVertices == 0 )
+    {
+        std3D_SetStaticShadowCasters(NULL, 0);
+        std3D_SetStaticPointShadowCasters(NULL, 0);
+        return;
+    }
+
+    const size_t numStaticVertices = sithRender_CountShadowCasterVertices(pWorld, false);
+    const size_t numPointVertices  = sithRender_CountShadowCasterVertices(pWorld, true);
+
+    if ( numStaticVertices == SIZE_MAX || numPointVertices == SIZE_MAX )
+    {
+        SITHLOG_WARNING("sithRender: the static shadow caster count overflows.\n");
+        std3D_SetStaticShadowCasters(NULL, 0);
+        std3D_SetStaticPointShadowCasters(NULL, 0);
+        return;
+    }
+
+    if ( numStaticVertices > SIZE_MAX / (3u * sizeof(float))
+        || numPointVertices > SIZE_MAX / (3u * sizeof(float)) )
+    {
+        if ( numStaticVertices != 0 || numPointVertices != 0 )
+        {
+            SITHLOG_WARNING("sithRender: the static shadow caster vertices are too large.\n");
+        }
+        std3D_SetStaticShadowCasters(NULL, 0);
+        std3D_SetStaticPointShadowCasters(NULL, 0);
+        return;
+    }
+
+    float* aStaticPositions = NULL;
+    float* aPointPositions  = NULL;
+    if ( numStaticVertices != 0 )
+    {
+        aStaticPositions = (float*)STDMALLOC(numStaticVertices * 3u * sizeof(float));
+    }
+    if ( numPointVertices != 0 )
+    {
+        aPointPositions = (float*)STDMALLOC(numPointVertices * 3u * sizeof(float));
+    }
+
+    if ( (numStaticVertices != 0 && !aStaticPositions)
+        || (numPointVertices != 0 && !aPointPositions) )
+    {
+        SITHLOG_WARNING("sithRender: could not allocate the static shadow caster vertices.\n");
+        if ( aStaticPositions )
+        {
+            STDFREE(aStaticPositions);
+        }
+        if ( aPointPositions )
+        {
+            STDFREE(aPointPositions);
+        }
+        std3D_SetStaticShadowCasters(NULL, 0);
+        std3D_SetStaticPointShadowCasters(NULL, 0);
+        return;
+    }
+
+    if ( numStaticVertices != 0 )
+    {
+        sithRender_FillShadowCasterVertices(pWorld, aStaticPositions, false);
+    }
+    if ( numPointVertices != 0 )
+    {
+        sithRender_FillShadowCasterVertices(pWorld, aPointPositions, true);
+    }
+
+    std3D_SetStaticShadowCasters(aStaticPositions, numStaticVertices);
+    std3D_SetStaticPointShadowCasters(aPointPositions, numPointVertices);
+    if ( aStaticPositions )
+    {
+        STDFREE(aStaticPositions);
+    }
+    if ( aPointPositions )
+    {
+        STDFREE(aPointPositions);
+    }
 }
 
 void sithRender_BuildSmoothNormals(void)

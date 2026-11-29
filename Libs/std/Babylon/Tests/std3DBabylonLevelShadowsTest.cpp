@@ -289,6 +289,73 @@ TEST(std3DBabylonGpu, StaticCastersValidateCopyAndClear)
     ClearLevelCasters();
 }
 
+TEST(std3DBabylonGpu, PointStaticCastersAreStoredSeparately)
+{
+    ClearLevelCasters();
+    std3D_SetStaticPointShadowCasters(nullptr, 0u);
+
+    const float aLevel[9] = {
+        0.0f, 0.0f, 2.0f,
+        1.0f, 0.0f, 2.0f,
+        0.0f, 1.0f, 2.0f,
+    };
+    std3D_SetStaticShadowCasters(aLevel, 3u);
+    const std::vector<float>& levelCopy =
+        std3DBabylonInternal::std3DBabylon_GetStaticShadowCasterPositions();
+    const std::uint64_t levelGeneration =
+        std3DBabylonInternal::std3DBabylon_GetStaticShadowCasterGeneration();
+
+    // A vertical wall triangle goes into its own copy and leaves the M11.3 list alone.
+    const float aPoint[9] = {
+        0.0f, 0.0f, 0.0f,
+        1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f,
+    };
+    const std::uint64_t pointGenerationBefore =
+        std3DBabylonInternal::std3DBabylon_GetStaticPointShadowCasterGeneration();
+    std3D_SetStaticPointShadowCasters(aPoint, 3u);
+    const std::vector<float>& pointCopy =
+        std3DBabylonInternal::std3DBabylon_GetStaticPointShadowCasterPositions();
+    TEST_ASSERT_EQUAL_size_t(9u, pointCopy.size());
+    TEST_ASSERT_EQUAL_MEMORY(aPoint, pointCopy.data(), sizeof(aPoint));
+    TEST_ASSERT_EQUAL_UINT64(pointGenerationBefore + 1u,
+        std3DBabylonInternal::std3DBabylon_GetStaticPointShadowCasterGeneration());
+
+    TEST_ASSERT_EQUAL_size_t(9u, levelCopy.size());
+    TEST_ASSERT_EQUAL_MEMORY(aLevel, levelCopy.data(), sizeof(aLevel));
+    TEST_ASSERT_EQUAL_UINT64(levelGeneration,
+        std3DBabylonInternal::std3DBabylon_GetStaticShadowCasterGeneration());
+
+    // Every set bumps the point generation, the same set included.
+    const std::uint64_t pointGeneration =
+        std3DBabylonInternal::std3DBabylon_GetStaticPointShadowCasterGeneration();
+    std3D_SetStaticPointShadowCasters(aPoint, 3u);
+    TEST_ASSERT_EQUAL_UINT64(pointGeneration + 1u,
+        std3DBabylonInternal::std3DBabylon_GetStaticPointShadowCasterGeneration());
+
+    // A count that is not a multiple of 3 clears the point list, logs one warning and leaves the M11.3 list.
+    StdGeneralTest_ResetDebugOutput();
+    std3D_SetStaticPointShadowCasters(aPoint, 4u);
+    TEST_ASSERT_TRUE(pointCopy.empty());
+    TEST_ASSERT_NOT_NULL(std::strstr(StdGeneralTest_GetDebugOutput(), "multiple of 3"));
+    TEST_ASSERT_EQUAL_size_t(9u, levelCopy.size());
+    TEST_ASSERT_EQUAL_MEMORY(aLevel, levelCopy.data(), sizeof(aLevel));
+
+    // A non-finite coordinate clears the point list too and leaves the M11.3 list alone.
+    float aNan[9];
+    std::memcpy(aNan, aPoint, sizeof(aNan));
+    aNan[1] = std::numeric_limits<float>::quiet_NaN();
+    std3D_SetStaticPointShadowCasters(aPoint, 3u);
+    StdGeneralTest_ResetDebugOutput();
+    std3D_SetStaticPointShadowCasters(aNan, 3u);
+    TEST_ASSERT_TRUE(pointCopy.empty());
+    TEST_ASSERT_NOT_NULL(std::strstr(StdGeneralTest_GetDebugOutput(), "non-finite"));
+    TEST_ASSERT_EQUAL_MEMORY(aLevel, levelCopy.data(), sizeof(aLevel));
+
+    ClearLevelCasters();
+    std3D_SetStaticPointShadowCasters(nullptr, 0u);
+}
+
 TEST(std3DBabylonGpu, WorldToViewMapsTheCameraBasisExactly)
 {
     // A camera at (1, 2, 3) looking along +Y world, with +Z up.

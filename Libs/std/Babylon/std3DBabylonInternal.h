@@ -80,6 +80,8 @@ namespace std3DBabylonInternal
         Std3DBabylonFragmentUniforms uniforms;
         bool bLit;                        // a lit draw, which reads the light buffer
         bool bShadowCaster;               // Added: M11.2g, a scene triangle drawn with STD3D_RS_SHADOW_CASTER
+        bool bZWrite;                     // Added: M11.4, the render state the lit shadow twin is picked by
+        bool bWaterTag;                   // Added: M11.4
         uint32_t firstVertex;
         uint32_t numVertices;
         uint32_t firstIndex;
@@ -134,8 +136,10 @@ namespace std3DBabylonInternal
 
     extern render::PipelineHandle std3D_aPipelines[std3D_kNumPrimitives][2][2];
     extern render::PipelineHandle std3D_aLitPipelines[2][2];
+    extern render::PipelineHandle std3D_aLitShadowPipelines[2][2]; // Added: M11.4
     extern render::PipelineHandle std3D_aWaterPipelines[std3D_kNumPrimitives][2];
     extern render::PipelineHandle std3D_aLitWaterPipelines[2];
+    extern render::PipelineHandle std3D_aLitShadowWaterPipelines[2]; // Added: M11.4
     extern render::SamplerHandle std3D_aSamplers[256];
     extern render::TextureHandle std3D_whiteTexture;
     extern render::BufferHandle std3D_vertexBuffer;
@@ -174,7 +178,10 @@ namespace std3DBabylonInternal
     void std3D_InitTextureFormats();
     int std3D_NormalizeAnisotropicFilter(int level);
     render::SamplerHandle std3D_GetSampler(Std3DRenderState state);
+    render::PipelineHandle std3D_GetLitShadowPipeline(bool bZWrite, bool bWaterTag, bool bHud);
     bool std3D_UpdateLightBuffer(render::CommandList& frame);
+    // Added: M11.4. The light list copied with aLightSlot's slot bits ORed into every light's flags.
+    bool std3D_UpdateShadowLightBuffer(render::CommandList& frame, const uint8_t* aLightSlot);
     void std3D_ResetTextureCacheInternal();
     bool std3D_InitDrawResources();
     void std3D_ReleaseDrawResources();
@@ -193,6 +200,15 @@ namespace std3DBabylonInternal
     const std::vector<float>& std3DBabylon_GetStaticShadowCasterPositions();
     bool std3DBabylon_AreStaticShadowCastersDirty();
     void std3DBabylon_MarkStaticShadowCastersClean();
+    // Added: M11.4. One more than the previous call's, counting every replacement of the M11.3 set. The point
+    // lights keep their own generation below so they rebuild without disturbing the level shadows.
+    std::uint64_t std3DBabylon_GetStaticShadowCasterGeneration();
+
+    // Added: M11.4. The level's static casters for the dynamic point lights, in the same world space and
+    // triangle-list layout as the M11.3 set above. std3D_SetStaticPointShadowCasters replaces them, with its
+    // own generation counter so the point-light caster grid rebuilds without disturbing the level shadows.
+    const std::vector<float>& std3DBabylon_GetStaticPointShadowCasterPositions();
+    std::uint64_t std3DBabylon_GetStaticPointShadowCasterGeneration();
 
     // Added: M11.2g. The scene triangle draws that carried STD3D_RS_SHADOW_CASTER this frame, with
     // their streamed buffers and ranges, for the caster mask's re-draw. HUD-layer draws are never

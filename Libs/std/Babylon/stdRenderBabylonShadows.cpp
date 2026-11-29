@@ -363,6 +363,26 @@ bool stdRenderBabylon_GetShadows()
     return stdRenderBabylon_state.bShadows;
 }
 
+bool stdRenderBabylon_SetLightShadows(bool bEnabled)
+{
+    if ( !stdRenderBabylon_state.pDevice )
+    {
+        STDLOG_ERROR("stdRenderBabylon_SetLightShadows: not open.\n");
+        return false;
+    }
+
+    stdRenderBabylon_state.bLightShadows = bEnabled;
+    // Added: M11.4. A change starts clean: the maps are freed, the slot choice resets and a failed
+    // open gets another try.
+    stdRenderBabylon_CloseLightShadows();
+    return true;
+}
+
+bool stdRenderBabylon_GetLightShadows()
+{
+    return stdRenderBabylon_state.bLightShadows;
+}
+
 #ifdef J3D_TEST
 bool stdRenderBabylon_GetShadowMapViewToShadowForTest(shadow::Matrix4* pViewToShadowTexture)
 {

@@ -92,6 +92,9 @@ typedef struct sStdLight
 static_assert(sizeof(StdLight) == 48, "sizeof(StdLight) == 48");
 
 #define STD_LIGHT_ENABLED 0x1u // rdLight.bEnabled is set; rdLight_CalcFaceIntensity skips lights without it
+// M11.4: bits 8..10 of flags on the uploaded copy name the light's point-shadow slot + 1 (0 none).
+#define STD_LIGHT_SHADOW_SLOT_SHIFT 8
+#define STD_LIGHT_SHADOW_SLOT_MASK 0x700u
 
 // Added: Makes a 0xAARRGGBB color from float channels in the range 0 to 1, or from byte channels.
 #define STD_COLOR_ARGB(a, r, g, b)  ((uint32_t)((((a) & 0xffu) << 24) | (((r) & 0xffu) << 16) | (((g) & 0xffu) << 8) | ((b) & 0xffu)))

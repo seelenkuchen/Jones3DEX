@@ -382,7 +382,8 @@ Linux the Windows build runs under wine (`wine <build>/Jones3D/Jones3D-headless.
 `frame <n>: key <name|number> down|up` and `frame <n>: control <name> down|up` lines; scripted
 keys take effect at the next `stdControl_ReadControls`, as device input does, while a named
 control is bound to a developer key and pressed through that same key path (`quickwhip` is the
-Modern quick whip, which the headless run has no default pad binding for).
+Modern quick whip, which the headless run has no default pad binding for; `lighter` is the
+lighter toggle, whose scripted key L did not reach the weapon code in report saves).
 
 Three developer options exercise the fixed tick: `--fixed-tick <hz>` selects the
 simulation rate, `--draw-step <ms>` sets the virtual time per drawn frame, and

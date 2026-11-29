@@ -18,10 +18,20 @@
     shadow map, and the blob is not drawn while the option is on. Off, or when the map cannot be made, the blob
     stays and the image is unchanged. **Options > Display** has a **Shadows** row. Presentation only: traces are
     unchanged.
+  - **Light shadows** (Options > Display): the lighter and other dynamic lights near Indy cast shadows from
+    characters and level geometry onto the per-pixel lit scene (up to four lights). Wall torches whose glow is
+    baked into the level have no dynamic light and cast none. Needs Lighting set to Per-pixel. Presentation
+    only: traces are unchanged.
   - Fixed: **ambient occlusion** darkened all floor nearer than a set distance at high resolutions (visible at
     2560x1440), leaving a straight light/dark line across the floor that moved with Indy. The surface direction
     rebuilt from depth was thrown away as degenerate when neighbouring pixels were very close together; that test
     now no longer depends on resolution or distance.
+  - Cutscene camera cuts no longer show one tick of a blended in-between view at frame rates above 50
+    (the volcano opening flashed a wide shot).
+  - The volcano opening no longer flashes a wide shot a quarter second in (a level script reset the zoom
+    while the cutscene's own zoom was running). Enhanced only; the Retail profile keeps the original.
+  - Loading another level with the fixed tick on no longer crashes in the first frame (the camera kept a room of
+    the previous level).
   - Vignette and film grain are now drawn by the Babylon Engine's new post-processing module; they look the same
     as before.
   - **Flight recorder** (`engine.debug.flightRecorder`, on by default): Shift+F12 writes the last ~2 seconds at
@@ -37,6 +47,8 @@
     colour so nothing counts twice: world GOURAUD keeps its baked static light, model GOURAUD and DIFFUSE keep the
     per-draw sector light. It needs lit faces; with them off it behaves as Classic. Classic, sprites, particles,
     polylines, the sky and the HUD are unchanged, and headless traces are identical either way (ADR-0040).
+  - Per-pixel lights now fade smoothly to zero at their edge, so the lighter no longer draws a hard-edged disc
+    on walls.
 ### M9: Presentation
 #### Gameplay
   - **Quick whip** on the Modern gamepad's LB now works wherever the whip can be used and is instant: the

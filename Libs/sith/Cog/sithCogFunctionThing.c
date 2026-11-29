@@ -1291,6 +1291,17 @@ void J3DAPI sithCogFunctionThing_SetCameraFOV(SithCog* pCog)
         STDLOG_ERROR("Cog %s: Invalid interp time in SetCameraFOV().\n", pCog->aName);
     }
 
+#ifdef J3D_QOL_IMPROVEMENTS
+    // Added: an instant FOV set while a COG camera zoom runs lasted only until the zoom's next
+    // update, one tick of a wrong FOV on screen (VOL_Funicular.cog resets it 0.25 s into the
+    // volcano opening's zoom). Enhanced only: it changes which actors the camera wakes on that
+    // tick, so Retail keeps the original.
+    if ( sithAnimate_IsCameraZoomActive() )
+    {
+        return;
+    }
+#endif
+
     sithCamera_SetCameraFOV(sithCamera_g_pCurCamera, fov);
 }
 
@@ -1309,6 +1320,17 @@ void J3DAPI sithCogFunctionThing_ResetCameraFOV(SithCog* pCog)
 
         STDLOG_ERROR("Cog %s: Invalid interp time in ResetCameraFOV().\n", pCog->aName);
     }
+
+#ifdef J3D_QOL_IMPROVEMENTS
+    // Added: an instant FOV set while a COG camera zoom runs lasted only until the zoom's next
+    // update, one tick of a wrong FOV on screen (VOL_Funicular.cog resets it 0.25 s into the
+    // volcano opening's zoom). Enhanced only: it changes which actors the camera wakes on that
+    // tick, so Retail keeps the original.
+    if ( sithAnimate_IsCameraZoomActive() )
+    {
+        return;
+    }
+#endif
 
     sithCamera_SetCameraFOV(sithCamera_g_pCurCamera, SITHCAMERA_FOVDEFAULT);
 }

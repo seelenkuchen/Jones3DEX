@@ -44,6 +44,22 @@ void sithRenderTest_SetStaticShadowCasters(const float* aPositions, size_t numVe
     }
 }
 
+// Added: M11.4. The renamed std3D_SetStaticPointShadowCasters recorder, for the point lights' list.
+static float sithRenderTest_aStaticPointShadowCasters[SITHRENDERTEST_MAXSTATICVERTICES * 3];
+static size_t sithRenderTest_numStaticPointShadowCasters;
+static size_t sithRenderTest_numStaticPointShadowCasterCalls;
+
+void sithRenderTest_SetStaticPointShadowCasters(const float* aPositions, size_t numVertices)
+{
+    ++sithRenderTest_numStaticPointShadowCasterCalls;
+    sithRenderTest_numStaticPointShadowCasters = numVertices;
+    if ( aPositions && numVertices <= SITHRENDERTEST_MAXSTATICVERTICES )
+    {
+        memcpy(sithRenderTest_aStaticPointShadowCasters, aPositions,
+            numVertices * 3u * sizeof(float));
+    }
+}
+
 static tHostServices sithRenderTest_hostServices;
 static tHostServices* sithRenderTest_pSavedSithHS;
 static tHostServices* sithRenderTest_pSavedStdHS;
@@ -161,6 +177,9 @@ TEST_SETUP(sithRender)
     memset(sithRenderTest_aStaticShadowCasters, 0, sizeof(sithRenderTest_aStaticShadowCasters));
     sithRenderTest_numStaticShadowCasters     = 0;
     sithRenderTest_numStaticShadowCasterCalls = 0;
+    memset(sithRenderTest_aStaticPointShadowCasters, 0, sizeof(sithRenderTest_aStaticPointShadowCasters));
+    sithRenderTest_numStaticPointShadowCasters     = 0;
+    sithRenderTest_numStaticPointShadowCasterCalls = 0;
     sithRenderTest_world.aSurfaces   = sithRenderTest_aSurfaces;
     sithRenderTest_world.numVertices = SITHRENDERTEST_NUMVERTS;
 
@@ -350,9 +369,75 @@ TEST(sithRender, StaticShadowCastersKeepSolidSurfacesAndDropTheRest)
         TEST_ASSERT_EQUAL_FLOAT(pVertex->z, sithRenderTest_aStaticShadowCasters[i * 3u + 2u]);
     }
 
+    // Added: M11.4. Every solid surface, whatever way it faces, is in the point lights' list: the solid quad,
+    // the triangle, the down-facing ceiling and the vertical wall. Sky, water, the translucent adjoin and the
+    // surface without geometry stay out.
+    TEST_ASSERT_EQUAL_size_t(1u, sithRenderTest_numStaticPointShadowCasterCalls);
+    TEST_ASSERT_EQUAL_size_t(21u, sithRenderTest_numStaticPointShadowCasters);
+    const int aExpectedPoint[21] = {
+        0, 1, 2, 0, 2, 3,
+        5, 6, 7,
+        6, 5, 4, 6, 4, 3,
+        7, 6, 5, 7, 5, 4,
+    };
+    for ( size_t i = 0; i < 21u; ++i )
+    {
+        const rdVector3* pVertex = &sithRenderTest_aWorldVertices[aExpectedPoint[i]];
+        TEST_ASSERT_EQUAL_FLOAT(pVertex->x, sithRenderTest_aStaticPointShadowCasters[i * 3u + 0u]);
+        TEST_ASSERT_EQUAL_FLOAT(pVertex->y, sithRenderTest_aStaticPointShadowCasters[i * 3u + 1u]);
+        TEST_ASSERT_EQUAL_FLOAT(pVertex->z, sithRenderTest_aStaticPointShadowCasters[i * 3u + 2u]);
+    }
+
     sithRender_Close();
     TEST_ASSERT_EQUAL_size_t(2u, sithRenderTest_numStaticShadowCasterCalls);
     TEST_ASSERT_EQUAL_size_t(0u, sithRenderTest_numStaticShadowCasters);
+    TEST_ASSERT_EQUAL_size_t(2u, sithRenderTest_numStaticPointShadowCasterCalls);
+    TEST_ASSERT_EQUAL_size_t(0u, sithRenderTest_numStaticPointShadowCasters);
+}
+
+// Added: M11.4. A level of only down-facing and vertical solid surfaces leaves the M11.3 list empty, so its
+// allocation is NULL, while the point lights still get every triangle. The upload must not free a NULL list.
+TEST(sithRender, EmptyUpFacingListStillUploadsThePointCasters)
+{
+    for ( size_t i = 0; i < SITHRENDERTEST_NUMVERTS; ++i )
+    {
+        sithRenderTest_aWorldVertices[i].x = (float)i;
+        sithRenderTest_aWorldVertices[i].y = (float)i * 0.5f;
+        sithRenderTest_aWorldVertices[i].z = (float)i * 0.25f;
+    }
+    sithRenderTest_world.aVertices = sithRenderTest_aWorldVertices;
+    sithWorld_g_pCurrentWorld      = &sithRenderTest_world;
+
+    const int aDown[4] = { 0, 1, 2, 3 };
+    const int aWall[4] = { 4, 5, 6, 7 };
+
+    sithRenderTest_AddSurface(aDown, 4u, 0.0f, 0.0f, -1.0f);
+    sithRenderTest_AddSurface(aWall, 4u, 1.0f, 0.0f, 0.0f);
+
+    TEST_ASSERT_EQUAL_INT(0, sithRender_Open());
+    TEST_ASSERT_EQUAL_size_t(1u, sithRenderTest_numStaticShadowCasterCalls);
+    TEST_ASSERT_EQUAL_size_t(0u, sithRenderTest_numStaticShadowCasters);
+
+    // Both surfaces fan into two triangles each, all in the point lights' list.
+    TEST_ASSERT_EQUAL_size_t(1u, sithRenderTest_numStaticPointShadowCasterCalls);
+    TEST_ASSERT_EQUAL_size_t(12u, sithRenderTest_numStaticPointShadowCasters);
+    const int aExpectedPoint[12] = {
+        0, 1, 2, 0, 2, 3,
+        4, 5, 6, 4, 6, 7,
+    };
+    for ( size_t i = 0; i < 12u; ++i )
+    {
+        const rdVector3* pVertex = &sithRenderTest_aWorldVertices[aExpectedPoint[i]];
+        TEST_ASSERT_EQUAL_FLOAT(pVertex->x, sithRenderTest_aStaticPointShadowCasters[i * 3u + 0u]);
+        TEST_ASSERT_EQUAL_FLOAT(pVertex->y, sithRenderTest_aStaticPointShadowCasters[i * 3u + 1u]);
+        TEST_ASSERT_EQUAL_FLOAT(pVertex->z, sithRenderTest_aStaticPointShadowCasters[i * 3u + 2u]);
+    }
+
+    sithRender_Close();
+    TEST_ASSERT_EQUAL_size_t(2u, sithRenderTest_numStaticShadowCasterCalls);
+    TEST_ASSERT_EQUAL_size_t(0u, sithRenderTest_numStaticShadowCasters);
+    TEST_ASSERT_EQUAL_size_t(2u, sithRenderTest_numStaticPointShadowCasterCalls);
+    TEST_ASSERT_EQUAL_size_t(0u, sithRenderTest_numStaticPointShadowCasters);
 }
 
 TEST_GROUP_RUNNER(sithRender)
@@ -363,4 +448,5 @@ TEST_GROUP_RUNNER(sithRender)
     RUN_TEST_CASE(sithRender, ClassicAndPerPixelBothUseTheSmoothedNormal);
     RUN_TEST_CASE(sithRender, AVertexOutOfRangeJoinsNothingAndDoesNotCrash);
     RUN_TEST_CASE(sithRender, StaticShadowCastersKeepSolidSurfacesAndDropTheRest);
+    RUN_TEST_CASE(sithRender, EmptyUpFacingListStillUploadsThePointCasters);
 }

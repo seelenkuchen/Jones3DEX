@@ -33,7 +33,9 @@
 #include "std3DBabylon.h"
 #include "stdBabylon.h"
 #include "stdRenderBabylon.h"
+#include "stdRenderBabylonInternal.h"
 #include "std3DBabylonInternal.h"
+#include "std3DBabylonLightShadows.h"
 
 namespace render = babylon::render;
 using namespace std3DBabylonInternal;
@@ -100,7 +102,19 @@ namespace
             depthLoad, render::StoreOp::Store, 1.0f, 0 };
 
         const bool bLitDraws = std::any_of(std3D_aSceneDraws.begin(), std3D_aSceneDraws.end(), [](const Std3DBabylonDraw& draw) { return draw.bLit; });
-        const bool bLightBuffer = (bLitDraws || std3D_bLightsDirty) && std3D_UpdateLightBuffer(frame);
+        // Added: M11.4. A scene pass with lit draws records this frame's point-light maps (once) and
+        // sets its binding before the pass begins; HUD passes never do.
+        if ( !bHud && bLitDraws )
+        {
+            stdRenderBabylonInternal::stdRenderBabylon_PrepareLightShadows(frame, std3D_aLights,
+                std3D_numLights);
+        }
+        // Added: M11.4. A scene pass with lit draws uses the point shadows of its binding.
+        const bool bShadowPass = !bHud && bLitDraws && std3D_HasLightShadowBinding();
+        const bool bLightBuffer = (bLitDraws || std3D_bLightsDirty)
+            && (bShadowPass ? std3D_UpdateShadowLightBuffer(frame, std3D_GetLightShadowBinding().aLightSlot)
+                            : std3D_UpdateLightBuffer(frame));
+        const bool bShadowDraws = bShadowPass && bLightBuffer;
 
         bool bRecorded = frame.beginPass(pass);
         if ( bRecorded && !std3D_aSceneDraws.empty() )
@@ -116,7 +130,11 @@ namespace
             render::BufferHandle boundIndexBuffer;
             render::TextureHandle boundTexture;
             render::SamplerHandle boundSampler;
+            render::PipelineHandle boundPipeline;
+            bool bPipelineBound = false;
             bool bLightsBound = false;
+            bool bShadowResourcesBound = false;
+            const Std3DLightShadowBinding* pShadowBinding = bShadowDraws ? &std3D_GetLightShadowBinding() : nullptr;
             for ( const Std3DBabylonDraw& draw : std3D_aSceneDraws )
             {
                 if ( draw.bLit && bLightBuffer && !bLightsBound )
@@ -125,9 +143,33 @@ namespace
                     bLightsBound = true;
                 }
 
-                if ( !pPrev || pPrev->pipeline != draw.pipeline )
+                // Added: M11.4. The shadow faces, their sampler and the uniforms, once before the
+                // first lit draw of the pass.
+                if ( pShadowBinding && draw.bLit && !bShadowResourcesBound )
                 {
-                    frame.setPipeline(draw.pipeline);
+                    frame.bindTexture(render::ShaderStage::Fragment, 1, pShadowBinding->faces, pShadowBinding->compare);
+                    frame.pushUniforms(render::ShaderStage::Fragment, 1,
+                        std::as_bytes(std::span<const babylon::shadow::PointShadowUniforms, 1>(&pShadowBinding->uniforms, 1)));
+                    frame.pushUniforms(render::ShaderStage::Fragment, 2,
+                        std::as_bytes(std::span<const float, 4>(pShadowBinding->strength, 4)));
+                    bShadowResourcesBound = true;
+                }
+
+                render::PipelineHandle pipeline = draw.pipeline;
+                if ( pShadowBinding && draw.bLit )
+                {
+                    const render::PipelineHandle shadowPipeline = std3D_GetLitShadowPipeline(draw.bZWrite, draw.bWaterTag, bHud);
+                    if ( !shadowPipeline.isNull() )
+                    {
+                        pipeline = shadowPipeline;
+                    }
+                }
+
+                if ( !bPipelineBound || boundPipeline != pipeline )
+                {
+                    frame.setPipeline(pipeline);
+                    boundPipeline = pipeline;
+                    bPipelineBound = true;
                 }
 
                 if ( !pPrev || pPrev->vertexBuffer != draw.vertexBuffer )
@@ -177,6 +219,8 @@ namespace
             std3D_bScenePassBegun = false;
             std3D_sceneColorLoad  = render::LoadOp::Load;
             std3D_sceneDepthLoad  = render::LoadOp::Load;
+            // Added: M11.4. The binding belongs to the pass just recorded; HUD passes never use it.
+            std3D_ClearLightShadowBinding();
         }
 
         return bRecorded && frame.endPass();

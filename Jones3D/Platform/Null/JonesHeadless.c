@@ -32,7 +32,8 @@
 //            "frame <n>: key <name|number> down|up" lines press keys at engine frame <n>, and
 //            "frame <n>: control <name> down|up" lines press an engine control function through a
 //            developer key (for example the Modern quick whip, which the headless run has no
-//            default pad binding for).
+//            default pad binding for, and the lighter toggle, whose scripted key L did not reach
+//            the weapon code in report saves).
 //            A malformed script aborts the run before startup, so the same script keeps a run
 //            deterministic like every other aspect of the run.
 //   --runs   runs the whole game n times in one process (1 to 3, default 1), resetting every
@@ -108,7 +109,7 @@ typedef struct HeadlessInputEvent
     char                   aText[HEADLESS_INPUT_MAX_TEXT]; // trimmed original event text
     const char*            pCmdText; // HEADLESS_INPUT_EVENT_CMD: points into aText, the command payload
     int                    keyId;    // HEADLESS_INPUT_EVENT_KEY: raw key id, see stdControl_UpdateKeyState
-    SithControlFunction    controlId; // HEADLESS_INPUT_EVENT_CONTROL: engine control function
+    size_t                 controlIndex; // HEADLESS_INPUT_EVENT_CONTROL: index into aInputControlNames
     int                    bPressed; // HEADLESS_INPUT_EVENT_KEY/CONTROL: 1 = down, 0 = up
 } HeadlessInputEvent;
 
@@ -157,26 +158,30 @@ static const HeadlessInputKeyName aInputKeyNames[] =
     { "mouse2", STDCONTROL_KID_MOUSE_RBUTTON },
 };
 
-// Added: Control functions the "control" verb can press. These are actions that have no default
-// keyboard binding in the headless run (which keeps the engine's default bindings); the Modern
-// quick whip is the first. The name is matched case-insensitively.
+// Added: Control functions the "control" verb can press, each with the developer key it is bound
+// to. The Modern quick whip has no default keyboard binding in the headless run (which keeps the
+// engine's default bindings). Scripted keys for the lighter (key L) did not reach the weapon code
+// in report saves, so the lighter toggle is pressed through this verb too. The name is matched
+// case-insensitively.
 typedef struct HeadlessInputControlName
 {
     const char* pName;
     SithControlFunction functionId;
+    unsigned int keyId; // the entry's own developer key, see the note below
 } HeadlessInputControlName;
 
 static const HeadlessInputControlName aInputControlNames[] =
 {
-    { "quickwhip", SITHCONTROL_QUICKWHIP },
+    { "quickwhip", SITHCONTROL_QUICKWHIP,      STDKEY_F1 },
+    { "lighter",   SITHCONTROL_LIGHTERTOGGLE,  STDKEY_F2 },
 };
 
-// Added: the key a scripted control function is bound to. The headless run keeps the engine's
-// default bindings, so a function the windowed build takes from the pad is bound here once and
-// then pressed through the ordinary key path. F1 is free in the default bindings and mapped by
-// both platform columns.
-#define HEADLESS_INPUT_CONTROLKEY STDKEY_F1
-static int Headless_bInputControlBound = 0;
+// Added: the developer key each entry is bound to, one per entry: a control the script presses
+// later must not reuse the key an earlier one bound. The headless run keeps the engine's default
+// bindings, so a function the windowed build takes from the pad is bound here on its own key once
+// and then pressed through the ordinary key path. F1 and F2 are free in the default bindings and
+// mapped by both platform columns.
+static bool Headless_bInputControlBound[STD_ARRAYLEN(aInputControlNames)];
 
 // True when the token names this key, ignoring case.
 static bool Headless_InputIsKeyName(const char* pToken, const char* pName)
@@ -434,17 +439,17 @@ static bool Headless_InputParseLine(const char* pPath, size_t lineNum, char* aLi
             return false;
         }
 
-        SithControlFunction functionId = (SithControlFunction)-1;
+        size_t controlIndex = (size_t)-1;
         for ( size_t i = 0; i < sizeof(aInputControlNames) / sizeof(aInputControlNames[0]); ++i )
         {
             if ( Headless_InputIsKeyName(pControlToken, aInputControlNames[i].pName) )
             {
-                functionId = aInputControlNames[i].functionId;
+                controlIndex = i;
                 break;
             }
         }
 
-        if ( functionId == (SithControlFunction)-1 )
+        if ( controlIndex == (size_t)-1 )
         {
             fprintf(stderr, "ERROR: Jones3D-headless: %s:%zu: unknown control '%s'!\n", pPath, lineNum, pControlToken);
             return false;
@@ -462,9 +467,9 @@ static bool Headless_InputParseLine(const char* pPath, size_t lineNum, char* aLi
             return false;
         }
 
-        pEvent->type      = HEADLESS_INPUT_EVENT_CONTROL;
-        pEvent->controlId = functionId;
-        pEvent->bPressed  = strcmp(pStateToken, "down") == 0;
+        pEvent->type         = HEADLESS_INPUT_EVENT_CONTROL;
+        pEvent->controlIndex = controlIndex;
+        pEvent->bPressed     = strcmp(pStateToken, "down") == 0;
     }
     else
     {
@@ -555,20 +560,23 @@ static void Headless_InputFireDue(size_t frameCount)
         }
         else if ( pEvent->type == HEADLESS_INPUT_EVENT_CONTROL )
         {
-            // Added: bind the control function to a free key once, then press that key through the
-            // ordinary device seam. The windowed build binds this function from the pad (LB for
-            // the Modern quick whip); the headless run keeps the engine's default bindings, which
-            // do not include a pad, so this is the dev seam that drives the same action.
-            if ( !Headless_bInputControlBound )
+            // Added: bind the control function to its own developer key once, then press that key
+            // through the ordinary device seam. The windowed build binds these functions from the
+            // pad (LB for the Modern quick whip); the headless run keeps the engine's default
+            // bindings, which do not include a pad, so this is the dev seam that drives the same
+            // action. Each entry has its own key, so a control the script presses later never
+            // presses an earlier one's.
+            const HeadlessInputControlName* pControl = &aInputControlNames[pEvent->controlIndex];
+            if ( !Headless_bInputControlBound[pEvent->controlIndex] )
             {
-                sithControl_BindControl(pEvent->controlId, HEADLESS_INPUT_CONTROLKEY, (SithControlBindFlag)0);
-                Headless_bInputControlBound = 1;
+                sithControl_BindControl(pControl->functionId, pControl->keyId, (SithControlBindFlag)0);
+                Headless_bInputControlBound[pEvent->controlIndex] = true;
             }
 
-            if ( !stdControl_QueueKeyEvent(HEADLESS_INPUT_CONTROLKEY, pEvent->bPressed) )
+            if ( !stdControl_QueueKeyEvent((int)pControl->keyId, pEvent->bPressed) )
             {
                 printf("WARNING: Jones3D-headless: input frame=%zu: control key %d can't be delivered on this platform\n",
-                    pEvent->frame, (int)HEADLESS_INPUT_CONTROLKEY);
+                    pEvent->frame, (int)pControl->keyId);
             }
         }
         else
@@ -970,6 +978,10 @@ int JonesHeadless_Run(int argc, char** argv)
 
         // Added: every run replays the script from its first event.
         nextInputEvent = 0;
+
+        // Added: the per-run global reset dropped the control bindings, so every run binds its
+        // developer keys again instead of pressing a key nothing is bound to.
+        STD_ZEROMEM(Headless_bInputControlBound, sizeof(Headless_bInputControlBound));
 
         // wkernel_Run: the Startup callback (the WinMain.c Startup wrapper's logic).
         if ( JonesMain_Startup("") )

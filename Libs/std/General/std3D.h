@@ -142,6 +142,14 @@ void J3DAPI std3D_AddShadowCasterPolygon(const float* aPositions, size_t numVert
 // in a capture; Null ignores it.
 void J3DAPI std3D_SetStaticShadowCasters(const float* aPositions, size_t numVertices);
 
+// Added: M11.4. Replaces the level's static casters for the dynamic point lights (presentation only): every solid
+// level surface, whatever way it faces. numVertices points (a multiple of 3, a triangle list) as x, y, z floats in
+// world space, the units and Z-up axes of the level's vertices. NULL or 0 clears them. The backend copies the data;
+// the pointer is read during the call only. Invalid input (count not a multiple of 3, a non-finite coordinate) clears
+// the casters and logs one warning. Records nothing in a capture; Null ignores it. The same rules as
+// std3D_SetStaticShadowCasters otherwise.
+void J3DAPI std3D_SetStaticPointShadowCasters(const float* aPositions, size_t numVertices);
+
 // On success 0 is returned
 int J3DAPI std3D_SetMipmapFilter(Std3DMipmapFilterType mode);
 int J3DAPI std3D_SetProjection(float fov, float nearPlane, float farPlane);

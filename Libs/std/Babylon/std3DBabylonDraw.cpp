@@ -52,11 +52,14 @@ namespace std3DBabylonInternal
     // buffers) or on first use (pipelines, samplers), destroyed at std3D_Close.
     render::PipelineHandle std3D_aPipelines[std3D_kNumPrimitives][2][2]; // [primitive][HUD layer][z write]
     render::PipelineHandle std3D_aLitPipelines[2][2];                    // lit triangles, [HUD layer][z write]
+    // Added: M11.4. The lit triangles with the point-shadow shader, [HUD layer][z write].
+    render::PipelineHandle std3D_aLitShadowPipelines[2][2];
     // Added: variants for a water surface drawn without Z write (M9.17). Their normal target keeps the
     // colour and replaces the alpha with the surface tag, so the water is tagged even though it does
     // not write depth. [primitive][HUD layer] and the lit form, [HUD layer].
     render::PipelineHandle std3D_aWaterPipelines[std3D_kNumPrimitives][2];
     render::PipelineHandle std3D_aLitWaterPipelines[2];
+    render::PipelineHandle std3D_aLitShadowWaterPipelines[2]; // Added: M11.4
     render::TextureHandle std3D_whiteTexture;
     render::BufferHandle std3D_vertexBuffer;
     render::BufferHandle std3D_indexBuffer;
@@ -259,7 +262,44 @@ namespace
 
         return pipeline;
     }
+}
 
+namespace std3DBabylonInternal
+{
+    // Added: M11.4. The shadow twin of std3D_GetLitPipeline: the same state and vertices with the lit
+    // fragment shader's point-shadow variant. Created once per Z write, on first use.
+    render::PipelineHandle std3D_GetLitShadowPipeline(bool bZWrite, bool bWaterTag, bool bHud)
+    {
+        const bool bWaterAlpha = bWaterTag && !bZWrite;
+        render::PipelineHandle& pipeline = bWaterAlpha
+            ? std3D_aLitShadowWaterPipelines[bHud ? 1 : 0]
+            : std3D_aLitShadowPipelines[bHud ? 1 : 0][bZWrite ? 1 : 0];
+        if ( !pipeline.isNull() )
+        {
+            return pipeline;
+        }
+
+        render::PipelineDesc desc;
+        desc.vertexShader   = stdBabylon::shaders::std3dLitVert();
+        desc.fragmentShader = stdBabylon::shaders::std3dLitShadowFrag();
+        std3D_SetVertexLayout(desc, (uint32_t)sizeof(StdVertexLit));
+        desc.vertexLayout.attributes.push_back(render::VertexAttribute{ 4, 0, render::VertexFormat::Float3, (uint32_t)offsetof(StdVertexLit, vx) });
+        desc.vertexLayout.attributes.push_back(render::VertexAttribute{ 5, 0, render::VertexFormat::Float3, (uint32_t)offsetof(StdVertexLit, nx) });
+        desc.primitive = render::PrimitiveType::TriangleList;
+
+        std3D_SetPipelineState(desc, bZWrite, bWaterAlpha, bHud);
+        pipeline = std3D_pRenderDevice->createPipeline(desc);
+        if ( pipeline.isNull() )
+        {
+            STDLOG_ERROR("Error creating the pipeline of lit shadow triangles.\n");
+        }
+
+        return pipeline;
+    }
+}
+
+namespace
+{
     // The fragment uniforms of a draw: the shader fog std3D_SetRenderState keeps and the alpha
     // reference of the render state.
     Std3DBabylonFragmentUniforms std3D_GetFragmentUniforms()
@@ -348,6 +388,8 @@ namespace
         draw.sampler      = sampler;
         draw.uniforms     = std3D_GetFragmentUniforms();
         draw.bLit         = bLit;
+        draw.bZWrite      = bZWrite;
+        draw.bWaterTag    = bWaterTag;
         // Added: M11.2g. A scene triangle drawn with the read-only caster bit marks its own visible
         // surface in the caster mask; lines, points and HUD-layer draws never do.
         draw.bShadowCaster = bTriangles && !bHud && (std3D_renderState & STD3D_RS_SHADOW_CASTER) != 0;
@@ -517,6 +559,14 @@ namespace std3DBabylonInternal
                 }
             }
 
+            for ( auto& aLayerPipelines : std3D_aLitShadowPipelines )
+            {
+                for ( render::PipelineHandle& pipeline : aLayerPipelines )
+                {
+                    pDevice->destroyPipeline(pipeline);
+                }
+            }
+
             for ( auto& aLayerPipelines : std3D_aWaterPipelines )
             {
                 for ( render::PipelineHandle& pipeline : aLayerPipelines )
@@ -526,6 +576,11 @@ namespace std3DBabylonInternal
             }
 
             for ( render::PipelineHandle& pipeline : std3D_aLitWaterPipelines )
+            {
+                pDevice->destroyPipeline(pipeline);
+            }
+
+            for ( render::PipelineHandle& pipeline : std3D_aLitShadowWaterPipelines )
             {
                 pDevice->destroyPipeline(pipeline);
             }
@@ -561,6 +616,14 @@ namespace std3DBabylonInternal
             }
         }
 
+        for ( auto& aLayerPipelines : std3D_aLitShadowPipelines )
+        {
+            for ( render::PipelineHandle& pipeline : aLayerPipelines )
+            {
+                pipeline = {};
+            }
+        }
+
         for ( auto& aLayerPipelines : std3D_aWaterPipelines )
         {
             for ( render::PipelineHandle& pipeline : aLayerPipelines )
@@ -570,6 +633,11 @@ namespace std3DBabylonInternal
         }
 
         for ( render::PipelineHandle& pipeline : std3D_aLitWaterPipelines )
+        {
+            pipeline = {};
+        }
+
+        for ( render::PipelineHandle& pipeline : std3D_aLitShadowWaterPipelines )
         {
             pipeline = {};
         }

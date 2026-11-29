@@ -23,6 +23,8 @@
 #include <optional>
 #include <vector>
 
+#include <std/types.h>
+
 #include "stdRenderBabylon.h"
 
 namespace stdRenderBabylonInternal
@@ -131,6 +133,11 @@ namespace stdRenderBabylonInternal
     // only; Retail/QOL-off keeps the blob.
     inline constexpr const char* stdRenderBabylon_kShadowsKey = "engine.renderer.shadows";
     inline constexpr std::uint32_t stdRenderBabylon_kShadowMapSize = 2048;
+
+    // Added: the M11.4 light-shadow option (engine.renderer.lightShadows): shadows of the dynamic
+    // point lights (the lighter, torches) in the per-pixel lit shader, only while Lighting is
+    // Per-pixel. Enhanced only.
+    inline constexpr const char* stdRenderBabylon_kLightShadowsKey = "engine.renderer.lightShadows";
 
     // Added: the built-in screen-space ambient occlusion stage (M9.17b), after the contact shadows
     // and before depth of field. engine.renderer.ssao is 0 off, 1 Low, 2 Medium, 3 High. Each level's
@@ -401,6 +408,10 @@ namespace stdRenderBabylonInternal
         uint32_t shadowWidth  = 0;
         uint32_t shadowHeight = 0;
 
+        // Added: M11.4. Shadows of dynamic point lights (the lighter, torches) in the per-pixel lit
+        // shader; only has an effect while Lighting is Per-pixel.
+        bool bLightShadows = false;
+
         // Added: M11.2g. The caster mask: a scene-sized target, cleared to 0 and marked 1 where a
         // caster draw covers the visible scene, sampled by the receive pass to keep a character's own
         // surface out of its shadow. Made on the first masked frame after a scene size change and
@@ -597,6 +608,14 @@ namespace stdRenderBabylonInternal
     // Added: M11.3. The frame's world-to-view matrix (x right, y up, z forward) from the shader camera
     // transform, so a world-space static caster lands in the same view space as the character casters.
     void stdRenderBabylon_WorldToView(const float aCamera[12], babylon::shadow::Matrix4* pOut);
+    // Added: M11.4. Records the point-light shadow maps once for a frame and sets the pass's binding.
+    // Called from std3D_RecordCollectedPass for a scene pass with lit draws, before its beginPass;
+    // HUD passes never call it. Off, without a camera, without lights, or on failure it sets nothing.
+    void stdRenderBabylon_PrepareLightShadows(render::CommandList& frame, const StdLight* aLights,
+        std::size_t numLights);
+    // Added: M11.4. Destroys the point-light shadow maps, grid and selection state. Called when the
+    // option changes and from stdRenderBabylon_Close.
+    void stdRenderBabylon_CloseLightShadows();
     bool stdRenderBabylon_RecordSsao(render::CommandList& list);
     bool stdRenderBabylon_RecordMotionBlur(render::CommandList& list);
     bool stdRenderBabylon_RecordShaftMaskCentroid(render::CommandList& list);

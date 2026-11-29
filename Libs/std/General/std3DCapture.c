@@ -667,6 +667,13 @@ void J3DAPI std3D_SetStaticShadowCasters(const float* aPositions, size_t numVert
     std3DBackend_SetStaticShadowCasters(aPositions, numVertices);
 }
 
+// Added: M11.4. Presentation-only static caster input for the point lights, forwarded without a capture record. The
+// replay draws from recorded calls and never uploads level casters, so no record id is needed.
+void J3DAPI std3D_SetStaticPointShadowCasters(const float* aPositions, size_t numVertices)
+{
+    std3DBackend_SetStaticPointShadowCasters(aPositions, numVertices);
+}
+
 void J3DAPI std3D_EnableFog(int bEnabled, float density)
 {
     if ( !stdRenderCapture_IsOpen() )

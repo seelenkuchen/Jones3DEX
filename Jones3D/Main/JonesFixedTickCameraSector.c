@@ -4,6 +4,7 @@
 #include "JonesFixedTick.h"
 
 #include <sith/Engine/sithCollision.h>
+#include <sith/World/sithSector.h>
 #include <sith/World/sithWorld.h>
 
 SithSector* JonesFixedTick_ResolveCameraSector(SithSector* pFromSector, const rdVector3* pFromPos, const rdVector3* pPos)
@@ -14,6 +15,12 @@ SithSector* JonesFixedTick_ResolveCameraSector(SithSector* pFromSector, const rd
     }
 
     if ( !sithWorld_g_pCurrentWorld )
+    {
+        return pFromSector;
+    }
+
+    // Added: never walk from a sector outside the current world.
+    if ( !sithSector_ValidateSectorPointer(sithWorld_g_pCurrentWorld, pFromSector) )
     {
         return pFromSector;
     }

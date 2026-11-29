@@ -52,8 +52,10 @@ namespace
         0.05f, 2.50f, 0.25f,
     };
 
-    constexpr const char* kShadowsConfigPath = "stdRenderBabylonShadowTest.json";
-    constexpr const char* kShadowsKey        = "engine.renderer.shadows";
+    constexpr const char* kShadowsConfigPath      = "stdRenderBabylonShadowTest.json";
+    constexpr const char* kShadowsKey             = "engine.renderer.shadows";
+    constexpr const char* kLightShadowsConfigPath = "stdRenderBabylonLightShadowTest.json";
+    constexpr const char* kLightShadowsKey        = "engine.renderer.lightShadows";
 
     bool ShadowsFallbackHasStarted(void)
     {
@@ -371,4 +373,44 @@ TEST(std3DBabylonGpu, ShadowsOptionDefaultsAndSetting)
     stdConfig_Shutdown();
     stdJSON_Shutdown();
     std::remove(kShadowsConfigPath);
+}
+
+TEST(std3DBabylonGpu, LightShadowsOptionDefaultsAndSetting)
+{
+    // The setter refuses before the frame owner is open.
+    TEST_ASSERT_FALSE(stdRenderBabylon_SetLightShadows(true));
+
+    if ( stdConfig_HasStarted() )
+    {
+        stdConfig_Shutdown();
+    }
+    std::remove(kLightShadowsConfigPath);
+
+    const StdConfigFallback fallback = { ShadowsFallbackHasStarted,
+        ShadowsFallbackGetInt, ShadowsFallbackGetFloat, ShadowsFallbackGetStr };
+    stdConfig_SetFallback(&fallback);
+    TEST_ASSERT_TRUE(stdJSON_Startup());
+    TEST_ASSERT_TRUE(stdConfig_Startup(kLightShadowsConfigPath));
+    TEST_ASSERT_FALSE(stdConfig_Contains(kLightShadowsKey));
+
+    UseNullDevice();
+    TEST_ASSERT_TRUE(stdRenderBabylon_Open(std3DBabylonTest_pDevice.get()));
+
+    // The Enhanced profile defaults the option on, Retail and QOL-off builds off.
+#ifdef J3D_QOL_IMPROVEMENTS
+    TEST_ASSERT_TRUE(stdRenderBabylon_GetLightShadows());
+#else
+    TEST_ASSERT_FALSE(stdRenderBabylon_GetLightShadows());
+#endif
+
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShadows(false));
+    TEST_ASSERT_FALSE(stdRenderBabylon_GetLightShadows());
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShadows(true));
+    TEST_ASSERT_TRUE(stdRenderBabylon_GetLightShadows());
+    stdRenderBabylon_Close();
+    DropDevice();
+
+    stdConfig_Shutdown();
+    stdJSON_Shutdown();
+    std::remove(kLightShadowsConfigPath);
 }
