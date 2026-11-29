@@ -17,9 +17,18 @@
 #include <SDL3/SDL_scancode.h>
 
 #include <optional>
+#include <string_view>
 
 namespace babylon::platform::sdl
 {
+
+    // True when keyboard or mouse input named deviceName is Steam's emulation
+    // of a connected Steam Controller: the Steam client turns the pad into
+    // mouse motion and key presses, and the controller's own HID keyboard and
+    // mouse interfaces echo the pad. That input would arrive twice while the
+    // pad itself is delivered as a gamepad, so it is dropped. The comparison
+    // ignores case, and a real keyboard or mouse keeps working.
+    bool isSteamEmulatedInput(std::string_view deviceName, bool steamPadConnected);
 
     // Translates one SDL event into the Babylon event the queue carries.
     // Returns nullopt for the events Babylon does not deliver: SDL's own

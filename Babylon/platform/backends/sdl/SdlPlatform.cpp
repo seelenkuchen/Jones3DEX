@@ -24,8 +24,10 @@
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_pen.h>
 #include <SDL3/SDL_properties.h>
 #include <SDL3/SDL_timer.h>
+#include <SDL3/SDL_touch.h>
 #include <SDL3/SDL_video.h>
 
 #include <algorithm>
@@ -540,6 +542,37 @@ namespace
                 {
                     continue;   // input from a pad the game was not told about
                 }
+                // Steam can turn a connected Steam Controller into mouse
+                // motion and key presses, and the controller's own HID
+                // keyboard and mouse interfaces echo it too. That input would
+                // arrive twice while the pad is delivered as a gamepad, so it
+                // is logged and dropped; a real keyboard or mouse keeps
+                // working.
+                if ( const std::optional<InputDevice> device = inputDeviceOf(sdlEvent);
+                    device.has_value() )
+                {
+                    const std::uint64_t key =
+                        (static_cast<std::uint64_t>(device->mouse) << 32) | device->id;
+                    auto name = m_inputDeviceNames.find(key);
+                    if ( name == m_inputDeviceNames.end() )
+                    {
+                        std::string text = inputDeviceName(*device);
+                        log::info("platform: {} {}: {}", device->mouse ? "mouse" : "keyboard",
+                            device->id, text);
+                        name = m_inputDeviceNames.emplace(key, std::move(text)).first;
+                    }
+                    if ( !device->virtualOrTouch && sdl::isSteamEmulatedInput(name->second,
+                            steamGamepadOpen()) )
+                    {
+                        if ( m_filteredInputDevices.insert(key).second )
+                        {
+                            log::info("platform: ignoring {} input from {} while a Steam "
+                                "Controller is connected",
+                                device->mouse ? "mouse" : "keyboard", name->second);
+                        }
+                        continue;
+                    }
+                }
                 if ( std::optional<Event> event = sdl::translateEvent(sdlEvent); event.has_value() )
                 {
                     // SDL knows a pad's family before it is opened, so the
@@ -674,6 +707,72 @@ namespace
         }
 
     private:
+        // A keyboard or mouse event's device, as SDL reports it. SDL
+        // documents a zero keyboard id and its touch and pen mouse ids as
+        // virtual or synthesized rather than a named device.
+        struct InputDevice
+        {
+            bool mouse = false;
+            std::uint32_t id = 0;
+            bool virtualOrTouch = false;
+        };
+
+        static InputDevice mouseInputDevice(SDL_MouseID which)
+        {
+            return InputDevice{ true, static_cast<std::uint32_t>(which),
+                which == 0 || which == SDL_TOUCH_MOUSEID || which == SDL_PEN_MOUSEID };
+        }
+
+        static std::optional<InputDevice> inputDeviceOf(const SDL_Event& event)
+        {
+            switch ( event.type )
+            {
+                case SDL_EVENT_KEY_DOWN:
+                case SDL_EVENT_KEY_UP:
+                    return InputDevice{ false, static_cast<std::uint32_t>(event.key.which),
+                        event.key.which == 0 };
+                case SDL_EVENT_MOUSE_MOTION:
+                    return mouseInputDevice(event.motion.which);
+                case SDL_EVENT_MOUSE_BUTTON_DOWN:
+                case SDL_EVENT_MOUSE_BUTTON_UP:
+                    return mouseInputDevice(event.button.which);
+                case SDL_EVENT_MOUSE_WHEEL:
+                    return mouseInputDevice(event.wheel.which);
+                default:
+                    return std::nullopt;
+            }
+        }
+
+        static std::string inputDeviceName(const InputDevice& device)
+        {
+            if ( device.virtualOrTouch )
+            {
+                return "virtual or touch";
+            }
+            const char* pName = device.mouse
+                ? SDL_GetMouseNameForID(static_cast<SDL_MouseID>(device.id))
+                : SDL_GetKeyboardNameForID(static_cast<SDL_KeyboardID>(device.id));
+            return pName != nullptr ? pName : "";
+        }
+
+        // True while any gamepad the game can use is a Steam Controller.
+        // SDL's Steam type names one; the vendor id catches a pad SDL only
+        // knows by its HID interface.
+        bool steamGamepadOpen() const
+        {
+            for ( const auto& entry : m_gamepads )
+            {
+                if ( SDL_GetGamepadType(entry.second) == SDL_GAMEPAD_TYPE_STEAM
+                    || SDL_GetGamepadVendor(entry.second) == kSteamVendor )
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static constexpr Uint16 kSteamVendor = 0x28de;
+
         // What one connected pad is, as far as SDL reports it. A Steam
         // virtual pad is marked by its Steam Input handle; SDL's own virtual
         // devices are marked by SDL_IsJoystickVirtual.
@@ -820,6 +919,12 @@ namespace
         std::unordered_set<GamepadId> m_ignoredGamepads;
         // Pad swaps waiting to be handed to the game in order.
         std::deque<Event> m_pendingEvents;
+        // Keyboard and mouse names, keyed by device kind and id, so each is
+        // logged once and the Steam check needs no repeated SDL lookup.
+        std::unordered_map<std::uint64_t, std::string> m_inputDeviceNames;
+        // Devices already reported as ignored while a Steam Controller is
+        // open, so the message is logged once each.
+        std::unordered_set<std::uint64_t> m_filteredInputDevices;
     };
 
 }
