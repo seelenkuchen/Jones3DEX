@@ -210,8 +210,9 @@ namespace
                 ? values.ssao : kJonesDisplaySsaoDefault });
 
         // Added: M11.5. Character shadows project the things that cast the original blob shadow
-        // from the overhead light; contact shadows darken nearby contact points. The HUD, menus
-        // and prompts are never touched.
+        // from the overhead light; contact shadows darken nearby contact points. Light shadows
+        // add the dynamic point lights (the lighter, torches) in the per-pixel lit shader. The
+        // HUD, menus and prompts are never touched.
         layout.shadows = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
             JonesUiDisplay_ResolveLabel(kJonesDisplayShadowsText), std::string(), true,
@@ -221,6 +222,11 @@ namespace
         screen.widgets.emplace_back(babylon::ui::Toggle{
             JonesUiDisplay_ResolveLabel(kJonesDisplayContactShadowsText), std::string(), true,
             values.bContactShadows });
+
+        layout.lightShadows = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Toggle{
+            JonesUiDisplay_ResolveLabel(kJonesDisplayLightShadowsText), std::string(), true,
+            values.bLightShadows });
 
         // Added: M9.19. Motion blur smears moving parts of the 3D scene along the camera's motion;
         // the HUD, menus and prompts are never blurred.
@@ -479,6 +485,8 @@ void JonesUiDisplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId 
         values.bShadows));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.contactShadows,
         values.bContactShadows));
+    static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.lightShadows,
+        values.bLightShadows));
     static_cast<void>(JonesUiDisplay_ReadChoice(ui, screen, layout.motionBlur,
         values.motionBlur));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.lensFlare,

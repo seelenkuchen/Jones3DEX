@@ -339,6 +339,14 @@ bool stdRenderBabylon_GetContactShadows();
 bool stdRenderBabylon_SetShadows(bool bEnabled);
 bool stdRenderBabylon_GetShadows();
 
+// Added: M11.4 shadows of dynamic point lights (the lighter, torches) in the per-pixel lit shader;
+// only has an effect while Lighting is Per-pixel. Stored only until the light-shadow pass is wired.
+// Opening reads engine.renderer.lightShadows (default on in Enhanced builds, off in Retail/QOL-off
+// ones); a setter before the frame owner is open fails, logging why, and this setter changes the
+// flag until the next open.
+bool stdRenderBabylon_SetLightShadows(bool bEnabled);
+bool stdRenderBabylon_GetLightShadows();
+
 // Added: the built-in camera motion-blur stage over the HDR scene, after the ambient-occlusion
 // stage and before depth of field. level is 0 (Off), 1 (Low), 2 (Medium) or 3 (High); each level's
 // tap count, shutter fraction and maximum blur length (a fraction of the output height) live with
