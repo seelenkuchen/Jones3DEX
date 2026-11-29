@@ -35,8 +35,14 @@ namespace std3DBabylonInternal
     // again. The upload happens on the first frame that needs it, not here, so this works with no device.
     std::vector<float> std3D_staticShadowCasterPositions;
     bool std3D_bStaticShadowCastersDirty = true;
-    // Added: M11.4. Bumped on every replacement, so the point-light caster grid rebuilds once per set.
+    // Added: M11.4. Bumped on every replacement. The level-shadow stage uses the dirty flag above; the point
+    // lights have their own generation below.
     std::uint64_t std3D_staticShadowCasterGeneration = 0;
+
+    // Added: M11.4. The point lights' static casters, kept separately from the M11.3 set above: every solid level
+    // surface, whatever way it faces. The point-light caster grid rebuilds when this generation changes.
+    std::vector<float> std3D_staticPointShadowCasterPositions;
+    std::uint64_t std3D_staticPointShadowCasterGeneration = 0;
 
     void std3DBabylon_ResetShadowCasters()
     {
@@ -66,6 +72,16 @@ namespace std3DBabylonInternal
     std::uint64_t std3DBabylon_GetStaticShadowCasterGeneration()
     {
         return std3D_staticShadowCasterGeneration;
+    }
+
+    const std::vector<float>& std3DBabylon_GetStaticPointShadowCasterPositions()
+    {
+        return std3D_staticPointShadowCasterPositions;
+    }
+
+    std::uint64_t std3DBabylon_GetStaticPointShadowCasterGeneration()
+    {
+        return std3D_staticPointShadowCasterGeneration;
     }
 }
 
@@ -153,4 +169,42 @@ void J3DAPI std3D_SetStaticShadowCasters(const float* aPositions, size_t numVert
     }
 
     std3D_staticShadowCasterPositions.assign(aPositions, aPositions + numFloats);
+}
+
+void J3DAPI std3D_SetStaticPointShadowCasters(const float* aPositions, size_t numVertices)
+{
+    // Added: M11.4. The point lights' static casters are presentation input too, and may arrive before the device
+    // or the shadow stage exists, so they are only validated and copied here; the grid uploads them lazily.
+    std3D_staticPointShadowCasterPositions.clear();
+    ++std3D_staticPointShadowCasterGeneration;
+
+    if ( !aPositions || numVertices == 0u )
+    {
+        return;
+    }
+
+    if ( numVertices % 3u != 0u )
+    {
+        STDLOG_WARNING("std3DBabylon: the static point shadow casters need whole triangles; %zu vertices is not a multiple of 3.\n",
+            numVertices);
+        return;
+    }
+
+    if ( numVertices > SIZE_MAX / 3u )
+    {
+        STDLOG_WARNING("std3DBabylon: the static point shadow caster count overflows the vertex list.\n");
+        return;
+    }
+
+    const size_t numFloats = numVertices * 3u;
+    for ( size_t i = 0; i < numFloats; ++i )
+    {
+        if ( !std::isfinite(aPositions[i]) )
+        {
+            STDLOG_WARNING("std3DBabylon: the static point shadow casters contain a non-finite coordinate; they are cleared.\n");
+            return;
+        }
+    }
+
+    std3D_staticPointShadowCasterPositions.assign(aPositions, aPositions + numFloats);
 }

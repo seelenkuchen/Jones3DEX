@@ -310,6 +310,7 @@ TEST_TEAR_DOWN(std3DBabylonLightShadowsWiring)
     stdDisplayCapture_Close();
     stdRenderCapture_ResetGlobals();
     std3D_SetStaticShadowCasters(nullptr, 0u);
+    std3D_SetStaticPointShadowCasters(nullptr, 0u);
     CloseStd3D();
     stdRenderBabylon_Close();
     DropDevice();
@@ -487,7 +488,7 @@ TEST(std3DBabylonLightShadowsWiring, StaticCastersNearTheLightAreDrawnIntoItsFac
     TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShadows(true));
 
     // No static set: the maps still record, with no casters.
-    std3D_SetStaticShadowCasters(nullptr, 0u);
+    std3D_SetStaticPointShadowCasters(nullptr, 0u);
     RunLitFrame(0.1f, false);
     RunLitFrame(0.1f, false);
     Null().clearRecorded();
@@ -503,7 +504,7 @@ TEST(std3DBabylonLightShadowsWiring, StaticCastersNearTheLightAreDrawnIntoItsFac
          0.2f, 4.8f, -0.2f,
          0.0f, 5.2f,  0.2f,
     };
-    std3D_SetStaticShadowCasters(aTriangle, 3u);
+    std3D_SetStaticPointShadowCasters(aTriangle, 3u);
     RunLitFrame(0.1f, false);
     RunLitFrame(0.1f, false);
     Null().clearRecorded();
@@ -517,6 +518,60 @@ TEST(std3DBabylonLightShadowsWiring, StaticCastersNearTheLightAreDrawnIntoItsFac
     TEST_ASSERT_TRUE(drawsWith > drawsWithout);
 }
 
+// Only the point caster list feeds the point lights: the same vertical wall triangle draws nothing when it
+// arrives through the M11.3 overhead-light list, and draws its faces when it arrives through the point list.
+TEST(std3DBabylonLightShadowsWiring, OnlyThePointCasterListFeedsThePointLights)
+{
+    OpenStd3D(kSceneSize, kSceneSize);
+    UseShadowOnly();
+    SetCamera();
+    std3D_SetFocus(5.0f, false, 0.0f);
+    std3D_SetLights(&kLight, 1u);
+    std3D_SetStaticShadowCasters(nullptr, 0u);
+    std3D_SetStaticPointShadowCasters(nullptr, 0u);
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShadows(true));
+
+    // No static set: the maps still record, with no casters.
+    RunLitFrame(0.1f, false);
+    RunLitFrame(0.1f, false);
+    Null().clearRecorded();
+    RunLitFrame(0.1f, false);
+    std::vector<RecordedPass> aPasses = RecordedPasses();
+    size_t firstScene = FirstScenePass(aPasses);
+    TEST_ASSERT_TRUE(firstScene < aPasses.size());
+    const size_t drawsWithout = CountMapDrawsBefore(aPasses, firstScene);
+
+    // A vertical wall triangle (constant y, so its normal is horizontal) inside the light's 8-unit reach.
+    const float aWall[9] = {
+        -0.5f, 5.0f, 4.6f,
+         0.5f, 5.0f, 4.6f,
+         0.0f, 5.0f, 5.4f,
+    };
+
+    // The M11.3 list does not feed the point lights, so the wall adds nothing there.
+    std3D_SetStaticShadowCasters(aWall, 3u);
+    RunLitFrame(0.1f, false);
+    RunLitFrame(0.1f, false);
+    Null().clearRecorded();
+    RunLitFrame(0.1f, false);
+    aPasses = RecordedPasses();
+    firstScene = FirstScenePass(aPasses);
+    TEST_ASSERT_TRUE(firstScene < aPasses.size());
+    TEST_ASSERT_EQUAL_size_t(drawsWithout, CountMapDrawsBefore(aPasses, firstScene));
+
+    // The point list does, so the wall's faces draw.
+    std3D_SetStaticShadowCasters(nullptr, 0u);
+    std3D_SetStaticPointShadowCasters(aWall, 3u);
+    RunLitFrame(0.1f, false);
+    RunLitFrame(0.1f, false);
+    Null().clearRecorded();
+    RunLitFrame(0.1f, false);
+    aPasses = RecordedPasses();
+    firstScene = FirstScenePass(aPasses);
+    TEST_ASSERT_TRUE(firstScene < aPasses.size());
+    TEST_ASSERT_TRUE(CountMapDrawsBefore(aPasses, firstScene) > drawsWithout);
+}
+
 TEST_GROUP_RUNNER(std3DBabylonLightShadowsWiring)
 {
     RUN_TEST_CASE(std3DBabylonLightShadowsWiring, OptionOffLeavesTheCommandStreamUnchanged);
@@ -525,4 +580,5 @@ TEST_GROUP_RUNNER(std3DBabylonLightShadowsWiring)
     RUN_TEST_CASE(std3DBabylonLightShadowsWiring, ClassicDrawsRecordNothingExtra);
     RUN_TEST_CASE(std3DBabylonLightShadowsWiring, TwoScenePassesShareOneMapRecord);
     RUN_TEST_CASE(std3DBabylonLightShadowsWiring, StaticCastersNearTheLightAreDrawnIntoItsFaces);
+    RUN_TEST_CASE(std3DBabylonLightShadowsWiring, OnlyThePointCasterListFeedsThePointLights);
 }

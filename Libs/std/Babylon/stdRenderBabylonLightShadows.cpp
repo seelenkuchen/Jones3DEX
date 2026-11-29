@@ -124,8 +124,9 @@ namespace
         return true;
     }
 
-    // Rebuilds the static caster grid when std3D_SetStaticShadowCasters gave the level a new set. A
-    // new set is also a level change, so the slot choice starts over.
+    // Rebuilds the static caster grid when std3D_SetStaticPointShadowCasters gave the point lights a new set,
+    // which holds every solid level surface whatever way it faces. A new set is also a level change, so the
+    // slot choice starts over.
     bool stdRenderBabylon_EnsureStaticCasterGrid()
     {
         if ( !stdRenderBabylon_pStaticCasterGrid )
@@ -134,14 +135,14 @@ namespace
         }
 
         const std::uint64_t generation =
-            std3DBabylonInternal::std3DBabylon_GetStaticShadowCasterGeneration();
+            std3DBabylonInternal::std3DBabylon_GetStaticPointShadowCasterGeneration();
         if ( generation == stdRenderBabylon_lightShadowGridGeneration )
         {
             return true;
         }
 
         const std::vector<float>& aPositions =
-            std3DBabylonInternal::std3DBabylon_GetStaticShadowCasterPositions();
+            std3DBabylonInternal::std3DBabylon_GetStaticPointShadowCasterPositions();
         if ( !stdRenderBabylon_pStaticCasterGrid->build(std::span<const float>(aPositions)) )
         {
             return false;

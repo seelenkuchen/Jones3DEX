@@ -32,6 +32,7 @@ set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Cog/sithCog.c" PROPERTY COMP
 # its test copy of sithRender.c. The prototype is force-included, as the physics seams already are.
 set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRender.c" APPEND PROPERTY COMPILE_DEFINITIONS
     std3D_SetStaticShadowCasters=sithRenderTest_SetStaticShadowCasters
+    std3D_SetStaticPointShadowCasters=sithRenderTest_SetStaticPointShadowCasters
 )
 if (MSVC)
     set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRender.c" APPEND PROPERTY COMPILE_OPTIONS

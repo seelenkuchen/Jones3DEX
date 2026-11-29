@@ -806,6 +806,7 @@ TEST_GROUP_RUNNER(std3DBabylonGpu)
     RUN_TEST_CASE(std3DBabylonGpu, AClosedBoxItsVisibleFacesAreNotDrawnStillShadowsTheFloor);
     RUN_TEST_CASE(std3DBabylonGpu, LevelGeometryShadowsTheCharacterButNotTheWorld);
     RUN_TEST_CASE(std3DBabylonGpu, StaticCastersValidateCopyAndClear);
+    RUN_TEST_CASE(std3DBabylonGpu, PointStaticCastersAreStoredSeparately);
     RUN_TEST_CASE(std3DBabylonGpu, WorldToViewMapsTheCameraBasisExactly);
     RUN_TEST_CASE(std3DBabylonGpu, LevelMapOnlyRecordsWithCharactersMaskAndStaticCasters);
     RUN_TEST_CASE(std3DBabylonGpu, LevelStaticCastersUploadOnceAndAgainAfterANewUpload);

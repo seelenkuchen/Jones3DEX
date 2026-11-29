@@ -200,9 +200,15 @@ namespace std3DBabylonInternal
     const std::vector<float>& std3DBabylon_GetStaticShadowCasterPositions();
     bool std3DBabylon_AreStaticShadowCastersDirty();
     void std3DBabylon_MarkStaticShadowCastersClean();
-    // Added: M11.4. One more than the previous call's, so a consumer with its own copy of the set
-    // (the point-light caster grid) rebuilds exactly when std3D_SetStaticShadowCasters changes it.
+    // Added: M11.4. One more than the previous call's, counting every replacement of the M11.3 set. The point
+    // lights keep their own generation below so they rebuild without disturbing the level shadows.
     std::uint64_t std3DBabylon_GetStaticShadowCasterGeneration();
+
+    // Added: M11.4. The level's static casters for the dynamic point lights, in the same world space and
+    // triangle-list layout as the M11.3 set above. std3D_SetStaticPointShadowCasters replaces them, with its
+    // own generation counter so the point-light caster grid rebuilds without disturbing the level shadows.
+    const std::vector<float>& std3DBabylon_GetStaticPointShadowCasterPositions();
+    std::uint64_t std3DBabylon_GetStaticPointShadowCasterGeneration();
 
     // Added: M11.2g. The scene triangle draws that carried STD3D_RS_SHADOW_CASTER this frame, with
     // their streamed buffers and ranges, for the caster mask's re-draw. HUD-layer draws are never
