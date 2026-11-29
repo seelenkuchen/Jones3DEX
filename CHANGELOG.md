@@ -27,6 +27,8 @@
     now no longer depends on resolution or distance.
   - Cutscene camera cuts no longer show one tick of a blended in-between view at frame rates above 50
     (the volcano opening flashed a wide shot).
+  - The volcano opening no longer flashes a wide shot a quarter second in (a level script reset the zoom
+    while the cutscene's own zoom was running). Enhanced only; the Retail profile keeps the original.
   - Loading another level with the fixed tick on no longer crashes in the first frame (the camera kept a room of
     the previous level).
   - Vignette and film grain are now drawn by the Babylon Engine's new post-processing module; they look the same
