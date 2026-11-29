@@ -39,6 +39,7 @@
     while the cutscene's own zoom was running). Enhanced only; the Retail profile keeps the original.
   - Loading another level with the fixed tick on no longer crashes in the first frame (the camera kept a room of
     the previous level).
+  - Loading a save from another level no longer crashes in the first frame either.
   - Vignette and film grain are now drawn by the Babylon Engine's new post-processing module; they look the same
     as before.
   - **Flight recorder** (`engine.debug.flightRecorder`, on by default): Shift+F12 writes the last ~2 seconds at
