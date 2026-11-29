@@ -1350,6 +1350,9 @@ JonesSetupResult JonesSetupWindow_Run(babylon::platform::Platform& platform,
     static tHostServices s_setupHostServices;
     static_cast<void>(stdPlatform_InitServices(&s_setupHostServices));
     stdStartup(&s_setupHostServices);
+    // Added: the setup's host services exist now, so write the Babylon records buffered while the
+    // platform was created and opened its gamepads.
+    stdBabylon_FlushLogSink();
 
     StdBabylonContext setupContext = {};
     setupContext.pFileSystem = &fs;

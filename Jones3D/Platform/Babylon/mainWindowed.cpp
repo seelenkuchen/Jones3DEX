@@ -311,10 +311,16 @@ int main(int argc, char** argv)
         return 1;
     }
 
+    // Added: the Babylon log's warnings and device information go to the game log from here on.
+    // The log's host services are only installed by stdStartup inside the run, so earlier records
+    // are dropped by the sink rather than crashed on. One attach covers every run of the loop.
+    stdBabylon_AttachLogSink();
+
     std::unique_ptr<babylon::platform::Platform> pPlatform = babylon::platform::createSdlPlatform();
     if ( !pPlatform )
     {
         fprintf(stderr, "ERROR: Jones3D: could not create the SDL platform!\n");
+        stdBabylon_DetachLogSink();
         return 1;
     }
 
@@ -335,6 +341,7 @@ int main(int argc, char** argv)
             fprintf(stderr, "ERROR: Jones3D: the user directory path is too long (at most %d bytes)!\n",
                 STDUSERDIR_MAXPATH - 1);
             stdBabylon_SetContext(nullptr);
+            stdBabylon_DetachLogSink();
             return 1;
         }
 
@@ -377,6 +384,7 @@ int main(int argc, char** argv)
             if ( !pWindow )
             {
                 fprintf(stderr, "ERROR: Jones3D: could not create the game window!\n");
+                stdBabylon_DetachLogSink();
                 return 1;
             }
 
@@ -385,6 +393,7 @@ int main(int argc, char** argv)
             if ( !stdBabylonTour_Configure(tourOptions, pWindow->id(), tourError) )
             {
                 fprintf(stderr, "ERROR: Jones3D: %s\n", tourError.c_str());
+                stdBabylon_DetachLogSink();
                 return 1;
             }
 
@@ -396,6 +405,7 @@ int main(int argc, char** argv)
             if ( !stdBabylonCvars_RegisterGame(cvars) )
             {
                 fprintf(stderr, "ERROR: Jones3D: could not register the game cvars!\n");
+                stdBabylon_DetachLogSink();
                 return 1;
             }
 
@@ -441,6 +451,7 @@ int main(int argc, char** argv)
 
         if ( !bSetupRequested )
         {
+            stdBabylon_DetachLogSink();
             return exitCode;
         }
 
@@ -461,6 +472,7 @@ int main(int argc, char** argv)
         }
         else if ( setupResult == JonesSetupResult::Failed )
         {
+            stdBabylon_DetachLogSink();
             return 1;
         }
     }
