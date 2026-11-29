@@ -5,6 +5,7 @@
 // std3D.h still declares but no backend defines any more.
 #include <unity_fixture.h>
 
+#include <math.h>
 #include <string.h>
 
 #include <std/General/std.h>
@@ -15,6 +16,7 @@
 #include <std/General/stdDisplay.h>
 
 #include "stdGeneralTest.h"
+#include "std3DNull.h"
 
 TEST_GROUP(std3D);
 
@@ -222,6 +224,67 @@ TEST(std3D, TestStaticShadowCastersIsANoOp)
     std3D_SetStaticShadowCasters(NULL, 0u);
 }
 
+// Added: M11.4b. The Null backend validates and copies the frame's shadow emitters so the API contract
+// can be checked: a reach of zero or any non-finite field drops the emitter and strength is clamped.
+TEST(std3D, TestShadowEmittersCopyClampAndDropInvalid)
+{
+    StdShadowEmitter aEmitters[4] = {
+        { 1.0f, 2.0f, 3.0f, 0.5f, 0.25f },
+        { 4.0f, 5.0f, 6.0f, 0.0f, 0.5f },
+        { 7.0f, 8.0f, 9.0f, 1.0f, 2.0f },
+        { 0.0f, 0.0f, 0.0f, NAN, 0.5f },
+    };
+
+    std3D_SetShadowEmitters(aEmitters, 4u);
+
+    const StdShadowEmitter* pOut = NULL;
+    TEST_ASSERT_EQUAL_size_t(2u, std3DNull_GetShadowEmitters(&pOut));
+    TEST_ASSERT_NOT_NULL(pOut);
+
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, pOut[0].x);
+    TEST_ASSERT_EQUAL_FLOAT(2.0f, pOut[0].y);
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, pOut[0].z);
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, pOut[0].reach);
+    TEST_ASSERT_EQUAL_FLOAT(0.25f, pOut[0].strength);
+
+    TEST_ASSERT_EQUAL_FLOAT(7.0f, pOut[1].x);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, pOut[1].strength);
+
+    // A negative strength clamps to zero rather than dropping the emitter.
+    StdShadowEmitter aNegative = { 1.0f, 1.0f, 1.0f, 1.0f, -0.5f };
+    std3D_SetShadowEmitters(&aNegative, 1u);
+    TEST_ASSERT_EQUAL_size_t(1u, std3DNull_GetShadowEmitters(&pOut));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, pOut[0].strength);
+}
+
+// Added: M11.4b. At most STD3D_MAXSHADOWEMITTERS are kept, and NULL or a zero count clears the list.
+TEST(std3D, TestShadowEmittersCapAndClear)
+{
+    StdShadowEmitter aEmitters[STD3D_MAXSHADOWEMITTERS + 3];
+    for ( size_t i = 0; i < STD_ARRAYLEN(aEmitters); ++i )
+    {
+        aEmitters[i].x        = (float)i;
+        aEmitters[i].y        = 0.0f;
+        aEmitters[i].z        = 0.0f;
+        aEmitters[i].reach    = 1.0f;
+        aEmitters[i].strength = 1.0f;
+    }
+
+    std3D_SetShadowEmitters(aEmitters, STD_ARRAYLEN(aEmitters));
+
+    const StdShadowEmitter* pOut = NULL;
+    TEST_ASSERT_EQUAL_size_t(STD3D_MAXSHADOWEMITTERS, std3DNull_GetShadowEmitters(&pOut));
+    TEST_ASSERT_NOT_NULL(pOut);
+    TEST_ASSERT_EQUAL_FLOAT((float)(STD3D_MAXSHADOWEMITTERS - 1u), pOut[STD3D_MAXSHADOWEMITTERS - 1u].x);
+
+    std3D_SetShadowEmitters(NULL, 0u);
+    TEST_ASSERT_EQUAL_size_t(0u, std3DNull_GetShadowEmitters(&pOut));
+
+    std3D_SetShadowEmitters(aEmitters, STD_ARRAYLEN(aEmitters));
+    std3D_SetShadowEmitters(aEmitters, 0u);
+    TEST_ASSERT_EQUAL_size_t(0u, std3DNull_GetShadowEmitters(&pOut));
+}
+
 TEST_GROUP_RUNNER(std3D)
 {
     RUN_TEST_CASE(std3D, TestPublicLimitsAndConfigKeys);
@@ -234,4 +297,6 @@ TEST_GROUP_RUNNER(std3D)
     RUN_TEST_CASE(std3D, TestHudLayerCallsAreNoOps);
     RUN_TEST_CASE(std3D, TestShadowCasterPolygonIsANoOp);
     RUN_TEST_CASE(std3D, TestStaticShadowCastersIsANoOp);
+    RUN_TEST_CASE(std3D, TestShadowEmittersCopyClampAndDropInvalid);
+    RUN_TEST_CASE(std3D, TestShadowEmittersCapAndClear);
 }

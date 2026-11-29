@@ -101,73 +101,90 @@ TEST_CASE("the display screen reads the shadow defaults per build")
     JonesUiDisplayModel model = JonesUiDisplay_LoadModel(&env, &settings, values);
     babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
 
-    // The three rows sit together directly after Ambient occlusion.
+    // The four rows sit together directly after Ambient occlusion.
     REQUIRE(layout.shadows < screen.widgets.size());
     REQUIRE(layout.contactShadows < screen.widgets.size());
     REQUIRE(layout.lightShadows < screen.widgets.size());
+    REQUIRE(layout.torchShadows < screen.widgets.size());
     const babylon::ui::Toggle* pShadows =
         std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.shadows]);
     const babylon::ui::Toggle* pContactShadows =
         std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.contactShadows]);
     const babylon::ui::Toggle* pLightShadows =
         std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.lightShadows]);
+    const babylon::ui::Toggle* pTorchShadows =
+        std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.torchShadows]);
     REQUIRE(pShadows != nullptr);
     REQUIRE(pContactShadows != nullptr);
     REQUIRE(pLightShadows != nullptr);
+    REQUIRE(pTorchShadows != nullptr);
     CHECK(pShadows->text == "Shadows");
     CHECK(pContactShadows->text == "Contact shadows");
     CHECK(pLightShadows->text == "Light shadows");
+    CHECK(pTorchShadows->text == "Torch shadows");
     CHECK(layout.ssao < layout.shadows);
     CHECK(layout.shadows < layout.contactShadows);
     CHECK(layout.contactShadows < layout.lightShadows);
-    CHECK(layout.lightShadows < layout.motionBlur);
+    CHECK(layout.lightShadows < layout.torchShadows);
+    CHECK(layout.torchShadows < layout.motionBlur);
 #ifdef J3D_QOL_IMPROVEMENTS
     CHECK(pShadows->value);
     CHECK(pContactShadows->value);
     CHECK(pLightShadows->value);
+    CHECK(pTorchShadows->value);
 #else
     CHECK_FALSE(pShadows->value);
     CHECK_FALSE(pContactShadows->value);
     CHECK_FALSE(pLightShadows->value);
+    CHECK_FALSE(pTorchShadows->value);
 #endif
 
     // A stored on still reports off in Retail/QOL-off, as the Lighting row does.
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_SHADOWS, true));
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_CONTACTSHADOWS, true));
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTSHADOWS, true));
+    REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_TORCHSHADOWS, true));
     model = JonesUiDisplay_LoadModel(&env, &settings, values);
     screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
     pShadows = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.shadows]);
     pContactShadows = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.contactShadows]);
     pLightShadows = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.lightShadows]);
+    pTorchShadows = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.torchShadows]);
     REQUIRE(pShadows != nullptr);
     REQUIRE(pContactShadows != nullptr);
     REQUIRE(pLightShadows != nullptr);
+    REQUIRE(pTorchShadows != nullptr);
 #ifdef J3D_QOL_IMPROVEMENTS
     CHECK(pShadows->value);
     CHECK(pContactShadows->value);
     CHECK(pLightShadows->value);
+    CHECK(pTorchShadows->value);
 #else
     CHECK_FALSE(pShadows->value);
     CHECK_FALSE(pContactShadows->value);
     CHECK_FALSE(pLightShadows->value);
+    CHECK_FALSE(pTorchShadows->value);
 #endif
 
     // A stored off reaches the rows in Enhanced.
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_SHADOWS, false));
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_CONTACTSHADOWS, false));
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTSHADOWS, false));
+    REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_TORCHSHADOWS, false));
     model = JonesUiDisplay_LoadModel(&env, &settings, values);
     screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
     pShadows = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.shadows]);
     pContactShadows = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.contactShadows]);
     pLightShadows = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.lightShadows]);
+    pTorchShadows = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.torchShadows]);
     REQUIRE(pShadows != nullptr);
     REQUIRE(pContactShadows != nullptr);
     REQUIRE(pLightShadows != nullptr);
+    REQUIRE(pTorchShadows != nullptr);
     CHECK_FALSE(pShadows->value);
     CHECK_FALSE(pContactShadows->value);
     CHECK_FALSE(pLightShadows->value);
+    CHECK_FALSE(pTorchShadows->value);
 }
 
 TEST_CASE("the display screen reads the motion blur default per build")
@@ -298,10 +315,10 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
     // 0 bit depth, 1 resolution, 2 windowed, 3 filter, 4 fog, 5 fog density, 6 performance,
     // 7 hi-poly, 8 lit faces, 9 lighting, 10 field of view, 11 render scale, 12 anti-aliasing,
     // 13 bloom, 14 light shafts, 15 ambient occlusion, 16 shadows, 17 contact shadows,
-    // 18 light shadows, 19 motion blur, 20 lens flare, 21 vignette, 22 film grain,
-    // 23 water ripples, 24 depth of field (cutscenes), 25 depth of field (gameplay),
-    // 26 sharpening, 27 tone mapping, 28 exposure, 29 colour grading, 30 anisotropic filtering,
-    // 31 crisp pixels, 32 frame rate limit, 33 Brightness..., 34 OK, 35 back.
+    // 18 light shadows, 19 torch shadows, 20 motion blur, 21 lens flare, 22 vignette, 23 film grain,
+    // 24 water ripples, 25 depth of field (cutscenes), 26 depth of field (gameplay),
+    // 27 sharpening, 28 tone mapping, 29 exposure, 30 colour grading, 31 anisotropic filtering,
+    // 32 crisp pixels, 33 frame rate limit, 34 Brightness..., 35 OK, 36 back.
     testContext.platform.PushKey(platform::Key::Right); // 16 -> 32 bit
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Right); // 640x480 -> 800x600
@@ -338,6 +355,8 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
     testContext.platform.PushKey(platform::Key::Down);  // contact shadows
     testContext.platform.PushKey(platform::Key::Enter); // on -> off in Enhanced, off -> on without QOL
     testContext.platform.PushKey(platform::Key::Down);  // light shadows
+    testContext.platform.PushKey(platform::Key::Enter); // on -> off in Enhanced, off -> on without QOL
+    testContext.platform.PushKey(platform::Key::Down);  // torch shadows
     testContext.platform.PushKey(platform::Key::Enter); // on -> off in Enhanced, off -> on without QOL
     testContext.platform.PushKey(platform::Key::Down);  // motion blur
     testContext.platform.PushKey(platform::Key::Left);  // Low/Off -> Off
@@ -409,11 +428,12 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
     CHECK(stdConfig_GetInt(JONESDISPLAY_CFG_ENGINE_RENDER_BLOOM, -1) == 0);
     CHECK(stdConfig_GetInt(JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTSHAFTS, -1) == 0);
     CHECK(stdConfig_GetInt(JONESDISPLAY_CFG_ENGINE_RENDER_SSAO, -1) == 0);
-    // All three rows start on in Enhanced and off in Retail/QOL-off; Enter flips the row either
+    // All four rows start on in Enhanced and off in Retail/QOL-off; Enter flips the row either
     // way, and Retail/QOL-off still writes them off.
     CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_SHADOWS, true));
     CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_CONTACTSHADOWS, true));
     CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTSHADOWS, true));
+    CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_TORCHSHADOWS, true));
     CHECK(stdConfig_GetInt(JONESDISPLAY_CFG_ENGINE_RENDER_MOTIONBLUR, -1) == 0);
 #ifdef J3D_QOL_IMPROVEMENTS
     // Enhanced starts lens flare on, so Enter turns it off.

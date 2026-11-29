@@ -41,6 +41,7 @@ int std3DBackend_DrawsThingShadows(void);
 void J3DAPI std3DBackend_AddShadowCasterPolygon(const float* aPositions, size_t numVertices);
 void J3DAPI std3DBackend_SetStaticShadowCasters(const float* aPositions, size_t numVertices);
 void J3DAPI std3DBackend_SetStaticPointShadowCasters(const float* aPositions, size_t numVertices);
+void J3DAPI std3DBackend_SetShadowEmitters(const StdShadowEmitter* aEmitters, size_t numEmitters);
 void J3DAPI std3DBackend_EnableFog(int bEnabled, float density);
 void J3DAPI std3DBackend_SetFog(float red, float green, float blue, float startDepth, float endDepth);
 void std3DBackend_ClearZBuffer(void);

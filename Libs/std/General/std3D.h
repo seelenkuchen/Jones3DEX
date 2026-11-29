@@ -150,6 +150,21 @@ void J3DAPI std3D_SetStaticShadowCasters(const float* aPositions, size_t numVert
 // std3D_SetStaticShadowCasters otherwise.
 void J3DAPI std3D_SetStaticPointShadowCasters(const float* aPositions, size_t numVertices);
 
+// Added: M11.4b. One torch shadow emitter: a flame that adds no light but whose shadow darkens the baked light.
+// Position in world space (the level's coordinates), reach and strength in world units / 0..1.
+typedef struct sStdShadowEmitter
+{
+    float x, y, z;
+    float reach;    // > 0: the darkening fades to zero at this distance from the flame
+    float strength; // 0..1: the share of the baked light a full shadow removes at the flame
+} StdShadowEmitter;
+
+#define STD3D_MAXSHADOWEMITTERS 64
+
+// Added: M11.4b. Replaces the frame's shadow emitters (copied; at most STD3D_MAXSHADOWEMITTERS are kept, the rest
+// dropped). NULL or 0 clears them. Called once per frame by the game before the scene is drawn; presentation only.
+void J3DAPI std3D_SetShadowEmitters(const StdShadowEmitter* aEmitters, size_t numEmitters);
+
 // On success 0 is returned
 int J3DAPI std3D_SetMipmapFilter(Std3DMipmapFilterType mode);
 int J3DAPI std3D_SetProjection(float fov, float nearPlane, float farPlane);

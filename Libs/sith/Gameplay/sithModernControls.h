@@ -26,6 +26,38 @@ typedef enum eSithModernStep
     SITHMODERNSTEP_RIGHT   = 4,
 } SithModernStep;
 
+// Added: the climb-down gestures the Modern movement recognises from standing on the ground.
+typedef enum eSithModernClimbDown
+{
+    SITHMODERNCLIMBDOWN_NONE   = 0,
+    SITHMODERNCLIMBDOWN_BEHIND = 1, // the original Back-from-still semantics
+    SITHMODERNCLIMBDOWN_AHEAD  = 2, // push toward the drop from standing
+} SithModernClimbDown;
+
+// Added: the pure decision for the Modern climb-down step. headingDeltaDeg is the absolute angle
+// between the requested heading and Indy's facing; secHeldAhead is how long the push toward the
+// drop has been held from standing.
+SithModernClimbDown sithModernControls_ClimbDownGesture(float headingDeltaDeg, bool bStill, bool bBackStep,
+    float secHeldAhead);
+
+// Added: true when a running push toward the drop is within the ahead cone on the ground. Unlike the
+// standing push this needs no hold: the edge is checked every frame.
+bool sithModernControls_ShouldCheckRunningEdge(float headingDeltaDeg, bool bRun, bool bOnGround);
+
+// Added: the running edge's last-stretch decision. He keeps running while the push stays ahead on
+// the ground and a ledge is still there one frame ahead; the band ending turns him around.
+typedef enum eSithModernRunEdge
+{
+    SITHMODERNRUNEDGE_KEEP_RUNNING = 0,
+    SITHMODERNRUNEDGE_CANCEL       = 1, // jump pressed, left the ground, or no longer running ahead
+    SITHMODERNRUNEDGE_CLIMB        = 2, // no ledge next frame; turn around and run the climb-down
+} SithModernRunEdge;
+
+// Added: one frame of the running edge's last stretch. bRunAhead is the running push still within
+// the ahead cone; bLedgeNextFrame is the predicted check one frame ahead.
+SithModernRunEdge sithModernControls_RunEdgeStep(bool bJump, bool bRunAhead, bool bOnGround,
+    bool bLedgeNextFrame);
+
 // Added: one frame of already-gathered input. x is right and y is forward on screen, each -1..1.
 typedef struct sSithModernInput
 {

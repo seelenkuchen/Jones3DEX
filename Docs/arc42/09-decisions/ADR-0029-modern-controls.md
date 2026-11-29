@@ -172,3 +172,27 @@ that row's gamepad control (LB) to `SITHCONTROL_QUICKWHIP`, and the Button Layou
 names the row **Quick whip**; the keyboard screen and the Classic style keep **Step Left**. RB's
 quick-step modifier and the Classic held sidesteps are unchanged, and the `.kfg` format keeps its 37
 actions. See [ADR-0038](ADR-0038-quick-whip.md).
+
+## Amendment (2026-11-29): climbing down
+
+The camera-relative movement overrides `BACK` from standing: it turns Indy toward the camera and
+walks him instead of reaching the original climb-down check. From standing on the ground, away
+from a target lock and a swim, the Modern layer now runs the unchanged
+`sithPlayerActions_CheckClimbDownWall` in three gestures:
+
+- **Behind:** the requested heading is more than 135 degrees from Indy's facing, so this is the
+  original back-to-the-drop semantics with the matched climb-down call.
+- **Back quick-step:** a quick-step resolved backward runs the same check before it starts the
+  timed step, so an edge wins over the step.
+- **Into the drop:** a push within 45 degrees of Indy's facing that is held for 0.25 s while the
+  edge has stopped him turns Indy 180 degrees about the world up axis, checks, and restores his
+  exact facing if there is no edge. A failed check waits for the push to be released.
+
+Running toward the drop within the same 45 degree cone is checked every frame without the hold. On a
+hit the last stretch begins: he keeps running, so the original run handler still sees a jump and
+leaps, and each frame the layer predicts the edge check one frame ahead at his run speed. When that
+prediction leaves the short hang band he stops at the last moment before running off, turns 180
+degrees and climbs down. The running jump itself is unchanged.
+
+The check keeps its weapon guard, and the Retail profile never runs this layer, so its trace is
+unchanged.

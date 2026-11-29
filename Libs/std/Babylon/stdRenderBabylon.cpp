@@ -491,6 +491,11 @@ bool stdRenderBabylon_Open(render::Device* pDevice)
         stdRenderBabylon_state.bLightShadows =
             stdConfig_GetBool(stdRenderBabylon_kLightShadowsKey, J3D_QOL_VALUE(1, 0) != 0);
 
+        // Added: M11.4b. Torch shadows are on by default in Enhanced builds and off in Retail/QOL-off
+        // ones.
+        stdRenderBabylon_state.bTorchShadows =
+            stdConfig_GetBool(stdRenderBabylon_kTorchShadowsKey, J3D_QOL_VALUE(1, 0) != 0);
+
         // Added: ambient occlusion is Low (1) by default in Enhanced builds and off in
         // Retail/QOL-off ones. An unknown level is clamped to the highest one.
         stdRenderBabylon_state.ssao = std::clamp(stdConfig_GetInt(

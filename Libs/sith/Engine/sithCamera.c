@@ -12,6 +12,7 @@
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerActions.h>
 #include <sith/Gameplay/sithTime.h>
+#include <sith/World/sithSector.h>
 #include <sith/World/sithThing.h>
 #include <sith/World/sithWorld.h>
 
@@ -1577,7 +1578,8 @@ LABEL_191:
 
 void sithCamera_RenderScene(void)
 {
-    if ( sithCamera_g_pCurCamera )
+    // Fixed: a frame drawn before the first tick after a level load or restore has no camera sector of the new world yet; skip it instead of dereferencing it (crash after loading a save from another level).
+    if ( sithCamera_g_pCurCamera && sithSector_ValidateSectorPointer(sithWorld_g_pCurrentWorld, sithCamera_g_pCurCamera->pSector) )
     {
         rdCamera_SetCurrent(&sithCamera_g_pCurCamera->rdCamera);
         rdCamera_Update(&sithCamera_g_pCurCamera->orient);

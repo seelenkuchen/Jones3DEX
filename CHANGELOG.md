@@ -1,4 +1,8 @@
 ## Unreleased
+  - Climbing down onto a ledge or climbable wall works with the Modern movement again: push toward the
+    drop behind Indy from standing, use the back quick-step, or hold the stick toward the drop for a
+    quarter second at the edge. Running at a hangable ledge, Indy now climbs down at the last moment
+    before he would run off, unless the jump is pressed before then; the running jump is unchanged.
 ### M11: Shadows
   - **Smooth surface light** (on in Enhanced, off in Retail): the baked light inside large world polygons is now
     blended smoothly from the polygon's corners instead of per triangle, so the faint light/dark diagonal lines
@@ -22,6 +26,9 @@
     characters and level geometry onto the per-pixel lit scene (up to four lights). Wall torches whose glow is
     baked into the level have no dynamic light and cast none. Needs Lighting set to Per-pixel. Presentation
     only: traces are unchanged.
+  - **Torch shadows** (Options > Display): torches, flame bowls, lanterns and lamps cast Indy's and other
+    characters' shadows by darkening their baked glow. Needs Lighting set to Per-pixel. Presentation only:
+    traces are unchanged.
   - Fixed: **ambient occlusion** darkened all floor nearer than a set distance at high resolutions (visible at
     2560x1440), leaving a straight light/dark line across the floor that moved with Indy. The surface direction
     rebuilt from depth was thrown away as degenerate when neighbouring pixels were very close together; that test
@@ -32,6 +39,7 @@
     while the cutscene's own zoom was running). Enhanced only; the Retail profile keeps the original.
   - Loading another level with the fixed tick on no longer crashes in the first frame (the camera kept a room of
     the previous level).
+  - Loading a save from another level no longer crashes in the first frame either.
   - Vignette and film grain are now drawn by the Babylon Engine's new post-processing module; they look the same
     as before.
   - **Flight recorder** (`engine.debug.flightRecorder`, on by default): Shift+F12 writes the last ~2 seconds at

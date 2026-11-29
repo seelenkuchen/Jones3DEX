@@ -23,6 +23,7 @@
 #include "std3DBabylonLightShadowSlots.h"
 #include "stdRenderBabylon.h"
 #include "stdRenderBabylonInternal.h"
+#include "stdRenderBabylonTorchShadows.h"
 
 namespace render = babylon::render;
 namespace shadow = babylon::shadow;
@@ -89,6 +90,43 @@ namespace
         aOut[0] = aResult[0];
         aOut[1] = aResult[1];
         aOut[2] = aResult[2];
+    }
+
+    // The inverse of an affine matrix (m[row * 4 + column], column vectors). The transforms used
+    // here are rotations with a translation; a singular matrix leaves the identity.
+    shadow::Matrix4 stdRenderBabylon_InvertAffine(const shadow::Matrix4& m)
+    {
+        shadow::Matrix4 out = shadow::identity();
+
+        const float a00 = m.m[0], a01 = m.m[1], a02 = m.m[2];
+        const float a10 = m.m[4], a11 = m.m[5], a12 = m.m[6];
+        const float a20 = m.m[8], a21 = m.m[9], a22 = m.m[10];
+
+        const float c00 = a11 * a22 - a12 * a21;
+        const float c01 = a12 * a20 - a10 * a22;
+        const float c02 = a10 * a21 - a11 * a20;
+        const float det = a00 * c00 + a01 * c01 + a02 * c02;
+        if ( det == 0.0f )
+        {
+            return out;
+        }
+
+        const float inv = 1.0f / det;
+        out.m[0]  = c00 * inv;
+        out.m[1]  = (a02 * a21 - a01 * a22) * inv;
+        out.m[2]  = (a01 * a12 - a02 * a11) * inv;
+        out.m[4]  = c01 * inv;
+        out.m[5]  = (a00 * a22 - a02 * a20) * inv;
+        out.m[6]  = (a02 * a10 - a00 * a12) * inv;
+        out.m[8]  = c02 * inv;
+        out.m[9]  = (a01 * a20 - a00 * a21) * inv;
+        out.m[10] = (a00 * a11 - a01 * a10) * inv;
+
+        const float tx = m.m[3], ty = m.m[7], tz = m.m[11];
+        out.m[3]  = -(out.m[0] * tx + out.m[1] * ty + out.m[2] * tz);
+        out.m[7]  = -(out.m[4] * tx + out.m[5] * ty + out.m[6] * tz);
+        out.m[11] = -(out.m[8] * tx + out.m[9] * ty + out.m[10] * tz);
+        return out;
     }
 
     // Opens the maps on first use. A build or test with the option off never allocates them. False,
@@ -160,10 +198,15 @@ namespace stdRenderBabylonInternal
     void stdRenderBabylon_PrepareLightShadows(render::CommandList& frame, const StdLight* aLights,
         std::size_t numLights)
     {
-        if ( !stdRenderBabylon_state.bLightShadows
+        const StdShadowEmitter* aEmitters = nullptr;
+        const std::size_t numEmitters =
+            std3DBabylonInternal::std3D_GetShadowEmitters(&aEmitters);
+        const bool bLightCandidates = stdRenderBabylon_state.bLightShadows && numLights > 0u;
+        const bool bTorchCandidates = stdRenderBabylon_state.bTorchShadows && numEmitters > 0u;
+
+        if ( (!bLightCandidates && !bTorchCandidates)
             || !stdRenderBabylon_state.pDevice
             || !stdRenderBabylon_state.bHasCameraTransform
-            || numLights == 0u
             || stdRenderBabylon_bLightShadowsSetupFailed )
         {
             return;
@@ -172,6 +215,37 @@ namespace stdRenderBabylonInternal
         if ( !stdRenderBabylon_EnsureStaticCasterGrid() )
         {
             return;
+        }
+
+        const shadow::Matrix4 rdroidToPostfx = stdRenderBabylon_RdroidToPostfx();
+        const shadow::Matrix4 postfxToShader = stdRenderBabylon_PostfxToShader();
+
+        shadow::Matrix4 viewToWorld;
+        stdRenderBabylon_ViewToWorld(stdRenderBabylon_state.aLastCameraMatrix, &viewToWorld);
+        shadow::Matrix4 worldToView;
+        stdRenderBabylon_WorldToView(stdRenderBabylon_state.aLastCameraMatrix, &worldToView);
+        const shadow::Matrix4 rdroidToWorld = shadow::multiply(viewToWorld, rdroidToPostfx);
+        const shadow::Matrix4 worldToRdroid = stdRenderBabylon_InvertAffine(rdroidToWorld);
+
+        // The frame's real lights first, then one synthetic light per emitter, so a slot's index
+        // below numReal names a StdLight of the frame and the rest are emitters.
+        std::array<StdLight, STD3D_MAXLIGHTS + STD3D_MAXSHADOWEMITTERS> aCandidates{};
+        std::size_t numCandidates = 0;
+        if ( bLightCandidates )
+        {
+            const std::size_t numRealLights =
+                numLights < STD3D_MAXLIGHTS ? numLights : STD3D_MAXLIGHTS;
+            for ( std::size_t i = 0; i < numRealLights; ++i )
+            {
+                aCandidates[numCandidates++] = aLights[i];
+            }
+        }
+        const std::size_t numReal = numCandidates;
+        if ( bTorchCandidates )
+        {
+            numCandidates = stdRenderBabylonInternal::stdRenderBabylon_AppendEmitterLights(
+                aEmitters, numEmitters, worldToRdroid.m, aCandidates.data(), numCandidates,
+                aCandidates.size());
         }
 
         // The maps are recorded once for all scene passes of a frame; every pass after that only
@@ -188,23 +262,14 @@ namespace stdRenderBabylonInternal
                 stdRenderBabylon_bLightShadowSlotsReady = true;
             }
 
-            const shadow::Matrix4 rdroidToPostfx = stdRenderBabylon_RdroidToPostfx();
-            const shadow::Matrix4 postfxToShader = stdRenderBabylon_PostfxToShader();
-
-            shadow::Matrix4 viewToWorld;
-            stdRenderBabylon_ViewToWorld(stdRenderBabylon_state.aLastCameraMatrix, &viewToWorld);
-            shadow::Matrix4 worldToView;
-            stdRenderBabylon_WorldToView(stdRenderBabylon_state.aLastCameraMatrix, &worldToView);
-            const shadow::Matrix4 rdroidToWorld = shadow::multiply(viewToWorld, rdroidToPostfx);
-
             // The slot choice works in R: the focus is straight ahead by the focus distance.
             float aFocus[3] = { 0.0f, stdRenderBabylon_kDefaultLightShadowFocus, 0.0f };
             if ( stdRenderBabylon_state.bHasFocus )
             {
                 aFocus[1] = stdRenderBabylon_state.focusTarget;
             }
-            std3DLightShadowSlots::Update(&stdRenderBabylon_lightShadowSlots, aLights, numLights,
-                aFocus, rdroidToWorld.m, stdRenderBabylon_state.shaftDeltaTime);
+            std3DLightShadowSlots::Update(&stdRenderBabylon_lightShadowSlots, aCandidates.data(),
+                numCandidates, aFocus, rdroidToWorld.m, stdRenderBabylon_state.shaftDeltaTime);
 
             // The characters are already in P; the shared batch flips them into T.
             const std::vector<float>& aSharedPositions =
@@ -228,21 +293,19 @@ namespace stdRenderBabylonInternal
                 const std3DLightShadowSlots::Slot& chosen =
                     stdRenderBabylon_lightShadowSlots.slots[slot];
                 if ( chosen.lightIndex < 0 || !(chosen.strength > 0.0f)
-                    || (std::size_t)chosen.lightIndex >= numLights )
+                    || (std::size_t)chosen.lightIndex >= numCandidates )
                 {
                     continue;
                 }
 
-                const StdLight& light = aLights[chosen.lightIndex];
+                const StdLight& light = aCandidates[chosen.lightIndex];
                 const float aRdroid[3] = { light.vx, light.vy, light.vz };
 
-                // The light's position in T and its world position, for the static grid query.
+                // The light's position in T and, for a real light, its world position.
                 float aPostfx[3];
                 stdRenderBabylon_TransformPoint(rdroidToPostfx, aRdroid, aPostfx);
                 float aShader[3];
                 stdRenderBabylon_TransformPoint(postfxToShader, aPostfx, aShader);
-                float aWorld[3];
-                stdRenderBabylon_TransformPoint(rdroidToWorld, aRdroid, aWorld);
 
                 shadow::PointLightShadowDesc& desc = aLightDescs[numRecorded];
                 desc.position[0]    = aShader[0];
@@ -251,17 +314,25 @@ namespace stdRenderBabylonInternal
                 desc.farRadius      = light.minRadius;
                 desc.ignoreRadius   = kIgnoreRadius;
 
-                // The level triangles near this light, transformed from world space into T.
-                std::vector<float>& aExtra =
-                    stdRenderBabylon_aLightShadowExtraCasters[numRecorded];
-                aExtra.clear();
-                stdRenderBabylon_pStaticCasterGrid->query(aWorld, light.minRadius, &aExtra);
-                shadow::CasterBatch& extra = aExtraBatches[numRecorded];
-                extra.pStatic     = nullptr;
-                extra.pPositions  = aExtra.empty() ? nullptr : aExtra.data();
-                extra.numVertices = aExtra.size() / 3u;
-                extra.toView      = shadow::multiply(postfxToShader, worldToView);
-                desc.extraCasters = std::span<const shadow::CasterBatch>(&extra, 1);
+                // An emitter casts from the frame's characters only, the shared batch below; the
+                // level's static set would wall the flame off for no light to be blocked.
+                if ( (std::size_t)chosen.lightIndex < numReal )
+                {
+                    float aWorld[3];
+                    stdRenderBabylon_TransformPoint(rdroidToWorld, aRdroid, aWorld);
+
+                    // The level triangles near this light, transformed from world space into T.
+                    std::vector<float>& aExtra =
+                        stdRenderBabylon_aLightShadowExtraCasters[numRecorded];
+                    aExtra.clear();
+                    stdRenderBabylon_pStaticCasterGrid->query(aWorld, light.minRadius, &aExtra);
+                    shadow::CasterBatch& extra = aExtraBatches[numRecorded];
+                    extra.pStatic     = nullptr;
+                    extra.pPositions  = aExtra.empty() ? nullptr : aExtra.data();
+                    extra.numVertices = aExtra.size() / 3u;
+                    extra.toView      = shadow::multiply(postfxToShader, worldToView);
+                    desc.extraCasters = std::span<const shadow::CasterBatch>(&extra, 1);
+                }
 
                 ++numRecorded;
             }
@@ -309,15 +380,21 @@ namespace stdRenderBabylonInternal
         {
             const std3DLightShadowSlots::Slot& chosen =
                 stdRenderBabylon_lightShadowSlots.slots[slot];
-            if ( chosen.lightIndex < 0 || !(chosen.strength > 0.0f) )
+            if ( chosen.lightIndex < 0 || !(chosen.strength > 0.0f)
+                || (std::size_t)chosen.lightIndex >= numCandidates )
             {
                 continue;
             }
 
             binding.strength[recordIndex] = chosen.strength;
-            if ( (std::size_t)chosen.lightIndex < STD3D_MAXLIGHTS )
+            if ( (std::size_t)chosen.lightIndex < numReal
+                && (std::size_t)chosen.lightIndex < STD3D_MAXLIGHTS )
             {
                 binding.aLightSlot[chosen.lightIndex] = (std::uint8_t)(recordIndex + 1u);
+            }
+            else
+            {
+                binding.emitterStrength[recordIndex] = aCandidates[chosen.lightIndex].red;
             }
             ++recordIndex;
         }

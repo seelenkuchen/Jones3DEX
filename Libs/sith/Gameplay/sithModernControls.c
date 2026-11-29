@@ -1,6 +1,7 @@
 #include "sithModernControls.h"
 
 #include <sith/Devices/sithControl.h>
+#include <sith/Engine/sithCollision.h>
 #include <sith/Gameplay/sithTime.h>
 #include <sith/Engine/sithCamera.h>
 #include <sith/Engine/sithModernCamera.h>
@@ -37,6 +38,10 @@
 #define SITHMODERNCONTROL_SWIM_PITCH_SPEED    180.0f // degrees per second toward the camera direction
 #define SITHMODERNCONTROL_SWIM_EASE_ANGLE     10.0f  // ease the last degrees of a swim turn
 #define SITHMODERNCONTROL_SWIM_SNAP_ANGLE     1.0f   // finish the last degree instead of a blind spot
+#define SITHMODERNCONTROL_CLIMBDOWN_BEHIND    135.0f // Added: more than this from Indy's facing is behind him
+#define SITHMODERNCONTROL_CLIMBDOWN_AHEAD     45.0f  // Added: within this of Indy's facing is into the drop
+#define SITHMODERNCONTROL_CLIMBDOWN_HOLD      0.25f  // Added: seconds the into-the-drop push must be held
+#define SITHMODERNCONTROL_CLIMBDOWN_SPEED     0.01f  // Added: stopped at the edge, in units per second
 
 static SithThing* sithModernControls_pLockedTarget;
 static bool sithModernControls_bLockHeld;
@@ -44,6 +49,9 @@ static bool sithModernControls_bLockActive;
 static bool sithModernControls_bLockWasHeld;
 static float sithModernControls_secLockLost;
 static bool sithModernControls_bQuickStepLatched; // Added: this press already took a step
+static float sithModernControls_secClimbDownAhead; // Added: owner report 2026-11-29: held push into the drop
+static bool sithModernControls_bClimbDownAheadTried; // Added: the held push already checked this edge
+static bool sithModernControls_bRunEdgeSeen; // Added: running ahead with a hangable ledge just past him
 
 // Added: a floor-plane yaw in the engine's convention: 0 faces +Y and positive turns left.
 static float sithModernControls_GetYaw(const rdMatrix34* pOrient)
@@ -105,6 +113,104 @@ static SithModernStep sithModernControls_ResolveQuickStep(const SithModernInput*
     return SITHMODERNSTEP_BACK;
 }
 
+// Added: owner report 2026-11-29: with the Modern movement the original Back from still never
+// sees the key, so a stand at an edge needs its own climb-down gestures. The decision is pure:
+// behind is the original semantics, a back quick-step is the same check, and a push into the drop
+// needs a short hold so a normal first step off the edge does not turn Indy around.
+SithModernClimbDown sithModernControls_ClimbDownGesture(float headingDeltaDeg, bool bStill, bool bBackStep,
+    float secHeldAhead)
+{
+    if ( !bStill )
+    {
+        return SITHMODERNCLIMBDOWN_NONE;
+    }
+
+    if ( bBackStep )
+    {
+        return SITHMODERNCLIMBDOWN_BEHIND;
+    }
+
+    float delta = fabsf(headingDeltaDeg);
+    if ( delta > SITHMODERNCONTROL_CLIMBDOWN_BEHIND )
+    {
+        return SITHMODERNCLIMBDOWN_BEHIND;
+    }
+
+    if ( delta <= SITHMODERNCONTROL_CLIMBDOWN_AHEAD
+        && secHeldAhead >= SITHMODERNCONTROL_CLIMBDOWN_HOLD )
+    {
+        return SITHMODERNCLIMBDOWN_AHEAD;
+    }
+
+    return SITHMODERNCLIMBDOWN_NONE;
+}
+
+// Added: a running push into the drop is checked right away, every frame. Running does not stop at
+// the walking edge check, so waiting for a hold would let Indy run off the edge.
+bool sithModernControls_ShouldCheckRunningEdge(float headingDeltaDeg, bool bRun, bool bOnGround)
+{
+    return bRun
+        && bOnGround
+        && fabsf(headingDeltaDeg) <= SITHMODERNCONTROL_CLIMBDOWN_AHEAD;
+}
+
+// Added: the running edge's last stretch. He keeps running while the push stays ahead on the
+// ground and a ledge is still there one frame ahead; the moment the prediction leaves the band he
+// climbs down. Jump, leaving the ground, or turning away cancels it for the original code.
+SithModernRunEdge sithModernControls_RunEdgeStep(bool bJump, bool bRunAhead, bool bOnGround,
+    bool bLedgeNextFrame)
+{
+    if ( bJump )
+    {
+        return SITHMODERNRUNEDGE_CANCEL;
+    }
+
+    if ( !bOnGround || !bRunAhead )
+    {
+        return SITHMODERNRUNEDGE_CANCEL;
+    }
+
+    if ( !bLedgeNextFrame )
+    {
+        return SITHMODERNRUNEDGE_CLIMB;
+    }
+
+    return SITHMODERNRUNEDGE_KEEP_RUNNING;
+}
+
+// Added: a released stick, a move, or leaving the ground breaks the held push and lets a later
+// press try the edge again.
+static void sithModernControls_ResetClimbDownAhead(void)
+{
+    sithModernControls_secClimbDownAhead    = 0.0f;
+    sithModernControls_bClimbDownAheadTried = false;
+
+    // Added: the running edge's last stretch lives on the same camera-relative, grounded path.
+    sithModernControls_bRunEdgeSeen = false;
+}
+
+// Added: the original Back-from-still switch, unchanged. The check itself keeps its weapon guard.
+static bool sithModernControls_TryClimbDown(SithThing* pPlayer)
+{
+    switch ( sithPlayerActions_CheckClimbDownWall(pPlayer) )
+    {
+        case 1:
+            sithPlayerActions_ClimbDownToClimb(pPlayer, /*bAngled=*/0);
+            return true;
+
+        case 2:
+            sithPlayerActions_ClimbDownToHang(pPlayer);
+            return true;
+
+        case 3:
+            sithPlayerActions_ClimbDownToClimb(pPlayer, /*bAngled=*/1);
+            return true;
+
+        default:
+            return false;
+    }
+}
+
 // Added: rotate Indy's facing toward a target heading the way the original turn does, about the
 // world up axis. A large change or a move from standing snaps the facing in one update; short
 // angles ease down so the facing settles without overshoot or jitter.
@@ -138,6 +244,91 @@ static void sithModernControls_TurnToYaw(SithThing* pPlayer, float targetYaw, fl
     rdVector3 turn = { 0.0f, delta > 0.0f ? step : -step, 0.0f };
     rdMatrix_PreRotate34(&pPlayer->orient, &turn);
     rdMatrix_Normalize34(&pPlayer->orient);
+}
+
+// Added: the one-frame prediction. The original climb-down check only passes in a short band, so
+// look where he would be one and a half frames ahead at the current run speed. A ledge still there
+// means keep running; the band ending means it is time to climb down now.
+static bool sithModernControls_RunEdgeLedgeNextFrame(SithThing* pPlayer, float secDeltaTime)
+{
+    const rdVector3 savedPos     = pPlayer->pos;
+    SithSector* pSavedSector     = pPlayer->pInSector;
+    const rdMatrix34 savedOrient = pPlayer->orient;
+
+    rdVector3 next = savedPos;
+    next.x += pPlayer->moveInfo.physics.velocity.x * secDeltaTime * 1.5f;
+    next.y += pPlayer->moveInfo.physics.velocity.y * secDeltaTime * 1.5f;
+
+    rdVector3 nextCopy = next;
+    SithSector* pNextSector = sithCollision_FindSectorInRadius(
+        pSavedSector, &savedPos, &nextCopy, 0.0f);
+    if ( !pNextSector )
+    {
+        return false;
+    }
+
+    pPlayer->pos       = next;
+    pPlayer->pInSector = pNextSector;
+    sithModernControls_TurnToYaw(pPlayer, sithModernControls_GetYaw(&savedOrient) + 180.0f,
+        secDeltaTime, /*bSnap=*/true);
+    const bool bLedge = sithPlayerActions_CheckClimbDownWall(pPlayer) != 0;
+
+    pPlayer->pos       = savedPos;
+    pPlayer->pInSector = pSavedSector;
+    pPlayer->orient    = savedOrient;
+    return bLedge;
+}
+
+// Added: one frame of the armed running last stretch. It predicts the next frame's ledge and
+// either keeps running, cancels for the original code, or climbs down now from the real position.
+// Returns true when the climb-down owns the frame.
+static bool sithModernControls_UpdateRunEdge(SithThing* pPlayer, float playerYaw, bool bRunAhead,
+    float secDeltaTime)
+{
+    if ( !sithModernControls_bRunEdgeSeen )
+    {
+        return false;
+    }
+
+    const bool bJump     = sithControl_GetKey(SITHCONTROL_JUMP, NULL) != 0;
+    const bool bOnGround = pPlayer->attach.flags != 0
+        && !pPlayer->thingInfo.actorInfo.bForceMovePlay;
+
+    bool bLedgeNextFrame = false;
+    if ( !bJump && bOnGround && bRunAhead )
+    {
+        bLedgeNextFrame = sithModernControls_RunEdgeLedgeNextFrame(pPlayer, secDeltaTime);
+    }
+
+    switch ( sithModernControls_RunEdgeStep(bJump, bRunAhead, bOnGround, bLedgeNextFrame) )
+    {
+        case SITHMODERNRUNEDGE_CANCEL:
+            // Added: jump, released stick, or leaving the ground; the original code owns it.
+            sithModernControls_bRunEdgeSeen = false;
+            return false;
+
+        case SITHMODERNRUNEDGE_CLIMB:
+        {
+            // Added: the band ends this frame; stop at the edge and run the climb-down.
+            sithModernControls_bRunEdgeSeen      = false;
+            pPlayer->moveInfo.physics.velocity.x = 0.0f;
+            pPlayer->moveInfo.physics.velocity.y = 0.0f;
+            rdMatrix34 savedOrient = pPlayer->orient;
+            sithModernControls_TurnToYaw(pPlayer, playerYaw + 180.0f, secDeltaTime, /*bSnap=*/true);
+            if ( sithModernControls_TryClimbDown(pPlayer) )
+            {
+                return true;
+            }
+
+            // Added: the edge is gone; restore his facing and let the update continue.
+            pPlayer->orient = savedOrient;
+            return false;
+        }
+
+        case SITHMODERNRUNEDGE_KEEP_RUNNING:
+        default:
+            return false;
+    }
 }
 
 // Added: underwater swim steering. The target is a 3D direction, so the call rotates yaw about
@@ -769,6 +960,7 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         || pPlayer->moveType != SITH_MT_PHYSICS )
     {
         sithModernControls_bQuickStepLatched = false;
+        sithModernControls_ResetClimbDownAhead();
         sithModernControls_ResetLock();
         return;
     }
@@ -825,6 +1017,7 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
 
     if ( mode == SITHMODERNCONTROL_MODE_NONE )
     {
+        sithModernControls_ResetClimbDownAhead();
         return;
     }
 
@@ -920,6 +1113,14 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
 
     in.bQuickStepAllowed = in.bQuickStepHeld && !sithModernControls_bQuickStepLatched;
 
+    // Added: the climb-down push only lives on the grounded camera-relative path.
+    if ( mode != SITHMODERNCONTROL_MODE_CAMERA_RELATIVE
+        || in.bLocked
+        || sithModernControls_IsSwimming(pPlayer) )
+    {
+        sithModernControls_ResetClimbDownAhead();
+    }
+
     // Added: a neutral underwater input sets no overrides, so the real keys stay Classic.
     if ( mode == SITHMODERNCONTROL_MODE_CAMERA_RELATIVE_SWIM
         && sqrtf(in.x * in.x + in.y * in.y) < SITHMODERNCONTROL_ZERO_EPSILON )
@@ -931,6 +1132,8 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
     // locked backpedal are read; every movement key stays off, so no other move can interrupt.
     if ( sithPlayerActions_IsTimedStepActive() )
     {
+        sithModernControls_ResetClimbDownAhead();
+
         if ( in.bLocked && in.bHasLockTarget )
         {
             sithModernControls_TurnToYaw(pPlayer, in.lockTargetYaw, secDeltaTime, /*bSnap=*/false);
@@ -961,6 +1164,127 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
 
     SithModernOutput out;
     sithModernControls_Compute(&in, &out);
+
+    // Added: a running push that found a hangable ledge just past him gets one short last
+    // stretch. He keeps his velocity and keys, so the original run handler still sees a jump and
+    // leaps; the moment next frame would leave the hang band he climbs down instead.
+    if ( sithModernControls_bRunEdgeSeen )
+    {
+        const bool bRunAhead = inMagnitude >= SITHMODERNCONTROL_ZERO_EPSILON
+            && out.bTurnTowardTarget
+            && pPlayer->pInSector != NULL
+            && pPlayer->thingInfo.actorInfo.pPlayer != NULL
+            && sithModernControls_ShouldCheckRunningEdge(
+                fabsf(stdMath_NormalizeAngleAcute(out.targetYaw - playerYaw)),
+                out.run.bPressed, pPlayer->attach.flags != 0);
+
+        if ( sithModernControls_UpdateRunEdge(pPlayer, playerYaw, bRunAhead, secDeltaTime) )
+        {
+            return;
+        }
+    }
+
+    // Added: owner report 2026-11-29: climbing down to hang works with the Modern movement again.
+    // The camera-relative movement overrides Back from still, so from standing this runs the
+    // original edge check with Indy's back to the drop, from a back quick-step, or after a short
+    // held push into the drop. The check and the climb-down functions are unchanged; a success
+    // owns the frame, before the facing turn and the movement keys.
+    if ( mode == SITHMODERNCONTROL_MODE_CAMERA_RELATIVE
+        && !in.bLocked
+        && !sithModernControls_IsSwimming(pPlayer)
+        && !pPlayer->thingInfo.actorInfo.bForceMovePlay
+        && pPlayer->attach.flags != 0
+        && pPlayer->pInSector != NULL
+        && pPlayer->thingInfo.actorInfo.pPlayer != NULL
+        && inMagnitude >= SITHMODERNCONTROL_ZERO_EPSILON
+        && (!in.bQuickStepHeld || out.quickStep == SITHMODERNSTEP_BACK) )
+    {
+        const bool bStill    = pPlayer->moveStatus == SITHPLAYERMOVE_STILL;
+        const bool bBackStep = out.quickStep == SITHMODERNSTEP_BACK;
+
+        float headingDelta = 0.0f;
+        bool bAheadHeld    = false;
+        bool bRunAhead     = false;
+        if ( !bBackStep )
+        {
+            headingDelta = fabsf(stdMath_NormalizeAngleAcute(out.targetYaw - playerYaw));
+            bRunAhead    = sithModernControls_ShouldCheckRunningEdge(
+                headingDelta, out.run.bPressed, pPlayer->attach.flags != 0);
+
+            // Added: a running push toward the drop checks at once, every frame. On a hit, keep
+            // his exact facing and start the last stretch without touching his velocity or keys,
+            // so the original run jump still works; on a miss, restore the facing and keep
+            // running, so the check repeats as he reaches the edge. A jump wins outright.
+            if ( bRunAhead && sithControl_GetKey(SITHCONTROL_JUMP, NULL) == 0 )
+            {
+                rdMatrix34 savedOrient = pPlayer->orient;
+                sithModernControls_TurnToYaw(pPlayer, playerYaw + 180.0f, secDeltaTime, /*bSnap=*/true);
+
+                if ( sithPlayerActions_CheckClimbDownWall(pPlayer) != 0 )
+                {
+                    // Added: keep the exact facing and arm the last stretch. Even on this arming
+                    // frame, climb now if the next frame would already leave the hang band.
+                    pPlayer->orient = savedOrient;
+                    if ( !sithModernControls_bRunEdgeSeen )
+                    {
+                        sithModernControls_bRunEdgeSeen = true;
+                        if ( sithModernControls_UpdateRunEdge(
+                                pPlayer, playerYaw, bRunAhead, secDeltaTime) )
+                        {
+                            return;
+                        }
+                    }
+                }
+                else
+                {
+                    pPlayer->orient = savedOrient;
+                }
+            }
+
+            bAheadHeld = bStill
+                && headingDelta <= SITHMODERNCONTROL_CLIMBDOWN_AHEAD
+                && sithModernControls_GetHorizontalSpeed(&pPlayer->moveInfo.physics.velocity)
+                    < SITHMODERNCONTROL_CLIMBDOWN_SPEED;
+        }
+
+        // Added: the running last stretch keeps its armed state; do not clear it while he runs on.
+        if ( !bAheadHeld )
+        {
+            if ( !(sithModernControls_bRunEdgeSeen && bRunAhead) )
+            {
+                sithModernControls_ResetClimbDownAhead();
+            }
+        }
+        else if ( !sithModernControls_bClimbDownAheadTried )
+        {
+            sithModernControls_secClimbDownAhead += secDeltaTime > 0.0f ? secDeltaTime : 0.0f;
+        }
+
+        SithModernClimbDown gesture = sithModernControls_ClimbDownGesture(
+            headingDelta, bStill, bBackStep, sithModernControls_secClimbDownAhead);
+
+        if ( gesture == SITHMODERNCLIMBDOWN_AHEAD )
+        {
+            rdMatrix34 savedOrient = pPlayer->orient;
+            sithModernControls_TurnToYaw(pPlayer, playerYaw + 180.0f, secDeltaTime, /*bSnap=*/true);
+            if ( sithModernControls_TryClimbDown(pPlayer) )
+            {
+                return;
+            }
+
+            // Added: no edge here; restore the exact facing and wait for the push to be released.
+            pPlayer->orient                         = savedOrient;
+            sithModernControls_bClimbDownAheadTried = true;
+            sithModernControls_secClimbDownAhead    = 0.0f;
+        }
+        else if ( gesture == SITHMODERNCLIMBDOWN_BEHIND )
+        {
+            if ( sithModernControls_TryClimbDown(pPlayer) )
+            {
+                return;
+            }
+        }
+    }
 
     // Added: one quick-step per press. Left and right drive the original sidestep keys for this
     // frame; forward and back start the shared timed step because neither has a key.

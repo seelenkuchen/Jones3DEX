@@ -348,6 +348,16 @@ bool stdRenderBabylon_GetShadows();
 bool stdRenderBabylon_SetLightShadows(bool bEnabled);
 bool stdRenderBabylon_GetLightShadows();
 
+// Added: M11.4b torch shadow emitters, the flames that add no light (std3D_SetShadowEmitters) but
+// whose shadow darkens the baked colour of the per-pixel lit surfaces near them from the frame's
+// characters. A flame takes one of the same four point-shadow slots as a real light; only has an
+// effect while Lighting is Per-pixel. Off, or any failure, leaves the command stream exactly as
+// without the option. Opening reads engine.renderer.torchShadows (default on in Enhanced builds,
+// off in Retail/QOL-off ones); a setter before the frame owner is open fails, logging why, and this
+// setter changes the flag and frees the stage's maps and slot choice until the next open.
+bool stdRenderBabylon_SetTorchShadows(bool bEnabled);
+bool stdRenderBabylon_GetTorchShadows();
+
 // Added: the built-in camera motion-blur stage over the HDR scene, after the ambient-occlusion
 // stage and before depth of field. level is 0 (Off), 1 (Low), 2 (Medium) or 3 (High); each level's
 // tap count, shutter fraction and maximum blur length (a fraction of the output height) live with

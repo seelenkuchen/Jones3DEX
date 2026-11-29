@@ -34,6 +34,12 @@ typedef enum eSithRenderThingTraversal
                                                                                   // max number of collected things - SITHRENDER_MAX_VISIBLE_THING_SECTORS
                                                                                   // The new default distance - 60m was determined based on the light flickering issue in Babylon level (court yard)
 
+// Added: M11.4b. The flat/dynamic light split, shared with the shadow-emitter collection so both
+// classify a thing's light the same way.
+#define SITHRENDER_FLATLIGHRANGE          0.01f
+#define SITHRENDER_ISDYNAMICLIGHT(range) (range > SITHRENDER_FLATLIGHRANGE)
+#define SITHRENDER_ISFLATLIGHT(range )   (range <= SITHRENDER_FLATLIGHRANGE)
+
 extern float sithRender_g_fogDensity;
 // extern float sithRender_g_fogDensity ;
 

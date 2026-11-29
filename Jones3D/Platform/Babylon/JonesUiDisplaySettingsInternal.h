@@ -39,6 +39,7 @@ namespace JonesUiDisplaySettingsInternal
     inline constexpr const char* kJonesDisplayShadowsText = "Shadows"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayContactShadowsText = "Contact shadows"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayLightShadowsText = "Light shadows"; // TODO: [COMPAT]
+    inline constexpr const char* kJonesDisplayTorchShadowsText = "Torch shadows"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayMotionBlurText = "Motion blur"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayLensFlareText = "Lens flare"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayVignetteText = "Vignette"; // TODO: [COMPAT]
@@ -95,6 +96,8 @@ namespace JonesUiDisplaySettingsInternal
     inline constexpr bool kJonesDisplayContactShadowsDefault = J3D_QOL_VALUE(1, 0) != 0;
     // Added: M11.4 light shadows; on in Enhanced builds and off in Retail/QOL-off ones.
     inline constexpr bool kJonesDisplayLightShadowsDefault   = J3D_QOL_VALUE(1, 0) != 0;
+    // Added: M11.4b torch shadows; on in Enhanced builds and off in Retail/QOL-off ones.
+    inline constexpr bool kJonesDisplayTorchShadowsDefault   = J3D_QOL_VALUE(1, 0) != 0;
 
     // Added: M10.2 Lighting choices; Classic (0) is the default everywhere for now and the only
     // one Retail/QOL-off builds accept. Per-pixel needs lit faces.

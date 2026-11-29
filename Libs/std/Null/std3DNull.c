@@ -45,6 +45,10 @@ static StdTextureFormat std3D_aTextureFormats[16];
 static size_t std3D_frameCount    = 1;
 static Std3DMipmapFilterType std3D_mipmapFilter = -1;
 
+// Added: M11.4b. The frame's torch shadow emitters, copied so a test can read them back. Nothing draws them.
+static StdShadowEmitter std3D_aShadowEmitters[STD3D_MAXSHADOWEMITTERS];
+static size_t std3D_numShadowEmitters;
+
 static void std3D_InitTextureFormats(void);
 static int std3D_BuildDeviceList(void);
 
@@ -673,6 +677,53 @@ void J3DAPI std3D_SetStaticPointShadowCasters(const float* aPositions, size_t nu
     // Added: M11.4. Point-light static shadows are a Babylon presentation input; the Null column ignores them.
     J3D_UNUSED(aPositions);
     J3D_UNUSED(numVertices);
+}
+
+void J3DAPI std3D_SetShadowEmitters(const StdShadowEmitter* aEmitters, size_t numEmitters)
+{
+    // Added: M11.4b. The Null column keeps a validated copy so a test can observe the frame's list.
+    std3D_numShadowEmitters = 0u;
+
+    if ( !aEmitters || numEmitters == 0u )
+    {
+        return;
+    }
+
+    if ( numEmitters > STD3D_MAXSHADOWEMITTERS )
+    {
+        numEmitters = STD3D_MAXSHADOWEMITTERS;
+    }
+
+    for ( size_t i = 0; i < numEmitters; ++i )
+    {
+        StdShadowEmitter emitter = aEmitters[i];
+        if ( !isfinite(emitter.x) || !isfinite(emitter.y) || !isfinite(emitter.z)
+            || !isfinite(emitter.reach) || !isfinite(emitter.strength)
+            || emitter.reach <= 0.0f )
+        {
+            continue;
+        }
+
+        if ( emitter.strength < 0.0f )
+        {
+            emitter.strength = 0.0f;
+        }
+        else if ( emitter.strength > 1.0f )
+        {
+            emitter.strength = 1.0f;
+        }
+
+        std3D_aShadowEmitters[std3D_numShadowEmitters++] = emitter;
+    }
+}
+
+size_t std3DNull_GetShadowEmitters(const StdShadowEmitter** ppOut)
+{
+    if ( ppOut )
+    {
+        *ppOut = std3D_aShadowEmitters;
+    }
+    return std3D_numShadowEmitters;
 }
 
 void J3DAPI std3D_EnableFog(int bEnabled, float density)
