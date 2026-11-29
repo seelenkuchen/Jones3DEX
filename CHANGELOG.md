@@ -1,4 +1,5 @@
 ## Unreleased
+  - Options help texts are shorter and plainer; effect levels read Off, Subtle, Normal, Strong.
   - Climbing down onto a ledge or climbable wall works with the Modern movement again: push toward the
     drop behind Indy from standing, use the back quick-step, or hold the stick toward the drop for a
     quarter second at the edge. Running at a hangable ledge, Indy now climbs down at the last moment

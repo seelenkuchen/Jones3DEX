@@ -68,21 +68,21 @@ namespace JonesUiDisplaySettingsInternal
     inline constexpr const char* kJonesDisplayAntiAliasingLabels[] = { "Off", "SMAA" };
     inline constexpr std::size_t kJonesDisplayAntiAliasingDefault = J3D_QOL_VALUE(1, 0);
 
-    // Added: M9.12 bloom choices; Low (1) is the Enhanced default, off in Retail/QOL-off builds.
+    // Added: M9.12 bloom choices; Subtle (1) is the Enhanced default, off in Retail/QOL-off builds.
     inline constexpr int kJonesDisplayBloomValues[] = { 0, 1, 2, 3 };
-    inline constexpr const char* kJonesDisplayBloomLabels[] = { "Off", "Low", "Medium", "High" };
+    inline constexpr const char* kJonesDisplayBloomLabels[] = { "Off", "Subtle", "Normal", "Strong" };
     inline constexpr std::size_t kJonesDisplayBloomDefault = J3D_QOL_VALUE(1, 0);
 
-    // Added: M9.16 light-shaft choices; Low (1) is the Enhanced default, off in Retail/QOL-off
+    // Added: M9.16 light-shaft choices; Subtle (1) is the Enhanced default, off in Retail/QOL-off
     // builds.
     inline constexpr int kJonesDisplayLightShaftsValues[] = { 0, 1, 2, 3 };
-    inline constexpr const char* kJonesDisplayLightShaftsLabels[] = { "Off", "Low", "Medium", "High" };
+    inline constexpr const char* kJonesDisplayLightShaftsLabels[] = { "Off", "Subtle", "Normal", "Strong" };
     inline constexpr std::size_t kJonesDisplayLightShaftsDefault = J3D_QOL_VALUE(1, 0);
 
-    // Added: M9.17b ambient-occlusion choices; Low (1) is the Enhanced default, off in
+    // Added: M9.17b ambient-occlusion choices; Subtle (1) is the Enhanced default, off in
     // Retail/QOL-off builds.
     inline constexpr int kJonesDisplaySsaoValues[] = { 0, 1, 2, 3 };
-    inline constexpr const char* kJonesDisplaySsaoLabels[] = { "Off", "Low", "Medium", "High" };
+    inline constexpr const char* kJonesDisplaySsaoLabels[] = { "Off", "Subtle", "Normal", "Strong" };
     inline constexpr std::size_t kJonesDisplaySsaoDefault = J3D_QOL_VALUE(1, 0);
     // Added: M9.18 lens flare; on in Enhanced builds and off in Retail/QOL-off ones. The vignette
     // and film grain are off in every build.
@@ -104,10 +104,10 @@ namespace JonesUiDisplaySettingsInternal
     inline constexpr const char* kJonesDisplayLightingLabels[] = { "Classic", "Per-pixel" };
     inline constexpr std::size_t kJonesDisplayLightingDefault = J3D_QOL_VALUE(0, 0);
 
-    // Added: M9.19 camera motion-blur choices; Low (1) is the Enhanced default, off in
+    // Added: M9.19 camera motion-blur choices; Subtle (1) is the Enhanced default, off in
     // Retail/QOL-off builds.
     inline constexpr int kJonesDisplayMotionBlurValues[] = { 0, 1, 2, 3 };
-    inline constexpr const char* kJonesDisplayMotionBlurLabels[] = { "Off", "Low", "Medium", "High" };
+    inline constexpr const char* kJonesDisplayMotionBlurLabels[] = { "Off", "Subtle", "Normal", "Strong" };
     inline constexpr std::size_t kJonesDisplayMotionBlurDefault = J3D_QOL_VALUE(1, 0);
 
     // Added: M9.17 water ripples; on in Enhanced builds and off in Retail/QOL-off ones.
@@ -118,10 +118,10 @@ namespace JonesUiDisplaySettingsInternal
     inline constexpr bool kJonesDisplayDofCutscenesDefault = J3D_QOL_VALUE(1, 0) != 0;
     inline constexpr bool kJonesDisplayDofGameplayDefault  = J3D_QOL_VALUE(1, 0) != 0;
 
-    // Added: M9.9 contrast-adaptive sharpening choices. Low (0.3) is the Enhanced default, off in
+    // Added: M9.9 contrast-adaptive sharpening choices. Subtle (0.3) is the Enhanced default, off in
     // Retail/QOL-off builds.
     inline constexpr float kJonesDisplaySharpeningValues[] = { 0.0f, 0.3f, 0.5f, 0.8f };
-    inline constexpr const char* kJonesDisplaySharpeningLabels[] = { "Off", "Low", "Medium", "High" };
+    inline constexpr const char* kJonesDisplaySharpeningLabels[] = { "Off", "Subtle", "Normal", "Strong" };
     inline constexpr std::size_t kJonesDisplaySharpeningDefault = J3D_QOL_VALUE(1, 0);
 
     // Added: M9.10 tone-mapping operators; Neutral (index 1) is the Enhanced default, clamp in

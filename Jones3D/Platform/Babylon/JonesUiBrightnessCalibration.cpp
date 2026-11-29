@@ -170,9 +170,9 @@ namespace
         screen.initialFocus = slider;
 
         screen.help.assign(screen.widgets.size(), std::string());
-        screen.help[slider] = "Set the scene's brightness; 1.0 leaves it unchanged.";
-        screen.help[defaultButton] = "Return to the default brightness, 1.0.";
-        screen.help[okButton] = "Keep the value and close the calibration.";
+        screen.help[slider] = "Drag until the symbol is barely visible.";
+        screen.help[defaultButton] = "Back to the default.";
+        screen.help[okButton] = "Keep and close.";
 
         return screen;
     }
