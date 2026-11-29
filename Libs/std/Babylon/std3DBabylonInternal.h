@@ -200,6 +200,9 @@ namespace std3DBabylonInternal
     const std::vector<float>& std3DBabylon_GetStaticShadowCasterPositions();
     bool std3DBabylon_AreStaticShadowCastersDirty();
     void std3DBabylon_MarkStaticShadowCastersClean();
+    // Added: M11.4. One more than the previous call's, so a consumer with its own copy of the set
+    // (the point-light caster grid) rebuilds exactly when std3D_SetStaticShadowCasters changes it.
+    std::uint64_t std3DBabylon_GetStaticShadowCasterGeneration();
 
     // Added: M11.2g. The scene triangle draws that carried STD3D_RS_SHADOW_CASTER this frame, with
     // their streamed buffers and ranges, for the caster mask's re-draw. HUD-layer draws are never

@@ -18,6 +18,9 @@
     shadow map, and the blob is not drawn while the option is on. Off, or when the map cannot be made, the blob
     stays and the image is unchanged. **Options > Display** has a **Shadows** row. Presentation only: traces are
     unchanged.
+  - **Light shadows** (Options > Display): the lighter, torches and other dynamic lights near Indy cast shadows
+    from characters and level geometry onto the per-pixel lit scene (up to four lights). Needs Lighting set to
+    Per-pixel. Presentation only: traces are unchanged.
   - Fixed: **ambient occlusion** darkened all floor nearer than a set distance at high resolutions (visible at
     2560x1440), leaving a straight light/dark line across the floor that moved with Indy. The surface direction
     rebuilt from depth was thrown away as degenerate when neighbouring pixels were very close together; that test

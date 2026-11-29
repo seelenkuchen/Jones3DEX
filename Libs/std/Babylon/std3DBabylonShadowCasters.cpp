@@ -35,6 +35,8 @@ namespace std3DBabylonInternal
     // again. The upload happens on the first frame that needs it, not here, so this works with no device.
     std::vector<float> std3D_staticShadowCasterPositions;
     bool std3D_bStaticShadowCastersDirty = true;
+    // Added: M11.4. Bumped on every replacement, so the point-light caster grid rebuilds once per set.
+    std::uint64_t std3D_staticShadowCasterGeneration = 0;
 
     void std3DBabylon_ResetShadowCasters()
     {
@@ -59,6 +61,11 @@ namespace std3DBabylonInternal
     void std3DBabylon_MarkStaticShadowCastersClean()
     {
         std3D_bStaticShadowCastersDirty = false;
+    }
+
+    std::uint64_t std3DBabylon_GetStaticShadowCasterGeneration()
+    {
+        return std3D_staticShadowCasterGeneration;
     }
 }
 
@@ -115,6 +122,7 @@ void J3DAPI std3D_SetStaticShadowCasters(const float* aPositions, size_t numVert
     // the shadow stage exists, so they are only validated and copied here; the stage uploads them lazily.
     std3D_staticShadowCasterPositions.clear();
     std3D_bStaticShadowCastersDirty = true;
+    ++std3D_staticShadowCasterGeneration;
 
     if ( !aPositions || numVertices == 0u )
     {

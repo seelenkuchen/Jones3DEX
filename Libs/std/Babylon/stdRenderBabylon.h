@@ -339,11 +339,12 @@ bool stdRenderBabylon_GetContactShadows();
 bool stdRenderBabylon_SetShadows(bool bEnabled);
 bool stdRenderBabylon_GetShadows();
 
-// Added: M11.4 shadows of dynamic point lights (the lighter, torches) in the per-pixel lit shader;
-// only has an effect while Lighting is Per-pixel. Stored only until the light-shadow pass is wired.
+// Added: M11.4 shadows of dynamic point lights (the lighter, torches) in the per-pixel lit shader,
+// up to four lights chosen near the focus; only has an effect while Lighting is Per-pixel. Off, or
+// any failure, leaves the command stream exactly as without the option.
 // Opening reads engine.renderer.lightShadows (default on in Enhanced builds, off in Retail/QOL-off
 // ones); a setter before the frame owner is open fails, logging why, and this setter changes the
-// flag until the next open.
+// flag and frees the stage's maps until the next open.
 bool stdRenderBabylon_SetLightShadows(bool bEnabled);
 bool stdRenderBabylon_GetLightShadows();
 

@@ -487,7 +487,7 @@ bool stdRenderBabylon_Open(render::Device* pDevice)
             stdConfig_GetBool(stdRenderBabylon_kShadowsKey, J3D_QOL_VALUE(1, 0) != 0);
 
         // Added: M11.4. Light shadows are on by default in Enhanced builds and off in Retail/QOL-off
-        // ones; the flag is stored only until the light-shadow pass is wired.
+        // ones.
         stdRenderBabylon_state.bLightShadows =
             stdConfig_GetBool(stdRenderBabylon_kLightShadowsKey, J3D_QOL_VALUE(1, 0) != 0);
 
@@ -573,6 +573,8 @@ void stdRenderBabylon_Close()
 
     // Added: release the camera effects' postfx objects before the device goes.
     stdRenderBabylon_ClosePostfx();
+    // Added: M11.4. The point-light shadow maps and their grid go with the device.
+    stdRenderBabylon_CloseLightShadows();
 
     stdRenderBabylon_state.frame.reset();
     stdRenderBabylon_ClearPostPasses();

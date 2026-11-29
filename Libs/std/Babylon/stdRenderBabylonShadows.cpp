@@ -372,6 +372,9 @@ bool stdRenderBabylon_SetLightShadows(bool bEnabled)
     }
 
     stdRenderBabylon_state.bLightShadows = bEnabled;
+    // Added: M11.4. A change starts clean: the maps are freed, the slot choice resets and a failed
+    // open gets another try.
+    stdRenderBabylon_CloseLightShadows();
     return true;
 }
 

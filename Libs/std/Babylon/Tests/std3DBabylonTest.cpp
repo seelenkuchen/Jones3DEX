@@ -825,6 +825,9 @@ void TEST_std3DBabylonFlightRecorder_GROUP_RUNNER(void);
 // The point-light shadow suite (std3DBabylonLightShadowsTest.cpp).
 void TEST_std3DBabylonLightShadows_GROUP_RUNNER(void);
 
+// The point-light shadow wiring suite (std3DBabylonLightShadowsWiringTest.cpp).
+void TEST_std3DBabylonLightShadowsWiring_GROUP_RUNNER(void);
+
 static void runAllTests(void)
 {
     RUN_TEST_GROUP(std3DBabylon);
@@ -832,6 +835,7 @@ static void runAllTests(void)
     RUN_TEST_GROUP(stdRenderReplayBabylonOption);
     RUN_TEST_GROUP(std3DBabylonGpu);
     RUN_TEST_GROUP(std3DBabylonLightShadows);
+    RUN_TEST_GROUP(std3DBabylonLightShadowsWiring);
     RUN_TEST_GROUP(stdDisplayBabylon);
     RUN_TEST_GROUP(stdDisplayBabylonGpu);
     RUN_TEST_GROUP(std3DBabylonFlightRecorder);

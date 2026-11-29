@@ -33,6 +33,7 @@
 #include "std3DBabylon.h"
 #include "stdBabylon.h"
 #include "stdRenderBabylon.h"
+#include "stdRenderBabylonInternal.h"
 #include "std3DBabylonInternal.h"
 #include "std3DBabylonLightShadows.h"
 
@@ -101,6 +102,13 @@ namespace
             depthLoad, render::StoreOp::Store, 1.0f, 0 };
 
         const bool bLitDraws = std::any_of(std3D_aSceneDraws.begin(), std3D_aSceneDraws.end(), [](const Std3DBabylonDraw& draw) { return draw.bLit; });
+        // Added: M11.4. A scene pass with lit draws records this frame's point-light maps (once) and
+        // sets its binding before the pass begins; HUD passes never do.
+        if ( !bHud && bLitDraws )
+        {
+            stdRenderBabylonInternal::stdRenderBabylon_PrepareLightShadows(frame, std3D_aLights,
+                std3D_numLights);
+        }
         // Added: M11.4. A scene pass with lit draws uses the point shadows of its binding.
         const bool bShadowPass = !bHud && bLitDraws && std3D_HasLightShadowBinding();
         const bool bLightBuffer = (bLitDraws || std3D_bLightsDirty)
