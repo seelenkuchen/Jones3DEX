@@ -7,7 +7,11 @@
 
 #include <stddef.h>
 
+#include <std/General/std3D.h>
+
 void sithRenderTest_SetStaticShadowCasters(const float* aPositions, size_t numVertices);
 void sithRenderTest_SetStaticPointShadowCasters(const float* aPositions, size_t numVertices);
+// Added: M11.4b. The renamed std3D_SetShadowEmitters recorder.
+void sithRenderTest_SetShadowEmitters(const StdShadowEmitter* aEmitters, size_t numEmitters);
 
 #endif

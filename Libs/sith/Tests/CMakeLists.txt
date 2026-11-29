@@ -8,6 +8,7 @@ set(SITH_TEST_SOURCES
     ../Engine/Tests/sithModernCameraTest.c
     ../Engine/Tests/sithPhysicsTest.c
     ../Engine/Tests/sithRenderTest.c
+    ../Engine/Tests/sithRenderShadowEmittersTest.c
     ../World/Tests/sithModelTest.c
     ../World/Tests/sithTemplateTest.c
     ../World/Tests/sithThingTest.c
@@ -18,6 +19,7 @@ set(SITH_TESTED_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../Cog/sithCog.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithPhysics.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRender.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRenderShadowEmitters.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithTemplate.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithThing.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithVoice.c"
@@ -40,6 +42,21 @@ if (MSVC)
     )
 else()
     set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRender.c" APPEND PROPERTY COMPILE_OPTIONS
+        "-include" "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/Tests/sithRenderTestSeams.h"
+    )
+endif()
+
+# Added: M11.4b. The shadow-emitter collection records its std3D_SetShadowEmitters call the same way,
+# so its End step is observed through the seam instead of the renderer.
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRenderShadowEmitters.c" APPEND PROPERTY COMPILE_DEFINITIONS
+    std3D_SetShadowEmitters=sithRenderTest_SetShadowEmitters
+)
+if (MSVC)
+    set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRenderShadowEmitters.c" APPEND PROPERTY COMPILE_OPTIONS
+        "/FI${CMAKE_CURRENT_SOURCE_DIR}/../Engine/Tests/sithRenderTestSeams.h"
+    )
+else()
+    set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRenderShadowEmitters.c" APPEND PROPERTY COMPILE_OPTIONS
         "-include" "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/Tests/sithRenderTestSeams.h"
     )
 endif()

@@ -674,6 +674,13 @@ void J3DAPI std3D_SetStaticPointShadowCasters(const float* aPositions, size_t nu
     std3DBackend_SetStaticPointShadowCasters(aPositions, numVertices);
 }
 
+// Added: M11.4b. Presentation-only torch shadow emitters, forwarded without a capture record. The replay draws
+// from recorded calls and never submits emitters, so no record id is needed.
+void J3DAPI std3D_SetShadowEmitters(const StdShadowEmitter* aEmitters, size_t numEmitters)
+{
+    std3DBackend_SetShadowEmitters(aEmitters, numEmitters);
+}
+
 void J3DAPI std3D_EnableFog(int bEnabled, float density)
 {
     if ( !stdRenderCapture_IsOpen() )

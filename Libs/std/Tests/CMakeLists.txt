@@ -261,6 +261,7 @@ if (J3D_PLATFORM_BABYLON)
         "${STD_BABYLON_SOURCE_DIR}/std3DBabylonCamera.cpp"
         "${STD_BABYLON_SOURCE_DIR}/std3DBabylonDraw.cpp"
         "${STD_BABYLON_SOURCE_DIR}/std3DBabylonShadowCasters.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/std3DBabylonShadowEmitters.cpp"
         "${STD_BABYLON_SOURCE_DIR}/std3DBabylonFormats.cpp"
         "${STD_BABYLON_SOURCE_DIR}/std3DBabylonLightShadows.cpp"
         "${STD_BABYLON_SOURCE_DIR}/std3DBabylonLighting.cpp"

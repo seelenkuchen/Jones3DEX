@@ -210,6 +210,10 @@ namespace std3DBabylonInternal
     const std::vector<float>& std3DBabylon_GetStaticPointShadowCasterPositions();
     std::uint64_t std3DBabylon_GetStaticPointShadowCasterGeneration();
 
+    // Added: M11.4b. The frame's torch shadow emitters, validated and capped at STD3D_MAXSHADOWEMITTERS.
+    // std3D_SetShadowEmitters replaces them; nothing draws them yet.
+    size_t std3D_GetShadowEmitters(const StdShadowEmitter** ppOut);
+
     // Added: M11.2g. The scene triangle draws that carried STD3D_RS_SHADOW_CASTER this frame, with
     // their streamed buffers and ranges, for the caster mask's re-draw. HUD-layer draws are never
     // here. Reset at std3D_StartScene.

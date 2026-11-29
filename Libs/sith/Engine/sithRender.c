@@ -21,6 +21,7 @@
 #include <sith/Engine/sithCamera.h>
 #include <sith/Engine/sithPuppet.h>
 #include <sith/Engine/sithRenderSky.h>
+#include <sith/Engine/sithRenderShadowEmitters.h>
 #include <sith/Engine/sithShadow.h>
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithTime.h>
@@ -76,9 +77,6 @@ typedef struct sSithRenderSectorQueue
 
 // There are 2 types of thing light the dynamic light that affect emitting thing and surrounding area,
 // and there is flat light that lits only the emitting thing.
-#define SITHRENDER_FLATLIGHRANGE          0.01f
-#define SITHRENDER_ISDYNAMICLIGHT(range) (range > SITHRENDER_FLATLIGHRANGE)
-#define SITHRENDER_ISFLATLIGHT(range )   (range <= SITHRENDER_FLATLIGHRANGE)
 
 #define SITHRENDER_MAXSCREENSHOTS 100u
 
@@ -294,6 +292,8 @@ void sithRender_Close(void)
     std3D_SetStaticShadowCasters(NULL, 0);
     // Added: M11.4. The point lights' static casters go with the level too.
     std3D_SetStaticPointShadowCasters(NULL, 0);
+    // Added: M11.4b. The frame's torch shadow emitters go with the level.
+    std3D_SetShadowEmitters(NULL, 0);
     sithRenderSky_Close();
 }
 
@@ -620,6 +620,11 @@ void sithRender_Draw(void)
     if ( sithRender_numVisibleThingSectors > 0 )
     {
         sithRender_RenderThings();
+    }
+    else
+    {
+        // Added: M11.4b. With no visible thing this frame, drop the previous frame's torch shadow emitters.
+        std3D_SetShadowEmitters(NULL, 0);
     }
 
     if ( sithRender_numAlphaAdjoins > 0 )
@@ -1467,6 +1472,9 @@ void sithRender_RenderThings(void)
     sithRender_g_numThingPolys     = 0;
     sithRender_g_numAlphaThingPoly = 0;
 
+    // Added: M11.4b. Start the frame's torch shadow emitter list before the visible things are walked.
+    sithRenderShadowEmitters_Begin();
+
     if ( !sithRender_bMarkSimulationOnly )
     {
         rdModel3_EnableFogRendering(sithWorld_g_pCurrentWorld->fog.bEnabled);
@@ -1590,6 +1598,8 @@ void sithRender_RenderThings(void)
                     {
                         if ( !sithRender_bMarkSimulationOnly )
                         {
+                            // Added: M11.4b. A thing just drawn as a model can add a torch shadow emitter.
+                            sithRenderShadowEmitters_AddThing(pCurThing);
                             ++sithRender_g_numDrawnThings;
                         }
                     }
@@ -1610,6 +1620,10 @@ void sithRender_RenderThings(void)
         rdModel3_EnableFogRendering(0);
         rdCache_Flush();
     }
+
+    // Added: M11.4b. Hand the frame's torch shadow emitters to the renderer. The list is empty on the
+    // mark-only pass, so this clears any emitters left by the previous frame.
+    sithRenderShadowEmitters_End();
 }
 
 int J3DAPI sithRender_RenderThing(SithThing* pThing)
