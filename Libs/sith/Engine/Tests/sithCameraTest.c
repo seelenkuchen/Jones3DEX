@@ -228,6 +228,22 @@ TEST(sithCamera, TestInstantResetCameraFOVLeavesRunningZoomAlone)
     TEST_ASSERT_EQUAL_FLOAT(SITHCAMERA_FOVDEFAULT, sithCameraTest_camera.fov);
 }
 
+// Added: after a level load or restore the first drawn frame can arrive before a tick gives the
+// current camera a sector of the new world. Rendering it dereferenced the NULL sector and crashed;
+// the camera must skip the frame instead.
+TEST(sithCamera, TestRenderSceneSkipsCameraWithoutSector)
+{
+    sithCameraTest_InitCamera(&sithCameraTest_aThings[0], &sithCameraTest_aThings[1]);
+    sithCameraTest_camera.pSector = NULL;
+    sithCamera_g_pCurCamera       = &sithCameraTest_camera;
+
+    // The test cannot observe the renderer itself; reaching the next line proves the no-sector
+    // frame is skipped instead of dereferencing the NULL sector.
+    sithCamera_RenderScene();
+
+    TEST_ASSERT_NULL(sithCameraTest_camera.pSector);
+}
+
 TEST_GROUP_RUNNER(sithCamera)
 {
     RUN_TEST_CASE(sithCamera, TestCinematicWithoutSecondaryFocusKeepsPosition);
@@ -235,4 +251,5 @@ TEST_GROUP_RUNNER(sithCamera)
     RUN_TEST_CASE(sithCamera, TestGameplayFOVAppliesToGameplayCamerasOnly);
     RUN_TEST_CASE(sithCamera, TestCameraZoomActiveTracksRunningZoom);
     RUN_TEST_CASE(sithCamera, TestInstantResetCameraFOVLeavesRunningZoomAlone);
+    RUN_TEST_CASE(sithCamera, TestRenderSceneSkipsCameraWithoutSector);
 }
