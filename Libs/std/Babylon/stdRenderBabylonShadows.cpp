@@ -363,6 +363,23 @@ bool stdRenderBabylon_GetShadows()
     return stdRenderBabylon_state.bShadows;
 }
 
+bool stdRenderBabylon_SetLightShadows(bool bEnabled)
+{
+    if ( !stdRenderBabylon_state.pDevice )
+    {
+        STDLOG_ERROR("stdRenderBabylon_SetLightShadows: not open.\n");
+        return false;
+    }
+
+    stdRenderBabylon_state.bLightShadows = bEnabled;
+    return true;
+}
+
+bool stdRenderBabylon_GetLightShadows()
+{
+    return stdRenderBabylon_state.bLightShadows;
+}
+
 #ifdef J3D_TEST
 bool stdRenderBabylon_GetShadowMapViewToShadowForTest(shadow::Matrix4* pViewToShadowTexture)
 {

@@ -796,6 +796,7 @@ TEST_GROUP_RUNNER(std3DBabylonGpu)
     RUN_TEST_CASE(std3DBabylonGpu, AddShadowCasterPolygonCapKeepsPolygonsWhole);
     RUN_TEST_CASE(std3DBabylonGpu, DrawsThingShadowsIsZeroBeforeOpenAndFollowsTheOption);
     RUN_TEST_CASE(std3DBabylonGpu, ShadowsOptionDefaultsAndSetting);
+    RUN_TEST_CASE(std3DBabylonGpu, LightShadowsOptionDefaultsAndSetting);
     RUN_TEST_CASE(std3DBabylonGpu, ShadowMapRunsBeforeThePostChainAndReceiveBetweenContactAndSsao);
     RUN_TEST_CASE(std3DBabylonGpu, ShadowReceiveEffectGetsTheGentlerCharacterShadowSettings);
     RUN_TEST_CASE(std3DBabylonGpu, ViewToWorldMapsTheCameraBasisAndPosition);

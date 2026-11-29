@@ -132,6 +132,11 @@ namespace stdRenderBabylonInternal
     inline constexpr const char* stdRenderBabylon_kShadowsKey = "engine.renderer.shadows";
     inline constexpr std::uint32_t stdRenderBabylon_kShadowMapSize = 2048;
 
+    // Added: the M11.4 light-shadow option (engine.renderer.lightShadows): shadows of the dynamic
+    // point lights (the lighter, torches) in the per-pixel lit shader, only while Lighting is
+    // Per-pixel. Enhanced only; stored only until the light-shadow pass is wired.
+    inline constexpr const char* stdRenderBabylon_kLightShadowsKey = "engine.renderer.lightShadows";
+
     // Added: the built-in screen-space ambient occlusion stage (M9.17b), after the contact shadows
     // and before depth of field. engine.renderer.ssao is 0 off, 1 Low, 2 Medium, 3 High. Each level's
     // sample count, world-space radius, self-occlusion bias and intensity live here in one table;
@@ -400,6 +405,11 @@ namespace stdRenderBabylonInternal
         render::TextureHandle shadowColorTarget;
         uint32_t shadowWidth  = 0;
         uint32_t shadowHeight = 0;
+
+        // Added: M11.4. Shadows of dynamic point lights (the lighter, torches) in the per-pixel lit
+        // shader; only has an effect while Lighting is Per-pixel. Stored only until the light-shadow
+        // pass is wired.
+        bool bLightShadows = false;
 
         // Added: M11.2g. The caster mask: a scene-sized target, cleared to 0 and marked 1 where a
         // caster draw covers the visible scene, sampled by the receive pass to keep a character's own
