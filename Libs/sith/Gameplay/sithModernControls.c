@@ -143,6 +143,15 @@ SithModernClimbDown sithModernControls_ClimbDownGesture(float headingDeltaDeg, b
     return SITHMODERNCLIMBDOWN_NONE;
 }
 
+// Added: a running push into the drop is checked right away, every frame. Running does not stop at
+// the walking edge check, so waiting for a hold would let Indy run off the edge.
+bool sithModernControls_ShouldCheckRunningEdge(float headingDeltaDeg, bool bRun, bool bOnGround)
+{
+    return bRun
+        && bOnGround
+        && fabsf(headingDeltaDeg) <= SITHMODERNCONTROL_CLIMBDOWN_AHEAD;
+}
+
 // Added: a released stick, a move, or leaving the ground breaks the held push and lets a later
 // press try the edge again.
 static void sithModernControls_ResetClimbDownAhead(void)
@@ -1065,7 +1074,44 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         if ( !bBackStep )
         {
             headingDelta = fabsf(stdMath_NormalizeAngleAcute(out.targetYaw - playerYaw));
-            bAheadHeld   = bStill
+
+            // Added: a running push toward the drop is checked at once, every frame. On a hit, stop
+            // his horizontal velocity and run the climb-down, matching the standing gesture; on a
+            // miss, restore the exact facing and keep running, so the check repeats as he reaches
+            // the edge. There is no latch.
+            if ( sithModernControls_ShouldCheckRunningEdge(
+                    headingDelta, out.run.bPressed, pPlayer->attach.flags != 0) )
+            {
+                rdMatrix34 savedOrient = pPlayer->orient;
+                sithModernControls_TurnToYaw(pPlayer, playerYaw + 180.0f, secDeltaTime, /*bSnap=*/true);
+
+                switch ( sithPlayerActions_CheckClimbDownWall(pPlayer) )
+                {
+                    case 1:
+                        pPlayer->moveInfo.physics.velocity.x = 0.0f;
+                        pPlayer->moveInfo.physics.velocity.y = 0.0f;
+                        sithPlayerActions_ClimbDownToClimb(pPlayer, /*bAngled=*/0);
+                        return;
+
+                    case 2:
+                        pPlayer->moveInfo.physics.velocity.x = 0.0f;
+                        pPlayer->moveInfo.physics.velocity.y = 0.0f;
+                        sithPlayerActions_ClimbDownToHang(pPlayer);
+                        return;
+
+                    case 3:
+                        pPlayer->moveInfo.physics.velocity.x = 0.0f;
+                        pPlayer->moveInfo.physics.velocity.y = 0.0f;
+                        sithPlayerActions_ClimbDownToClimb(pPlayer, /*bAngled=*/1);
+                        return;
+
+                    default:
+                        pPlayer->orient = savedOrient;
+                        break;
+                }
+            }
+
+            bAheadHeld = bStill
                 && headingDelta <= SITHMODERNCONTROL_CLIMBDOWN_AHEAD
                 && sithModernControls_GetHorizontalSpeed(&pPlayer->moveInfo.physics.velocity)
                     < SITHMODERNCONTROL_CLIMBDOWN_SPEED;

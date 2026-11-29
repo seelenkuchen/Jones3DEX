@@ -188,5 +188,8 @@ from a target lock and a swim, the Modern layer now runs the unchanged
   edge has stopped him turns Indy 180 degrees about the world up axis, checks, and restores his
   exact facing if there is no edge. A failed check waits for the push to be released.
 
+Running toward the drop within the same 45 degree cone is checked every frame without the hold,
+and a hit zeroes his horizontal velocity so he stops at the edge instead of running off.
+
 The check keeps its weapon guard, and the Retail profile never runs this layer, so its trace is
 unchanged.
