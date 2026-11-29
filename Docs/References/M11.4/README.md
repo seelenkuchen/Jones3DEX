@@ -31,6 +31,7 @@ What to look for:
 
 Not shown yet:
 
-- Torches: the volcano start has none near Indy, so a torch scene needs a later save.
+- Torches: the volcano's wall torches (`voltorch` with a `torchflame`) have no dynamic light; their glow is baked into
+  the level and the sector lights, so they cast no light shadows. A carried torch with a thing light would.
 - A dark room, where the lighter is the main light and the shadow should be much stronger.
 - Performance on a real GPU: lavapipe only says it runs. One light records 6 depth passes a frame, four lights 24.
