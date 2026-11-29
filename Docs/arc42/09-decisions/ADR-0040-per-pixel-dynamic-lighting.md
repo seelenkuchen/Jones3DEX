@@ -65,3 +65,10 @@ option on and off. `sithRender_BuildDynamicLights` may keep running.
   unchanged; a per-sector mask may come with M10.3 if profiling asks for it.
 - The model sector light keeps working without uploading it per draw. Uploading it would need an extra slot and a
   per-draw list update; the CPU term is simpler and exactly the original contribution.
+
+## Amendment (2026-11-29): smooth falloff
+
+Owner decision after the M11.4 play-test. The per-pixel formula keeps N·L and full strength within `maxRadius`
+when `maxRadius < minRadius`, but replaces the linear ramp with a `smoothstep` to zero at `minRadius`, and starts
+the fade at the light when `maxRadius >= minRadius`. The lighter's `maxRadius` 0.66 and `minRadius` 0.6 drew a
+full-strength disc with a hard edge on walls. Classic is unchanged.

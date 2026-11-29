@@ -15,10 +15,12 @@
 // whether its face has lights to add (0xFF for a resolved GOURAUD or DIFFUSE face, 0 for LIT/NONE
 // and for every Classic vertex). The camera list is in rdroid's camera space, the same space the
 // vertex carries; both are turned into the normal target's space before the dot product. The
-// formula is rdLight_CalcVertexIntensities', which every per-pixel surface uses: enabled lights
-// only, nothing at or beyond minRadius or when N.L <= 0, color * N.L within maxRadius and a linear
-// ramp to zero at minRadius. The sum is multiplied by the screen fade factor in gSurfaceTag.y and
-// added to the base diffuse after the CPU's 0..1 fade; the texture multiplies the saturated sum.
+// formula is based on rdLight_CalcVertexIntensities', which every per-pixel surface uses: enabled
+// lights only, nothing at or beyond minRadius or when N.L <= 0, color * N.L at full strength
+// within maxRadius when it is below minRadius (else from the light itself), then a smoothstep down
+// to zero at minRadius. Classic keeps rdLight_CalcVertexIntensities' linear ramp. The sum is
+// multiplied by the screen fade factor in gSurfaceTag.y and added to the base diffuse after the
+// CPU's 0..1 fade; the texture multiplies the saturated sum.
 // Fog stays after, as before. Classic vertices skip the sum, so their pixels are unchanged.
 //
 // Fragment texture and sampler slot 0 (SDL GPU: space2) and fragment uniform block 0 (SDL GPU:
@@ -190,15 +192,8 @@ float3 DynamicLight(float3 viewPos, float3 normal)
             continue;
         }
 
-        float ramp;
-        if ( dist < params.x ) // full colour within maxRadius
-        {
-            ramp = 1.0f;
-        }
-        else
-        {
-            ramp = (position.w - dist) / (position.w - params.x); // linear to zero at minRadius
-        }
+        float inner = (params.x < position.w) ? max(params.x, 0.0f) : 0.0f; // maxRadius, or 0 when it reaches minRadius
+        float ramp  = 1.0f - smoothstep(inner, position.w, dist);
 
 #ifdef STD3D_LIGHT_SHADOWS
         float3 term = color.rgb * (dotNL * ramp);
