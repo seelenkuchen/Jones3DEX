@@ -26,6 +26,20 @@ typedef enum eSithModernStep
     SITHMODERNSTEP_RIGHT   = 4,
 } SithModernStep;
 
+// Added: the climb-down gestures the Modern movement recognises from standing on the ground.
+typedef enum eSithModernClimbDown
+{
+    SITHMODERNCLIMBDOWN_NONE   = 0,
+    SITHMODERNCLIMBDOWN_BEHIND = 1, // the original Back-from-still semantics
+    SITHMODERNCLIMBDOWN_AHEAD  = 2, // push toward the drop from standing
+} SithModernClimbDown;
+
+// Added: the pure decision for the Modern climb-down step. headingDeltaDeg is the absolute angle
+// between the requested heading and Indy's facing; secHeldAhead is how long the push toward the
+// drop has been held from standing.
+SithModernClimbDown sithModernControls_ClimbDownGesture(float headingDeltaDeg, bool bStill, bool bBackStep,
+    float secHeldAhead);
+
 // Added: one frame of already-gathered input. x is right and y is forward on screen, each -1..1.
 typedef struct sSithModernInput
 {

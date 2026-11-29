@@ -536,6 +536,40 @@ TEST(sithModernControls, ComputeQuickStepNeedsThresholdAndTheEdge)
     TEST_ASSERT_EQUAL_INT(SITHMODERNSTEP_NONE, out.quickStep);
 }
 
+// Added: owner report 2026-11-29: the Modern climb-down gestures. Behind is the original
+// Back-from-still semantics; a back quick-step uses the same check.
+TEST(sithModernControls, ClimbDownGestureBehindFromStill)
+{
+    TEST_ASSERT_EQUAL_INT(SITHMODERNCLIMBDOWN_BEHIND,
+        sithModernControls_ClimbDownGesture(136.0f, true, false, 0.0f));
+    TEST_ASSERT_EQUAL_INT(SITHMODERNCLIMBDOWN_BEHIND,
+        sithModernControls_ClimbDownGesture(180.0f, true, false, 0.0f));
+    TEST_ASSERT_EQUAL_INT(SITHMODERNCLIMBDOWN_NONE,
+        sithModernControls_ClimbDownGesture(134.0f, true, false, 0.0f));
+
+    // Moving keeps the ordinary movement; only a stand at the edge climbs down.
+    TEST_ASSERT_EQUAL_INT(SITHMODERNCLIMBDOWN_NONE,
+        sithModernControls_ClimbDownGesture(180.0f, false, false, 0.0f));
+
+    // A back quick-step runs the same check whatever the heading.
+    TEST_ASSERT_EQUAL_INT(SITHMODERNCLIMBDOWN_BEHIND,
+        sithModernControls_ClimbDownGesture(0.0f, true, true, 0.0f));
+}
+
+// Added: owner report 2026-11-29: a held push into the drop turns Indy and runs the edge check
+// only after a quarter second, so a normal first step off an edge does not turn him around.
+TEST(sithModernControls, ClimbDownGestureAheadNeedsTheHold)
+{
+    TEST_ASSERT_EQUAL_INT(SITHMODERNCLIMBDOWN_AHEAD,
+        sithModernControls_ClimbDownGesture(0.0f, true, false, 0.25f));
+    TEST_ASSERT_EQUAL_INT(SITHMODERNCLIMBDOWN_AHEAD,
+        sithModernControls_ClimbDownGesture(44.0f, true, false, 0.25f));
+    TEST_ASSERT_EQUAL_INT(SITHMODERNCLIMBDOWN_NONE,
+        sithModernControls_ClimbDownGesture(0.0f, true, false, 0.2f));
+    TEST_ASSERT_EQUAL_INT(SITHMODERNCLIMBDOWN_NONE,
+        sithModernControls_ClimbDownGesture(46.0f, true, false, 0.3f));
+}
+
 TEST(sithModernControls, ComputeQuickStepLockedUsesIndysFacing)
 {
     SithModernOutput out = sithModernControlsTest_ComputeQuickStepLocked(0.0f, 1.0f);
@@ -2230,6 +2264,8 @@ TEST_GROUP_RUNNER(sithModernControls)
     RUN_TEST_CASE(sithModernControls, ComputeSwimNeutralSetsNothing);
     RUN_TEST_CASE(sithModernControls, ComputeRelativeModeMapsAxesLikeClassic);
     RUN_TEST_CASE(sithModernControls, ComputeNoneSetsNothing);
+    RUN_TEST_CASE(sithModernControls, ClimbDownGestureBehindFromStill);
+    RUN_TEST_CASE(sithModernControls, ClimbDownGestureAheadNeedsTheHold);
     RUN_TEST_CASE(sithModernControls, ClassifierKeepsOriginalCameraStatesRelative);
     RUN_TEST_CASE(sithModernControls, ClassifierLeavesJumpAndForcedStatesToRealKeys);
     RUN_TEST_CASE(sithModernControls, ClassifierMakesTransitionsAndUnknownsCameraRelative);

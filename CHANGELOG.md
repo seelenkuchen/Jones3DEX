@@ -1,4 +1,7 @@
 ## Unreleased
+  - Climbing down onto a ledge or climbable wall works with the Modern movement again: push toward the
+    drop behind Indy from standing, use the back quick-step, or hold the stick toward the drop for a
+    quarter second at the edge.
 ### M11: Shadows
   - **Smooth surface light** (on in Enhanced, off in Retail): the baked light inside large world polygons is now
     blended smoothly from the polygon's corners instead of per triangle, so the faint light/dark diagonal lines
