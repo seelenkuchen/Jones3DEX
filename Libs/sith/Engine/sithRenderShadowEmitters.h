@@ -28,6 +28,10 @@ void sithRenderShadowEmitters_Begin(void);
 // Appends an emitter when pThing is a listed model that adds no dynamic light itself.
 void sithRenderShadowEmitters_AddThing(const SithThing* pThing);
 
+// Added: M11.4b. Adds every non-free thing in pWorld. A flame just outside the view still shadows into
+// it, so emitters come from every thing near the camera, not only the drawn ones. NULL world: no-op.
+void sithRenderShadowEmitters_AddWorldThings(const SithWorld* pWorld);
+
 // Hands the frame's list to the renderer.
 void sithRenderShadowEmitters_End(void);
 

@@ -210,6 +210,35 @@ TEST(sithRenderShadowEmitters, DisabledUnlistedAndDynamicLightThingsAddNothing)
     TEST_ASSERT_EQUAL_size_t(0u, sithRenderShadowEmittersTest_numEmitters);
 }
 
+TEST(sithRenderShadowEmitters, AddWorldThingsAddsEveryNonFreeFlame)
+{
+    static SithWorld world;
+    SithThing aThings[3];
+    rdModel3 aModels[3];
+
+    memset(&world, 0, sizeof(world));
+    memset(aThings, 0, sizeof(aThings));
+    memset(aModels, 0, sizeof(aModels));
+
+    sithRenderShadowEmittersTest_SetupThing(&aThings[0], &aModels[0], "gen_torch_flame.3do");
+    aThings[0].type = SITH_THING_ITEM;
+    sithRenderShadowEmittersTest_SetupThing(&aThings[1], &aModels[1], "pyr_torch.3do");
+    aThings[1].type = SITH_THING_ITEM;
+    // A free slot is skipped even when it still names a flame model.
+    sithRenderShadowEmittersTest_SetupThing(&aThings[2], &aModels[2], "gen_torch_flame.3do");
+    aThings[2].type = SITH_THING_FREE;
+
+    world.aThings   = aThings;
+    world.numThings = STD_ARRAYLEN(aThings);
+
+    sithRenderShadowEmitters_AddWorldThings(NULL);
+    sithRenderShadowEmitters_AddWorldThings(&world);
+    sithRenderShadowEmitters_End();
+
+    TEST_ASSERT_EQUAL_size_t(1u, sithRenderShadowEmittersTest_numCalls);
+    TEST_ASSERT_EQUAL_size_t(2u, sithRenderShadowEmittersTest_numEmitters);
+}
+
 TEST(sithRenderShadowEmitters, AFlatLightDoesNotDisqualifyAFlame)
 {
     SithThing thing;
@@ -301,6 +330,7 @@ TEST_GROUP_RUNNER(sithRenderShadowEmitters)
     RUN_TEST_CASE(sithRenderShadowEmitters, AddThingAddsAFlameAtItsUpOffset);
     RUN_TEST_CASE(sithRenderShadowEmitters, AddThingUsesTheTallTorchOffsetAndStrengthScale);
     RUN_TEST_CASE(sithRenderShadowEmitters, DisabledUnlistedAndDynamicLightThingsAddNothing);
+    RUN_TEST_CASE(sithRenderShadowEmitters, AddWorldThingsAddsEveryNonFreeFlame);
     RUN_TEST_CASE(sithRenderShadowEmitters, AFlatLightDoesNotDisqualifyAFlame);
     RUN_TEST_CASE(sithRenderShadowEmitters, AFlameBeyondMaxDistanceAddsNothing);
     RUN_TEST_CASE(sithRenderShadowEmitters, ANearFlameReplacesTheFarthestWhenTheListIsFull);

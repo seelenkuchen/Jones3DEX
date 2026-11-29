@@ -162,6 +162,26 @@ void sithRenderShadowEmitters_AddThing(const SithThing* pThing)
     }
 }
 
+void sithRenderShadowEmitters_AddWorldThings(const SithWorld* pWorld)
+{
+    // Added: M11.4b. A flame just outside the view still shadows into it, so emitters come from every
+    // thing near the camera, not only the drawn ones. AddThing filters models, flags, lights, the model
+    // table and the distance to the camera.
+    if ( !pWorld )
+    {
+        return;
+    }
+
+    for ( size_t i = 0; i < pWorld->numThings; ++i )
+    {
+        const SithThing* pThing = &pWorld->aThings[i];
+        if ( pThing->type != SITH_THING_FREE )
+        {
+            sithRenderShadowEmitters_AddThing(pThing);
+        }
+    }
+}
+
 void sithRenderShadowEmitters_End(void)
 {
     std3D_SetShadowEmitters(sithRenderShadowEmitters_aEmitters, sithRenderShadowEmitters_numEmitters);

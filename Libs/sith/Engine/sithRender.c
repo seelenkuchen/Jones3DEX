@@ -1598,8 +1598,6 @@ void sithRender_RenderThings(void)
                     {
                         if ( !sithRender_bMarkSimulationOnly )
                         {
-                            // Added: M11.4b. A thing just drawn as a model can add a torch shadow emitter.
-                            sithRenderShadowEmitters_AddThing(pCurThing);
                             ++sithRender_g_numDrawnThings;
                         }
                     }
@@ -1619,6 +1617,13 @@ void sithRender_RenderThings(void)
     {
         rdModel3_EnableFogRendering(0);
         rdCache_Flush();
+    }
+
+    // Added: M11.4b. Collect torch shadow emitters from every thing near the camera, not only the drawn
+    // ones: a flame just outside the view still shadows into it.
+    if ( !sithRender_bMarkSimulationOnly )
+    {
+        sithRenderShadowEmitters_AddWorldThings(sithWorld_g_pCurrentWorld);
     }
 
     // Added: M11.4b. Hand the frame's torch shadow emitters to the renderer. The list is empty on the
