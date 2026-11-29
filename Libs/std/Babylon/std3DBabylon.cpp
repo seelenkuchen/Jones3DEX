@@ -71,6 +71,7 @@
 #include "stdBabylon.h"
 #include "stdRenderBabylon.h"
 #include "std3DBabylonInternal.h"
+#include "std3DBabylonLightShadows.h"
 
 namespace render = babylon::render;
 using namespace std3DBabylonInternal;
@@ -159,6 +160,7 @@ namespace
     {
         std3D_ResetTextureCacheInternal();
         std3D_ReleaseDrawResources();
+        std3D_ClearLightShadowBinding(); // Added: M11.4
         std3D_sceneColorTarget   = {};
         std3D_bInScene           = false;
         std3D_bClearColorPending = false;

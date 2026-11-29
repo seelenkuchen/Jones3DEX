@@ -26,7 +26,15 @@
 
 Texture2D<float4> gTexture : register(t0, space2);
 SamplerState gSampler : register(s0, space2);
+#ifdef STD3D_LIGHT_SHADOWS
+// Added: M11.4. The point lights' depth faces at t1/s1 and the light list after them at t2, as SDL
+// GPU orders sampled textures before storage buffers.
+Texture2DArray<float> gShadowFaces : register(t1, space2);
+SamplerComparisonState gShadowCompare : register(s1, space2);
+StructuredBuffer<float4> gLights : register(t2, space2);
+#else
 StructuredBuffer<float4> gLights : register(t1, space2);
+#endif
 
 cbuffer Std3DFragment : register(b0, space3)
 {
@@ -35,6 +43,22 @@ cbuffer Std3DFragment : register(b0, space3)
     float4 gAlphaTest; // x: D3DRS_ALPHAREF / 255; a fragment passes when its alpha is greater
     float4 gSurfaceTag; // Added: x is the normal target's alpha tag (M9.16); y the screen fade factor (M10.2)
 };
+
+#ifdef STD3D_LIGHT_SHADOWS
+// Added: M11.4. The point-shadow uniforms of PointShadowMaps.h and the per-slot strength.
+cbuffer PointShadows : register(b1, space3)
+{
+    row_major float4x4 gViewToFaceTexture[24]; // [slot * 6 + face]: view -> homogeneous (u, v, depth) * w
+    row_major float4x4 gViewToFaceAxes;        // rotation part: view direction -> face-axes direction
+    float4 gLightPositionFar[4];               // [slot]: xyz view position, w farRadius
+    float4 gParams;                            // x 1 / faceSize, y numSlots, zw 0
+};
+
+cbuffer ShadowStrength : register(b2, space3)
+{
+    float4 gShadowStrength; // [slot] 0..1 fade
+};
+#endif
 
 // The outputs of std3d_lit.vert.hlsl in its order, without the trailing ones (see there).
 struct Input
@@ -79,6 +103,63 @@ float3 ToTargetSpace(float3 v)
     return float3(v.x, v.z, -v.y);
 }
 
+#ifdef STD3D_LIGHT_SHADOWS
+// Added: M11.4. The visibility of slot at viewPos from its six depth faces: the face is the major
+// axis of the view-to-light direction (the same rule as pointFaceOf, ties toward X then Y), the
+// depth is compared with a 3x3 PCF of a small constant bias. A fragment at or beyond the light's far
+// radius is outside the map and lit.
+float PointVisibility(uint slot, float3 viewPos)
+{
+    float4 light = gLightPositionFar[slot];
+    float3 delta = viewPos - light.xyz;
+    float3 axes = mul(gViewToFaceAxes, float4(delta, 0.0)).xyz;
+
+    float3 magnitude = abs(axes);
+    uint face;
+    if ( magnitude.x >= magnitude.y && magnitude.x >= magnitude.z )
+    {
+        face = axes.x >= 0.0 ? 0u : 1u;
+    }
+    else if ( magnitude.y >= magnitude.z )
+    {
+        face = axes.y >= 0.0 ? 2u : 3u;
+    }
+    else
+    {
+        face = axes.z >= 0.0 ? 4u : 5u;
+    }
+
+    if ( length(delta) >= light.w )
+    {
+        return 1.0;
+    }
+
+    uint layer = slot * 6u + face;
+    float4 projected = mul(gViewToFaceTexture[layer], float4(viewPos, 1.0));
+    projected.xyz /= projected.w;
+
+    float2 texel = float2(gParams.x, gParams.x);
+    float2 uv = projected.xy;
+    float2 minUv = texel * 0.5;
+    float2 maxUv = 1.0 - texel * 0.5;
+    float reference = projected.z - 0.0005;
+
+    float visibility = 0.0;
+    [unroll]
+    for ( int y = -1; y <= 1; ++y )
+    {
+        [unroll]
+        for ( int x = -1; x <= 1; ++x )
+        {
+            float2 tap = clamp(uv + float2(x, y) * texel, minUv, maxUv);
+            visibility += gShadowFaces.SampleCmpLevelZero(gShadowCompare, float3(tap, (float)layer), reference);
+        }
+    }
+
+    return visibility / 9.0;
+}
+#endif
+
 // rdLight_CalcVertexIntensities evaluated at this fragment, over the uploaded camera list.
 float3 DynamicLight(float3 viewPos, float3 normal)
 {
@@ -119,7 +200,18 @@ float3 DynamicLight(float3 viewPos, float3 normal)
             ramp = (position.w - dist) / (position.w - params.x); // linear to zero at minRadius
         }
 
+#ifdef STD3D_LIGHT_SHADOWS
+        float3 term = color.rgb * (dotNL * ramp);
+        uint shadowSlot = (asuint(params.w) & 0x700u) >> 8u;
+        if ( shadowSlot != 0u )
+        {
+            term *= lerp(1.0, PointVisibility(shadowSlot - 1u, viewPos), gShadowStrength[shadowSlot - 1u]);
+        }
+
+        sum += term;
+#else
         sum += color.rgb * (dotNL * ramp);
+#endif
     }
 
     return sum;
