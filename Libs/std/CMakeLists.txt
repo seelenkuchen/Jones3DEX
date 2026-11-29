@@ -69,6 +69,7 @@ if (J3D_PLATFORM_BABYLON)
         "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/std3DBabylonDraw.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/std3DBabylonShadowCasters.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/std3DBabylonFormats.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/std3DBabylonLightShadows.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/std3DBabylonLighting.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/std3DBabylonLightShadowSlots.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/std3DBabylonSamplers.cpp"
@@ -88,6 +89,25 @@ if (J3D_PLATFORM_BABYLON)
     # themselves, link and include the same code.
     add_library(stdBabylonShaders STATIC)
     target_link_libraries(stdBabylonShaders PUBLIC babylon::render)
+    # Added: M11.4. The point-shadow variant of the lit fragment shader is a wrapper that defines
+    # STD3D_LIGHT_SHADOWS and includes std3d_lit.frag.hlsl. babylon_add_shaders() compiles one
+    # self-contained file (its cache key and custom command see only that file), so the wrapper is
+    # expanded here into a generated source and both files are configure dependencies.
+    set(STD3D_LIT_SHADOW_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/Babylon/Shaders/std3d_lit_shadow.frag.hlsl")
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Babylon/Shaders")
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/Shaders/std3d_lit_shadow.frag.hlsl" STD3D_LIT_SHADOW_WRAPPER)
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/Shaders/std3d_lit.frag.hlsl" STD3D_LIT_SHADOW_BASE)
+    string(REPLACE "#include \"std3d_lit.frag.hlsl\"" "${STD3D_LIT_SHADOW_BASE}" STD3D_LIT_SHADOW_EXPANDED "${STD3D_LIT_SHADOW_WRAPPER}")
+    set(STD3D_LIT_SHADOW_EXISTING "")
+    if (EXISTS "${STD3D_LIT_SHADOW_SOURCE}")
+        file(READ "${STD3D_LIT_SHADOW_SOURCE}" STD3D_LIT_SHADOW_EXISTING)
+    endif()
+    if (NOT STD3D_LIT_SHADOW_EXISTING STREQUAL STD3D_LIT_SHADOW_EXPANDED)
+        file(WRITE "${STD3D_LIT_SHADOW_SOURCE}" "${STD3D_LIT_SHADOW_EXPANDED}")
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/Shaders/std3d_lit_shadow.frag.hlsl"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/Shaders/std3d_lit.frag.hlsl")
     babylon_add_shaders(stdBabylonShaders
         NAMESPACE stdBabylon::shaders
         PUBLIC_HEADER
@@ -100,6 +120,7 @@ if (J3D_PLATFORM_BABYLON)
             "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/Shaders/std3d_wireframe.frag.hlsl"
             "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/Shaders/std3d_lit.vert.hlsl"
             "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/Shaders/std3d_lit.frag.hlsl"
+            "${STD3D_LIT_SHADOW_SOURCE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/Shaders/std3d_shadow_mask.frag.hlsl"
             "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/Shaders/smaa_edge.frag.hlsl"
             "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/Shaders/smaa_weights.frag.hlsl"

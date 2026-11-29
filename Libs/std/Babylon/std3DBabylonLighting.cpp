@@ -60,14 +60,10 @@ namespace
     constexpr uint32_t std3D_kLightBufferHeaderSize = 16u;
     constexpr uint32_t std3D_kLightBufferSize       = std3D_kLightBufferHeaderSize + STD3D_MAXLIGHTS * (uint32_t)sizeof(StdLight);
     static_assert(sizeof(StdLight) % 16u == 0, "a StdLight must be whole float4 elements of the light buffer");
-}
 
-namespace std3DBabylonInternal
-{
-    // Makes the light buffer on first use and, when the list changed since (or the buffer is new),
-    // records the copy of the header and the lights into the frame, outside the pass. False when the
-    // buffer can't be made; the lit draws are then dropped by the device with a warning.
-    bool std3D_UpdateLightBuffer(render::CommandList& frame)
+    // Makes the light buffer on first use. False when it can't be made; the lit draws are then dropped
+    // by the device with a warning.
+    bool std3D_EnsureLightBuffer()
     {
         if ( std3D_lightBuffer.isNull() )
         {
@@ -79,6 +75,22 @@ namespace std3DBabylonInternal
             }
 
             std3D_bLightsDirty = true;
+        }
+
+        return true;
+    }
+}
+
+namespace std3DBabylonInternal
+{
+    // Makes the light buffer on first use and, when the list changed since (or the buffer is new),
+    // records the copy of the header and the lights into the frame, outside the pass. False when the
+    // buffer can't be made; the lit draws are then dropped by the device with a warning.
+    bool std3D_UpdateLightBuffer(render::CommandList& frame)
+    {
+        if ( !std3D_EnsureLightBuffer() )
+        {
+            return false;
         }
 
         if ( std3D_bLightsDirty )
@@ -95,6 +107,33 @@ namespace std3DBabylonInternal
             std3D_bLightsDirty = false;
         }
 
+        return true;
+    }
+
+    // Added: M11.4. The same upload with every light's slot bits ORed into its flags, from aLightSlot
+    // (the slot + 1, 0 for none). Recorded every pass, because the slots and their fades change with
+    // each one even when the game's list did not.
+    bool std3D_UpdateShadowLightBuffer(render::CommandList& frame, const uint8_t* aLightSlot)
+    {
+        if ( !std3D_EnsureLightBuffer() )
+        {
+            return false;
+        }
+
+        std::vector<std::byte> bytes(std3D_kLightBufferHeaderSize + std3D_numLights * sizeof(StdLight));
+        const uint32_t aHeader[4] = { (uint32_t)std3D_numLights, 0u, 0u, 0u };
+        std::memcpy(bytes.data(), aHeader, sizeof(aHeader));
+        for ( size_t i = 0; i < std3D_numLights; ++i )
+        {
+            StdLight light  = std3D_aLights[i];
+            const uint32_t slot = aLightSlot ? aLightSlot[i] : 0u;
+            light.flags     = (light.flags & ~STD_LIGHT_SHADOW_SLOT_MASK)
+                | ((slot << STD_LIGHT_SHADOW_SLOT_SHIFT) & STD_LIGHT_SHADOW_SLOT_MASK);
+            std::memcpy(bytes.data() + std3D_kLightBufferHeaderSize + i * sizeof(StdLight), &light, sizeof(light));
+        }
+
+        frame.updateBuffer(std3D_lightBuffer, 0, bytes);
+        std3D_bLightsDirty = false;
         return true;
     }
 }
