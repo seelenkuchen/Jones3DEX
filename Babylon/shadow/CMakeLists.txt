@@ -5,6 +5,7 @@
 
 babylon_add_module(shadow
     SOURCES src/ShadowMath.cpp src/DirectionalShadowMap.cpp src/StaticCasterSet.cpp
+        src/StaticCasterGrid.cpp
     DEPS log
     PUBLIC_DEPS render)
 
@@ -15,7 +16,8 @@ babylon_add_shaders(babylon_shadow
 babylon_add_module_tests(shadow
     DEPS log render
     SOURCES tests/ShadowMathTest.cpp tests/DirectionalShadowMapTest.cpp
-        tests/DirectionalShadowMapAnchorTest.cpp tests/StaticCasterSetTest.cpp)
+        tests/DirectionalShadowMapAnchorTest.cpp tests/StaticCasterSetTest.cpp
+        tests/StaticCasterGridTest.cpp)
 
 if (TARGET babylon_shadow_tests)
     # The GPU case starts SDL's video subsystem; the offscreen driver needs
