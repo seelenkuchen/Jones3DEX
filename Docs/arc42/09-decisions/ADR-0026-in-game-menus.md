@@ -73,3 +73,5 @@ The painter amendment above is superseded for the game menus by
 longer pixel-identical to the HUD. They keep the same widgets, layout in canvas units, skins, fonts, colors,
 sound cues, call order and return values, but draw through `RenderPainter` on the window's present overlay at
 native pixel size, over the presented game frame. The HUD itself stays in the game frame.
+
+2026-11-30: the owner decided the menus are silent; the skins report no sound cues.
