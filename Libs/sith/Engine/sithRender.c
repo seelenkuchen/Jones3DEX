@@ -20,6 +20,7 @@
 #include <sith/Devices/sithConsole.h>
 #include <sith/Engine/sithCamera.h>
 #include <sith/Engine/sithPuppet.h>
+#include <sith/Engine/sithRenderFadePlate.h>
 #include <sith/Engine/sithRenderSky.h>
 #include <sith/Engine/sithRenderShadowEmitters.h>
 #include <sith/Engine/sithShadow.h>
@@ -1674,7 +1675,15 @@ int J3DAPI sithRender_RenderThing(SithThing* pThing)
 
     // Now draw thing
     pThing->orient.dvec = pThing->pos;
+
+    // Added: widescreen: fade plates sized for 4:3 left the sides and nearer objects uncovered.
+    rdMatrix34 savedFadePlateOrient;
+    bool bFittedFadePlate = sithRenderFadePlate_FitThingToView(pThing, sithCamera_g_pCurCamera, &savedFadePlateOrient);
     int drawResult = sithThing_Draw(pThing);
+    if ( bFittedFadePlate )
+    {
+        rdMatrix_Copy34(&pThing->orient, &savedFadePlateOrient);
+    }
     rdModel3_SetNextDrawFaceFlags(0);
 
     // Altered: M11.2d. When the platform draws real thing shadows from the overhead light, the

@@ -1,5 +1,5 @@
 // Added: the first Jones3D skin for babylon::ui (ADR-0026): the HUD's warm menu colors, the menu
-// font, metrics that fit at 480 canvas units high and the HUD item menu's own sound cues.
+// font and metrics that fit at 480 canvas units high.
 #ifndef JONES3D_PLATFORM_BABYLON_JONESUISKIN_H
 #define JONES3D_PLATFORM_BABYLON_JONESUISKIN_H
 #ifndef __cplusplus
@@ -9,17 +9,9 @@
 #include <babylon/ui/Painter.h>
 #include <babylon/ui/Skin.h>
 
-#include <cstdint>
-
-// Added: the HUD item menu's own sound cues for the Babylon menus.
-// The values are indices of JonesHud_aSoundFxIdxs (JonesHudConstants.h): slot 2 is inv_move.wav,
-// which the HUD plays when the selected item moves, and slot 3 is inv_expand.wav, which it plays
-// when the menu opens, a system item is accepted and the menu closes.
-// JonesHud_PlayMenuSoundCue() turns these into the loaded handles and plays them.
-inline constexpr std::uint32_t kJonesUiSoundCueFocus  = 2;
-inline constexpr std::uint32_t kJonesUiSoundCueAccept = 3;
-inline constexpr std::uint32_t kJonesUiSoundCueBack   = 3;
-
+// Added: the Jones skins report no sound cues: the menus are silent like the original game's
+// dialogs (owner, 2026-11-30).
+//
 // The context's default look for every screen that sets no skin of its own (ADR-0028): the Options
 // look without tabs or help text. The panel has the Options fixed width and top margin, so the
 // title and rows line up with Options; the reserved help column keeps the values at the Options

@@ -1,4 +1,6 @@
 ## Unreleased
+  - Menus are silent: they no longer play the inventory sounds when you move the selection, accept
+    or go back.
   - Drawing a weapon after a quick whip brings out that weapon again, not the whip.
   - Options help texts are shorter and plainer; effect levels read Off, Subtle, Normal, Strong.
   - The Steam Controller works as a gamepad, also with Steam running: keyboard and mouse input that Steam
@@ -9,6 +11,8 @@
     drop behind Indy from standing, use the back quick-step, or hold the stick toward the drop for a
     quarter second at the edge. Running at a hangable ledge, Indy now climbs down at the last moment
     before he would run off, unless the jump is pressed before then; the running jump is unchanged.
+  - Fixed: cutscene fades (such as the Canyon opening's fade-in under the title) left a dark rectangle
+    with uncovered edges on widescreen screens; they now cover the whole screen.
 ### M11: Shadows
   - **Smooth surface light** (on in Enhanced, off in Retail): the baked light inside large world polygons is now
     blended smoothly from the polygon's corners instead of per triangle, so the faint light/dark diagonal lines

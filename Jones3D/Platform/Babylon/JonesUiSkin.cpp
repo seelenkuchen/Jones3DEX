@@ -79,9 +79,6 @@ namespace
         skin.rowHeight   = rowLineHeight > 0.0f ? rowLineHeight + kRowPadding
                                                 : kDefaultRowHeight;
 
-        skin.focusSound  = kJonesUiSoundCueFocus;
-        skin.acceptSound = kJonesUiSoundCueAccept;
-        skin.backSound   = kJonesUiSoundCueBack;
         return skin;
     }
 }
@@ -151,9 +148,6 @@ babylon::ui::Skin JonesUiSkin_CreateMainMenu(babylon::ui::FontId menuFont,
         skin.titleHeight = 0.0f;
     }
 
-    skin.focusSound  = kJonesUiSoundCueFocus;
-    skin.acceptSound = kJonesUiSoundCueAccept;
-    skin.backSound   = kJonesUiSoundCueBack;
     return skin;
 }
 
