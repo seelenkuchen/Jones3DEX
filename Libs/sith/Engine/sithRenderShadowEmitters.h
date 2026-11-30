@@ -11,9 +11,10 @@ J3D_EXTERN_C_START
 // lighting, the simulation or a savegame.
 
 // The baked light near a flame is about 20-40 % above the light 0.6 units away (the same survey as the
-// model table), so a full shadow removes at most that share and fades out over that distance.
-#define SITHRENDERSHADOWEMITTERS_REACH    0.6f
-#define SITHRENDERSHADOWEMITTERS_STRENGTH 0.35f
+// model table). Removing only that share left the shadow almost invisible in play, so the owner chose a
+// stronger, longer one (2026-11-30): up to half the baked light, fading out over one unit.
+#define SITHRENDERSHADOWEMITTERS_REACH    1.0f
+#define SITHRENDERSHADOWEMITTERS_STRENGTH 0.5f
 
 // Added: M11.4b. The renderer only shadows flames within about two units plus their reach of the focus;
 // farther ones are never chosen, so they are not worth one of the list's slots.

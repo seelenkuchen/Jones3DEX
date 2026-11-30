@@ -8,8 +8,8 @@ mask panel with two wall torches about half a unit away, the lighter lit), prese
 | --- | --- |
 | Whole frame, Torch shadows on | ![](frame-on.png) |
 | Off | ![](indy-off.png) |
-| On (reach 0.6, strength 0.35, the committed values) | ![](indy-on.png) |
-| Comparison only: reach 1.0, strength 0.5 | ![](indy-r10.png) |
+| On (reach 0.6, strength 0.35, the first committed values) | ![](indy-on.png) |
+| Reach 1.0, strength 0.5 (chosen 2026-11-30, the current default) | ![](indy-r10.png) |
 | Comparison only: reach 1.5, strength 0.6 | ![](indy-r15.png) |
 | Difference x8, Off vs reach 1.5 | ![](indy-diff-r15.png) |
 
