@@ -1080,6 +1080,17 @@ The gameplay and cutscene cameras are hor+ on a wider canvas: `rdCamera_SetFrust
 stays what it is and the extra width shows more scene. A 4:3 view remains fully visible at 16:9 and
 21:9, which the canyon level-start cutscene confirms; nothing in the camera or simulation changes.
 
+Cutscene fades to and from black are the exception. They use a thing with the flat
+`gen_fadeplate.3do` quad (black on one side, white on the other, its alpha animated by a COG), and the
+plates were sized and placed to cover the 4:3 view. On a wider canvas such a plate would leave the
+extra sides uncovered and would not hide a nearer object that stands between the camera and the
+plate. When a fade-plate thing's quad covers the whole 4:3 view, `sithRender_RenderThing` draws it for
+that frame only in front of everything, facing the camera, with the mesh scaled to cover the real
+view plus a 25 percent margin and the side the script turned toward the camera kept toward it. This
+is `sithRenderFadePlate` presentation state: the thing's position and orientation are restored right
+after the draw, so the simulation, COG and savegames never see the fitted plate. A plate that does
+not cover the 4:3 view, and every plate on a 4:3 or narrower canvas, draws exactly as before.
+
 The HUD's edge-anchored indicators (health and endurance, drawn by
 [`JonesHud.c`](../../../Jones3D/Display/JonesHud.c)) use a centered 16:9 safe area on a canvas wider
 than 16:9: the safe area's left edge is added to their position, and the relative-anchor form uses the
