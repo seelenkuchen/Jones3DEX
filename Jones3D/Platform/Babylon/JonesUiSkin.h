@@ -11,14 +11,13 @@
 
 #include <cstdint>
 
-// Added: the HUD item menu's own sound cues for the Babylon menus.
-// The values are indices of JonesHud_aSoundFxIdxs (JonesHudConstants.h): slot 2 is inv_move.wav,
-// which the HUD plays when the selected item moves, and slot 3 is inv_expand.wav, which it plays
-// when the menu opens, a system item is accepted and the menu closes.
-// JonesHud_PlayMenuSoundCue() turns these into the loaded handles and plays them.
-inline constexpr std::uint32_t kJonesUiSoundCueFocus  = 2;
-inline constexpr std::uint32_t kJonesUiSoundCueAccept = 3;
-inline constexpr std::uint32_t kJonesUiSoundCueBack   = 3;
+// Added: the HUD item menu's own sound cue for the Babylon menus.
+// The value is an index of JonesHud_aSoundFxIdxs (JonesHudConstants.h): slot 2 is inv_move.wav,
+// which the HUD plays when the selected item moves. Accepting and going back are silent, like the
+// original dialogs, because inv_expand.wav is the inventory opening and sounded out of place on
+// Options, Save and Load (owner, 2026-11-30).
+// JonesHud_PlayMenuSoundCue() turns this into the loaded handle and plays it.
+inline constexpr std::uint32_t kJonesUiSoundCueFocus = 2;
 
 // The context's default look for every screen that sets no skin of its own (ADR-0028): the Options
 // look without tabs or help text. The panel has the Options fixed width and top margin, so the

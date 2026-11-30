@@ -1,4 +1,6 @@
 ## Unreleased
+  - Menus no longer play the inventory opening sound when you accept or go back; only moving the
+    selection makes a sound.
   - Drawing a weapon after a quick whip brings out that weapon again, not the whip.
   - Options help texts are shorter and plainer; effect levels read Off, Subtle, Normal, Strong.
   - The Steam Controller works as a gamepad, also with Steam running: keyboard and mouse input that Steam

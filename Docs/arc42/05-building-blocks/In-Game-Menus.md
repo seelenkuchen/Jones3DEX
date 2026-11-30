@@ -97,7 +97,7 @@ no user copy of its own, so a later change to the shipped defaults reaches the p
   the pause menu; the HUD menu opens on the active control scheme's interface key, with Tab and gamepad Back
   as a fallback when the scheme binds none. The Controls screen makes those binds editable
   ([Control-And-Input.md](Control-And-Input.md#menu-and-pause-keys)).
-- Menus play the HUD item menu's own sounds through `sithSoundMixer`: `inv_move.wav` when focus
-  moves, and `inv_expand.wav` when a screen accepts or goes back. The startup main menu runs before
-  the static world opens, so `JonesHud_InitializeMenuSounds` loads those two files directly; the
-  later HUD open replaces the handles with the static bank's own.
+- Menus play the HUD item menu's own focus sound through `sithSoundMixer`: `inv_move.wav` when focus
+  moves; accepting and going back are silent. The startup main menu runs before the static world
+  opens, so `JonesHud_InitializeMenuSounds` loads `inv_move.wav` directly; the later HUD open
+  replaces the handle with the static bank's own.

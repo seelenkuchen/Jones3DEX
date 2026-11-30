@@ -3061,17 +3061,13 @@ void JonesHud_InitializeMenuSounds(void)
             continue;
         }
 
-        // Added: the main menu runs before the static world opens, so the two cues it uses are
-        // loaded from their sound files directly to keep it from being silent. Later, once the
-        // static world exists, the branch above replaces them with the bank's own handles.
+        // Added: the main menu runs before the static world opens, so the focus cue it uses is
+        // loaded from its sound file directly to keep it from being silent. Later, once the
+        // static world exists, the branch above replaces it with the bank's own handle.
         const char* pFile = NULL;
         if ( i == 2 )
         {
             pFile = "sound\\inv_move.wav";
-        }
-        else if ( i == 3 )
-        {
-            pFile = "sound\\inv_expand.wav";
         }
 
         if ( pFile && !JonesHud_aSoundFxHandles[i] )
