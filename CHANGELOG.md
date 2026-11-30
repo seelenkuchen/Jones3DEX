@@ -1,4 +1,4 @@
-## Unreleased
+## Jones3D EX 0.7.0-beta
   - Menus are silent: they no longer play the inventory sounds when you move the selection, accept
     or go back.
   - Drawing a weapon after a quick whip brings out that weapon again, not the whip.
