@@ -33,6 +33,18 @@ namespace
     constexpr float kDeviceAxisThreshold = 0.5f;
     constexpr float kDeviceMouseMotion = 1.0f;
 
+    // Once a pad has been used, a mouse move has to clear this larger
+    // threshold to take the prompts back, and no keyboard or mouse input
+    // switches the device until the pad has been quiet this long.
+    constexpr float kDeviceMouseMotionAfterGamepad = kDeviceMouseMotion * 3.0f;
+    constexpr std::chrono::nanoseconds kDeviceSwitchQuietTime{250'000'000};
+
+    bool quietAfterGamepad(bool hasGamepadTime, std::chrono::nanoseconds lastGamepadTime,
+        std::chrono::nanoseconds now)
+    {
+        return !hasGamepadTime || now - lastGamepadTime >= kDeviceSwitchQuietTime;
+    }
+
 }
 
     void InputState::beginFrame()
@@ -53,12 +65,15 @@ namespace
         m_wheelY = 0.0f;
     }
 
-    void InputState::apply(const platform::Event& event)
+    void InputState::apply(const platform::Event& event, std::chrono::nanoseconds now)
     {
         std::visit(Overloaded {
-            [this](const platform::KeyChanged& changed)
+            [this, now](const platform::KeyChanged& changed)
             {
-                useKeyboardMouse();
+                if ( quietAfterGamepad(m_hasGamepadTime, m_lastGamepadTime, now) )
+                {
+                    useKeyboardMouse();
+                }
                 // Unknown carries no state, and repeats never change it.
                 const std::size_t index = static_cast<std::size_t>(changed.key);
                 if ( changed.repeat || changed.key == platform::Key::Unknown
@@ -68,9 +83,12 @@ namespace
                 }
                 applyPress(m_keys[index], changed.down);
             },
-            [this](const platform::MouseButtonChanged& changed)
+            [this, now](const platform::MouseButtonChanged& changed)
             {
-                useKeyboardMouse();
+                if ( quietAfterGamepad(m_hasGamepadTime, m_lastGamepadTime, now) )
+                {
+                    useKeyboardMouse();
+                }
                 const std::size_t index = static_cast<std::size_t>(changed.button);
                 if ( index >= m_mouseButtons.size() )
                 {
@@ -78,10 +96,13 @@ namespace
                 }
                 applyPress(m_mouseButtons[index], changed.down);
             },
-            [this](const platform::MouseMoved& moved)
+            [this, now](const platform::MouseMoved& moved)
             {
-                if ( std::abs(moved.dx) >= kDeviceMouseMotion
-                    || std::abs(moved.dy) >= kDeviceMouseMotion )
+                const float threshold = m_lastDevice.device == DeviceClass::Gamepad
+                    ? kDeviceMouseMotionAfterGamepad
+                    : kDeviceMouseMotion;
+                if ( (std::abs(moved.dx) >= threshold || std::abs(moved.dy) >= threshold)
+                    && quietAfterGamepad(m_hasGamepadTime, m_lastGamepadTime, now) )
                 {
                     useKeyboardMouse();
                 }
@@ -117,7 +138,7 @@ namespace
                 m_gamepadStates.erase(m_gamepadStates.begin() + static_cast<std::ptrdiff_t>(index));
                 m_gamepadTypes.erase(m_gamepadTypes.begin() + static_cast<std::ptrdiff_t>(index));
             },
-            [this](const platform::GamepadButtonChanged& changed)
+            [this, now](const platform::GamepadButtonChanged& changed)
             {
                 const std::size_t pad = indexOfGamepad(changed.gamepad);
                 const std::size_t button = static_cast<std::size_t>(changed.button);
@@ -126,9 +147,9 @@ namespace
                     return;
                 }
                 m_gamepadStates[pad].buttons[button] = changed.down;
-                useGamepad(pad);
+                useGamepad(pad, now);
             },
-            [this](const platform::GamepadAxisMoved& moved)
+            [this, now](const platform::GamepadAxisMoved& moved)
             {
                 const std::size_t pad = indexOfGamepad(moved.gamepad);
                 const std::size_t axis = static_cast<std::size_t>(moved.axis);
@@ -139,7 +160,7 @@ namespace
                 m_gamepadStates[pad].axes[axis] = moved.value;
                 if ( std::abs(moved.value) >= kDeviceAxisThreshold )
                 {
-                    useGamepad(pad);
+                    useGamepad(pad, now);
                 }
             },
             // Losing the focus releases what is held, so nothing sticks
@@ -263,12 +284,14 @@ namespace
         m_lastDevice.device = DeviceClass::KeyboardMouse;
     }
 
-    void InputState::useGamepad(std::size_t index)
+    void InputState::useGamepad(std::size_t index, std::chrono::nanoseconds now)
     {
         if ( index >= m_gamepadTypes.size() )
         {
             return;
         }
+        m_lastGamepadTime = now;
+        m_hasGamepadTime = true;
         m_lastDevice.device = DeviceClass::Gamepad;
         m_lastDevice.gamepadType = m_gamepadTypes[index];
     }

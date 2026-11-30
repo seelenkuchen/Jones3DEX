@@ -68,6 +68,10 @@
 #include <wkernel/wkernel.h>
 #include <w32util/wuRegistry.h>
 
+#ifdef J3D_PLATFORM_BABYLON
+#include <std/Babylon/stdBabylonLogSink.h>
+#endif
+
 #include <stdint.h>
 #include <stdlib.h>
 
@@ -256,6 +260,11 @@ int J3DAPI JonesMain_Startup(const char* lpCmdLine)
     stdPlatform_InitServices(&JonesMain_hs);
 
     stdStartup(&JonesMain_hs);
+#ifdef J3D_PLATFORM_BABYLON
+    // Added: the host services exist now, so write the Babylon records buffered while the platform
+    // was created and opened its gamepads.
+    stdBabylon_FlushLogSink();
+#endif
     rdSetServices(&JonesMain_hs);
     sithSetServices(&JonesMain_hs);
     sithSound_Initialize(&JonesMain_hs);

@@ -14,6 +14,8 @@
 #include <babylon/time/Clock.h>
 #include <babylon/time/NullClock.h>
 
+#include "stdBabylonLogSink.h"
+
 namespace babylon::render
 {
     class Device;
@@ -61,6 +63,15 @@ bool stdBabylon_VirtualClockActive();
 // Adapter-internal: stdPlatformTimeBabylon.cpp latches the virtual clock through
 // these, so a test build without that file still links the query above.
 void stdBabylon_SetVirtualClockActive(bool bActive);
+
+// Forwards Babylon's warnings and device information to the game log, so a platform, renderer or
+// gamepad problem is visible where users already look instead of being dropped. The composition
+// root attaches the sink before it creates the Babylon platform and detaches it on shutdown;
+// attaching twice is a no-op. Records that arrive before stdStartup installs the host services are
+// buffered (up to 128) and written by stdBabylon_FlushLogSink() (stdBabylonLogSink.h), which the
+// game startup calls right after stdStartup.
+void stdBabylon_AttachLogSink(void);
+void stdBabylon_DetachLogSink(void);
 
 #ifdef J3D_TEST
 // Test-only: clears the virtual-clock latch of stdPlatformTimeBabylon.cpp, which is a

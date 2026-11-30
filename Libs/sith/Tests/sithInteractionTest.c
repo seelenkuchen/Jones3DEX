@@ -1389,6 +1389,62 @@ TEST(sithInteraction, QuickWhipKeyboardWithoutTargetOnlySelectsTheWhip)
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NOWEAPONDESELECTED, PLAYER->thingInfo.actorInfo.weaponInfo.deselectedWeaponID);
 }
 
+// Fixed: deselecting the whip on restore must not become the last weapon, or the weapon toggle
+// draws the whip from empty hands.
+TEST(sithInteraction, QuickWhipRestoreKeepsTheLastWeaponWithEmptyHands)
+{
+#ifndef J3D_QOL_IMPROVEMENTS
+    TEST_IGNORE_MESSAGE("quick whip is always off in a non-QOL build");
+#endif
+
+    sithInteractionTest_SetUpQuickWhipAnywhereScene(SITHWEAPON_NO_WEAPON);
+    // The real whip is a player weapon; the fixture scene only marks it as a weapon.
+    sithInventory_SetInventoryFlags(PLAYER, SITHWEAPON_WHIP, SITHINVENTORY_TYPE_PLAYERWEAPON);
+    sithWeapon_SetLastWeapon(SITHWEAPON_PISTOL);
+    PLAYER->thingInfo.actorInfo.weaponInfo.secActivationWaitTime = 0.2f;
+
+    sithInteractionTest_RegisterWeaponKeys();
+    sithControl_SetKeyOverride(SITHCONTROL_QUICKWHIP, 0, 0.0f);
+    sithControl_SetKeyOverride(SITHCONTROL_QUICKWHIP, 1, 1.0f);
+
+    TEST_ASSERT_EQUAL_INT(0, sithWeapon_ProcessWeaponControls(PLAYER, 0.1f));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_WHIP, PLAYER->thingInfo.actorInfo.weaponInfo.curWeaponID);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL, sithWeapon_GetLastWeapon());
+
+    sithTime_g_secGameTime += 0.3;
+    TEST_ASSERT_EQUAL_INT(0, sithWeapon_ProcessWeaponControls(PLAYER, 0.1f));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, PLAYER->thingInfo.actorInfo.weaponInfo.curWeaponID);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithInteractionTest_player.curWeaponID);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL, sithWeapon_GetLastWeapon());
+}
+
+// Fixed: holding a weapon through a quick whip keeps that weapon as the last weapon.
+TEST(sithInteraction, QuickWhipRestoreKeepsTheHeldWeaponAsLast)
+{
+#ifndef J3D_QOL_IMPROVEMENTS
+    TEST_IGNORE_MESSAGE("quick whip is always off in a non-QOL build");
+#endif
+
+    sithInteractionTest_SetUpQuickWhipAnywhereScene(SITHWEAPON_PISTOL);
+    sithInventory_SetInventoryFlags(PLAYER, SITHWEAPON_WHIP, SITHINVENTORY_TYPE_PLAYERWEAPON);
+    sithWeapon_SetLastWeapon(SITHWEAPON_PISTOL);
+    PLAYER->thingInfo.actorInfo.weaponInfo.secActivationWaitTime = 0.2f;
+
+    sithInteractionTest_RegisterWeaponKeys();
+    sithControl_SetKeyOverride(SITHCONTROL_QUICKWHIP, 0, 0.0f);
+    sithControl_SetKeyOverride(SITHCONTROL_QUICKWHIP, 1, 1.0f);
+
+    TEST_ASSERT_EQUAL_INT(0, sithWeapon_ProcessWeaponControls(PLAYER, 0.1f));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_WHIP, PLAYER->thingInfo.actorInfo.weaponInfo.curWeaponID);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL, sithWeapon_GetLastWeapon());
+
+    sithTime_g_secGameTime += 0.3;
+    TEST_ASSERT_EQUAL_INT(0, sithWeapon_ProcessWeaponControls(PLAYER, 0.1f));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL, PLAYER->thingInfo.actorInfo.weaponInfo.curWeaponID);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL, sithInteractionTest_player.curWeaponID);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL, sithWeapon_GetLastWeapon());
+}
+
 // Added: the quick whip binding does nothing when the option is off, the whip is missing, or the
 // player cannot use a weapon.
 TEST(sithInteraction, QuickWhipPadDoesNothingWhenUnavailable)
@@ -1470,4 +1526,6 @@ TEST_GROUP_RUNNER(sithInteraction)
     RUN_TEST_CASE(sithInteraction, NormalWeaponChangeWorksAfterAQuickWhip);
     RUN_TEST_CASE(sithInteraction, QuickWhipKeyboardWithoutTargetOnlySelectsTheWhip);
     RUN_TEST_CASE(sithInteraction, QuickWhipPadDoesNothingWhenUnavailable);
+    RUN_TEST_CASE(sithInteraction, QuickWhipRestoreKeepsTheLastWeaponWithEmptyHands);
+    RUN_TEST_CASE(sithInteraction, QuickWhipRestoreKeepsTheHeldWeaponAsLast);
 }

@@ -3,7 +3,7 @@
 # Jones3D EX
 ### An enhanced source port of the Jones3D engine
 
-![Indy3D Screenshot](Resources/images/rmbanr.png)
+![Indy with the lighter in the Palawan volcano, rendered by Jones3D EX at 2560x1440](Docs/References/shadows/hero-volcano.png)
 
 **[Roadmap](Docs/Roadmap.md)** • **[Architecture](Docs/arc42/README.md)** • **[Building](#building)** • **[Changelog](CHANGELOG.md)**
 
@@ -123,6 +123,19 @@ which is the original look; the right one uses the Enhanced defaults. More frame
 In the Enhanced images Indy casts a real shadow in place of the old blob, his hat shades his face, and the
 overhead light shades his figure. Ambient occlusion darkens the creases of the rock, and bloom and light shafts
 soften the bright sky.
+
+### Shadows
+
+Indy and the other characters now cast real shadows: from the overhead light, from the level geometry around them,
+from the lighter and from wall torches and lamps. These frames come from the current build at 2560x1440, each pair
+the same moment with every shadow option off and with the Enhanced defaults
+([details](Docs/References/shadows/README.md)).
+
+| Shadows off | Shadows on |
+|---|---|
+| ![Indy in the volcano, shadows off](Docs/References/shadows/volcano-indy-off.png) | ![Indy in the volcano, his shadow falls across the floor](Docs/References/shadows/volcano-indy-on.png) |
+| ![The canyon gap, shadows off](Docs/References/shadows/canyon-off.png) | ![The canyon gap, the cliff shades Indy](Docs/References/shadows/canyon-on.png) |
+| ![Indy holding the lighter, light shadows off](Docs/References/M11.4/lighter-indy-off.png) | ![Indy holding the lighter, his body shadows the floor away from the flame](Docs/References/M11.4/lighter-indy-on.png) |
 
 The redesigned menus (M7.6), captured from the windowed Babylon build; the [full set](Docs/References/M7.6/README.md)
 has ten screens, and the [M7 set](Docs/References/M7/README.md) shows the first version.

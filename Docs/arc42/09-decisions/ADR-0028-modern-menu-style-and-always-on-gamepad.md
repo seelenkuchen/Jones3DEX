@@ -54,3 +54,11 @@ Decided in the owner's design session on 2026-11-08.
   have no pad, so the retail traces stay identical.
 - Pad-only players can use every screen; the Controls screen must show pad bindings for every action.
 - Supersedes the parts of ADR-0026 that describe separate settings screens and the main menu background.
+
+## Amendment (2026-11-29)
+
+The switch to a pad stays immediate, and a pad takes over as soon as any button or stick moves. Going
+from the pad back to keyboard and mouse waits until a quarter second has passed without pad input,
+and a mouse move has to clear a larger threshold than before. This refines the "switch at any moment"
+wording above: keyboard, mouse and pad stay active together, but a resting mouse or a touchpad twitch
+no longer flips the prompts.

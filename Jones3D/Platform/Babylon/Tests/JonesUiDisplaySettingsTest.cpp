@@ -62,7 +62,7 @@ TEST_CASE("the display screen reads the ambient occlusion default per build")
         std::get_if<babylon::ui::Choice>(&screen.widgets[layout.ssao]);
     REQUIRE(pChoice != nullptr);
     CHECK(pChoice->text == "Ambient occlusion");
-    CHECK(pChoice->options == std::vector<std::string>{ "Off", "Low", "Medium", "High" });
+    CHECK(pChoice->options == std::vector<std::string>{ "Off", "Subtle", "Normal", "Strong" });
 #ifdef J3D_QOL_IMPROVEMENTS
     CHECK(pChoice->selected == 1u);
 #else
@@ -209,7 +209,7 @@ TEST_CASE("the display screen reads the motion blur default per build")
         std::get_if<babylon::ui::Choice>(&screen.widgets[layout.motionBlur]);
     REQUIRE(pChoice != nullptr);
     CHECK(pChoice->text == "Motion blur");
-    CHECK(pChoice->options == std::vector<std::string>{ "Off", "Low", "Medium", "High" });
+    CHECK(pChoice->options == std::vector<std::string>{ "Off", "Subtle", "Normal", "Strong" });
 #ifdef J3D_QOL_IMPROVEMENTS
     CHECK(pChoice->selected == 1u);
 #else

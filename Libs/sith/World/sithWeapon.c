@@ -67,6 +67,7 @@ static int sithWeapon_bQuickWhipEnabled = J3D_QOL_VALUE(1, 0);
 // whip loads with the whip current.
 static int sithWeapon_quickWhipState;
 static SithWeaponId sithWeapon_quickWhipRestoreWeaponID;
+static SithWeaponId sithWeapon_quickWhipSavedLastWeaponID; // Fixed: last weapon to put back, never the whip
 static float sithWeapon_secQuickWhipDeadline;
 static int sithWeapon_bQuickWhipMoveStarted;
 static float sithWeapon_secQuickWhipAttackEndTime; // game time the no-target whip attack is over
@@ -1582,6 +1583,10 @@ static void sithWeapon_RestoreQuickWhipWeapon(SithThing* pThing)
         sithWeapon_InstantSelectWeapon(pThing, restoreWeaponID);
     }
 
+    // Fixed: putting the whip away must not change the last weapon the quick whip found, or the
+    // weapon toggle draws the whip instead of the weapon the player had before.
+    sithWeapon_lastPlayerWeaponID = sithWeapon_quickWhipSavedLastWeaponID;
+
     sithWeapon_ResetQuickWhipState();
 }
 
@@ -1611,6 +1616,9 @@ static void sithWeapon_BeginQuickWhip(SithThing* pThing, int bTarget)
         (double)sithTime_g_secGameTime, sithWeapon_quickWhipRestoreWeaponID);
 
     sithWeapon_InstantDeselectWeapon(pThing, SITHWEAPON_WHIP);
+    // Fixed: remember the last weapon after the held one was put away, so deselecting the whip on
+    // restore cannot make the whip the weapon a later draw brings out.
+    sithWeapon_quickWhipSavedLastWeaponID = sithWeapon_lastPlayerWeaponID;
     sithWeapon_InstantSelectWeapon(pThing, SITHWEAPON_WHIP);
 
     SITHLOG_STATUS("Quick whip: whip is current at %.3f.\n", (double)sithTime_g_secGameTime);

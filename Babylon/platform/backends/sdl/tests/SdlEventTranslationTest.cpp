@@ -32,6 +32,7 @@ namespace
     using babylon::platform::MouseButton;
     using babylon::platform::Size;
     using babylon::platform::WindowId;
+    using babylon::platform::sdl::isSteamEmulatedInput;
     using babylon::platform::sdl::translateEvent;
     using babylon::platform::sdl::translateGamepadType;
     using babylon::platform::sdl::translateScancode;
@@ -315,6 +316,31 @@ TEST_CASE("Events Babylon does not deliver give nullopt")
     CHECK(translateEvent(sdlEvent(SDL_EVENT_DISPLAY_ORIENTATION)) == std::nullopt);
     CHECK(translateEvent(sdlEvent(SDL_EVENT_GAMEPAD_REMAPPED)) == std::nullopt);
     CHECK(translateEvent(sdlEvent(SDL_EVENT_JOYSTICK_AXIS_MOTION)) == std::nullopt);
+}
+
+TEST_CASE("Steam's emulated input is ignored only while a Steam Controller is open")
+{
+    // With no Steam Controller open, every device keeps working, even one
+    // Steam named.
+    CHECK_FALSE(isSteamEmulatedInput("Steam Controller", false));
+    CHECK_FALSE(isSteamEmulatedInput("Valve Software Steam Controller", false));
+    CHECK_FALSE(isSteamEmulatedInput("Logitech USB Keyboard", false));
+
+    // While one is open, Steam's virtual devices and the controller's own
+    // HID keyboard and mouse interfaces are dropped.
+    CHECK(isSteamEmulatedInput("Steam Controller", true));
+    CHECK(isSteamEmulatedInput("Steam Virtual Gamepad", true));
+    CHECK(isSteamEmulatedInput("Valve Software Steam Controller", true));
+    CHECK(isSteamEmulatedInput("STEAM KEYBOARD", true));
+    CHECK(isSteamEmulatedInput("steam mouse", true));
+    CHECK(isSteamEmulatedInput("Valve HID Mouse", true));
+    CHECK(isSteamEmulatedInput("valve", true));
+
+    // A real keyboard or mouse keeps working.
+    CHECK_FALSE(isSteamEmulatedInput("Logitech USB Keyboard", true));
+    CHECK_FALSE(isSteamEmulatedInput("Microsoft Comfort Mouse", true));
+    CHECK_FALSE(isSteamEmulatedInput("AT Translated Set 2 keyboard", true));
+    CHECK_FALSE(isSteamEmulatedInput("", true));
 }
 
 TEST_CASE("Every SDL scancode translates, and every key exactly once")
