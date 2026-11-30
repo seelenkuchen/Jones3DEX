@@ -187,9 +187,8 @@ static int JonesUiModal_RunInternal(babylon::ui::Ui& ui, babylon::ui::Painter* p
             stdBabylonEvents_InputState().lastDevice(), bHasBack,
             ui.focusedWidgetChangesValue(), !screen.tabs.empty()));
 
-        // Added: the frame's sound cues play after the drain. The accept and back cues of the
-        // frame that closes this modal's screen are dropped: leaving a menu (Resume, Back, a
-        // dialog's OK) is silent, like the original dialogs.
+        // Added: the frame's sound cues play after the drain. The skin reports only the focus cue,
+        // so leaving or accepting a menu is silent, like the original dialogs.
         std::vector<int> frameSoundCues;
         while ( const std::optional<babylon::ui::UiEvent> pEvent = ui.pollEvent() )
         {
@@ -236,12 +235,6 @@ static int JonesUiModal_RunInternal(babylon::ui::Ui& ui, babylon::ui::Painter* p
 
         for ( const int cue : frameSoundCues )
         {
-            if ( bClosed
-                && (cue == (int)kJonesUiSoundCueAccept || cue == (int)kJonesUiSoundCueBack) )
-            {
-                continue;
-            }
-
             JonesHud_PlayMenuSoundCue(cue);
         }
 

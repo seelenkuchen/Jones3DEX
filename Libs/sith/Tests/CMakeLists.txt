@@ -9,6 +9,7 @@ set(SITH_TEST_SOURCES
     ../Engine/Tests/sithPhysicsTest.c
     ../Engine/Tests/sithRenderTest.c
     ../Engine/Tests/sithRenderShadowEmittersTest.c
+    ../Engine/Tests/sithRenderFadePlateTest.c
     ../World/Tests/sithModelTest.c
     ../World/Tests/sithTemplateTest.c
     ../World/Tests/sithThingTest.c
@@ -20,6 +21,7 @@ set(SITH_TESTED_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithPhysics.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRender.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRenderShadowEmitters.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRenderFadePlate.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithTemplate.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithThing.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithVoice.c"

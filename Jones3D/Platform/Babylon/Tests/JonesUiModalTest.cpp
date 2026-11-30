@@ -204,14 +204,12 @@ TEST_CASE("the Jones skin uses the HUD item menu's sound cues")
 {
     const ui::Skin skin = JonesUiSkin_Create(0, 0, nullptr);
 
-    // Focus is slot 2 (inv_move.wav); accepting and going back are slot 3 (inv_expand.wav), the
-    // sounds the HUD item menu plays when it opens, selects and closes.
+    // Focus is slot 2 (inv_move.wav). Accepting and going back are silent (cue 0), like the
+    // original dialogs; the skin leaves the default no-cue sound for them.
     CHECK(kJonesUiSoundCueFocus == 2);
-    CHECK(kJonesUiSoundCueAccept == 3);
-    CHECK(kJonesUiSoundCueBack == 3);
     CHECK(skin.focusSound == kJonesUiSoundCueFocus);
-    CHECK(skin.acceptSound == kJonesUiSoundCueAccept);
-    CHECK(skin.backSound == kJonesUiSoundCueBack);
+    CHECK(skin.acceptSound == 0);
+    CHECK(skin.backSound == 0);
     // With no font the default metrics are kept.
     CHECK(skin.rowHeight == 24.0f);
     CHECK(skin.titleHeight == 32.0f);
@@ -279,6 +277,49 @@ TEST_CASE("the modal loop forwards the skin's focus cue and closes its screen si
     g_numMenuSoundCues = 0;
     CHECK(JonesUiModal_Run(ui, &painter, screen, Identity) == 2);
     CHECK(g_numMenuSoundCues == 0);
+}
+
+TEST_CASE("a non-closing accept records only the focus cue")
+{
+    TestContext testContext;
+    ui::NullPainter painter;
+
+    cvars::Registry cvars;
+    ui::Ui ui(painter, cvars);
+    REQUIRE(ui.setSkin(JonesUiSkin_Create(0, 0, &painter)));
+
+    ui::Screen screen;
+    screen.title   = "Cues";
+    screen.widgets = {
+        ui::Button{ "One", 1, true },
+        ui::Button{ "Two", 2, true },
+        ui::Button{ "Three", 3, true },
+    };
+    screen.backResult = 4;
+
+    // The handler consumes the accept without closing the screen, then leaves with Escape. The
+    // skin reports only the focus cue, so the accept itself must record nothing.
+    const JonesUiModalEventHandler handler = [&](ui::Ui&, ui::ScreenId,
+        const ui::UiEvent& event) -> bool
+    {
+        if ( std::get_if<ui::ActionPressed>(&event) )
+        {
+            testContext.platform.pushEvent(
+                platform::KeyChanged{ 1, platform::Key::Escape, true, false });
+            return true;
+        }
+        return false;
+    };
+
+    g_numMenuSoundCues = 0;
+    testContext.platform.pushEvent(
+        platform::KeyChanged{ 1, platform::Key::Down, true, false });
+    testContext.platform.pushEvent(
+        platform::KeyChanged{ 1, platform::Key::Enter, true, false });
+
+    CHECK(JonesUiModal_RunHandled(ui, &painter, screen, Identity, handler) == 4);
+    REQUIRE(g_numMenuSoundCues == 1);
+    CHECK(g_aMenuSoundCues[0] == (int)kJonesUiSoundCueFocus);
 }
 
 TEST_CASE("the modal loop applies a window resize to the viewport")
