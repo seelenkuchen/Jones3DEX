@@ -16,7 +16,7 @@ the Performance row; `graphics.performanceLevel` and the level stored in savegam
 | Part | Where | Responsibility |
 |---|---|---|
 | `ui` module | `Babylon/ui/` | Widgets, layout, screen stack, focus, keyboard/mouse/gamepad navigation, cvar binding, the `Painter` interface. Game-agnostic, with a Null painter |
-| Painter and assets | [`RenderPainter`](../../../Babylon/uirender/include/babylon/uirender/RenderPainter.h), [`JonesUiAssets.cpp`](../../../Jones3D/Platform/Babylon/JonesUiAssets.cpp), [`JonesUiSkin.cpp`](../../../Jones3D/Platform/Babylon/JonesUiSkin.cpp) | Draws the ui through the Babylon render device at the target's pixel scale (ADR-0035); `JonesUiAssets` loads the packaged Cinzel/Jost fonts, prompt PNGs and RGB thumbnails. The skin keeps the HUD's menu colors and sound cues |
+| Painter and assets | [`RenderPainter`](../../../Babylon/uirender/include/babylon/uirender/RenderPainter.h), [`JonesUiAssets.cpp`](../../../Jones3D/Platform/Babylon/JonesUiAssets.cpp), [`JonesUiSkin.cpp`](../../../Jones3D/Platform/Babylon/JonesUiSkin.cpp) | Draws the ui through the Babylon render device at the target's pixel scale (ADR-0035); `JonesUiAssets` loads the packaged Cinzel/Jost fonts, prompt PNGs and RGB thumbnails. The skin keeps the HUD's menu colors |
 | Context and modal loop | [`JonesUiContext.cpp`](../../../Jones3D/Platform/Babylon/JonesUiContext.cpp), [`JonesUiModal.cpp`](../../../Jones3D/Platform/Babylon/JonesUiModal.cpp) | The column's one `RenderPainter`, font set and `babylon::ui::Ui`, reference counted for nested screens; the blocking frame loop that pumps platform events, presents the game frame (or a game-renderer background) and handles resizes and window closes. The context installs the present overlay that draws the background, dim and screen at native resolution, and holds the session background so nested or later screens reuse it |
 | Screens | `Jones3D/Platform/Babylon/JonesUi*.cpp` (table below) | The Jones3D screens as declarative structs, with the Indy font and skin |
 | Wrappers | the same files | The recovered `jonesConfig_*` functions: each runs the modal loop around its screen and returns the original result |
@@ -97,7 +97,4 @@ no user copy of its own, so a later change to the shipped defaults reaches the p
   the pause menu; the HUD menu opens on the active control scheme's interface key, with Tab and gamepad Back
   as a fallback when the scheme binds none. The Controls screen makes those binds editable
   ([Control-And-Input.md](Control-And-Input.md#menu-and-pause-keys)).
-- Menus play the HUD item menu's own focus sound through `sithSoundMixer`: `inv_move.wav` when focus
-  moves; accepting and going back are silent. The startup main menu runs before the static world
-  opens, so `JonesHud_InitializeMenuSounds` loads `inv_move.wav` directly; the later HUD open
-  replaces the handle with the static bank's own.
+- Menus are silent like the original dialogs; the Jones skins report no sound cues.

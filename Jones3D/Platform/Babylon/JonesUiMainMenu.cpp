@@ -7,7 +7,6 @@
 
 #include <Jones3D/Platform/Babylon/JonesUiOptions.h>
 
-#include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Main/JonesMain.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
@@ -334,9 +333,6 @@ extern "C" int J3DAPI jonesConfig_ShowMainMenu(tSysWindow hWnd, JonesState* pCon
     {
         return JONES_MAINMENU_QUIT;
     }
-
-    // The HUD is opened after the main menu, so its menu sounds must be loaded here.
-    JonesHud_InitializeMenuSounds();
 
     const JonesLevelInfo& level = *JonesMain_GetMainMenuBackgroundLevel();
     babylon::uirender::RenderPainter& painter = pUiContext->painter;

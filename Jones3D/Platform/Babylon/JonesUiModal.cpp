@@ -1,7 +1,6 @@
 // Added: the Babylon column's modal screen loop; see JonesUiModal.h.
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
 
-#include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiPrompts.h>
 #include <Jones3D/Platform/Babylon/JonesUiSkin.h>
@@ -25,7 +24,6 @@
 #include <cstdint>
 #include <optional>
 #include <variant>
-#include <vector>
 
 namespace
 {
@@ -187,9 +185,6 @@ static int JonesUiModal_RunInternal(babylon::ui::Ui& ui, babylon::ui::Painter* p
             stdBabylonEvents_InputState().lastDevice(), bHasBack,
             ui.focusedWidgetChangesValue(), !screen.tabs.empty()));
 
-        // Added: the frame's sound cues play after the drain. The skin reports only the focus cue,
-        // so leaving or accepting a menu is silent, like the original dialogs.
-        std::vector<int> frameSoundCues;
         while ( const std::optional<babylon::ui::UiEvent> pEvent = ui.pollEvent() )
         {
             if ( handler && handler(ui, screenId, *pEvent) )
@@ -223,19 +218,6 @@ static int JonesUiModal_RunInternal(babylon::ui::Ui& ui, babylon::ui::Painter* p
                     static_cast<void>(pWindow->setTextInput(pTextInput->on));
                 }
             }
-            else if ( const babylon::ui::SoundCue* pSound =
-                    std::get_if<babylon::ui::SoundCue>(&*pEvent) )
-            {
-                // Added: play the HUD menu's own sound for the cue. The HUD owns the menu sounds
-                // and loads them with its menu; before a world opens (the main menu at startup)
-                // its handles are zero and the cue stays silent.
-                frameSoundCues.push_back((int)pSound->cue);
-            }
-        }
-
-        for ( const int cue : frameSoundCues )
-        {
-            JonesHud_PlayMenuSoundCue(cue);
         }
 
         if ( bClosed )

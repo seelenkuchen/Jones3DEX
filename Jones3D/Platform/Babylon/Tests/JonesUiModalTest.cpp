@@ -93,28 +93,6 @@ extern "C" void JonesPlatformNull_ClearLoadPath(void)
     g_testLoadPath = NULL;
 }
 
-// Added: the HUD sound cue the modal loop forwarded, standing in for the real JonesHud.c that this
-// executable does not link. The real function plays the cue through sithSoundMixer_PlaySound.
-namespace
-{
-    constexpr int kMaxRecordedMenuCues = 8;
-    int g_aMenuSoundCues[kMaxRecordedMenuCues] = { 0 };
-    int g_numMenuSoundCues = 0;
-}
-
-extern "C" void J3DAPI JonesHud_PlayMenuSoundCue(int cueIdx)
-{
-    if ( g_numMenuSoundCues < kMaxRecordedMenuCues )
-    {
-        g_aMenuSoundCues[g_numMenuSoundCues] = cueIdx;
-    }
-    ++g_numMenuSoundCues;
-}
-
-extern "C" void JonesHud_InitializeMenuSounds(void)
-{
-}
-
 namespace
 {
     using namespace babylon;
@@ -200,16 +178,31 @@ TEST_CASE("the modal loop maps OK and back")
     CHECK(ui.screenCount() == 0u);
 }
 
-TEST_CASE("the Jones skin uses the HUD item menu's sound cues")
+TEST_CASE("the Jones skins report no sound cues")
 {
     const ui::Skin skin = JonesUiSkin_Create(0, 0, nullptr);
 
-    // Focus is slot 2 (inv_move.wav). Accepting and going back are silent (cue 0), like the
-    // original dialogs; the skin leaves the default no-cue sound for them.
-    CHECK(kJonesUiSoundCueFocus == 2);
-    CHECK(skin.focusSound == kJonesUiSoundCueFocus);
+    // The menus are silent like the original dialogs, so every skin leaves the default no-cue
+    // sound for moving the focus, accepting and going back.
+    CHECK(skin.focusSound == 0);
     CHECK(skin.acceptSound == 0);
     CHECK(skin.backSound == 0);
+
+    const ui::Skin mainMenuSkin = JonesUiSkin_CreateMainMenu(0, nullptr);
+    CHECK(mainMenuSkin.focusSound == 0);
+    CHECK(mainMenuSkin.acceptSound == 0);
+    CHECK(mainMenuSkin.backSound == 0);
+
+    const ui::Skin endScreenSkin = JonesUiSkin_CreateEndScreen(0, 0, nullptr);
+    CHECK(endScreenSkin.focusSound == 0);
+    CHECK(endScreenSkin.acceptSound == 0);
+    CHECK(endScreenSkin.backSound == 0);
+
+    const ui::Skin optionsSkin = JonesUiSkin_CreateOptions(0, 0, 0, nullptr);
+    CHECK(optionsSkin.focusSound == 0);
+    CHECK(optionsSkin.acceptSound == 0);
+    CHECK(optionsSkin.backSound == 0);
+
     // With no font the default metrics are kept.
     CHECK(skin.rowHeight == 24.0f);
     CHECK(skin.titleHeight == 32.0f);
@@ -242,7 +235,7 @@ TEST_CASE("the default skin uses the given Cinzel and Jost ids and the prompt fo
     CHECK(skin.textFocused == ui::Color{ 1.0f, 1.0f, 1.0f, 1.0f });
 }
 
-TEST_CASE("the modal loop forwards the skin's focus cue and closes its screen silently")
+TEST_CASE("the modal loop closes on accept and on back")
 {
     TestContext testContext;
     ui::NullPainter painter;
@@ -259,27 +252,21 @@ TEST_CASE("the modal loop forwards the skin's focus cue and closes its screen si
     };
     screen.backResult = 2;
 
-    // Moving to the second button and accepting it: the focus cue plays; the accept that closes
-    // the screen is silent (Added: leaving a menu makes no sound, like the original dialogs).
-    g_numMenuSoundCues = 0;
+    // Moving to the second button and accepting it closes the screen with the button's result.
     testContext.platform.pushEvent(platform::KeyChanged{ 1, platform::Key::Down, true, false });
     testContext.platform.pushEvent(platform::KeyChanged{ 1, platform::Key::Enter, true, false });
 
     CHECK(JonesUiModal_Run(ui, &painter, screen, Identity) == 2);
-    REQUIRE(g_numMenuSoundCues == 1);
-    CHECK(g_aMenuSoundCues[0] == (int)kJonesUiSoundCueFocus);
 
-    // A fresh screen closed with back is silent too.
+    // A fresh screen closed with back returns the back result too.
     testContext.platform.pushEvent(platform::KeyChanged{ 1, platform::Key::Down, false, false });
     testContext.platform.pushEvent(platform::KeyChanged{ 1, platform::Key::Enter, false, false });
     testContext.platform.pushEvent(platform::KeyChanged{ 1, platform::Key::Escape, true, false });
 
-    g_numMenuSoundCues = 0;
     CHECK(JonesUiModal_Run(ui, &painter, screen, Identity) == 2);
-    CHECK(g_numMenuSoundCues == 0);
 }
 
-TEST_CASE("a non-closing accept records only the focus cue")
+TEST_CASE("a handler can consume an accept without closing the screen")
 {
     TestContext testContext;
     ui::NullPainter painter;
@@ -297,8 +284,7 @@ TEST_CASE("a non-closing accept records only the focus cue")
     };
     screen.backResult = 4;
 
-    // The handler consumes the accept without closing the screen, then leaves with Escape. The
-    // skin reports only the focus cue, so the accept itself must record nothing.
+    // The handler consumes the accept without closing the screen, then leaves with Escape.
     const JonesUiModalEventHandler handler = [&](ui::Ui&, ui::ScreenId,
         const ui::UiEvent& event) -> bool
     {
@@ -311,15 +297,12 @@ TEST_CASE("a non-closing accept records only the focus cue")
         return false;
     };
 
-    g_numMenuSoundCues = 0;
     testContext.platform.pushEvent(
         platform::KeyChanged{ 1, platform::Key::Down, true, false });
     testContext.platform.pushEvent(
         platform::KeyChanged{ 1, platform::Key::Enter, true, false });
 
     CHECK(JonesUiModal_RunHandled(ui, &painter, screen, Identity, handler) == 4);
-    REQUIRE(g_numMenuSoundCues == 1);
-    CHECK(g_aMenuSoundCues[0] == (int)kJonesUiSoundCueFocus);
 }
 
 TEST_CASE("the modal loop applies a window resize to the viewport")
@@ -423,7 +406,7 @@ TEST_CASE("the modal loop sets Select and Back for a plain menu")
 
     std::vector<std::string> labels;
     const JonesUiModalEventHandler handler = [&](ui::Ui& uiRef, ui::ScreenId,
-        const ui::UiEvent&) -> bool
+        const ui::UiEvent& event) -> bool
     {
         if ( labels.empty() )
         {
@@ -432,11 +415,14 @@ TEST_CASE("the modal loop sets Select and Back for a plain menu")
             testContext.platform.pushEvent(
                 platform::KeyChanged{ 1, platform::Key::Escape, true, false });
         }
-        return false;
+        // Consume the accept so this screen closes through Escape, not the button's action.
+        return std::get_if<ui::ActionPressed>(&event) != nullptr;
     };
 
     testContext.platform.pushEvent(
         platform::KeyChanged{ 1, platform::Key::Down, true, false });
+    testContext.platform.pushEvent(
+        platform::KeyChanged{ 1, platform::Key::Enter, true, false });
     CHECK(JonesUiModal_RunHandled(ui, &painter, screen, Identity, handler) == 2);
     CHECK(labels == std::vector<std::string>{ "Select", "Back" });
 }
@@ -500,7 +486,7 @@ TEST_CASE("the modal loop adds Tabs for a tabbed screen")
 
     std::vector<std::string> labels;
     const JonesUiModalEventHandler handler = [&](ui::Ui& uiRef, ui::ScreenId,
-        const ui::UiEvent&) -> bool
+        const ui::UiEvent& event) -> bool
     {
         if ( labels.empty() )
         {
@@ -508,11 +494,14 @@ TEST_CASE("the modal loop adds Tabs for a tabbed screen")
             testContext.platform.pushEvent(
                 platform::KeyChanged{ 1, platform::Key::Escape, true, false });
         }
-        return false;
+        // Consume the accept so this screen closes through Escape, not the button's action.
+        return std::get_if<ui::ActionPressed>(&event) != nullptr;
     };
 
     testContext.platform.pushEvent(
         platform::KeyChanged{ 1, platform::Key::Down, true, false });
+    testContext.platform.pushEvent(
+        platform::KeyChanged{ 1, platform::Key::Enter, true, false });
     CHECK(JonesUiModal_RunHandled(ui, &painter, screen, Identity, handler) == 2);
     CHECK(labels == std::vector<std::string>{ "Select", "Back", "Tabs" });
 }
@@ -536,7 +525,7 @@ TEST_CASE("the modal loop omits Back when the screen has no back result")
 
     std::vector<std::string> labels;
     const JonesUiModalEventHandler handler = [&](ui::Ui& uiRef, ui::ScreenId,
-        const ui::UiEvent&) -> bool
+        const ui::UiEvent& event) -> bool
     {
         if ( labels.empty() )
         {
@@ -544,11 +533,14 @@ TEST_CASE("the modal loop omits Back when the screen has no back result")
             testContext.platform.pushEvent(
                 platform::KeyChanged{ 1, platform::Key::Escape, true, false });
         }
-        return false;
+        // Consume the accept so this screen closes through Escape, not the button's action.
+        return std::get_if<ui::ActionPressed>(&event) != nullptr;
     };
 
     testContext.platform.pushEvent(
         platform::KeyChanged{ 1, platform::Key::Down, true, false });
+    testContext.platform.pushEvent(
+        platform::KeyChanged{ 1, platform::Key::Enter, true, false });
     CHECK(JonesUiModal_RunHandled(ui, &painter, screen, Identity, handler) == 0);
     CHECK(labels == std::vector<std::string>{ "Select" });
 }
