@@ -36,7 +36,7 @@ This repository does **not** include any game assets. You need a legal copy of t
 ## Playing
 
 Jones3D EX is not a standalone game: you need your own copy of *Indiana Jones and the Infernal Machine*.
-Release packages are available for Linux (AppImage) and Windows (zip, 64-bit). On first start a setup
+Release packages are available for Linux (AppImage) and Windows (setup or zip, 64-bit). On first start a setup
 wizard copies the game files from an installed Steam or GOG copy, a GOG installer file, the CDs, or a
 folder you choose. The [install guide](Docs/Install.md) covers downloading, the setup wizard, where saves
 go, and troubleshooting.

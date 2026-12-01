@@ -28,11 +28,31 @@ The AppImage needs a Vulkan driver from your distribution. If the game does not 
 
 ## Windows
 
-Download `Jones3D_EX-<version>-windows-x64.zip` and extract it into any folder. Run `Jones3D.exe` from
+From 0.7.1-beta there are two packages. The setup is the recommended one:
+
+Download `Jones3D_EX-<version>-windows-x64-setup.exe` and run it. It is a regular Inno Setup installer.
+By default it installs for the current user only, without an administrator prompt, into
+`%LOCALAPPDATA%\Programs\Jones3D EX`. Its first page lets you choose to install for all users instead;
+that needs administrator rights and installs into `C:\Program Files\Jones3D EX`. The setup adds a
+Start-menu entry and an uninstall entry under Settings > Apps, offers a desktop shortcut as a tick on
+the "Additional tasks" page, and a "Launch Jones3D EX" tick on the last page.
+
+Or download `Jones3D_EX-<version>-windows-x64.zip` and extract it into any folder. Run `Jones3D.exe` from
 there.
 
-The zip has no installer. The first start opens the setup wizard (below), which copies the game files next
-to your settings or next to the program.
+The program is not code-signed yet. Windows SmartScreen may show "Windows protected your PC" for the
+setup and for the zip's `Jones3D.exe`. Choose **More info**, then **Run anyway**.
+
+The first start opens the setup wizard (below), which copies the game files next to your settings or
+next to the program. With the default per-user install the program folder is writable, so the wizard
+offers **Next to the game**. With an all-users install in Program Files it is not writable, so the
+wizard does not offer that option.
+
+### Uninstalling
+
+Uninstall from Settings > Apps. It removes only the installed program files. Settings and saves in
+`%APPDATA%\Jones3DEX` stay, and so does a `GameData` folder the setup wizard put next to the game.
+Delete them by hand to remove everything.
 
 ## First start: the setup wizard
 
@@ -86,12 +106,10 @@ A rerun installs into `<user folder>/GameData.new` and replaces `GameData` only 
 
 ### GOG installer files
 
-On Linux the AppImage includes the program that unpacks GOG installers (`innoextract`), so
-**Choose a GOG installer file...** and the installer files in your download folder work out of the box.
-
-The Windows zip does not include `innoextract`. Use an installed Steam or GOG copy, a CD, or a plain
-game folder. If you have `innoextract` in your `PATH`, the wizard also offers GOG installer files on
-Windows.
+Both packages include the program that unpacks GOG installers (innoextract 1.9, zlib licence; on Windows
+it ships as `innoextract.exe`, its licence files in `licenses/innoextract/`), so
+**Choose a GOG installer file...** and the installer files in your download folder work on Windows as on
+Linux.
 
 ## Settings, saves and logs
 
@@ -165,8 +183,9 @@ The old `--install-data` option and `portable.txt` are gone. The setup wizard re
   `./Jones3D_EX-<version>-x86_64.AppImage --appimage-extract-and-run`.
 - **The setup wizard does not find the game.** Check that `Jones3D.GOB`, `CD1.GOB` and `CD2.GOB` are in
   the folder or in its `Resource` folder, then choose **Choose a game folder...** and pick it.
-- **The wizard does not offer a GOG installer file.** On Windows, `innoextract` is not included. Use an
-  installed copy, a CD or a plain game folder, or put `innoextract` in your `PATH`.
+- **The wizard does not offer a GOG installer file.** Both packages include `innoextract`; if it still
+  cannot run, use an installed copy, a CD or a plain game folder, or put your own `innoextract` in
+  `PATH`.
 - **No file dialog is available.** On Linux the file dialog comes from the desktop portal
   (`xdg-desktop-portal` with your desktop's backend) or `zenity`. Install one of them, or choose **Search
   again** after putting the game where the wizard looks: an installed Steam or GOG copy, a GOG installer
@@ -179,3 +198,4 @@ The old `--install-data` option and `portable.txt` are gone. The setup wizard re
 - [`Jones.cfg` reference](Jones.cfg.md)
 - [ADR-0034: the setup wizard](arc42/09-decisions/ADR-0034-setup-wizard.md)
 - [ADR-0032: packages and game data location](arc42/09-decisions/ADR-0032-packages-and-game-data-location.md)
+- [ADR-0044: the Windows installer](arc42/09-decisions/ADR-0044-windows-installer.md)
