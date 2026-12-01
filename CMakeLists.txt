@@ -366,3 +366,22 @@ if (JONES3D_PLATFORM_BABYLON)
     endif()
     include(CPack)
 endif()
+
+# Added: bundle innoextract.exe in the Windows package so the setup wizard can
+# unpack GOG offline installers beside Jones3D.exe, like the Linux AppImage
+# bundles it. Fill JONES3D_INNOEXTRACT_DIR with the output of
+# packaging/windows/fetch-innoextract.sh (it holds innoextract.exe and a
+# license/ directory); leave it unset to package without innoextract.
+set(JONES3D_INNOEXTRACT_DIR "" CACHE PATH
+    "Directory with innoextract.exe and license/ to bundle in the Windows package (see packaging/windows/fetch-innoextract.sh)")
+if (JONES3D_INNOEXTRACT_DIR AND WIN32)
+    if (NOT EXISTS "${JONES3D_INNOEXTRACT_DIR}/innoextract.exe")
+        message(FATAL_ERROR
+            "JONES3D_INNOEXTRACT_DIR is set but ${JONES3D_INNOEXTRACT_DIR}/innoextract.exe does not exist; "
+            "run packaging/windows/fetch-innoextract.sh <dir> and point JONES3D_INNOEXTRACT_DIR at <dir>, or clear it.")
+    endif()
+    install(PROGRAMS "${JONES3D_INNOEXTRACT_DIR}/innoextract.exe"
+        DESTINATION "." COMPONENT game)
+    install(DIRECTORY "${JONES3D_INNOEXTRACT_DIR}/license/"
+        DESTINATION "licenses/innoextract" COMPONENT game)
+endif()

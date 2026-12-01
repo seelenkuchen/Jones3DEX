@@ -73,6 +73,21 @@ namespace
         return NormalizePath(platform, left) == NormalizePath(platform, right);
     }
 
+    // The path as the wizard's screens show it: on a Windows host every forward slash becomes a
+    // backslash, as the file system displays them. Display only; the stored paths keep their
+    // separators.
+    std::string WindowsDisplayPath(JonesInstallPlatform platform, const std::string& path)
+    {
+        if ( platform != JONESINSTALL_PLATFORM_WINDOWS )
+        {
+            return path;
+        }
+
+        std::string display = path;
+        std::replace(display.begin(), display.end(), '/', '\\');
+        return display;
+    }
+
     bool IsDirectory(const std::string& path)
     {
         std::error_code ec;
@@ -292,22 +307,27 @@ std::string JonesSetupWizard::UserDirForDisplay() const
 {
     if ( !m_userDir.empty() )
     {
-        return m_userDir;
+        return WindowsDisplayPath(m_host.platform, m_userDir);
     }
 
     std::error_code ec;
     const std::filesystem::path working = std::filesystem::current_path(ec);
     if ( ec )
     {
-        return std::string(".");
+        return WindowsDisplayPath(m_host.platform, std::string("."));
     }
 
-    return JonesUtf8Path_To(working);
+    return WindowsDisplayPath(m_host.platform, JonesUtf8Path_To(working));
 }
 
 const std::string& JonesSetupWizard::ExeDir() const
 {
     return m_exeDir;
+}
+
+std::string JonesSetupWizard::ExeDirForDisplay() const
+{
+    return WindowsDisplayPath(m_host.platform, m_exeDir);
 }
 
 std::string JonesSetupWizard::TargetBase() const
@@ -899,7 +919,7 @@ void JonesSetupWizard::EnterLicence(const JonesInstallSource& source)
 #endif
         {
             bRead = JonesGogInstaller_ReadEula(m_process, m_innoextractPath, source.aPath,
-                tempDir, text, error);
+                tempDir, text, error, m_host.platform == JONESINSTALL_PLATFORM_WINDOWS);
         }
 
         JonesGogInstaller_RemoveDir(tempDir);
@@ -1159,7 +1179,8 @@ void JonesSetupWizard::RunGogInstall()
 #endif
     {
         result = JonesGogInstaller_Extract(m_process, m_innoextractPath, m_source.aPath,
-            extractDir, onProgress, cancelled, error);
+            extractDir, onProgress, cancelled, error,
+            m_host.platform == JONESINSTALL_PLATFORM_WINDOWS);
     }
 
     if ( m_bCancel || result == JonesGogExtractResult::Cancelled )

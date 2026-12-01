@@ -80,9 +80,13 @@ public:
 
     const std::string& UserDir() const;
     // The user directory as the Location screen shows it: the stored path, or the absolute
-    // working directory when it is empty (the working directory itself).
+    // working directory when it is empty (the working directory itself). On a Windows host the
+    // separators show as backslashes.
     std::string UserDirForDisplay() const;
     const std::string& ExeDir() const;
+    // The exe directory with the same Windows display rule as UserDirForDisplay(). For display
+    // only; install paths still come from ExeDir().
+    std::string ExeDirForDisplay() const;
     std::string TargetBase() const;
     std::string TargetDataDir() const;
     std::string SelectedUserDir() const;

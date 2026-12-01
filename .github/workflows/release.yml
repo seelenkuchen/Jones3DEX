@@ -73,7 +73,7 @@ jobs:
           if-no-files-found: error
 
   windows-zip:
-    name: Windows zip
+    name: Windows zip and setup
     runs-on: windows-2025-vs2026
     timeout-minutes: 60
     defaults:
@@ -81,13 +81,19 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch innoextract
+        run: sh packaging/windows/fetch-innoextract.sh build/innoextract
       - name: Cache the shader toolchain
         uses: actions/cache@v4
         with:
           path: .cache
           key: ${{ runner.os }}-${{ runner.arch }}-shader-toolchain-${{ hashFiles('Babylon/cmake/BabylonShaders.cmake', 'Babylon/cmake/BabylonCompileShader.cmake', 'Babylon/cmake/shadercross/**') }}
+      # $GITHUB_WORKSPACE is a Windows path (D:\a\...) in Git Bash; cygpath -m
+      # yields the mixed form (D:/a/...) that CMake accepts.
       - name: Configure
-        run: cmake -S . -B build -G "Visual Studio 18 2026" -A x64 -DJONES3D_PLATFORM_BABYLON=ON
+        run: |
+          innoextract_dir="$(cygpath -m "$GITHUB_WORKSPACE/build/innoextract")"
+          cmake -S . -B build -G "Visual Studio 18 2026" -A x64 -DJONES3D_PLATFORM_BABYLON=ON -DJONES3D_INNOEXTRACT_DIR="$innoextract_dir"
       - name: Build
         run: cmake --build build --config Release
       - name: List unit tests
@@ -97,8 +103,83 @@ jobs:
         run: ctest --test-dir build -C Release --output-on-failure -L unit
       - name: Package the game component
         run: cpack --config build/CPackConfig.cmake -C Release -B build/out
+      # The installer stage: `cmake --install --component game` also copies
+      # innoextract.exe and licenses/innoextract/ when JONES3D_INNOEXTRACT_DIR
+      # was configured (see packaging/windows/jones3d-ex.iss).
+      - name: Install the game component
+        run: cmake --install build --config Release --prefix staging --component game
+      # Pinned Inno Setup 6.7.4 with a verified checksum. Git Bash waits for
+      # the installer to finish; afterwards ISCC.exe must be there.
+      - name: Install Inno Setup
+        # No Git Bash path rewriting, so /VERYSILENT and /DIR= reach the installer.
+        env:
+          MSYS2_ARG_CONV_EXCL: "*"
+        timeout-minutes: 10
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/innosetup-6.7.4.exe" https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe
+          echo "a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c  $RUNNER_TEMP/innosetup-6.7.4.exe" | sha256sum -c
+          inno_dir="$(cygpath -w "$GITHUB_WORKSPACE/build/inno")"
+          "$RUNNER_TEMP/innosetup-6.7.4.exe" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /DIR="$inno_dir"
+          test -f "$GITHUB_WORKSPACE/build/inno/ISCC.exe"
+      # ISCC must receive Windows-form paths (cygpath -w) and the script as a
+      # relative path, because the step-level MSYS2_ARG_CONV_EXCL below keeps
+      # the /D... switches intact and also disables conversion of any path.
+      - name: Build the setup
+        # No Git Bash path rewriting, so /DAppVersion=/DSourceDir=/DOutputDir= reach ISCC.
+        env:
+          MSYS2_ARG_CONV_EXCL: "*"
+        timeout-minutes: 10
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            version="$(cat build/VERSION)"
+          fi
+          mkdir -p build/setup
+          sourcedir="$(cygpath -w "$GITHUB_WORKSPACE/staging")"
+          outdir="$(cygpath -w "$GITHUB_WORKSPACE/build/setup")"
+          "$GITHUB_WORKSPACE/build/inno/ISCC.exe" /DAppVersion="$version" "/DSourceDir=$sourcedir" "/DOutputDir=$outdir" packaging/windows/jones3d-ex.iss
+      # Prove the setup works: silent per-user install, check the installed
+      # files, the Start-menu shortcut and the uninstall registry key, run
+      # the staged innoextract, then uninstall and verify the files are gone.
+      - name: Check the setup
+        # No Git Bash path rewriting, so the installer/uninstaller switches stay intact.
+        env:
+          MSYS2_ARG_CONV_EXCL: "*"
+        timeout-minutes: 10
+        run: |
+          setup="$(find build/setup -maxdepth 1 -name '*-setup.exe' -print -quit)"
+          test -n "$setup"
+          target="$RUNNER_TEMP/j3dex"
+          dir="$(cygpath -w "$target")"
+          log="$(cygpath -w "$target-install.log")"
+          if ! "$setup" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART /DIR="$dir" /LOG="$log"; then
+            echo "Silent install failed, install log:"
+            cat "$(cygpath -u "$log")" || echo "(no install log)"
+            exit 1
+          fi
+          echo "Install succeeded, install log:"
+          cat "$(cygpath -u "$log")"
+          test -f "$target/Jones3D.exe"
+          test -f "$target/innoextract.exe"
+          test -d "$target/licenses/innoextract"
+          test -f "$APPDATA/Microsoft/Windows/Start Menu/Programs/Jones3D EX.lnk"
+          reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{598E10D7-6FD7-4BB2-AB85-F3B340E285F3}_is1"
+          staging/innoextract.exe --version
+          "$target/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          # The uninstaller relaunches itself from a temp copy: wait until
+          # Jones3D.exe is gone, up to 60 s.
+          for i in $(seq 1 60); do
+            if [ ! -f "$target/Jones3D.exe" ]; then break; fi
+            sleep 1
+          done
+          test ! -f "$target/Jones3D.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: Jones3D_EX-Windows
           path: build/out/*.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jones3D_EX-Windows-setup
+          path: build/setup/*.exe
           if-no-files-found: error

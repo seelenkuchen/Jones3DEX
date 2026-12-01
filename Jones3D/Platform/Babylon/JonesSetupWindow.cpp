@@ -464,7 +464,7 @@ namespace
             }
             screen.widgets.emplace_back(Button{ exeText, kActionChooseExeDir, true });
             screen.widgets.emplace_back(Label{
-                "  " + ElideMiddle(painter, skin.textFont, wizard.ExeDir(),
+                "  " + ElideMiddle(painter, skin.textFont, wizard.ExeDirForDisplay(),
                     textWidth - painter.measureText(skin.textFont, "  ").width),
                 std::string() });
         }

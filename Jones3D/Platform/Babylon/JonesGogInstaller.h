@@ -25,14 +25,16 @@ std::string JonesGogInstaller_FindInnoextract(babylon::process::Process& process
 
 // Extracts the installer's licence into tempDir and reads it.
 // Runs: <innoPath> --color=0 --progress=0 -d <tempDir> -I tmp/EULA_en-US.txt -I tmp/EULA.txt <installerPath>
-// then reads <tempDir>/tmp/EULA_en-US.txt, else <tempDir>/tmp/EULA.txt. The text is UTF-8: a leading UTF-8 BOM
+// and then reads <tempDir>/tmp/EULA_en-US.txt, else <tempDir>/tmp/EULA.txt. When bWindows the -I filters use
+// backslashes (-I tmp\EULA_en-US.txt -I tmp\EULA.txt): the Windows innoextract build matches filters with
+// backslashes, and forward slashes silently match nothing. The text is UTF-8: a leading UTF-8 BOM
 // (EF BB BF) is removed and "\r\n" becomes "\n". Creates tempDir if missing.
 // Returns true with outText filled. Returns false with outError set (English, one sentence, names the
 // installer file name, not the full path) when innoextract can't start, exits non-zero, or neither file
 // exists afterwards, or the file is larger than 1 MiB. outText is cleared on failure.
 bool JonesGogInstaller_ReadEula(babylon::process::Process& process, const std::string& innoPath,
     const std::string& installerPath, const std::string& tempDir, std::string& outText,
-    std::string& outError);
+    std::string& outError, bool bWindows);
 
 // What one line of innoextract output says. ESC '[' ... <final byte 0x40-0x7E> sequences are removed
 // first, then leading spaces.
@@ -64,6 +66,8 @@ using JonesGogProgressFunc = std::function<void(double percent, const std::strin
 
 // Extracts the game data from the installer into extractDir (created if missing).
 // Runs: <innoPath> --color=0 --progress=1 -d <extractDir> -I /Resource -I /KeySets -I /Jones3D.chm <installerPath>
+// When bWindows the -I filters use backslashes: -I \Resource -I \KeySets -I \Jones3D.chm. The Windows
+// innoextract build matches filters with backslashes; forward slashes silently match nothing.
 // Every output line goes through JonesGogInstaller_ParseLine; onProgress (may be empty) is called whenever a
 // line carries a percent or a file. cancelled (may be empty) is passed to Process::run.
 // The last 20 non-progress lines are kept; on Failed outError is "innoextract failed (exit code N): " plus the
@@ -71,7 +75,7 @@ using JonesGogProgressFunc = std::function<void(double percent, const std::strin
 JonesGogExtractResult JonesGogInstaller_Extract(babylon::process::Process& process,
     const std::string& innoPath, const std::string& installerPath, const std::string& extractDir,
     const JonesGogProgressFunc& onProgress, const babylon::process::CancelCheck& cancelled,
-    std::string& outError);
+    std::string& outError, bool bWindows);
 
 // Removes dir and everything below it (std::filesystem::remove_all with an error_code). "" is a no-op.
 // Never throws.

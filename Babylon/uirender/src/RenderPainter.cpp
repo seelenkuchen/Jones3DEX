@@ -234,10 +234,20 @@ namespace babylon::uirender
             return &glyphs[static_cast<std::size_t>(it - codepoints.begin())];
         }
 
+        // Common General Punctuation, the euro sign and the trade mark sign,
+        // the symbols licence and other third-party texts use beyond the
+        // Latin-1 range. Candidates only: a font that does not map one of
+        // them keeps showing '?' for it, as it did before they were added.
+        constexpr char32_t kPunctuationCodepoints[] = {
+            0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E,
+            0x2026, 0x2030, 0x2039, 0x203A, 0x20AC, 0x2122,
+        };
+
         std::vector<char32_t> bakedCodepoints()
         {
             std::vector<char32_t> codepoints;
-            codepoints.reserve(0x7F - 0x20 + 0x100 - 0xA0 + 1);
+            codepoints.reserve(0x7F - 0x20 + 0x100 - 0xA0 + 1
+                + std::size(kPunctuationCodepoints));
             for ( char32_t codepoint = 0x20; codepoint <= 0x7E; ++codepoint )
             {
                 codepoints.push_back(codepoint);
@@ -247,6 +257,10 @@ namespace babylon::uirender
                 codepoints.push_back(codepoint);
             }
             codepoints.push_back(0x2022);
+            for ( const char32_t codepoint : kPunctuationCodepoints )
+            {
+                codepoints.push_back(codepoint);
+            }
             return codepoints;
         }
 
@@ -279,13 +293,23 @@ namespace babylon::uirender
             return *std::prev(candidates.end());
         }
 
-        // Printable ASCII, Latin-1 and U+2022, plus the Choice arrows and
-        // scroll markers the ui module draws, or the best fallback the font
-        // can show for each.
+        // Printable ASCII, Latin-1 and U+2022, the punctuation the font maps
+        // and the Choice arrows and scroll markers the ui module draws, or
+        // the best fallback the font can show for each.
         BakedGlyphs bakedGlyphs(const font::Font& font)
         {
             BakedGlyphs baked;
             baked.codepoints = bakedCodepoints();
+
+            // A font without one of the punctuation glyphs drops it from the
+            // bake, so that codepoint is normalized to '?' as before.
+            for ( const char32_t codepoint : kPunctuationCodepoints )
+            {
+                if ( !font.hasGlyph(codepoint) )
+                {
+                    std::erase(baked.codepoints, codepoint);
+                }
+            }
 
             const char32_t left  = chooseGlyph(font, { 0x25C0, 0x2039, U'<' });
             const char32_t right = chooseGlyph(font, { 0x25B6, 0x203A, U'>' });
