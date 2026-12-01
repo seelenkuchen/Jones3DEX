@@ -704,6 +704,7 @@ TEST_CASE("copyTexture copies exactly the region, and bad copies are dropped")
         }
         CHECK(device.readTexture(destination, 0) == expected);
         std::vector<std::byte> expectedMip1;
+        expectedMip1.reserve(4 * 4 * 4);
         for ( std::uint32_t row = 0; row < 4; ++row )
         {
             const auto first = sourceBytes.begin() + ((4 + row) * 8 + 4) * 4;

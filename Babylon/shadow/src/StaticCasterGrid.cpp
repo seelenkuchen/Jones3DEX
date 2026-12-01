@@ -368,7 +368,9 @@ namespace
         for ( const std::uint32_t triangle : candidates )
         {
             const float* vertex = m_positions.data() + static_cast<std::size_t>(triangle) * 9;
-            float closest[3];
+            // Zero-init: every reachable path of closestPointOnTriangle writes all three
+            // coordinates (build() rejects non-finite positions), but GCC cannot prove that.
+            float closest[3] = {};
             closestPointOnTriangle(vertex, vertex + 3, vertex + 6, center, closest);
             const double dx = static_cast<double>(closest[0]) - static_cast<double>(center[0]);
             const double dy = static_cast<double>(closest[1]) - static_cast<double>(center[1]);
