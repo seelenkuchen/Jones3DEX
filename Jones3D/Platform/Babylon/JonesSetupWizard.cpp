@@ -899,7 +899,7 @@ void JonesSetupWizard::EnterLicence(const JonesInstallSource& source)
 #endif
         {
             bRead = JonesGogInstaller_ReadEula(m_process, m_innoextractPath, source.aPath,
-                tempDir, text, error);
+                tempDir, text, error, m_host.platform == JONESINSTALL_PLATFORM_WINDOWS);
         }
 
         JonesGogInstaller_RemoveDir(tempDir);
@@ -1159,7 +1159,8 @@ void JonesSetupWizard::RunGogInstall()
 #endif
     {
         result = JonesGogInstaller_Extract(m_process, m_innoextractPath, m_source.aPath,
-            extractDir, onProgress, cancelled, error);
+            extractDir, onProgress, cancelled, error,
+            m_host.platform == JONESINSTALL_PLATFORM_WINDOWS);
     }
 
     if ( m_bCancel || result == JonesGogExtractResult::Cancelled )

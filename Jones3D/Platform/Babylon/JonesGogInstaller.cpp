@@ -193,7 +193,7 @@ std::string JonesGogInstaller_FindInnoextract(babylon::process::Process& process
 
 bool JonesGogInstaller_ReadEula(babylon::process::Process& process, const std::string& innoPath,
     const std::string& installerPath, const std::string& tempDir, std::string& outText,
-    std::string& outError)
+    std::string& outError, bool bWindows)
 {
     outText.clear();
     outError.clear();
@@ -212,9 +212,9 @@ bool JonesGogInstaller_ReadEula(babylon::process::Process& process, const std::s
         "-d",
         tempDir,
         "-I",
-        "tmp/EULA_en-US.txt",
+        bWindows ? "tmp\\EULA_en-US.txt" : "tmp/EULA_en-US.txt",
         "-I",
-        "tmp/EULA.txt",
+        bWindows ? "tmp\\EULA.txt" : "tmp/EULA.txt",
         installerPath,
     };
     const babylon::process::RunResult result = process.run(argv,
@@ -316,7 +316,7 @@ JonesGogProgressLine JonesGogInstaller_ParseLine(std::string_view line)
 JonesGogExtractResult JonesGogInstaller_Extract(babylon::process::Process& process,
     const std::string& innoPath, const std::string& installerPath, const std::string& extractDir,
     const JonesGogProgressFunc& onProgress, const babylon::process::CancelCheck& cancelled,
-    std::string& outError)
+    std::string& outError, bool bWindows)
 {
     outError.clear();
 
@@ -333,11 +333,11 @@ JonesGogExtractResult JonesGogInstaller_Extract(babylon::process::Process& proce
         "-d",
         extractDir,
         "-I",
-        "/Resource",
+        bWindows ? "\\Resource" : "/Resource",
         "-I",
-        "/KeySets",
+        bWindows ? "\\KeySets" : "/KeySets",
         "-I",
-        "/Jones3D.chm",
+        bWindows ? "\\Jones3D.chm" : "/Jones3D.chm",
         installerPath,
     };
 

@@ -190,7 +190,7 @@ TEST_CASE("ReadEula runs the licence command and decodes the text")
     std::string text;
     std::string error;
     REQUIRE(JonesGogInstaller_ReadEula(process, "innoextract", installerPath,
-        temp.path.string(), text, error));
+        temp.path.string(), text, error, false));
 
     CHECK(text == "a\nb\n");
     CHECK(error.empty());
@@ -205,6 +205,40 @@ TEST_CASE("ReadEula runs the licence command and decodes the text")
         "tmp/EULA_en-US.txt",
         "-I",
         "tmp/EULA.txt",
+        installerPath,
+    };
+    const std::optional<std::vector<std::string>> argv = nullProcess.lastArgv();
+    REQUIRE(argv.has_value());
+    CHECK(*argv == expected);
+}
+
+TEST_CASE("ReadEula uses backslash filters for the Windows innoextract")
+{
+    TempDir temp;
+    babylon::process::NullProcess nullProcess;
+    babylon::process::Process& process = nullProcess;
+
+    const std::string installerPath = (temp.path / "setup.exe").string();
+    WriteFile(temp.path / "tmp" / "EULA_en-US.txt", "windows text");
+
+    std::string text;
+    std::string error;
+    REQUIRE(JonesGogInstaller_ReadEula(process, "innoextract", installerPath,
+        temp.path.string(), text, error, true));
+
+    CHECK(text == "windows text");
+    CHECK(error.empty());
+
+    const std::vector<std::string> expected{
+        "innoextract",
+        "--color=0",
+        "--progress=0",
+        "-d",
+        temp.path.string(),
+        "-I",
+        "tmp\\EULA_en-US.txt",
+        "-I",
+        "tmp\\EULA.txt",
         installerPath,
     };
     const std::optional<std::vector<std::string>> argv = nullProcess.lastArgv();
@@ -230,7 +264,7 @@ TEST_CASE("ReadEula reads the licence from a non-ASCII folder")
     std::string text;
     std::string error;
     REQUIRE(JonesGogInstaller_ReadEula(process, "innoextract", installerText, folderText, text,
-        error));
+        error, false));
 
     CHECK(text == "unicode folder");
     CHECK(error.empty());
@@ -252,7 +286,7 @@ TEST_CASE("ReadEula falls back to tmp/EULA.txt")
     std::string text;
     std::string error;
     REQUIRE(JonesGogInstaller_ReadEula(process, "innoextract", installerPath,
-        temp.path.string(), text, error));
+        temp.path.string(), text, error, false));
 
     CHECK(text == "fallback text");
     CHECK(error.empty());
@@ -268,7 +302,7 @@ TEST_CASE("ReadEula fails when the installer has no licence file")
     std::string text = "stale";
     std::string error;
     CHECK_FALSE(JonesGogInstaller_ReadEula(process, "innoextract", installerPath,
-        temp.path.string(), text, error));
+        temp.path.string(), text, error, false));
 
     CHECK(text.empty());
     CHECK(error.find("setup_indiana.exe") != std::string::npos);
@@ -287,7 +321,7 @@ TEST_CASE("ReadEula fails on a non-zero exit code")
     std::string text = "stale";
     std::string error;
     CHECK_FALSE(JonesGogInstaller_ReadEula(process, "innoextract", installerPath,
-        temp.path.string(), text, error));
+        temp.path.string(), text, error, false));
 
     CHECK(text.empty());
     CHECK(error.find("setup.exe") != std::string::npos);
@@ -303,7 +337,7 @@ TEST_CASE("ReadEula fails when innoextract cannot start")
     std::string text = "stale";
     std::string error;
     CHECK_FALSE(JonesGogInstaller_ReadEula(process, "", installerPath,
-        temp.path.string(), text, error));
+        temp.path.string(), text, error, false));
 
     CHECK(text.empty());
     CHECK_FALSE(error.empty());
@@ -321,7 +355,7 @@ TEST_CASE("ReadEula refuses a licence file larger than 1 MiB")
     std::string text = "stale";
     std::string error;
     CHECK_FALSE(JonesGogInstaller_ReadEula(process, "innoextract", installerPath,
-        temp.path.string(), text, error));
+        temp.path.string(), text, error, false));
 
     CHECK(text.empty());
     CHECK(error.find("setup.exe") != std::string::npos);
@@ -338,7 +372,7 @@ TEST_CASE("ReadEula creates the temp directory")
     std::string text;
     std::string error;
     CHECK_FALSE(JonesGogInstaller_ReadEula(process, "innoextract", installerPath,
-        nested.string(), text, error));
+        nested.string(), text, error, false));
 
     CHECK(fs::is_directory(nested));
 }
@@ -372,7 +406,8 @@ TEST_CASE("Extract runs the data command and reports progress in order")
 
     std::string error;
     const JonesGogExtractResult result = JonesGogInstaller_Extract(process, "innoextract",
-        installerPath, extractDir.string(), onProgress, babylon::process::CancelCheck{}, error);
+        installerPath, extractDir.string(), onProgress, babylon::process::CancelCheck{}, error,
+        false);
 
     CHECK(result == JonesGogExtractResult::Ok);
     CHECK(error.empty());
@@ -413,6 +448,42 @@ TEST_CASE("Extract runs the data command and reports progress in order")
     }
 }
 
+TEST_CASE("Extract uses backslash filters for the Windows innoextract")
+{
+    TempDir temp;
+    babylon::process::NullProcess nullProcess;
+    babylon::process::Process& process = nullProcess;
+    const fs::path extractDir = temp.path / "out";
+    const std::string installerPath = (temp.path / "setup.exe").string();
+    nullProcess.setOutputLines({ "\x1b[K\x1b[KDone." });
+
+    std::string error;
+    const JonesGogExtractResult result = JonesGogInstaller_Extract(process, "innoextract",
+        installerPath, extractDir.string(), JonesGogProgressFunc{},
+        babylon::process::CancelCheck{}, error, true);
+
+    CHECK(result == JonesGogExtractResult::Ok);
+    CHECK(error.empty());
+
+    const std::vector<std::string> expected{
+        "innoextract",
+        "--color=0",
+        "--progress=1",
+        "-d",
+        extractDir.string(),
+        "-I",
+        "\\Resource",
+        "-I",
+        "\\KeySets",
+        "-I",
+        "\\Jones3D.chm",
+        installerPath,
+    };
+    const std::optional<std::vector<std::string>> argv = nullProcess.lastArgv();
+    REQUIRE(argv.has_value());
+    CHECK(*argv == expected);
+}
+
 TEST_CASE("Extract fails, removes the folder and reports the last error line")
 {
     TempDir temp;
@@ -430,7 +501,7 @@ TEST_CASE("Extract fails, removes the folder and reports the last error line")
     std::string error;
     const JonesGogExtractResult result = JonesGogInstaller_Extract(process, "innoextract",
         installerPath, extractDir.string(), JonesGogProgressFunc{},
-        babylon::process::CancelCheck{}, error);
+        babylon::process::CancelCheck{}, error, false);
 
     CHECK(result == JonesGogExtractResult::Failed);
     CHECK_FALSE(fs::exists(extractDir));
@@ -451,7 +522,7 @@ TEST_CASE("Extract stops and removes the folder when cancelled")
     std::string error = "stale";
     const JonesGogExtractResult result = JonesGogInstaller_Extract(process, "innoextract",
         installerPath, extractDir.string(), JonesGogProgressFunc{},
-        []() { return true; }, error);
+        []() { return true; }, error, false);
 
     CHECK(result == JonesGogExtractResult::Cancelled);
     CHECK_FALSE(fs::exists(extractDir));
@@ -469,7 +540,7 @@ TEST_CASE("Extract reports a program that cannot start")
     std::string error;
     const JonesGogExtractResult result = JonesGogInstaller_Extract(process, "", installerPath,
         (temp.path / "out").string(), JonesGogProgressFunc{},
-        babylon::process::CancelCheck{}, error);
+        babylon::process::CancelCheck{}, error, false);
 
     CHECK(result == JonesGogExtractResult::NotStarted);
     CHECK_FALSE(error.empty());
