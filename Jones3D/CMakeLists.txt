@@ -286,6 +286,23 @@ if (J3D_PLATFORM_BABYLON)
 
     target_link_libraries(Jones3D PRIVATE babylon::ui babylon::font babylon::image
         babylon::uirender babylon::process)
+
+    # Added: the Windows application icon (packaging/windows/jones3d-ex.rc + .ico) so Explorer,
+    # the taskbar and installer shortcuts show the game's art instead of a blank default. The
+    # committed multi-size .ico needs no image tools at build time. Only this windowed executable
+    # gets it, never Jones3D-headless or the tests.
+    #
+    # Under MinGW CMake compiles the icon .rc with windres into its own object, separate from the
+    # manifest's .rc object (resource 1 24) that WindowsManifest.cmake adds; the two resource types
+    # (RT_GROUP_ICON/RT_ICON vs RT_MANIFEST) do not clash and both link into the exe. Under MSVC
+    # rc.exe turns the .rc into a .res that link.exe embeds alongside the manifest mt.exe embeds
+    # from the .manifest source, so adding the .rc does not disable the manifest. The .rc names
+    # the .ico by relative path, so packaging/windows goes on the resource include path: CMake
+    # passes it as -I to windres and /I to rc.exe, which both resolve data files that way.
+    if (WIN32)
+        target_sources(Jones3D PRIVATE "${CMAKE_SOURCE_DIR}/packaging/windows/jones3d-ex.rc")
+        target_include_directories(Jones3D PRIVATE "${CMAKE_SOURCE_DIR}/packaging/windows")
+    endif()
 endif()
 
 if (JONES3D_BUILD_TESTS)
