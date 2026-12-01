@@ -79,15 +79,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    # Git Bash (MSYS2) rewrites leading-slash arguments (/VERYSILENT, /D...) into
-    # Windows paths when spawning native executables, which made the Inno Setup
-    # installer and ISCC run interactively. Disable conversion for the whole job.
-    # Consequences checked step by step: every path handed to a Windows program
-    # (cmake, ctest, cpack, ISCC, setup.exe, unins000.exe, innoextract.exe) is a
-    # relative path or a cygpath -w/-m result; cygpath, cat, test and friends are
-    # MSYS programs and never received converted arguments anyway.
-    env:
-      MSYS2_ARG_CONV_EXCL: "*"
     steps:
       - uses: actions/checkout@v4
       - name: Fetch innoextract
@@ -120,6 +111,9 @@ jobs:
       # Pinned Inno Setup 6.7.4 with a verified checksum. Git Bash waits for
       # the installer to finish; afterwards ISCC.exe must be there.
       - name: Install Inno Setup
+        # No Git Bash path rewriting, so /VERYSILENT and /DIR= reach the installer.
+        env:
+          MSYS2_ARG_CONV_EXCL: "*"
         timeout-minutes: 10
         run: |
           curl -fsSL -o "$RUNNER_TEMP/innosetup-6.7.4.exe" https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe
@@ -127,9 +121,13 @@ jobs:
           inno_dir="$(cygpath -w "$GITHUB_WORKSPACE/build/inno")"
           "$RUNNER_TEMP/innosetup-6.7.4.exe" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /DIR="$inno_dir"
           test -f "$GITHUB_WORKSPACE/build/inno/ISCC.exe"
-      # The job-level MSYS2_ARG_CONV_EXCL keeps the /D... switches intact; ISCC
-      # must still receive Windows-form paths, hence cygpath -w.
+      # ISCC must receive Windows-form paths (cygpath -w) and the script as a
+      # relative path, because the step-level MSYS2_ARG_CONV_EXCL below keeps
+      # the /D... switches intact and also disables conversion of any path.
       - name: Build the setup
+        # No Git Bash path rewriting, so /DAppVersion=/DSourceDir=/DOutputDir= reach ISCC.
+        env:
+          MSYS2_ARG_CONV_EXCL: "*"
         timeout-minutes: 10
         run: |
           version="${GITHUB_REF_NAME#v}"
@@ -144,6 +142,9 @@ jobs:
       # files, the Start-menu shortcut and the uninstall registry key, run
       # the staged innoextract, then uninstall and verify the files are gone.
       - name: Check the setup
+        # No Git Bash path rewriting, so the installer/uninstaller switches stay intact.
+        env:
+          MSYS2_ARG_CONV_EXCL: "*"
         timeout-minutes: 10
         run: |
           setup="$(find build/setup -maxdepth 1 -name '*-setup.exe' -print -quit)"
