@@ -79,6 +79,15 @@ jobs:
     defaults:
       run:
         shell: bash
+    # Git Bash (MSYS2) rewrites leading-slash arguments (/VERYSILENT, /D...) into
+    # Windows paths when spawning native executables, which made the Inno Setup
+    # installer and ISCC run interactively. Disable conversion for the whole job.
+    # Consequences checked step by step: every path handed to a Windows program
+    # (cmake, ctest, cpack, ISCC, setup.exe, unins000.exe, innoextract.exe) is a
+    # relative path or a cygpath -w/-m result; cygpath, cat, test and friends are
+    # MSYS programs and never received converted arguments anyway.
+    env:
+      MSYS2_ARG_CONV_EXCL: "*"
     steps:
       - uses: actions/checkout@v4
       - name: Fetch innoextract
@@ -111,18 +120,17 @@ jobs:
       # Pinned Inno Setup 6.7.4 with a verified checksum. Git Bash waits for
       # the installer to finish; afterwards ISCC.exe must be there.
       - name: Install Inno Setup
+        timeout-minutes: 10
         run: |
           curl -fsSL -o "$RUNNER_TEMP/innosetup-6.7.4.exe" https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe
           echo "a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c  $RUNNER_TEMP/innosetup-6.7.4.exe" | sha256sum -c
           inno_dir="$(cygpath -w "$GITHUB_WORKSPACE/build/inno")"
           "$RUNNER_TEMP/innosetup-6.7.4.exe" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /DIR="$inno_dir"
           test -f "$GITHUB_WORKSPACE/build/inno/ISCC.exe"
-      # MSYS2_ARG_CONV_EXCL='*': Git Bash would otherwise turn the /D...
-      # switches into Windows paths. Paths passed to ISCC must be Windows
-      # form, hence cygpath -w.
+      # The job-level MSYS2_ARG_CONV_EXCL keeps the /D... switches intact; ISCC
+      # must still receive Windows-form paths, hence cygpath -w.
       - name: Build the setup
-        env:
-          MSYS2_ARG_CONV_EXCL: "*"
+        timeout-minutes: 10
         run: |
           version="${GITHUB_REF_NAME#v}"
           if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
@@ -136,13 +144,20 @@ jobs:
       # files, the Start-menu shortcut and the uninstall registry key, run
       # the staged innoextract, then uninstall and verify the files are gone.
       - name: Check the setup
+        timeout-minutes: 10
         run: |
           setup="$(find build/setup -maxdepth 1 -name '*-setup.exe' -print -quit)"
           test -n "$setup"
           target="$RUNNER_TEMP/j3dex"
           dir="$(cygpath -w "$target")"
           log="$(cygpath -w "$target-install.log")"
-          "$setup" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART /DIR="$dir" /LOG="$log"
+          if ! "$setup" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART /DIR="$dir" /LOG="$log"; then
+            echo "Silent install failed, install log:"
+            cat "$(cygpath -u "$log")" || echo "(no install log)"
+            exit 1
+          fi
+          echo "Install succeeded, install log:"
+          cat "$(cygpath -u "$log")"
           test -f "$target/Jones3D.exe"
           test -f "$target/innoextract.exe"
           test -d "$target/licenses/innoextract"
