@@ -23,8 +23,10 @@ J3D_EXTERN_C_START
 #endif
 
 // PI
-#define STDMATH_PI M_PI
-#define STDMATH_PI_F ((float)M_PI)
+// Not M_PI: it is non-standard and hidden by math.h under MinGW once __STRICT_ANSI__ is set
+// (any -std=c++... compile), which breaks C++ adapter translation units. Same value.
+#define STDMATH_PI 3.14159265358979323846
+#define STDMATH_PI_F ((float)STDMATH_PI)
 
 // Convert radians to degrees
 #define STDMATH_TODEGREES(rad)  ((rad) * (180.0 / STDMATH_PI))

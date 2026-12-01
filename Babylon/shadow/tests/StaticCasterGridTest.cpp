@@ -194,7 +194,7 @@ namespace
         for ( std::size_t triangle = 0; triangle < positions.size() / 9; ++triangle )
         {
             const float* vertex = positions.data() + triangle * 9;
-            float closest[3];
+            float closest[3] = {}; // GCC cannot prove the helper always writes all three
             closestPointOnTriangle(vertex, vertex + 3, vertex + 6, center, closest);
             const double dx = static_cast<double>(closest[0]) - static_cast<double>(center[0]);
             const double dy = static_cast<double>(closest[1]) - static_cast<double>(center[1]);
