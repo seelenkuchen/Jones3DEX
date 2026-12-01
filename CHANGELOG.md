@@ -1,3 +1,11 @@
+## Unreleased
+  - Windows releases now ship a setup, `Jones3D_EX-<version>-windows-x64-setup.exe`, next to the zip. It
+    installs for the current user by default without an administrator prompt, adds a Start-menu entry and
+    an uninstall entry, and can create a desktop shortcut.
+  - The Windows packages bundle `innoextract`, so GOG installer files work in the setup wizard on Windows
+    as on Linux.
+  - `Jones3D.exe` now has the Jones3D EX icon.
+
 ## Jones3D EX 0.7.0-beta
   - Menus are silent: they no longer play the inventory sounds when you move the selection, accept
     or go back.

@@ -29,7 +29,7 @@ flowchart LR
 
 | Part | Comes from | Where |
 |---|---|---|
-| Executable and its libraries (SDL3; miniaudio, stb and jansson are compiled in) | Jones3D EX release package: the Linux AppImage or the Windows zip | Anywhere. The AppImage is one file; the zip is extracted into the folder the player chooses |
+| Executable and its libraries (SDL3; miniaudio, stb and jansson are compiled in) | Jones3D EX release package: the Linux AppImage, the Windows setup or the Windows zip | Anywhere. The AppImage is one file; the setup installs for the current user or for all users; the zip is extracted into the folder the player chooses |
 | Original game data | The player's copy of the game (GOG, Steam or CD), never the release package | The setup wizard copies it into `<user dir>/GameData`, or `<executable folder>/GameData` for **Next to the game**, from an installed Steam or GOG copy, a GOG installer file, a CD or a chosen folder |
 | Settings, savegames, screenshots, logs | Written by Jones3D EX | `~/.local/share/Jones3DEX` on Linux, `%APPDATA%\Jones3DEX` on Windows; beside the executable when its `GameData` folder is complete |
 | Mods | The player | Planned: a mods directory beside the user data |
@@ -48,23 +48,25 @@ Sources are only read. Headless runs do not open the wizard; without `--data` or
 
 ## 7.3 Packages
 
-The [release workflow](../../.github/workflows/release.yml) builds both artifacts from the same game
+The [release workflow](../../.github/workflows/release.yml) builds all artifacts from the same game
 component, runs the unit suites in Release on Linux and Windows, and uploads the artifacts to the
 workflow run. It does not create a release or publish anything.
 
 | Artifact | Contents | Built by | Runs on |
 |---|---|---|---|
 | `Jones3D_EX-<version>-x86_64.AppImage` | The windowed program, `Data/`, a static `innoextract`, `licenses/`, `README.md` and `CHANGELOG.md`, in an AppDir | `packaging/linux/make-appimage.sh` in the `linux-appimage` job on Ubuntu 24.04 | x86-64 Linux with glibc 2.39 or newer and a Vulkan driver |
-| `Jones3D_EX-<version>-windows-x64.zip` | `Jones3D.exe`, `Data/`, `licenses/`, `README.md` and `CHANGELOG.md` at the archive root | CPack's ZIP generator in the `windows-zip` job on `windows-2025-vs2026` | 64-bit Windows 10 or newer |
+| `Jones3D_EX-<version>-windows-x64-setup.exe` | The same program files plus `innoextract.exe`, in an Inno Setup 6 installer; per-user install by default ([ADR-0044](09-decisions/ADR-0044-windows-installer.md)) | Inno Setup in the Windows job on `windows-2025-vs2026` | 64-bit Windows 10 or newer |
+| `Jones3D_EX-<version>-windows-x64.zip` | `Jones3D.exe`, `innoextract.exe`, `Data/`, `licenses/`, `README.md` and `CHANGELOG.md` at the archive root | CPack's ZIP generator in the `windows-zip` job on `windows-2025-vs2026` | 64-bit Windows 10 or newer |
 
 The AppImage also carries innoextract 1.9 for the setup wizard, which unpacks the GOG installer. It is a
 separate program, not linked into the game, and its licenses (innoextract's zlib, Boost's BSL-1.0, liblzma's
 0BSD, zlib's zlib and bzip2's BSD-style terms) are under `usr/share/licenses/jones3d-ex/innoextract/`. The
-wizard looks for it beside the game executable first, then in `PATH`. The Windows zip does not bundle
-innoextract, so its players use an installed copy, a CD, a plain folder, or their own copy in `PATH`.
-The SMAA anti-aliasing shaders and precomputed textures are MIT-licensed; their licence is under
-`licenses/smaa/` in both packages. The FidelityFX CAS sharpening shader is MIT-licensed too; its
-licence and provenance are under `licenses/cas/`.
+wizard looks for it beside the game executable first, then in `PATH`. Since 0.7.1-beta both Windows
+packages bundle `innoextract.exe` as well, so GOG installer files work on Windows too; it is the official
+1.9 Windows build, downloaded at release time and pinned by SHA-256, never committed, with its licence
+files in `licenses/innoextract/`. The SMAA anti-aliasing shaders and precomputed textures are MIT-licensed;
+their licence is under `licenses/smaa/` in both packages. The FidelityFX CAS sharpening shader is
+MIT-licensed too; its licence and provenance are under `licenses/cas/`.
 
 `cmake --install --component game` produces the tree both start from. The headless runner is a tools
 component and is not packaged. On Linux the same CPack setup can also make a
