@@ -52,9 +52,10 @@ namespace babylon::uirender
     // frame is one Device::submit() no matter how many calls it holds.
     //
     // Fonts are baked at the pixel height given to addFont() times the
-    // painter's current pixel scale, for printable ASCII, Latin-1, U+2022 and
-    // the Choice arrows and scroll markers the ui draws; a codepoint outside
-    // the set draws '?'. setPixelScale() and the next begin() re-bake them at
+    // painter's current pixel scale, for printable ASCII, Latin-1, U+2022,
+    // the common typographic punctuation the font maps (dashes, curly quotes,
+    // ellipsis, euro and trade mark signs) and the Choice arrows and scroll
+    // markers the ui draws; a codepoint outside the set draws '?'. setPixelScale() and the next begin() re-bake them at
     // another scale. addImage() uploads straight-alpha RGBA8 pixels once.
     // Both return an id of at least 1, or 0 with one warning. Font ids stay
     // valid for the painter's lifetime, including across re-bakes.

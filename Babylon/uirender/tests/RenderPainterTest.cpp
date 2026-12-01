@@ -91,6 +91,13 @@ namespace
         return babylon::font::Font::load(readFont());
     }
 
+    // Mirrors the punctuation candidate list in RenderPainter.cpp; the test
+    // font maps all of it, so the painter bakes the full set.
+    const char32_t kPunctuationCodepoints[] = {
+        0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E,
+        0x2026, 0x2030, 0x2039, 0x203A, 0x20AC, 0x2122,
+    };
+
     std::vector<char32_t> bakedCodepoints()
     {
         std::vector<char32_t> codepoints;
@@ -103,6 +110,10 @@ namespace
             codepoints.push_back(codepoint);
         }
         codepoints.push_back(0x2022);
+        for ( const char32_t codepoint : kPunctuationCodepoints )
+        {
+            codepoints.push_back(codepoint);
+        }
         return codepoints;
     }
 
@@ -435,6 +446,52 @@ TEST_CASE("Choice arrows and scroll markers use the font's fallback glyphs")
         CHECK(drawn.width == expected.width);
         CHECK(drawn.height == expected.height);
     }
+}
+
+TEST_CASE("Curly quotes bake as their own glyphs, not as a question mark")
+{
+    const std::optional<babylon::font::Font> font = loadFont();
+    REQUIRE(font.has_value());
+    REQUIRE(font->hasGlyph(0x201C));
+    REQUIRE(font->hasGlyph(0x201D));
+
+    NullDevice device;
+    RenderPainter painter(device);
+
+    const babylon::ui::FontId id = painter.addFont(*font, 32.0f);
+    REQUIRE(id != 0);
+
+    const std::vector<char32_t> codepoints = bakedCodepoints();
+    const std::optional<babylon::font::FontAtlas> atlas = font->bake(32.0f, codepoints);
+    REQUIRE(atlas.has_value());
+    const auto advanceOf = [&codepoints, &atlas](char32_t codepoint)
+    {
+        const auto it = std::find(codepoints.begin(), codepoints.end(), codepoint);
+        REQUIRE(it != codepoints.end());
+        return atlas->glyphs[static_cast<std::size_t>(it - codepoints.begin())].advance;
+    };
+
+    // A codepoint outside the baked set measures as the '?' it draws, the
+    // idiom of the fallback test above. The quotes must measure as their own
+    // baked glyphs instead. A following hex digit would extend a \x escape,
+    // so multi-character strings concatenate the quote in.
+    CHECK(painter.measureText(id, "\xE2\x80\x9C").width
+        == doctest::Approx(advanceOf(0x201C)));
+    CHECK(painter.measureText(id, "\xE2\x80\x9D").width
+        == doctest::Approx(advanceOf(0x201D)));
+    CHECK(painter.measureText(id, "?").width == doctest::Approx(advanceOf(U'?')));
+    CHECK_FALSE(painter.measureText(id, "\xE2\x80\x9C").width
+        == doctest::Approx(painter.measureText(id, "?").width));
+    CHECK_FALSE(painter.measureText(id, "\xE2\x80\x9D").width
+        == doctest::Approx(painter.measureText(id, "?").width));
+
+    REQUIRE(painter.begin(480, 480));
+    const std::string quoted = std::string("\xE2\x80\x9C") + "Accept" + "\xE2\x80\x9D";
+    painter.drawText(id, quoted,
+        babylon::ui::Rect{ 10.0f, 10.0f, 400.0f, 40.0f },
+        babylon::ui::TextAlign::Left, kWhite);
+    REQUIRE(painter.end());
+    CHECK(countOf<Draw>(device.recorded()) == 1u);
 }
 
 TEST_CASE("A list-mode frame records into the caller's list without submitting")
