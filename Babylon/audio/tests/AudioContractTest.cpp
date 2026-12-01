@@ -17,6 +17,7 @@
 
 #include <doctest.h>
 
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -26,6 +27,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -33,6 +35,7 @@ namespace
 {
     using namespace babylon::audio;
     using babylon::log::CaptureSink;
+    using namespace std::chrono_literals;
 
     // One backend and, when it has one, a way to drive its output clock.
     struct DeviceUnderTest
@@ -844,7 +847,21 @@ TEST_CASE("Closing and reopening keeps every handle and setting")
         CHECK(device.masterGain() == 0.25f);
         CHECK(device.soundInfo(sound).has_value());
         CHECK(device.isPlaying(voice));
-        CHECK(babylon::audio::test::positionOf(device, voice) == position);
+        if ( harness.advance )
+        {
+            CHECK(babylon::audio::test::positionOf(device, voice) == position);
+        }
+        else
+        {
+            // Without a controllable clock the audio thread may have mixed
+            // more frames between the read above and close(), so the value
+            // is not predictable. What close() promises is that the position
+            // stops moving while closed: read it after close and check it is
+            // unchanged across a real wait.
+            const std::uint64_t frozen = babylon::audio::test::positionOf(device, voice);
+            std::this_thread::sleep_for(50ms);
+            CHECK(babylon::audio::test::positionOf(device, voice) == frozen);
+        }
         babylon::audio::test::noWarning(sink);
 
         if ( harness.advance )
