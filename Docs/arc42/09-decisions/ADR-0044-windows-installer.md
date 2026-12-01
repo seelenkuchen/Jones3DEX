@@ -17,7 +17,8 @@ Linux AppImage could.
    next to the zip. The zip stays for players who want no install.
 2. **Per-user by default:** the setup installs into `%LOCALAPPDATA%\Programs\Jones3D EX` without an
    administrator prompt. Its first page offers an all-users install instead, which needs administrator
-   rights and installs into `C:\Program Files\Jones3D EX`. It adds a Start-menu entry, an optional desktop
+   rights and installs into `C:\Program Files\Jones3D EX`. It shows the project licence
+   (`licenses/LICENSE`, the AGPL text) before installing, adds a Start-menu entry, an optional desktop
    shortcut, a "Launch Jones3D EX" tick on the last page and an uninstall entry under Settings > Apps.
 3. **Uninstall keeps user data:** it removes only the installed program files. `%APPDATA%\Jones3DEX` and a
    `GameData` folder the setup wizard put next to the game stay for the player to delete.

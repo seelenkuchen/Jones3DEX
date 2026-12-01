@@ -33,9 +33,10 @@ From 0.7.1-beta there are two packages. The setup is the recommended one:
 Download `Jones3D_EX-<version>-windows-x64-setup.exe` and run it. It is a regular Inno Setup installer.
 By default it installs for the current user only, without an administrator prompt, into
 `%LOCALAPPDATA%\Programs\Jones3D EX`. Its first page lets you choose to install for all users instead;
-that needs administrator rights and installs into `C:\Program Files\Jones3D EX`. The setup adds a
-Start-menu entry and an uninstall entry under Settings > Apps, offers a desktop shortcut as a tick on
-the "Additional tasks" page, and a "Launch Jones3D EX" tick on the last page.
+that needs administrator rights and installs into `C:\Program Files\Jones3D EX`. The setup shows the
+project licence (`licenses/LICENSE`, the AGPL text), adds a Start-menu entry and an uninstall entry under
+Settings > Apps, offers a desktop shortcut as a tick on the "Additional tasks" page, and a
+"Launch Jones3D EX" tick on the last page.
 
 Or download `Jones3D_EX-<version>-windows-x64.zip` and extract it into any folder. Run `Jones3D.exe` from
 there.
