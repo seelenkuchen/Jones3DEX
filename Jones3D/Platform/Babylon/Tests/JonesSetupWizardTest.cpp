@@ -884,6 +884,28 @@ TEST_CASE_FIXTURE(SetupWizardTest, "Next to the game is offered only for a writa
     CHECK(workingDirectory.UserDirForDisplay() != ".");
 }
 
+TEST_CASE_FIXTURE(SetupWizardTest, "A Windows host shows its paths with backslashes")
+{
+    JonesInstallHost windowsHost = MakeHost();
+    windowsHost.platform = JONESINSTALL_PLATFORM_WINDOWS;
+
+    JonesSetupWizard windowsWizard(platform, process, windowsHost,
+        "C:/users/a/AppData/Roaming/Jones3DEX", "C:/Games/Jones3D EX");
+    CHECK(windowsWizard.UserDirForDisplay() == "C:\\users\\a\\AppData\\Roaming\\Jones3DEX");
+    CHECK(windowsWizard.ExeDirForDisplay() == "C:\\Games\\Jones3D EX");
+    // Only the display changes; the stored paths keep their separators.
+    CHECK(windowsWizard.UserDir() == "C:/users/a/AppData/Roaming/Jones3DEX");
+    CHECK(windowsWizard.ExeDir() == "C:/Games/Jones3D EX");
+
+    JonesInstallHost linuxHost = MakeHost();
+    linuxHost.platform = JONESINSTALL_PLATFORM_LINUX;
+
+    JonesSetupWizard linuxWizard(platform, process, linuxHost,
+        "/home/a/.local/share/Jones3DEX", "/Games/Jones3D EX");
+    CHECK(linuxWizard.UserDirForDisplay() == "/home/a/.local/share/Jones3DEX");
+    CHECK(linuxWizard.ExeDirForDisplay() == "/Games/Jones3D EX");
+}
+
 TEST_CASE_FIXTURE(SetupWizardTest, "A rebuilt screen can keep the activated row focused")
 {
     MakeDirs(exeDir);
