@@ -1,0 +1,8 @@
+// Windows application icon for Jones3D.exe, shown by Explorer, the taskbar and installer
+// shortcuts. The multi-size .ico is generated from packaging/linux/jones3d-ex.svg by
+// packaging/windows/make-icon.sh and committed, so the build needs no image tools.
+//
+// Resource id 1 is the conventional first icon; Explorer uses the lowest-numbered icon id, so
+// this stays id 1. The path is relative and resolved through the resource include directory
+// added by CMake (packaging/windows), so rc.exe and windres both find it.
+1 ICON "jones3d-ex.ico"
