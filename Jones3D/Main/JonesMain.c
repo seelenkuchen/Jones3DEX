@@ -1812,6 +1812,10 @@ int JonesMain_ProcessGamesaveState(void)
     {
         case SITHGAMESAVE_SAVE:
         {
+            // Fixed: the game-over and exit dialogs reach this inside the fixed-tick draw bracket;
+            // end the drawn pose so the save stores the simulation state, not the interpolated one.
+            // A no-op between frames.
+            JonesFixedTick_EndDraw();
             if ( sithGamesave_Process() )
             {
                 // Error
@@ -1832,6 +1836,10 @@ int JonesMain_ProcessGamesaveState(void)
         }
         case SITHGAMESAVE_RESTORE:
         {
+            // Fixed: end the drawn pose before the restore (the game-over dialog loads inside the
+            // fixed-tick draw bracket), so the frame's EndDraw cannot write the pre-load snapshot
+            // over the loaded things afterwards.
+            JonesFixedTick_EndDraw();
             if ( JonesMain_Restore(pNdsFilename) || sithGamesave_Process() )
             {
                 // Error
@@ -1856,6 +1864,13 @@ int JonesMain_ProcessGamesaveState(void)
                 STDLOG_ERROR("Error in Restore: %s\n", pNdsFilename);
                 return 1;
             }
+
+            // Fixed: the interpolation snapshots still hold the pre-load state, and in the same
+            // level the things keep their signatures, so the next drawn frame blended toward and
+            // restored it (Indy put back where he was before the load; after a death the dying
+            // player was restored and the game-over load looped). Re-capture both snapshots from
+            // the loaded world. Not a tick.
+            JonesFixedTick_SyncToSimulation();
 
             // Success
             JonesDisplay_CloseLoadScreen();
