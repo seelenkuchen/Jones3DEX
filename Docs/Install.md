@@ -55,6 +55,28 @@ Uninstall from Settings > Apps. It removes only the installed program files. Set
 `%APPDATA%\Jones3DEX` stay, and so does a `GameData` folder the setup wizard put next to the game.
 Delete them by hand to remove everything.
 
+## Updating
+
+The game does not update itself. Download the new release and replace the program. The packages contain
+only the program: no settings, no saves and no game data. Your `Jones.cfg`, your saves and the `GameData`
+the setup wizard installed stay where they are, and the wizard does not run again. Close the game before
+you update.
+
+- **Linux AppImage:** replace the old `.AppImage` file with the new one and make it executable
+  (`chmod +x`). If you chose **Next to the game** in the setup wizard, put the new file in the same folder,
+  beside `GameData`.
+- **Windows setup:** run the new `Jones3D_EX-<version>-windows-x64-setup.exe`. It upgrades the existing
+  install in place, in the same folder and for the same users, so you can skip the old one's uninstall.
+- **Windows zip:** extract the new zip into the same folder and replace the existing files. Files that a
+  newer release no longer ships stay behind; they are unused.
+
+To install a release into a new folder instead, and you chose **Next to the game**, move `GameData` and
+the settings and saves beside it (`Jones.cfg`, `SaveGames/`, `KeySets/`) from the old folder into the new
+one. Without them the setup wizard runs again and your saves look missing. With the recommended user
+folder, nothing needs moving.
+
+Windows SmartScreen may warn again about the new program; see [Windows](#windows).
+
 ## First start: the setup wizard
 
 Start the game. If it finds no complete game files, it opens the **Jones3D EX Setup** window before the
