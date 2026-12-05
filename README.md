@@ -52,9 +52,10 @@ Jones3D EX is at the start of its own road. See the [roadmap](Docs/Roadmap.md).
 - **Playable:** the windowed Babylon build plays with sound (through miniaudio), saving with thumbnails and
   the in-game menus. The Win32 and DirectX 9 build inherited from OpenJones3D is gone
   ([ADR-0011](Docs/arc42/09-decisions/ADR-0011-retire-win32-directx.md)).
-- **Released:** `v0.7.1-beta` (2026-12-01), with the M11 shadows (contact, character, light and torch
-  shadows), as a Linux AppImage and a Windows setup or zip. The first start's setup wizard installs the game
-  data into `GameData` from Steam, GOG, a GOG installer file, the CDs or a chosen folder.
+- **Released:** `v0.7.1-hotfix-1` (2026-12-05), which fixes the Tian Shan raft softlock in `v0.7.1-beta`
+  (2026-12-01). 0.7.1 has the M11 shadows (contact, character, light and torch shadows), as a Linux AppImage and a
+  Windows setup or zip. The first start's setup wizard installs the game data into `GameData` from Steam, GOG, a
+  GOG installer file, the CDs or a chosen folder.
 - **Next:** M12, Babylon extras: a visible console, modding and Babylon in its own repository.
 
 ## Enhancements

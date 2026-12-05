@@ -1,4 +1,4 @@
-## Unreleased
+## Jones3D EX 0.7.1-hotfix-1
   - Fixed: deploying the raft and other inventory items from the inventory menu no longer locks Indy
     in the boarding animation (Tian Shan).
 
