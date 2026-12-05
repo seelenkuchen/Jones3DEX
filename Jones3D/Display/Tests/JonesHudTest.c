@@ -56,6 +56,8 @@ enum
     JonesHudTest_Call_ActivateItem,
     JonesHudTest_Call_SelectWeapon,
     JonesHudTest_Call_SyncToSimulation,
+    JonesHudTest_Call_GamesaveSave,
+    JonesHudTest_Call_GamesaveProcess,
 };
 
 static size_t JonesHudTest_aCallLog[8];
@@ -64,6 +66,7 @@ static int JonesHudTest_bAllowActivate;
 static int JonesHudTest_activateResult;
 static int JonesHudTest_bWeaponMounting;
 static int JonesHudTest_selectedWeaponId;
+static int JonesHudTest_exitDialogResult;
 
 static void JonesHudTest_LogCall(size_t call)
 {
@@ -112,6 +115,22 @@ static void J3DAPI JonesHudTest_SetFrequency(tSysSoundBuffer* pBuffer, float fre
 #define jonesCog_g_bEnableGamesave JonesHudTest_bEnableGamesave
 #define stdWin95_GetWindow JonesHudTest_GetWindow
 #define sithGamesave_CloseRestore JonesHudTest_CloseRestore
+// Added: Save and quit writes the save from inside the fixed-tick draw bracket; record the save calls
+// so the test can check the draw pose ends before them.
+static int J3DAPI JonesHudTest_GamesaveSave(const char* pFilename, int bOverwrite)
+{
+    TEST_ASSERT_EQUAL_STRING("exit.nds", pFilename);
+    TEST_ASSERT_EQUAL_INT(1, bOverwrite);
+    JonesHudTest_LogCall(JonesHudTest_Call_GamesaveSave);
+    return 0;
+}
+static int JonesHudTest_GamesaveProcess(void)
+{
+    JonesHudTest_LogCall(JonesHudTest_Call_GamesaveProcess);
+    return 0;
+}
+#define sithGamesave_Save JonesHudTest_GamesaveSave
+#define sithGamesave_Process JonesHudTest_GamesaveProcess
 // By default every key reads as pressed. A test that needs one control sets the only pressed key or
 // axis id; (size_t)-1 restores the default.
 #define JONESHUDTEST_ANY_CONTROL ((size_t)-1)
@@ -431,8 +450,16 @@ int J3DAPI jonesConfig_ShowLevelCompletedDialog(tSysWindow h, int* pBalance, int
 int J3DAPI jonesConfig_ShowExitGameDialog(tSysWindow h, char* p)
 {
     J3D_UNUSED(h);
-    J3D_UNUSED(p);
-    TEST_FAIL_MESSAGE("Unexpected exit dialog");
+    if ( !JonesHudTest_exitDialogResult )
+    {
+        TEST_FAIL_MESSAGE("Unexpected exit dialog");
+    }
+
+    if ( JonesHudTest_exitDialogResult == 1187 )
+    {
+        memcpy(p, "exit.nds", sizeof("exit.nds"));
+    }
+    return JonesHudTest_exitDialogResult;
 }
 
 void jonesConfig_UpdateCurrentLevelNum(void)
@@ -668,6 +695,7 @@ TEST_SETUP(JonesHud)
     JonesHudTest_bAllowActivate = 0;
     JonesHudTest_activateResult = 0;
     JonesHudTest_bWeaponMounting = 0;
+    JonesHudTest_exitDialogResult = 0;
     JonesHudTest_selectedWeaponId = -1;
     JonesHud_selectedWeaponID = -1;
     JonesHudTest_pPlayerThing = &JonesHudTest_playerThing;
@@ -978,6 +1006,32 @@ TEST(JonesHud, ChoosingAWeaponFromTheMenuEndsTheDrawPoseFirst)
     TEST_ASSERT_EQUAL_INT(-1, JonesHud_selectedWeaponID);
 }
 
+// Fixed: Save and quit runs inside the fixed-tick draw bracket; the save must store the simulation
+// state, so the drawn pose ends before the save is written.
+TEST(JonesHud, SaveAndQuitEndsTheDrawPoseBeforeSaving)
+{
+    JonesHudTest_exitDialogResult = 1187;
+
+    TEST_ASSERT_EQUAL_INT(1, JonesHud_ShowExitGame());
+
+    TEST_ASSERT_EQUAL_size_t(3, JonesHudTest_numCalls);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_EndDraw, JonesHudTest_aCallLog[0]);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_GamesaveSave, JonesHudTest_aCallLog[1]);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_GamesaveProcess, JonesHudTest_aCallLog[2]);
+    TEST_ASSERT_EQUAL_INT(1, JonesHud_bExitActivated);
+}
+
+// Quitting without saving writes nothing and leaves the drawn pose alone.
+TEST(JonesHud, QuitWithoutSavingDoesNotTouchTheDrawPose)
+{
+    JonesHudTest_exitDialogResult = 1;
+
+    TEST_ASSERT_EQUAL_INT(1, JonesHud_ShowExitGame());
+
+    TEST_ASSERT_EQUAL_size_t(0, JonesHudTest_numCalls);
+    TEST_ASSERT_EQUAL_INT(1, JonesHud_bExitActivated);
+}
+
 TEST(JonesHud, MenuCloseKeepsEveryCollapsedColumnBit)
 {
     JonesHudMenuItem a, b, upA, upB;
@@ -1200,6 +1254,8 @@ TEST_GROUP_RUNNER(JonesHud)
     RUN_TEST_CASE(JonesHud, ChoosingTheDrawnWeaponPutsItAway);
     RUN_TEST_CASE(JonesHud, ActivatingAnInventoryItemEndsTheDrawPoseFirst);
     RUN_TEST_CASE(JonesHud, ChoosingAWeaponFromTheMenuEndsTheDrawPoseFirst);
+    RUN_TEST_CASE(JonesHud, SaveAndQuitEndsTheDrawPoseBeforeSaving);
+    RUN_TEST_CASE(JonesHud, QuitWithoutSavingDoesNotTouchTheDrawPose);
     RUN_TEST_CASE(JonesHud, UpdateHudLayoutKeepsEdgeAnchorsAtFourByThree);
     RUN_TEST_CASE(JonesHud, UpdateHudLayoutKeepsEdgeAnchorsAtSixteenByNine);
     RUN_TEST_CASE(JonesHud, UpdateHudLayoutAnchorsInsideSafeAreaAtTwentyOneByNine);

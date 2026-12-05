@@ -3736,6 +3736,9 @@ int JonesHud_ShowExitGame(void)
         JonesHud_bExitActivated = 1;
         if ( dlgResult == 1187 )
         {
+            // Fixed: this runs inside the fixed-tick draw bracket; end the drawn pose so the save
+            // stores the simulation state, not the interpolated pose.
+            JonesFixedTick_EndDraw();
             sithGamesave_Save(aSaveGameFilename, 1);
             if ( sithGamesave_Process() )
             {
