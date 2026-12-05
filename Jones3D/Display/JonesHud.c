@@ -6,6 +6,7 @@
 
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Display/JonesReticle.h>
+#include <Jones3D/Main/JonesFixedTick.h>
 #include <Jones3D/Main/JonesLevel.h>
 #include <Jones3D/Main/JonesMain.h>
 #include <Jones3D/Main/jonesString.h>
@@ -1455,8 +1456,13 @@ void JonesHud_Process(void) // maybe this function should be called something el
 
             if ( JonesHud_selectedWeaponID != -1 && !sithWeapon_IsMountingWeapon(sithPlayer_g_pLocalPlayerThing) )
             {
+                // Fixed: deferred from JonesHud_MenuActivateItem while a weapon was mounting; this
+                // still runs inside the fixed-tick draw bracket, so end the drawn pose before the
+                // selection and re-capture the snapshots after it, as in JonesHud_MenuActivateItem.
+                JonesFixedTick_EndDraw();
                 sithWeapon_SelectWeapon(sithPlayer_g_pLocalPlayerThing, JonesHud_selectedWeaponID);
                 JonesHud_selectedWeaponID = -1;
+                JonesFixedTick_SyncToSimulation();
             }
 
             rdCache_FlushAlpha();
@@ -3782,6 +3788,12 @@ void JonesHud_MenuActivateItem(void)
         return;
     }
 
+    // Fixed: the HUD runs inside the fixed-tick BeginDraw/EndDraw bracket, and activating an item
+    // (deploying the raft) changes simulation state; the frame's EndDraw would restore the pre-draw
+    // snapshot over it. End the drawn pose first; the snapshot re-capture after the change below
+    // keeps the paused menu frames from restoring it again.
+    JonesFixedTick_EndDraw();
+
     int32_t bItemDisable = 0;
     // Fixed: system menu items have inventoryID -1, which read sithInventory_g_aTypes[-1] and the player's
     // aItems[-1]; only real inventory items can be disabled.
@@ -3872,6 +3884,12 @@ void JonesHud_MenuActivateItem(void)
                 sithVoice_PlayThingVoice(sithPlayer_g_pLocalPlayerThing, JonesHud_aSoundFxHandles[v23], 1.0f);
             }
         }
+
+        // Fixed: the change above ran outside a tick, and the menu pauses the game, so no AfterTick
+        // re-captures the interpolation snapshots; without this the next drawn BeginDraw/EndDraw
+        // pair blends toward and restores the pre-change state (the raft deploy froze in
+        // RAFT_BOARDING). Not a tick, so the tick count does not move.
+        JonesFixedTick_SyncToSimulation();
 
         goto close_menu;
     }

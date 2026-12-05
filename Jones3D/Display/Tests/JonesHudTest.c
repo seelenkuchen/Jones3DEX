@@ -3,6 +3,7 @@
 #include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Display/JonesReticle.h>
+#include <Jones3D/Main/JonesFixedTick.h>
 #include <Jones3D/Main/JonesMain.h>
 #include <Jones3D/Play/jonesCog.h>
 #include <Jones3D/Play/jonesInventory.h>
@@ -10,6 +11,7 @@
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerControls.h>
+#include <sith/World/sithWeapon.h>
 #include <sound/Sound.h>
 #include <sound/Driver.h>
 #include <std/General/stdWin95.h>
@@ -44,6 +46,30 @@ static SithThing JonesHudTest_playerThing;
 static SithThing* JonesHudTest_pPlayerThing;
 static SithPlayer JonesHudTest_player;
 static SithInventoryType JonesHudTest_aInventoryTypes[SITHINVENTORY_MAXTYPES];
+
+// Added: call-order recorder. The HUD must end the fixed-tick draw pose before it changes the
+// simulation, and re-capture the snapshots after it, because the paused menu never ticks (the raft
+// deploy softlock), so record EndDraw, the simulation calls and SyncToSimulation in order.
+enum
+{
+    JonesHudTest_Call_EndDraw,
+    JonesHudTest_Call_ActivateItem,
+    JonesHudTest_Call_SelectWeapon,
+    JonesHudTest_Call_SyncToSimulation,
+};
+
+static size_t JonesHudTest_aCallLog[8];
+static size_t JonesHudTest_numCalls;
+static int JonesHudTest_bAllowActivate;
+static int JonesHudTest_activateResult;
+static int JonesHudTest_bWeaponMounting;
+static int JonesHudTest_selectedWeaponId;
+
+static void JonesHudTest_LogCall(size_t call)
+{
+    TEST_ASSERT_TRUE(JonesHudTest_numCalls < STD_ARRAYLEN(JonesHudTest_aCallLog));
+    JonesHudTest_aCallLog[JonesHudTest_numCalls++] = call;
+}
 
 static uint32_t JonesHudTest_GetTimeMsec(void);
 static int JonesHudTest_Use3DCaps(void);
@@ -131,6 +157,22 @@ static int J3DAPI JonesHudTest_GetControlKey(SithControlFunction functionId, int
 }
 #define sithControl_IsModernGamepadStyle JonesHudTest_IsModernGamepadStyle
 #define sithControl_GetKey JonesHudTest_GetControlKey
+// Added: menu weapon selection reaches the simulation through sithWeapon; record the calls instead
+// of running the real selection without a world, so the draw-pose ordering can be checked.
+static int J3DAPI JonesHudTest_IsMountingWeapon(const SithThing* pThing)
+{
+    TEST_ASSERT_EQUAL_PTR(JonesHudTest_pPlayerThing, pThing);
+    return JonesHudTest_bWeaponMounting;
+}
+static int J3DAPI JonesHudTest_SelectWeapon(SithThing* pThing, SithWeaponId weaponId)
+{
+    TEST_ASSERT_EQUAL_PTR(JonesHudTest_pPlayerThing, pThing);
+    JonesHudTest_selectedWeaponId = (int)weaponId;
+    JonesHudTest_LogCall(JonesHudTest_Call_SelectWeapon);
+    return 1;
+}
+#define sithWeapon_IsMountingWeapon JonesHudTest_IsMountingWeapon
+#define sithWeapon_SelectWeapon JonesHudTest_SelectWeapon
 #ifndef JONESHUD_TEST_SOURCE
 #define JONESHUD_TEST_SOURCE "../JonesHud.c"
 #endif
@@ -278,6 +320,18 @@ void jonesConfig_Shutdown(void)
 
 void jonesInventory_Close(void)
 {
+}
+
+// Added: the fixed tick module lives in the application layer, which this test does not link.
+// Record the call; the draw-pose tests assert the HUD ends the drawn pose before simulation changes.
+void JonesFixedTick_EndDraw(void)
+{
+    JonesHudTest_LogCall(JonesHudTest_Call_EndDraw);
+}
+
+void JonesFixedTick_SyncToSimulation(void)
+{
+    JonesHudTest_LogCall(JonesHudTest_Call_SyncToSimulation);
 }
 
 // Unused application paths fail if reached. The complete module is compiled so
@@ -472,9 +526,15 @@ int jonesInventory_Open(void)
 
 int J3DAPI jonesInventory_ActivateItem(SithThing* p, int i)
 {
-    J3D_UNUSED(p);
     J3D_UNUSED(i);
-    TEST_FAIL_MESSAGE("Unexpected inventory activation");
+    JonesHudTest_LogCall(JonesHudTest_Call_ActivateItem);
+    if ( !JonesHudTest_bAllowActivate )
+    {
+        TEST_FAIL_MESSAGE("Unexpected inventory activation");
+    }
+
+    TEST_ASSERT_EQUAL_PTR(JonesHudTest_pPlayerThing, p);
+    return JonesHudTest_activateResult;
 }
 
 int J3DAPI jonesInventory_UseItem(SithThing* p, unsigned i)
@@ -604,6 +664,12 @@ TEST_SETUP(JonesHud)
     JonesHudTest_bEnableGamesave = 1;
     JonesHudTest_dialogResult = 2;
     JonesHudTest_playerNum = 0;
+    JonesHudTest_numCalls = 0;
+    JonesHudTest_bAllowActivate = 0;
+    JonesHudTest_activateResult = 0;
+    JonesHudTest_bWeaponMounting = 0;
+    JonesHudTest_selectedWeaponId = -1;
+    JonesHud_selectedWeaponID = -1;
     JonesHudTest_pPlayerThing = &JonesHudTest_playerThing;
     JonesHudTest_playerThing.thingInfo.actorInfo.pPlayer = &JonesHudTest_player;
     memset(JonesHud_apMenuItems, 0, sizeof(JonesHud_apMenuItems));
@@ -864,6 +930,54 @@ TEST(JonesHud, ChoosingTheDrawnWeaponPutsItAway)
     JonesHudTest_pPlayerThing = NULL;
 }
 
+// Fixed: with the Enhanced 50 Hz fixed tick the HUD runs inside the BeginDraw/EndDraw bracket of
+// JonesMain_ProcessGame. Activating an inventory item changes the simulation (deploying the raft
+// boards the raft player thing), and the frame's EndDraw restored the stale pre-draw snapshot over
+// it: the DISABLED|REMOTE flags came back, the puppet was reset and Indy stayed in the boarding
+// animation forever (Tian Shan, 02_riv). The drawn pose must end before the activation, and because
+// the menu pauses the game - no tick re-captures the snapshots - they must be re-captured after it.
+TEST(JonesHud, ActivatingAnInventoryItemEndsTheDrawPoseFirst)
+{
+    JonesHudMenuItem item;
+    memset(&item, 0, sizeof(item));
+    item.id          = JONESHUD_MENU_INVITEM_LIMP_RAFT;
+    item.inventoryID = 42; // any in-range id; the test type is unregistered, so it cannot be disabled
+
+    JonesHudTest_OpenMenu();
+    JonesHudTest_playerThing.type = SITH_THING_PLAYER; // sithInventory_SetCurrentItem asserts it
+    JonesHudTest_bAllowActivate   = 1;
+    JonesHudTest_activateResult   = 1;
+    JonesHud_pCurSelectedMenuItem = &item;
+    JonesHud_MenuActivateItem();
+
+    TEST_ASSERT_EQUAL_size_t(3, JonesHudTest_numCalls);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_EndDraw, JonesHudTest_aCallLog[0]);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_ActivateItem, JonesHudTest_aCallLog[1]);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_SyncToSimulation, JonesHudTest_aCallLog[2]);
+}
+
+// Fixed: the menu weapon select changes the simulation the same way; end the drawn pose before it
+// and re-capture the snapshots after it.
+TEST(JonesHud, ChoosingAWeaponFromTheMenuEndsTheDrawPoseFirst)
+{
+    JonesHudMenuItem item;
+    memset(&item, 0, sizeof(item));
+    item.id          = JONESHUD_MENU_WEAP_PISTOL;
+    item.inventoryID = SITHWEAPON_PISTOL;
+
+    JonesHudTest_OpenMenu();
+    JonesHudTest_playerThing.type = SITH_THING_PLAYER;
+    JonesHud_pCurSelectedMenuItem = &item;
+    JonesHud_MenuActivateItem();
+
+    TEST_ASSERT_EQUAL_size_t(3, JonesHudTest_numCalls);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_EndDraw, JonesHudTest_aCallLog[0]);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_SelectWeapon, JonesHudTest_aCallLog[1]);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_SyncToSimulation, JonesHudTest_aCallLog[2]);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL, JonesHudTest_selectedWeaponId);
+    TEST_ASSERT_EQUAL_INT(-1, JonesHud_selectedWeaponID);
+}
+
 TEST(JonesHud, MenuCloseKeepsEveryCollapsedColumnBit)
 {
     JonesHudMenuItem a, b, upA, upB;
@@ -1084,6 +1198,8 @@ TEST_GROUP_RUNNER(JonesHud)
     RUN_TEST_CASE(JonesHud, ModernMenuSelectReadsTheAButton);
     RUN_TEST_CASE(JonesHud, OpeningMenuSelectsTheRootColumnOnceItHasSlidIn);
     RUN_TEST_CASE(JonesHud, ChoosingTheDrawnWeaponPutsItAway);
+    RUN_TEST_CASE(JonesHud, ActivatingAnInventoryItemEndsTheDrawPoseFirst);
+    RUN_TEST_CASE(JonesHud, ChoosingAWeaponFromTheMenuEndsTheDrawPoseFirst);
     RUN_TEST_CASE(JonesHud, UpdateHudLayoutKeepsEdgeAnchorsAtFourByThree);
     RUN_TEST_CASE(JonesHud, UpdateHudLayoutKeepsEdgeAnchorsAtSixteenByNine);
     RUN_TEST_CASE(JonesHud, UpdateHudLayoutAnchorsInsideSafeAreaAtTwentyOneByNine);
