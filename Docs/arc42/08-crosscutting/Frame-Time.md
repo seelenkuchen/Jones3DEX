@@ -699,3 +699,19 @@ stamp and skip flag) and fixed in `JonesFixedTick.c`; each has a unit test that 
 The owner's last trace (35,000 drawn frames, about 165 per second, climbs, pull-ups, whip, lighter, swimming)
 shows no single-frame displacement of the player's position, sample joints or camera. With the tick off
 (`BeginDraw`/`EndDraw` are inert) and in the Retail profile the headless traces are unchanged.
+
+## Simulation changes must not happen while the draw pose is swapped in
+
+`JonesHud_Process` runs inside the `BeginDraw`/`EndDraw` bracket, so anything it changes in the
+simulation is undone when `EndDraw` restores the post-tick snapshot. Deploying the raft from the
+inventory menu (Tian Shan) left the raft player thing `DISABLED|REMOTE` with a reset puppet, freezing
+Indy in the boarding animation. Ending the draw early is not enough: the inventory menu pauses the
+game, so while the menu and its close animation run no tick happens and `AfterTick` never re-captures
+the snapshots - every later drawn frame would blend toward and restore the pre-change state again.
+Code that changes the simulation outside a tick therefore calls `JonesFixedTick_EndDraw()` first, so
+the change applies to the exact post-tick values, and `JonesFixedTick_SyncToSimulation()` after it.
+The sync re-captures both the previous and the current snapshots from the live simulation (prev ==
+cur, so the new state draws exactly), is not a tick and does not advance the tick count, and is a
+no-op when the fixed tick is disabled. This applies to every HUD path into the simulation: the
+inventory-menu actions in `JonesHud_MenuActivateItem` and the deferred weapon select in
+`JonesHud_Process`.

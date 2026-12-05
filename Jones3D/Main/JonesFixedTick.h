@@ -179,7 +179,21 @@ void JonesFixedTick_AfterTick(void);
 // Per drawn frame: swap the world and camera to the interpolated pose, draw, then restore the exact
 // post-tick values.
 void JonesFixedTick_BeginDraw(void);
+// Added: EndDraw may be called early by code that is about to change simulation state during the
+// drawn frame (the HUD inventory-menu actions, the deferred weapon select); the restore is
+// idempotent, so the frame loop's later EndDraw is a no-op. Ending the draw alone only protects
+// that one frame: while the game is paused no tick runs, so no AfterTick re-captures the snapshots
+// and the next drawn frame restores the stale pre-change state again. After the change, call
+// JonesFixedTick_SyncToSimulation(). Never change simulation state between BeginDraw and EndDraw.
 void JonesFixedTick_EndDraw(void);
+// Added: for simulation changes made outside a tick (the HUD inventory menu, the deferred weapon
+// select). Ends the drawn pose if a draw is in progress (EndDraw first, so the change applies to
+// the exact post-tick values), then re-captures both the previous and the current snapshots (things,
+// tick joints, camera, surfaces, sectors, sky, game time) from the live simulation, so later
+// BeginDraw/EndDraw pairs neither blend toward nor restore the stale pre-change state: prev == cur
+// draws the new state exactly. Does not advance the tick count; no-op when the fixed tick is
+// disabled (Retail profile / option off), so traces stay identical.
+void JonesFixedTick_SyncToSimulation(void);
 
 // Added: dev-only --draw-trace (Frame-Time.md). Opens a trace file every drawn frame writes one
 // line into after the scene draw: tick, alpha, player and camera pose, three player joints and the
