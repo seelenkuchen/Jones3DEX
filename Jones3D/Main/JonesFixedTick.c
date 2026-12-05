@@ -1573,13 +1573,11 @@ static void JonesFixedTick_CaptureSectors(JonesFixedTickSectorState** ppDst, siz
     *ppWorld     = pWorld;
 }
 
-void JonesFixedTick_BeforeTick(void)
+// Added: capture the live simulation into the previous-tick snapshots, exactly as BeforeTick does:
+// things and their tick joints, camera, surfaces, sectors, sky and game time. Shared with
+// JonesFixedTick_SyncToSimulation.
+static void JonesFixedTick_CapturePrevSnapshot(void)
 {
-    if ( !jonesFixedTick_bEnabled )
-    {
-        return;
-    }
-
     JonesFixedTick_CaptureThings(&jonesFixedTick_pPrevThings, &jonesFixedTick_prevNumThings);
     JonesFixedTick_CapturePrevTickJoints();
     JonesFixedTick_CaptureCamera(&jonesFixedTick_prevCamera, sithCamera_g_pCurCamera);
@@ -1594,13 +1592,10 @@ void JonesFixedTick_BeforeTick(void)
     jonesFixedTick_bHaveGameTime   = true;
 }
 
-void JonesFixedTick_AfterTick(void)
+// Added: capture the live simulation into the current-tick snapshots, as AfterTick does but without
+// the tick count: SyncToSimulation is not a tick.
+static void JonesFixedTick_CaptureCurSnapshot(void)
 {
-    if ( !jonesFixedTick_bEnabled )
-    {
-        return;
-    }
-
     JonesFixedTick_CaptureThings(&jonesFixedTick_pCurThings, &jonesFixedTick_curNumThings);
     JonesFixedTick_CaptureCamera(&jonesFixedTick_curCamera, sithCamera_g_pCurCamera);
     JonesFixedTick_CaptureSurfaces(&jonesFixedTick_pCurSurfaces, &jonesFixedTick_curNumSurfaces,
@@ -1611,7 +1606,45 @@ void JonesFixedTick_AfterTick(void)
     jonesFixedTick_curSkyWorld = jonesFixedTick_curSky.valid ? sithWorld_g_pCurrentWorld : NULL;
 
     jonesFixedTick_curSecGameTime = sithTime_g_secGameTime;
+}
+
+void JonesFixedTick_BeforeTick(void)
+{
+    if ( !jonesFixedTick_bEnabled )
+    {
+        return;
+    }
+
+    JonesFixedTick_CapturePrevSnapshot();
+}
+
+void JonesFixedTick_AfterTick(void)
+{
+    if ( !jonesFixedTick_bEnabled )
+    {
+        return;
+    }
+
+    JonesFixedTick_CaptureCurSnapshot();
     ++jonesFixedTick_tickCount;
+}
+
+void JonesFixedTick_SyncToSimulation(void)
+{
+    if ( !jonesFixedTick_bEnabled )
+    {
+        return;
+    }
+
+    // Put the exact post-tick values back first, so the caller's change applies to them even when
+    // it did not end the drawn bracket itself. EndDraw is idempotent.
+    JonesFixedTick_EndDraw();
+
+    // The inventory menu pauses the game, so no tick runs to re-capture: re-read both snapshots
+    // from the live simulation, prev first as BeforeTick does, so later drawn frames draw the new
+    // state exactly instead of blending toward or restoring the pre-change state.
+    JonesFixedTick_CapturePrevSnapshot();
+    JonesFixedTick_CaptureCurSnapshot();
 }
 
 void JonesFixedTick_LerpVector(rdVector3* pOut, const rdVector3* pA, const rdVector3* pB, float alpha)

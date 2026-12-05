@@ -1870,6 +1870,160 @@ TEST(JonesFixedTick, ForceMoveStartBlendsFromTheDrawnNormalPose)
 #endif
 }
 
+// Added: the HUD ends the drawn pose before it changes the simulation during the frame (the raft
+// deploy), so the frame loop's later EndDraw must be a no-op: nothing may restore the pre-draw
+// snapshot over that change.
+TEST(JonesFixedTick, SecondEndDrawIsANoOp)
+{
+#ifdef J3D_QOL_IMPROVEMENTS
+    SithWorld world;
+    SithThing thing;
+    memset(&world, 0, sizeof(world));
+    memset(&thing, 0, sizeof(thing));
+
+    thing.type      = SITH_THING_ACTOR;
+    thing.signature = 5;
+    thing.pos       = (rdVector3){ 0.0f, 0.0f, 0.0f };
+    thing.orient    = JonesFixedTickTest_Identity();
+    // The raft player before boarding, as the tick's snapshot keeps it.
+    thing.flags     = SITH_TF_DISABLED | SITH_TF_REMOTE;
+
+    world.aThings   = &thing;
+    world.numThings = 1;
+
+    SithWorld*  pSavedWorld  = sithWorld_g_pCurrentWorld;
+    SithCamera* pSavedCamera = sithCamera_g_pCurCamera;
+    sithWorld_g_pCurrentWorld = &world;
+    sithCamera_g_pCurCamera   = NULL;
+
+    JonesFixedTick_SetRateOverride(50);
+    JonesFixedTick_Configure();
+    TEST_ASSERT_TRUE(JonesFixedTick_IsEnabled());
+    JonesFixedTick_SetDrawAlpha(0.5f);
+
+    JonesFixedTick_BeforeTick();
+    thing.pos.x = 2.0f;
+    JonesFixedTick_AfterTick();
+
+    JonesFixedTick_BeginDraw();
+    JonesFixedTick_EndDraw();
+
+    // A HUD action after that early EndDraw boards the raft player: a second restore would undo it.
+    thing.flags &= ~(SITH_TF_DISABLED | SITH_TF_REMOTE);
+    thing.pos.x  = 3.0f;
+
+    JonesFixedTick_EndDraw();
+
+    TEST_ASSERT_EQUAL_UINT32(0u, (uint32_t)thing.flags & (SITH_TF_DISABLED | SITH_TF_REMOTE));
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, thing.pos.x);
+
+    sithWorld_g_pCurrentWorld = pSavedWorld;
+    sithCamera_g_pCurCamera   = pSavedCamera;
+#endif
+}
+
+// Fixed: reproduces the raft deploy softlock (Tian Shan) at the module level. The inventory menu
+// pauses the game, so no tick runs after the activation and AfterTick never re-captures the
+// snapshots: without SyncToSimulation the drawn frames of the menu-close animation keep blending
+// toward and restoring the pre-deploy state, and the raft player stays DISABLED|REMOTE forever.
+TEST(JonesFixedTick, SyncToSimulationKeepsAChangeMadeOutsideATick)
+{
+#ifdef J3D_QOL_IMPROVEMENTS
+    SithWorld world;
+    SithThing thing;
+    memset(&world, 0, sizeof(world));
+    memset(&thing, 0, sizeof(thing));
+
+    thing.type      = SITH_THING_ACTOR;
+    thing.signature = 5;
+    thing.pos       = (rdVector3){ 0.0f, 0.0f, 0.0f };
+    thing.orient    = JonesFixedTickTest_Identity();
+    // The raft player before boarding, as the tick's snapshots hold it.
+    thing.flags     = SITH_TF_DISABLED | SITH_TF_REMOTE;
+
+    world.aThings   = &thing;
+    world.numThings = 1;
+
+    SithWorld*  pSavedWorld  = sithWorld_g_pCurrentWorld;
+    SithCamera* pSavedCamera = sithCamera_g_pCurCamera;
+    sithWorld_g_pCurrentWorld = &world;
+    sithCamera_g_pCurCamera   = NULL;
+
+    JonesFixedTick_SetRateOverride(50);
+    JonesFixedTick_Configure();
+    TEST_ASSERT_TRUE(JonesFixedTick_IsEnabled());
+    JonesFixedTick_SetDrawAlpha(0.5f);
+
+    JonesFixedTick_BeforeTick();
+    thing.pos.x = 2.0f;
+    JonesFixedTick_AfterTick();
+
+    JonesFixedTick_BeginDraw();
+    JonesFixedTick_EndDraw();
+
+    // The paused menu activates the raft: a simulation change outside any tick.
+    thing.flags &= ~(SITH_TF_DISABLED | SITH_TF_REMOTE);
+    thing.pos.x  = 4.0f;
+
+    // Comment this call out and the test fails on the behaviour before the fix.
+    JonesFixedTick_SyncToSimulation();
+
+    // Not a tick: the tick count did not move.
+    TEST_ASSERT_EQUAL_size_t(1, JonesFixedTick_GetTickCount());
+
+    // Two drawn frames without a tick, as during the menu close animation.
+    for ( int i = 0; i < 2; ++i )
+    {
+        JonesFixedTick_BeginDraw();
+        // prev == cur: the drawn pose is the new state, no blend back.
+        TEST_ASSERT_EQUAL_FLOAT(4.0f, thing.pos.x);
+        JonesFixedTick_EndDraw();
+        TEST_ASSERT_EQUAL_FLOAT(4.0f, thing.pos.x);
+        TEST_ASSERT_EQUAL_UINT32(0u, (uint32_t)thing.flags & (SITH_TF_DISABLED | SITH_TF_REMOTE));
+    }
+
+    sithWorld_g_pCurrentWorld = pSavedWorld;
+    sithCamera_g_pCurCamera   = pSavedCamera;
+#endif
+}
+
+// Added: with the fixed tick off (Retail profile / option off) the sync must be inert and safe
+// without a world or snapshots, so the measured-frame traces stay identical.
+TEST(JonesFixedTick, SyncToSimulationDisabledIsANoOp)
+{
+    SithWorld world;
+    SithThing thing;
+    memset(&world, 0, sizeof(world));
+    memset(&thing, 0, sizeof(thing));
+
+    thing.type      = SITH_THING_ACTOR;
+    thing.signature = 5;
+    thing.pos       = (rdVector3){ 7.0f, 0.0f, 0.0f };
+    thing.flags     = SITH_TF_DISABLED | SITH_TF_REMOTE;
+
+    world.aThings   = &thing;
+    world.numThings = 1;
+
+    SithWorld*  pSavedWorld  = sithWorld_g_pCurrentWorld;
+    SithCamera* pSavedCamera = sithCamera_g_pCurCamera;
+    sithWorld_g_pCurrentWorld = &world;
+    sithCamera_g_pCurCamera   = NULL;
+
+    JonesFixedTick_SetRateOverride(0);
+    JonesFixedTick_Configure();
+    TEST_ASSERT_FALSE(JonesFixedTick_IsEnabled());
+
+    JonesFixedTick_SyncToSimulation();
+
+    TEST_ASSERT_EQUAL_FLOAT(7.0f, thing.pos.x);
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)(SITH_TF_DISABLED | SITH_TF_REMOTE),
+        (uint32_t)thing.flags & (SITH_TF_DISABLED | SITH_TF_REMOTE));
+    TEST_ASSERT_EQUAL_size_t(0, JonesFixedTick_GetTickCount());
+
+    sithWorld_g_pCurrentWorld = pSavedWorld;
+    sithCamera_g_pCurCamera   = pSavedCamera;
+}
+
 TEST_GROUP_RUNNER(JonesFixedTick)
 {
     RUN_TEST_CASE(JonesFixedTick, RateMapsToOffOrFifty);
@@ -1919,4 +2073,7 @@ TEST_GROUP_RUNNER(JonesFixedTick)
     RUN_TEST_CASE(JonesFixedTick, ForceMovePoseBlendsBetweenTicks);
     RUN_TEST_CASE(JonesFixedTick, DrawLeavesNormalJointsAtTheTickPlacement);
     RUN_TEST_CASE(JonesFixedTick, ForceMoveStartBlendsFromTheDrawnNormalPose);
+    RUN_TEST_CASE(JonesFixedTick, SecondEndDrawIsANoOp);
+    RUN_TEST_CASE(JonesFixedTick, SyncToSimulationKeepsAChangeMadeOutsideATick);
+    RUN_TEST_CASE(JonesFixedTick, SyncToSimulationDisabledIsANoOp);
 }
