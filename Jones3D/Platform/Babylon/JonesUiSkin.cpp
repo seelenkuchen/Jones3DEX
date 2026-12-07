@@ -4,6 +4,8 @@
 // title heights follow the registered fonts' line heights so every label fits its row.
 #include <Jones3D/Platform/Babylon/JonesUiSkin.h>
 
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
+
 namespace
 {
     constexpr float kDefaultRowHeight   = 24.0f;
@@ -46,6 +48,11 @@ namespace
         skin.textShadow  = babylon::ui::Color{ 0.0f, 0.0f, 0.0f, 0.85f };
         skin.textShadowOffset = 1.5f;
         skin.rowAlign    = babylon::ui::TextAlign::Left;
+
+        // The Toggle value words follow the menu language of the moment the
+        // skin is built; screens create their skin on every show.
+        skin.toggleOnText  = JonesUiText_Get("On");
+        skin.toggleOffText = JonesUiText_Get("Off");
 
         // No highlight box; the bullet marks the focused row. A list that does not have focus keeps
         // a very faint fill so the selected row (the save a Load would open) stays visible.
@@ -118,6 +125,8 @@ babylon::ui::Skin JonesUiSkin_CreateMainMenu(babylon::ui::FontId menuFont,
     skin.textFont         = menuFont;
     skin.promptFont       = promptFont;
     skin.rowAlign         = babylon::ui::TextAlign::Left;
+    skin.toggleOnText     = JonesUiText_Get("On");
+    skin.toggleOffText    = JonesUiText_Get("Off");
 
     skin.highlight          = babylon::ui::Color{ 0.0f, 0.0f, 0.0f, 0.0f };
     skin.highlightUnfocused = babylon::ui::Color{ 0.0f, 0.0f, 0.0f, 0.0f };

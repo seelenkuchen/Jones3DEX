@@ -76,6 +76,12 @@ namespace babylon::ui
         Color textDisabled = { 0.45f, 0.45f, 0.45f, 1.0f };
         FontId textFont = 0;
 
+        // The value words a Toggle row draws for its on and off state. The
+        // game sets them for its language; the module reads them as they
+        // are, UTF-8 like every other skin text.
+        std::string toggleOnText = "On";
+        std::string toggleOffText = "Off";
+
         // The font of a tabbed screen's right-hand help column. Defaults to
         // the row font when the skin is default-constructed; a skin that
         // wants a different face sets it explicitly.

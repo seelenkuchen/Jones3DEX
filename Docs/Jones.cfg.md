@@ -498,6 +498,7 @@ These are mostly advanced UI tuning keys. The engine writes them out automatical
 
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
+| `ui.language` | string | `auto` | Windowed Babylon build only. Language of the menus: `en` English, `de` German, `auto` follows the game data (German with a German release, else English). An unknown value warns and acts as `auto`. Read when the menus first open and whenever the option changes. Options > Gameplay has the **Menu language** row. |
 | `ui.menu.item.scale` | float | `0.6` | Inventory/menu item scale. |
 | `ui.menu.item.textPosY` | float | `-13.0` | Default build value. Legacy/QOL-off builds use `70.0`. |
 | `ui.menu.item.textSize` | float | `11.0` | Default build value. Legacy/QOL-off builds use `14.0`. |

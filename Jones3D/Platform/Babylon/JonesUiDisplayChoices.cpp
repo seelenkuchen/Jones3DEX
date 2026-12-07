@@ -2,6 +2,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiDisplaySettings.h>
 
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <std/Babylon/std3DBabylon.h>
 #include <std/General/stdUtil.h>
@@ -183,6 +184,8 @@ namespace JonesUiDisplaySettingsInternal
 
     std::string JonesUiDisplay_ResolveLabel(const char* pText)
     {
-        return JonesUiContext_ResolveString(pText);
+        // Row names and choice texts this column writes in English go through the menu language
+        // table first; a JONES_STR_ key still resolves through the game's string table unchanged.
+        return JonesUiContext_ResolveString(JonesUiText_Get(pText));
     }
 }

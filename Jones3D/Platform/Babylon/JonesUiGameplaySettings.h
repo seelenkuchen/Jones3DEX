@@ -33,6 +33,7 @@ struct JonesUiGameplayValues
     bool bExternalMaterials = false;
     bool bExternalKeyframes = false;
     bool bFixedTick = false; // Added: simulation tick, on = 50 Hz (ADR-0039)
+    std::size_t menuLanguage = 0; // ui.language choice: 0 auto, 1 en, 2 de
 };
 
 struct JonesUiGameplayLayout
@@ -51,6 +52,7 @@ struct JonesUiGameplayLayout
     std::size_t externalMaterials = 0;
     std::size_t externalKeyframes = 0;
     std::size_t fixedTick = 0; // Added: M9.23 simulation tick rate
+    std::size_t menuLanguage = 0; // the Menu language row
     std::size_t ok = 0;
     std::size_t back = 0;
 };

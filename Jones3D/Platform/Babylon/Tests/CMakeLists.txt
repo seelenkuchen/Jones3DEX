@@ -9,6 +9,7 @@ add_executable(Jones3DUiPainterTests
     JonesUiPromptsTest.cpp
     JonesUiSaveLoadTest.cpp
     JonesUiMainMenuTest.cpp
+    JonesUiTextTest.cpp
     JonesUiEndScreensTest.cpp
     JonesUiSettingsTestSupport.cpp
     JonesUiDisplaySettingsTest.cpp
@@ -28,6 +29,7 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiModalMessage.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWindowMode.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiContext.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiText.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiSaveLoad.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiMainMenu.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiEndScreens.cpp"
@@ -56,6 +58,9 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesReticle.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHudPrompt.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Play/jonesInventory.c"
+    # Added: the release table the menu language detection reads through JonesMain_GetDataRelease;
+    # the test stubs that getter, so only this table module is compiled in.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Main/JonesData.c"
     # Added: the sound layer compiled with J3D_TEST, so the Game Over case can install a synthetic
     # sound bank without a game asset. The library's copy is not pulled because this object
     # defines every Sound function.
@@ -133,6 +138,9 @@ add_executable(Jones3DSetupWizardTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesSetupHost.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesGogInstaller.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiSkin.cpp"
+    # Added: JonesUiSkin reads the menu text table for the Toggle value words; the wizard test
+    # compiles the table too and stubs the two game getters JonesUiText_ApplyConfig reads.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiText.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Main/JonesInstall.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Main/JonesData.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Main/JonesDataLocate.c"

@@ -202,7 +202,7 @@ namespace
         if ( const Toggle* toggle = detail::get<Toggle>(widget) )
         {
             return textWidth(toggle->text) + detail::kColumnGap
-                + std::max(textWidth("On"), textWidth("Off"));
+                + std::max(textWidth(skin.toggleOnText), textWidth(skin.toggleOffText));
         }
         if ( const Slider* slider = detail::get<Slider>(widget) )
         {

@@ -61,6 +61,10 @@ void JonesUiMainMenu_SetFinishedWallpaper(rdWallpaper* pWallpaper);
 // builds for the action-id audit.
 babylon::ui::Screen JonesUiMainMenu_BuildScreenForTest(bool bCanLoad);
 void JonesUiMainMenu_AppendScreensForTest(std::vector<babylon::ui::Screen>& screens);
+
+// Test support: the list's uppercase pass, so a case can prove it uppercases a German menu text
+// with an umlaut (the pause menu repeats the same helper).
+std::string JonesUiMainMenu_UppercaseForTest(std::string text);
 #endif
 
 #endif // JONES3D_PLATFORM_BABYLON_JONESUIMAINMENU_H

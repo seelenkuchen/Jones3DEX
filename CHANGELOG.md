@@ -1,3 +1,12 @@
+## Jones3D EX 0.8.0-beta
+  - Fixed: the community German patch failed to start (long subtitle lines). Its data is now recognized as a
+    known release.
+  - Fixed: menus show umlauts and other accented letters from the game's text (German data showed '?').
+  - Added: the menus are German when the game data is German, except the setup wizard (Options > Gameplay >
+    Menu language chooses). The in-game button hints follow it too.
+  - Fixed: scripts with accented letters in comments (the Sea level) no longer read outside the script
+    reader's tables.
+
 ## Jones3D EX 0.7.1-hotfix-3
   - Fixed: the Temple level intro aborted with the fixed simulation tick on.
 

@@ -27,6 +27,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiEndScreens.h>
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 #include <Jones3D/Platform/Babylon/JonesUiAssets.h>
 #include <Jones3D/Platform/Null/JonesPlatformNull.h>
 
@@ -330,7 +331,7 @@ namespace
         screen.title = title;
 
         screen.widgets.emplace_back(babylon::ui::TextEntry{
-            kJonesNewSaveText, std::string(), defaultName, true });
+            JonesUiText_Get(kJonesNewSaveText), std::string(), defaultName, true });
 
         screen.widgets.emplace_back(JonesUiSave_ThumbnailImage(thumbnails.Image(0)));
 
@@ -416,10 +417,14 @@ void JonesUiSaveLoad_AppendScreensForTest(std::vector<babylon::ui::Screen>& scre
     const std::vector<JonesUiSaveEntry> entries{ entry };
     JonesUiSave_Thumbnails thumbnails(nullptr);
 
-    screens.push_back(JonesUiSave_BuildYesNo("Title", "Text", "Yes", "No"));
+    // The builders take resolved labels in the game; a test has no string table, so the same
+    // texts go through the menu language table here as ResolveString would leave them.
+    screens.push_back(JonesUiSave_BuildYesNo("Title", "Text",
+        JonesUiText_Get("Yes"), JonesUiText_Get("No")));
     screens.push_back(JonesUiSave_BuildSaveScreen("Save", "Default", entries, thumbnails,
-        "Cancel"));
-    screens.push_back(JonesUiSave_BuildLoadScreen("Load", entries, thumbnails, "Cancel"));
+        JonesUiText_Get("Cancel")));
+    screens.push_back(JonesUiSave_BuildLoadScreen("Load", entries, thumbnails,
+        JonesUiText_Get("Cancel")));
     screens.push_back(JonesUiSave_BuildExitScreen());
 }
 #endif
@@ -686,7 +691,8 @@ int JonesUiSave_RunSaveScreen(babylon::ui::Ui& ui, babylon::ui::Painter* pPainte
                 if ( JonesUiSave_AskOverwrite(uiRef, pPainter, title, fileName) != kJonesDialogSave )
                 {
                     static_cast<void>(uiRef.setWidget(screenId, kJonesSaveTextIndex,
-                        babylon::ui::TextEntry{ kJonesNewSaveText, std::string(), name, true }));
+                        babylon::ui::TextEntry{ JonesUiText_Get(kJonesNewSaveText),
+                            std::string(), name, true }));
                     return true;
                 }
             }

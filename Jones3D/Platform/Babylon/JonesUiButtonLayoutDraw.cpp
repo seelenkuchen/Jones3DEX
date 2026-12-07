@@ -7,6 +7,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
 #include <Jones3D/Platform/Babylon/JonesUiPrompts.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <std/Babylon/stdBabylon.h>
 #include <std/Babylon/stdBabylonEvents.h>
@@ -351,11 +352,11 @@ void JonesUiButtonLayout_Draw(const JonesUiButtonLayoutModel& model,
     const babylon::ui::FontId titleFont = skin.titleFont;
     const babylon::ui::FontId rowFont = skin.textFont;
 
-    const char* pCategory = model.device == JonesUiButtonLayoutDevice::Controller
-        ? kCategoryController : kCategoryKeyboard;
+    const char* pCategory = JonesUiText_Get(model.device == JonesUiButtonLayoutDevice::Controller
+        ? kCategoryController : kCategoryKeyboard);
     painter.drawText(rowFont, pCategory, Rect{ kMargin, 16.0f, canvas.width - 2.0f * kMargin, 14.0f },
         TextAlign::Left, kWarmGrey);
-    painter.drawText(titleFont, kTitleText,
+    painter.drawText(titleFont, JonesUiText_Get(kTitleText),
         Rect{ kMargin, 32.0f, canvas.width - 2.0f * kMargin, 34.0f }, TextAlign::Left,
         skin.title);
     painter.fillRect(Rect{ kMargin, kHeaderRuleY, canvas.width - 2.0f * kMargin, 1.0f }, kRule);
@@ -399,8 +400,8 @@ void JonesUiButtonLayout_Draw(const JonesUiButtonLayoutModel& model,
         std::string label = row.name;
         if ( bFocused && model.capturing )
         {
-            label = model.device == JonesUiButtonLayoutDevice::Controller
-                ? kPressPadText : kPressKeyText;
+            label = JonesUiText_Get(model.device == JonesUiButtonLayoutDevice::Controller
+                ? kPressPadText : kPressKeyText);
         }
         const float iconSpace = kIconSize + 16.0f;
         const float lockSpace = row.stickOwnership != JonesUiStickOwnership::None ? 18.0f : 0.0f;
@@ -457,7 +458,7 @@ void JonesUiButtonLayout_Draw(const JonesUiButtonLayoutModel& model,
         }
         else
         {
-            painter.drawText(rowFont, kUnboundText,
+            painter.drawText(rowFont, JonesUiText_Get(kUnboundText),
                 Rect{ rect.x + rect.width - 12.0f - 100.0f, rect.y, 100.0f, rect.height },
                 TextAlign::Right, bFocused ? skin.textFocused : skin.textDisabled);
         }
@@ -468,7 +469,7 @@ void JonesUiButtonLayout_Draw(const JonesUiButtonLayoutModel& model,
     const Rect resetRect = ResetRowRect(canvas);
     painter.fillRect(resetRect, kRowFill);
     DrawBorder(painter, resetRect, kRowBorder, 1.0f);
-    painter.drawText(rowFont, kResetText,
+    painter.drawText(rowFont, JonesUiText_Get(kResetText),
         Rect{ resetRect.x + 12.0f, resetRect.y, resetRect.width - 24.0f, resetRect.height },
         TextAlign::Left, skin.text);
 
@@ -571,7 +572,7 @@ void JonesUiButtonLayout_Draw(const JonesUiButtonLayoutModel& model,
         }
         else if ( bStickMove )
         {
-            text = "Move";
+            text = JonesUiText_Get("Move");
         }
         else
         {
@@ -621,12 +622,12 @@ void JonesUiButtonLayout_Draw(const JonesUiButtonLayoutModel& model,
                 if ( std::find(anchor.controls.begin(), anchor.controls.end(),
                         JONESCONFIG_JOYAXISKID_UP) != anchor.controls.end() )
                 {
-                    pOverrideText = "Move";
+                    pOverrideText = JonesUiText_Get("Move");
                 }
                 else if ( std::find(anchor.controls.begin(), anchor.controls.end(),
                         JONESCONTROLSCHEMES_JOYAXIS_RX_POS) != anchor.controls.end() )
                 {
-                    pOverrideText = "Camera";
+                    pOverrideText = JonesUiText_Get("Camera");
                 }
             }
             collect(anchor.controlId, anchor.controls, anchor.x, anchor.y, image,
@@ -724,7 +725,7 @@ void JonesUiButtonLayout_Draw(const JonesUiButtonLayoutModel& model,
         // The focused key in a clear band below the mouse and its callouts.
         const float largeIcon = 56.0f;
         const float textWidth = std::max(1.0f, rightWidth - largeIcon - 80.0f);
-        std::string text = kUnboundText;
+        std::string text = JonesUiText_Get(kUnboundText);
         std::size_t controlId = kJonesUiButtonLayoutNoControl;
         if ( model.focus < model.rows.size() )
         {

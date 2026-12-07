@@ -34,6 +34,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiButtonLayout.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <sith/Devices/sithControl.h>
 
@@ -144,11 +145,12 @@ namespace
     }
 
     // Resolves a JONES_STR_ key through the game's string table. When the table has no such key
-    // (the repo holds no game assets), the readable English text is used instead.
+    // (the repo holds no game assets), the readable English text is used instead, translated
+    // through the menu language table like every column-written text.
     std::string ResolveLabel(const char* pKey, const char* pFallback)
     {
         const std::string text = JonesUiContext_ResolveString(pKey);
-        return text == pKey ? std::string(pFallback) : text;
+        return text == pKey ? std::string(JonesUiText_Get(pFallback)) : text;
     }
 
     // Formats a resolved format string with one string argument. A string without a conversion
@@ -180,20 +182,21 @@ namespace
     std::string ActionName(JonesControlActions action)
     {
         const char* pName = JonesControlSchemes_GetActionName(action);
-        return pName ? std::string(pName) : std::string();
+        // The name comes from the game's string table, which holds Latin-1; the ui reads UTF-8.
+        return pName ? JonesUiContext_Latin1ToUtf8(pName) : std::string();
     }
 
     std::string CapActionName(JonesControlActions action)
     {
         const char* pName = JonesControlSchemes_GetCapActionName(action);
-        return pName ? std::string(pName) : std::string();
+        return pName ? JonesUiContext_Latin1ToUtf8(pName) : std::string();
     }
 
     // Added: asks before a reset, with the same Yes/No modal the Button Layout screen uses.
     bool AskResetScheme(babylon::ui::Ui& ui, babylon::ui::Painter* pPainter, const char* pName)
     {
         babylon::ui::Screen screen;
-        screen.title = kJonesControlsResetText;
+        screen.title = JonesUiText_Get(kJonesControlsResetText);
         screen.widgets.emplace_back(babylon::ui::Label{
             FormatLabel(ResolveLabel("JONES_STR_RESET_SCHEME", kJonesControlsResetQuestionText),
                 pName ? pName : ""),
@@ -299,11 +302,11 @@ namespace
         if ( options.empty() )
         {
             // Ui::push rejects a Choice without options; a loaded list always has the defaults.
-            options.emplace_back("Default"); // TODO: [COMPAT]
+            options.emplace_back(JonesUiText_Get("Default")); // TODO: [COMPAT]
         }
 
-        return babylon::ui::Choice{ kJonesControlsSchemeText, std::string(), std::move(options),
-            true, std::min(selected, options.size() - 1) };
+        return babylon::ui::Choice{ JonesUiText_Get(kJonesControlsSchemeText), std::string(),
+            std::move(options), true, std::min(selected, options.size() - 1) };
     }
 
     bool IsCustomScheme(const JonesControlsConfig& config, std::size_t selected)
@@ -330,18 +333,19 @@ namespace
 
         screen.widgets.emplace_back(BuildSchemeChoice(config, selected));
         screen.widgets.emplace_back(babylon::ui::Button{
-            kJonesControlsNewText, kJonesControlsActionNew, true });
+            JonesUiText_Get(kJonesControlsNewText), kJonesControlsActionNew, true });
         screen.widgets.emplace_back(babylon::ui::Button{
-            kJonesControlsDeleteText, kJonesControlsActionDelete, bCustom });
+            JonesUiText_Get(kJonesControlsDeleteText), kJonesControlsActionDelete, bCustom });
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            kJonesControlsMouseText, std::string(), true, bMouse });
+            JonesUiText_Get(kJonesControlsMouseText), std::string(), true, bMouse });
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            kJonesControlsRumbleText, std::string(), true, bRumble });
+            JonesUiText_Get(kJonesControlsRumbleText), std::string(), true, bRumble });
         screen.widgets.emplace_back(EditButton(config, selected));
         // Added: every scheme can be reset; a built-in returns to its built-in data, a custom one
         // to the style defaults.
         screen.widgets.emplace_back(babylon::ui::Button{
-            kJonesControlsResetText, kJonesControlsActionReset, selected < config.numSchemes });
+            JonesUiText_Get(kJonesControlsResetText), kJonesControlsActionReset,
+            selected < config.numSchemes });
         screen.widgets.emplace_back(babylon::ui::Button{
             kJonesControlsOkText, kJonesDialogOk, true });
         screen.widgets.emplace_back(babylon::ui::Button{
@@ -379,7 +383,7 @@ namespace
         static_cast<void>(ui.setWidget(screenId, layout.scheme,
             BuildSchemeChoice(config, selected)));
         static_cast<void>(ui.setWidget(screenId, layout.deleteScheme, babylon::ui::Button{
-            kJonesControlsDeleteText, kJonesControlsActionDelete, bCustom }));
+            JonesUiText_Get(kJonesControlsDeleteText), kJonesControlsActionDelete, bCustom }));
         if ( layout.list != babylon::ui::kNoWidget )
         {
             static_cast<void>(ui.setWidget(screenId, layout.list, babylon::ui::Label{}));
@@ -394,7 +398,8 @@ namespace
         if ( layout.reset != babylon::ui::kNoWidget )
         {
             static_cast<void>(ui.setWidget(screenId, layout.reset, babylon::ui::Button{
-                kJonesControlsResetText, kJonesControlsActionReset, selected < config.numSchemes }));
+                JonesUiText_Get(kJonesControlsResetText), kJonesControlsActionReset,
+                selected < config.numSchemes }));
         }
     }
 
@@ -587,12 +592,13 @@ namespace
         const std::vector<babylon::ui::ListItem> bindings = BuildBindingItems(scheme, action);
 
         screen.widgets.emplace_back(babylon::ui::BindingCapture{
-            kJonesControlsAddText, bEditable });
+            JonesUiText_Get(kJonesControlsAddText), bEditable });
         screen.widgets.emplace_back(babylon::ui::List{
-            kJonesControlsRemoveText, bindings, 0, kJonesAssignActionRemove,
+            JonesUiText_Get(kJonesControlsRemoveText), bindings, 0, kJonesAssignActionRemove,
             bEditable && !bindings.empty() });
         screen.widgets.emplace_back(babylon::ui::Button{
-            "Back", kJonesDialogCancel, true }); // TODO: [COMPAT] JONES_STR_BACK is "BACK SPACE"
+            JonesUiText_Get("Back"), kJonesDialogCancel,
+            true }); // TODO: [COMPAT] JONES_STR_BACK is "BACK SPACE"
 
         screen.backResult   = kJonesDialogCancel;
         screen.initialFocus = bEditable ? kJonesAssignCapture
@@ -605,7 +611,7 @@ namespace
     {
         const std::vector<babylon::ui::ListItem> bindings = BuildBindingItems(scheme, action);
         static_cast<void>(ui.setWidget(screenId, kJonesAssignRemove, babylon::ui::List{
-            kJonesControlsRemoveText, bindings, 0, kJonesAssignActionRemove,
+            JonesUiText_Get(kJonesControlsRemoveText), bindings, 0, kJonesAssignActionRemove,
             bEditable && !bindings.empty() }));
     }
 
@@ -1189,11 +1195,11 @@ babylon::ui::Screen JonesUiControls_BuildOptionsTabScreen(const JonesUiControlsM
 
     layout.newScheme = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Button{
-        kJonesControlsNewText, kJonesControlsActionNew, true });
+        JonesUiText_Get(kJonesControlsNewText), kJonesControlsActionNew, true });
 
     layout.deleteScheme = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Button{
-        kJonesControlsDeleteText, kJonesControlsActionDelete, bCustom });
+        JonesUiText_Get(kJonesControlsDeleteText), kJonesControlsActionDelete, bCustom });
 
     layout.controller = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Button{
@@ -1202,12 +1208,12 @@ babylon::ui::Screen JonesUiControls_BuildOptionsTabScreen(const JonesUiControlsM
 
     layout.keyboard = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Button{
-        kJonesControlsKeyboardText, kJonesControlsActionKeyboard,
+        JonesUiText_Get(kJonesControlsKeyboardText), kJonesControlsActionKeyboard,
         selected < config.numSchemes });
 
     layout.mouse = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Toggle{
-        kJonesControlsMouseText, std::string(), true, model.bMouse });
+        JonesUiText_Get(kJonesControlsMouseText), std::string(), true, model.bMouse });
 
     // Added: the two per-device control styles live next to the mouse camera row. They are
     // Enhanced options, so a Retail profile or a non-QOL build locks them.
@@ -1218,25 +1224,26 @@ babylon::ui::Screen JonesUiControls_BuildOptionsTabScreen(const JonesUiControlsM
 #endif
     layout.keyboardStyle = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Choice{
-        kJonesControlsKeyboardStyleText, std::string(),
-        { kJonesControlsModernText, kJonesControlsClassicText }, bStyleEnabled,
+        JonesUiText_Get(kJonesControlsKeyboardStyleText), std::string(),
+        { kJonesControlsModernText, JonesUiText_Get(kJonesControlsClassicText) }, bStyleEnabled,
         model.bKeyboardModern ? 0u : 1u });
 
     layout.gamepadStyle = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Choice{
-        kJonesControlsGamepadStyleText, std::string(),
-        { kJonesControlsModernText, kJonesControlsClassicText }, bStyleEnabled,
+        JonesUiText_Get(kJonesControlsGamepadStyleText), std::string(),
+        { kJonesControlsModernText, JonesUiText_Get(kJonesControlsClassicText) }, bStyleEnabled,
         model.bGamepadModern ? 0u : 1u });
 
     layout.rumble = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Toggle{
-        kJonesControlsRumbleText, std::string(), true, model.bRumble });
+        JonesUiText_Get(kJonesControlsRumbleText), std::string(), true, model.bRumble });
 
     // Added: the Options tab also offers the reset, so a built-in scheme with a stale user copy can
     // be cleaned up from the tab as well as from the standalone screen.
     layout.reset = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Button{
-        kJonesControlsResetText, kJonesControlsActionReset, selected < config.numSchemes });
+        JonesUiText_Get(kJonesControlsResetText), kJonesControlsActionReset,
+        selected < config.numSchemes });
 
     screen.initialFocus = layout.scheme;
     return screen;

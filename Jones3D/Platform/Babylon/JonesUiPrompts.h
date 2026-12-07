@@ -45,7 +45,8 @@ const JonesUiPromptIcons& JonesUiPrompts_IconsFor(const JonesUiPromptAssets& ass
 
 // Builds the bar entries in draw order: Select always, Back when the screen has a back result,
 // Change when the focused widget takes left/right, and Tabs when the screen has tabs. The labels
-// are English because the original dialogs hold no string key for them.
+// are English because the original dialogs hold no string key for them; JonesUiText translates
+// them when the German menu language is active.
 std::vector<babylon::ui::Prompt> JonesUiPrompts_Build(const JonesUiPromptAssets& assets,
     const babylon::input::LastDevice& device, bool bHasBack, bool bChangesValue, bool bHasTabs);
 

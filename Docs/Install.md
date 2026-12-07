@@ -162,9 +162,10 @@ To move an existing setup, move the whole folder, including `GameData` and the u
 ## Game data check
 
 At startup Jones3D EX checks the game files against a table of known releases. It compares sizes, then
-SHA-256 hashes, with the table. The table knows the GOG English release today and logs it by name. A
-complete set that does not match a release gets one warning per differing file, or a warning that the
-files come from different known releases; the game still starts.
+SHA-256 hashes, with the table. The table knows the GOG English release and the German community patch
+(INDY5_DE) today, and logs the match by name. A complete set that does not match a release gets one
+warning per differing file, or a warning that the files come from different known releases; the game
+still starts.
 
 The setup wizard checks the files it copied and writes the cache, so the first game start does not hash
 them again. Later starts are quick too.

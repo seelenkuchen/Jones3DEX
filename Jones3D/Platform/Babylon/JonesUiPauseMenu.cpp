@@ -11,6 +11,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
 #include <Jones3D/Platform/Babylon/JonesUiOptions.h>
 #include <Jones3D/Platform/Babylon/JonesUiSkin.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <sith/Dss/sithGamesave.h>
 #include <sith/Dss/sithGamesaveSys.h>
@@ -41,25 +42,43 @@ namespace
     constexpr int kJonesDialogCancel = 2;
 
     // Resolves a JONES_STR_ key through the game's string table. When the table has no such key
-    // (the repo holds no game assets), the readable English text is used instead.
+    // (the repo holds no game assets), the readable English text is used instead, translated
+    // through the menu language table like every column-written text.
     std::string MenuLabel(const char* pKey, const char* pFallback)
     {
         const std::string text = JonesUiContext_ResolveString(pKey);
-        return text == pKey ? std::string(pFallback) : text;
+        return text == pKey ? std::string(JonesUiText_Get(pFallback)) : text;
     }
 
-    // Uppercases the ASCII and Latin-1 letters the game's string table stores one byte each.
+    // Uppercases ASCII letters and the Latin-1 letters in the UTF-8 form the menus work in: the
+    // two-byte sequence C3 A0..C3 BE is U+00C0..U+00DF, so 0x20 off its second byte uppercases
+    // U+00E0..U+00FE except U+00F7. Three-byte sequences such as the ellipsis stay as they are.
     std::string Uppercase(std::string text)
     {
-        for ( char& chr : text )
+        for ( std::size_t cur = 0; cur < text.size(); )
         {
-            const unsigned char value = (unsigned char)chr;
-            if ( (value >= 'a' && value <= 'z')
-                || (value >= 0xE0 && value <= 0xFE && value != 0xF7) )
+            const unsigned char value = (unsigned char)text[cur];
+            if ( value >= 'a' && value <= 'z' )
             {
-                chr = (char)(value - 0x20);
+                text[cur] = (char)(value - 0x20);
+                ++cur;
+            }
+            else if ( value == 0xC3 && cur + 1 < text.size() )
+            {
+                const unsigned char tail = (unsigned char)text[cur + 1];
+                if ( tail >= 0xA0 && tail <= 0xBE && tail != 0xB7 )
+                {
+                    text[cur + 1] = (char)(tail - 0x20);
+                }
+
+                cur += 2;
+            }
+            else
+            {
+                ++cur;
             }
         }
+
         return text;
     }
 }
@@ -73,7 +92,7 @@ babylon::ui::Screen JonesUiPauseMenu_BuildScreen(void)
     // TODO: [COMPAT] ADR-0028 names RESUME and STATISTICS; the string table only has "Return to Game" and
     // "Game Statistics".
     screen.widgets.emplace_back(babylon::ui::Button{
-        "RESUME", kJonesPauseResume, true });
+        Uppercase(JonesUiText_Get("RESUME")), kJonesPauseResume, true });
     screen.widgets.emplace_back(babylon::ui::Button{
         Uppercase(MenuLabel("JONES_STR_INV_SAVE", "Save Game")), kJonesPauseSave, true });
     screen.widgets.emplace_back(babylon::ui::Button{
@@ -81,7 +100,7 @@ babylon::ui::Screen JonesUiPauseMenu_BuildScreen(void)
     screen.widgets.emplace_back(babylon::ui::Button{
         Uppercase(MenuLabel("JONES_STR_OPTIONS", "Options")), kJonesPauseSettings, true });
     screen.widgets.emplace_back(babylon::ui::Button{
-        "STATISTICS", kJonesPauseStatistics, true });
+        Uppercase(JonesUiText_Get("STATISTICS")), kJonesPauseStatistics, true });
     screen.widgets.emplace_back(babylon::ui::Button{
         Uppercase(MenuLabel("JONES_STR_INV_EXIT", "Exit Game")), kJonesPauseExit, true });
 

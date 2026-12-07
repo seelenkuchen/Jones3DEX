@@ -28,6 +28,7 @@
 #include <Jones3D/Play/jonesInventory.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <sith/Devices/sithControl.h>
 #include <sith/Engine/sithPuppet.h>
@@ -40,6 +41,7 @@
 #include <std/Babylon/stdBabylon.h>
 #include <std/General/std.h>
 #include <std/General/stdConfig.h>
+#include <std/General/stdUtil.h>
 
 #include <babylon/ui/Screen.h>
 #include <babylon/ui/Types.h>
@@ -49,6 +51,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <optional>
 #include <string>
 #include <vector>
@@ -89,6 +92,14 @@ namespace
         "External CND keyframes"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayFixedTickText =
         "Simulation tick"; // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayMenuLanguageText = "Menu language"; // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayMenuLangAutoText = "Automatic";     // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayMenuLangEnglishText = "English";
+    constexpr const char* kJonesGameplayMenuLangGermanText = "Deutsch";
+
+    // The ui.language value of each Menu language choice, in choice order. The "English" and
+    // "Deutsch" labels stay in their own language, so JonesUiText_Get has no entry for them.
+    const char* const kJonesGameplayMenuLanguageKeys[] = { "auto", "en", "de" };
 
     // Added: M9.23/ADR-0039. The option is a toggle: Off, or On at the game's 50 Hz physics rate.
     constexpr int kJonesGameplayFixedTickRate = JONESFIXEDTICK_RATE_HZ;
@@ -129,11 +140,38 @@ namespace
         return stdConfig_HasStarted() ? stdConfig_GetInt(pKey, defaultValue) : defaultValue;
     }
 
+    void JonesUiGameplay_ReadConfigStr(const char* pKey, char* pDst, size_t size,
+        const char* pDefault)
+    {
+        if ( stdConfig_HasStarted() )
+        {
+            static_cast<void>(stdConfig_GetString(pKey, pDst, size, pDefault));
+            return;
+        }
+
+        std::snprintf(pDst, size, "%s", pDefault);
+    }
+
     // Added: the stored key is on when it is 50 or an old positive rate; a negative value keeps
     // the build's default (on in Enhanced), and 0 is Off. Retail is always off.
     bool JonesUiGameplay_FixedTickEnabled(bool bEnhancedProfile, int rateHz)
     {
         return bEnhancedProfile && rateHz != 0;
+    }
+
+    // The Menu language choice index of a stored ui.language value. An unknown value (and a
+    // missing key, which reads as "auto") is Automatic, like JonesUiText_ApplyConfig treats it.
+    std::size_t JonesUiGameplay_MenuLanguageIndex(const char* pValue)
+    {
+        for ( std::size_t i = 0; i < STD_ARRAYLEN(kJonesGameplayMenuLanguageKeys); ++i )
+        {
+            if ( std::strcmp(pValue, kJonesGameplayMenuLanguageKeys[i]) == 0 )
+            {
+                return i;
+            }
+        }
+
+        return 0;
     }
 
     void JonesUiGameplay_SetConfigBool(const char* pKey, bool value)
@@ -150,6 +188,14 @@ namespace
         {
             static_cast<void>(stdConfig_SetInt(pKey, value));
         }
+    }
+
+    // Row labels this column writes in English: resolved through the menu language table and
+    // then the game's string table, the path JonesUiContext_ResolveString takes for a text that
+    // is not a JONES_STR_ key.
+    std::string JonesUiGameplay_RowLabel(const char* pEnglish)
+    {
+        return JonesUiContext_ResolveString(JonesUiText_Get(pEnglish));
     }
 
     std::string JonesUiGameplay_DifficultyLabel(int difficulty)
@@ -176,17 +222,17 @@ namespace
 
         layout.showText = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            JonesUiContext_ResolveString(kJonesGameplayShowTextText), std::string(), true,
+            JonesUiGameplay_RowLabel(kJonesGameplayShowTextText), std::string(), true,
             values.bShowText });
 
         layout.showHints = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            JonesUiContext_ResolveString(kJonesGameplayShowHintsText), std::string(), true,
+            JonesUiGameplay_RowLabel(kJonesGameplayShowHintsText), std::string(), true,
             values.bShowHints });
 
         layout.rotateMap = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            JonesUiContext_ResolveString(kJonesGameplayRotateMapText), std::string(), true,
+            JonesUiGameplay_RowLabel(kJonesGameplayRotateMapText), std::string(), true,
             values.bRotateMap });
 
         std::vector<std::string> difficultyOptions;
@@ -199,62 +245,62 @@ namespace
 
         layout.difficulty = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Choice{
-            JonesUiContext_ResolveString(kJonesGameplayDifficultyText), std::string(),
+            JonesUiGameplay_RowLabel(kJonesGameplayDifficultyText), std::string(),
             std::move(difficultyOptions), true,
             std::min(values.difficulty, (std::size_t)maxDifficulty) });
 
         layout.defaultRun = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            JonesUiContext_ResolveString(kJonesGameplayDefaultRunText), std::string(), true,
+            JonesUiGameplay_RowLabel(kJonesGameplayDefaultRunText), std::string(), true,
             values.bDefaultRun });
 
         layout.reticle = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            JonesUiContext_ResolveString(kJonesGameplayReticleText), std::string(), true,
+            JonesUiGameplay_RowLabel(kJonesGameplayReticleText), std::string(), true,
             values.bReticle });
 
         layout.blood = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            JonesUiContext_ResolveString(kJonesGameplayBloodText), std::string(), true,
+            JonesUiGameplay_RowLabel(kJonesGameplayBloodText), std::string(), true,
             values.bBlood });
 
         // The profile is fixed by the build, so the row is shown but cannot be changed.
         layout.profile = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Choice{
-            JonesUiContext_ResolveString(kJonesGameplayProfileText), std::string(),
-            { JonesUiContext_ResolveString(kJonesGameplayEnhancedText),
-                JonesUiContext_ResolveString(kJonesGameplayRetailText) },
+            JonesUiGameplay_RowLabel(kJonesGameplayProfileText), std::string(),
+            { JonesUiGameplay_RowLabel(kJonesGameplayEnhancedText),
+                JonesUiGameplay_RowLabel(kJonesGameplayRetailText) },
             false, bEnhancedProfile ? 0u : 1u });
 
         screen.widgets.emplace_back(babylon::ui::Label{
-            JonesUiContext_ResolveString(kJonesGameplayProfileNoteText), std::string() });
+            JonesUiGameplay_RowLabel(kJonesGameplayProfileNoteText), std::string() });
 
         screen.widgets.emplace_back(babylon::ui::Label{
-            JonesUiContext_ResolveString(kJonesGameplayEnhancementsText), std::string() });
+            JonesUiGameplay_RowLabel(kJonesGameplayEnhancementsText), std::string() });
 
         layout.interactionPrompts = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            JonesUiContext_ResolveString(kJonesGameplayInteractionPromptsText), std::string(),
+            JonesUiGameplay_RowLabel(kJonesGameplayInteractionPromptsText), std::string(),
             bEnhancedProfile, values.bInteractionPrompts });
 
         layout.quickWhip = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            JonesUiContext_ResolveString(kJonesGameplayQuickWhipText), std::string(),
+            JonesUiGameplay_RowLabel(kJonesGameplayQuickWhipText), std::string(),
             bEnhancedProfile, values.bQuickWhip });
 
         layout.fireFlash = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            JonesUiContext_ResolveString(kJonesGameplayFireFlashText), std::string(),
+            JonesUiGameplay_RowLabel(kJonesGameplayFireFlashText), std::string(),
             bEnhancedProfile, values.bFireFlash });
 
         layout.externalMaterials = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            JonesUiContext_ResolveString(kJonesGameplayExternalMaterialsText), std::string(),
+            JonesUiGameplay_RowLabel(kJonesGameplayExternalMaterialsText), std::string(),
             bEnhancedProfile, values.bExternalMaterials });
 
         layout.externalKeyframes = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            JonesUiContext_ResolveString(kJonesGameplayExternalKeyframesText), std::string(),
+            JonesUiGameplay_RowLabel(kJonesGameplayExternalKeyframesText), std::string(),
             bEnhancedProfile, values.bExternalKeyframes });
 
         // Added: M9.23/ADR-0039. Run the simulation at a fixed 50 Hz step, the game's physics
@@ -262,8 +308,20 @@ namespace
         // Read at startup, so it applies on restart.
         layout.fixedTick = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            JonesUiContext_ResolveString(kJonesGameplayFixedTickText), std::string(),
+            JonesUiGameplay_RowLabel(kJonesGameplayFixedTickText), std::string(),
             bEnhancedProfile, values.bFixedTick });
+
+        // The menu language of this column's own screens. Presentation only, both profiles: it
+        // writes ui.language, and applying it (below, in the OK handler) takes effect for the
+        // next screen the menus build.
+        layout.menuLanguage = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Choice{
+            JonesUiGameplay_RowLabel(kJonesGameplayMenuLanguageText),
+            std::string(),
+            { JonesUiGameplay_RowLabel(kJonesGameplayMenuLangAutoText),
+                JonesUiGameplay_RowLabel(kJonesGameplayMenuLangEnglishText),
+                JonesUiGameplay_RowLabel(kJonesGameplayMenuLangGermanText) },
+            true, values.menuLanguage });
 
         layout.ok = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Button{
@@ -304,6 +362,11 @@ JonesUiGameplayValues JonesUiGameplay_LoadValues(bool bEnhancedProfile)
     values.bFixedTick = JonesUiGameplay_FixedTickEnabled(bEnhancedProfile,
         JonesUiGameplay_ReadConfigInt(JONESFIXEDTICK_CFG_ENGINE_SIM_FIXEDTICK,
             JONESFIXEDTICK_DEFAULT_RATE));
+
+    char aMenuLanguage[16] = { 0 };
+    JonesUiGameplay_ReadConfigStr(JONESCONFIG_CFG_UI_LANGUAGE, aMenuLanguage,
+        sizeof(aMenuLanguage), "auto");
+    values.menuLanguage = JonesUiGameplay_MenuLanguageIndex(aMenuLanguage);
     return values;
 }
 
@@ -342,6 +405,8 @@ void JonesUiGameplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId
         values.bExternalKeyframes));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.fixedTick,
         values.bFixedTick));
+    static_cast<void>(JonesUiGameplay_ReadChoice(ui, screen, layout.menuLanguage,
+        values.menuLanguage));
 }
 
 int JonesUiGameplay_Apply(const JonesUiGameplayValues& values, bool bEnhancedProfile)
@@ -397,6 +462,17 @@ int JonesUiGameplay_Apply(const JonesUiGameplayValues& values, bool bEnhancedPro
     // takes effect on the next restart, not on the next level load.
     JonesUiGameplay_SetConfigInt(JONESFIXEDTICK_CFG_ENGINE_SIM_FIXEDTICK,
         values.bFixedTick ? kJonesGameplayFixedTickRate : 0);
+
+    // The Menu language row writes ui.language and the menu text settles on it right away, so
+    // the next screen the menus build shows the chosen language.
+    const std::size_t menuLanguage = std::min(values.menuLanguage,
+        STD_ARRAYLEN(kJonesGameplayMenuLanguageKeys) - 1);
+    if ( stdConfig_HasStarted() )
+    {
+        static_cast<void>(stdConfig_SetString(JONESCONFIG_CFG_UI_LANGUAGE,
+            kJonesGameplayMenuLanguageKeys[menuLanguage]));
+    }
+    JonesUiText_ApplyConfig();
 
     return kJonesDialogOk;
 }

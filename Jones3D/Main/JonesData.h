@@ -30,12 +30,15 @@ typedef struct JonesDataReleaseFile
     char aSha256[JONESDATA_HASH_SIZE];
 } JonesDataReleaseFile;
 
-/** A known release: a name and the file rows that belong to it. */
+/** A known release: a name, the file rows that belong to it and its game-data language. */
 typedef struct JonesDataRelease
 {
     const char* pName;
     JonesDataReleaseFile aFiles[JONESDATA_MAX_FILES];
     size_t numFiles;
+    // Added: the two-letter language code of the release's text data, "en" or "de"; NULL when
+    // unknown. The Babylon menus read it to pick their default language.
+    const char* pLanguage;
 } JonesDataRelease;
 
 /** The check result for one known file. */
@@ -108,6 +111,18 @@ bool JonesData_CheckDir(const char* pResourceDir, const char* pCachePath, JonesD
  * @param numReleases - Number of entries in aReleases.
  */
 void JonesData_SetReleaseTable(const JonesDataRelease* aReleases, size_t numReleases);
+
+/**
+ * @brief Returns the game-data language of a release name from the active release table.
+ *
+ * Added: the Babylon menus use this to map the identified release to its language. The name is
+ * compared exactly against the pName of every release row; the first match wins.
+ *
+ * @param pReleaseName - A release name, such as JonesDataReport::pRelease. May be NULL.
+ * @return The row's pLanguage ("en" or "de"), or NULL when pReleaseName is NULL, matches no row
+ *         or the matching row has no language. The string belongs to the table; not owned.
+ */
+const char* JonesData_GetReleaseLanguage(const char* pReleaseName);
 
 /**
  * @brief Logs a short human-readable summary of a report (ADR-0021).

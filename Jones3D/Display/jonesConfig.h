@@ -34,6 +34,8 @@ J3D_EXTERN_C_START
 #define JONESCONFIG_CFG_SOUND_VOLUME        "sound.volume"
 #define JONESCONFIG_CFG_ENGINE_AUDIO_OUTPUTDEVICE "engine.audio.outputDevice" // Added: presentation only (both profiles)
 
+#define JONESCONFIG_CFG_UI_LANGUAGE         "ui.language" // language of the Babylon menus: "auto", "en" or "de"
+
 // Added: the result of jonesConfig_ShowMainMenu (ADR-0026).
 #define JONES_MAINMENU_QUIT     0
 #define JONES_MAINMENU_NEWGAME  1

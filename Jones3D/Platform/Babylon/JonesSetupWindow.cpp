@@ -1390,6 +1390,11 @@ babylon::ui::Skin JonesSetupWindow_CreateSkin(babylon::ui::FontId titleFont,
 {
     babylon::ui::Skin skin = JonesUiSkin_Create(titleFont, rowFont, pPainter);
 
+    // The wizard is not translated yet: keep its toggle words English like the rest of its text,
+    // even when a German menu language is active (Run setup again).
+    skin.toggleOnText  = "On";
+    skin.toggleOffText = "Off";
+
     // A wide, centred panel with no help column: the wizard's text gets about 85% of the canvas
     // width under the title, the rest going to the panel padding and the focus marker.
     skin.placement = babylon::ui::PanelPlacement::Top;

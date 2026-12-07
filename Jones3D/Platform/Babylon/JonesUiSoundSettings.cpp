@@ -17,6 +17,7 @@
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <sound/DriverOutput.h>
 
@@ -118,7 +119,8 @@ namespace
 void JonesUiSound_CollectOutputDevices(std::vector<JonesUiSoundOutputDevice>& devices)
 {
     devices.clear();
-    devices.push_back(JonesUiSoundOutputDevice{ std::string(), kJonesSoundDefaultText });
+    devices.push_back(JonesUiSoundOutputDevice{ std::string(),
+        JonesUiText_Get(kJonesSoundDefaultText) });
 
     const std::size_t numDevices = SoundDriver_GetNumOutputDevices();
     for ( std::size_t cur = 0; cur < numDevices; ++cur )
@@ -136,16 +138,16 @@ static babylon::ui::Screen BuildSoundScreen(const JonesUiSoundModel& model,
     const JonesUiSoundValues& values, JonesUiSoundLayout& layout)
 {
     babylon::ui::Screen screen;
-    screen.title = JonesUiContext_ResolveString(kJonesSoundTitleText);
+    screen.title = JonesUiContext_ResolveString(JonesUiText_Get(kJonesSoundTitleText));
 
     layout.volume = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Slider{
-        JonesUiContext_ResolveString(kJonesSoundVolumeText), std::string(), 0.0, 1.0, 0.01, true,
-        values.volume });
+        JonesUiContext_ResolveString(JonesUiText_Get(kJonesSoundVolumeText)), std::string(),
+        0.0, 1.0, 0.01, true, values.volume });
 
     layout.reverse = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Toggle{
-        JonesUiContext_ResolveString(kJonesSoundReverseText), std::string(), true,
+        JonesUiContext_ResolveString(JonesUiText_Get(kJonesSoundReverseText)), std::string(), true,
         values.bReverse });
 
     std::vector<std::string> deviceOptions;
@@ -157,7 +159,7 @@ static babylon::ui::Screen BuildSoundScreen(const JonesUiSoundModel& model,
 
     layout.outputDevice = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Choice{
-        JonesUiContext_ResolveString(kJonesSoundOutputDeviceText), std::string(),
+        JonesUiContext_ResolveString(JonesUiText_Get(kJonesSoundOutputDeviceText)), std::string(),
         std::move(deviceOptions), true, values.outputDevice });
 
     layout.ok = screen.widgets.size();

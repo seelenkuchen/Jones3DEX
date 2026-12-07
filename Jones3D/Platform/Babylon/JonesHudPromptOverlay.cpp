@@ -7,6 +7,7 @@
 #include <Jones3D/Platform/Babylon/JonesControlSchemes.h>
 #include <Jones3D/Platform/Babylon/JonesUiAssets.h>
 #include <Jones3D/Platform/Babylon/JonesUiButtonLayout.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <std/Babylon/stdBabylon.h>
 #include <std/Babylon/stdBabylonEvents.h>
@@ -183,7 +184,8 @@ namespace
         (void)pUser;
 
         const JonesHudInteractionPrompt prompt = JonesHudPrompt_GetInteraction();
-        const char* pVerb = JonesHudPrompt_Verb(prompt);
+        // The verb follows the menu language (ADR-0045).
+        const char* pVerb = JonesUiText_Get(JonesHudPrompt_Verb(prompt));
         if ( !pVerb || target.width == 0 || target.height == 0 )
         {
             return false;
@@ -249,6 +251,10 @@ void JonesHudPromptOverlay_EnsureInstalled(void)
         return;
     }
 
+    // A run that loads a level straight away (startMode 1, --load) shows no menu before the
+    // first prompt, so the menu language is settled here too: the string table and the data
+    // release are known once JonesMain_Startup has returned. Reading the config again is harmless.
+    JonesUiText_ApplyConfig();
     stdRenderBabylon_SetHudOverlay(&JonesHudPrompt_Draw, nullptr);
 }
 

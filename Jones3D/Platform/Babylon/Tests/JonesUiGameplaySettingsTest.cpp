@@ -1,6 +1,8 @@
 // Added: the logic tests of the Babylon column's Gameplay settings screen and the headless settings wrappers.
 #include "JonesUiSettingsTestSupport.h"
 
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
+
 namespace
 {
     using namespace babylon;
@@ -89,6 +91,53 @@ TEST_CASE("the simulation tick row is an Enhanced toggle that starts on")
     CHECK_FALSE(pRetailToggle->enabled);
 }
 
+TEST_CASE("the menu language row reads and writes ui.language")
+{
+    SettingsTestContext testContext;
+    ConfigTest config;
+
+    // A missing key is Automatic; the stored values are the choices in order, and an unknown
+    // value reads as Automatic like JonesUiText_ApplyConfig treats it.
+    CHECK(JonesUiGameplay_LoadValues(true).menuLanguage == 0u);
+    REQUIRE(stdConfig_SetString(JONESCONFIG_CFG_UI_LANGUAGE, "de"));
+    CHECK(JonesUiGameplay_LoadValues(true).menuLanguage == 2u);
+    REQUIRE(stdConfig_SetString(JONESCONFIG_CFG_UI_LANGUAGE, "en"));
+    CHECK(JonesUiGameplay_LoadValues(true).menuLanguage == 1u);
+    REQUIRE(stdConfig_SetString(JONESCONFIG_CFG_UI_LANGUAGE, "deutsch"));
+    CHECK(JonesUiGameplay_LoadValues(true).menuLanguage == 0u);
+
+    REQUIRE(stdConfig_SetString(JONESCONFIG_CFG_UI_LANGUAGE, "en"));
+    const JonesUiGameplayValues values = JonesUiGameplay_LoadValues(true);
+    JonesUiGameplayLayout layout;
+    const babylon::ui::Screen screen = JonesUiGameplay_BuildScreen(true, values, layout);
+    REQUIRE(layout.menuLanguage < screen.widgets.size());
+    const babylon::ui::Choice* pChoice =
+        std::get_if<babylon::ui::Choice>(&screen.widgets[layout.menuLanguage]);
+    REQUIRE(pChoice != nullptr);
+    CHECK(pChoice->text == "Menu language");
+    CHECK(pChoice->enabled);
+    CHECK(pChoice->selected == 1u);
+    REQUIRE(pChoice->options.size() == 3u);
+    CHECK(pChoice->options[0] == "Automatic");
+    CHECK(pChoice->options[1] == "English");
+    CHECK(pChoice->options[2] == "Deutsch");
+
+    // With German menus active the row's label and the Automatic choice are translated; the two
+    // language names stay in their own language.
+    JonesUiText_SetLanguage(JonesUiLanguage::German);
+    const babylon::ui::Screen germanScreen = JonesUiGameplay_BuildScreen(true, values, layout);
+    JonesUiText_SetLanguage(JonesUiLanguage::English);
+    REQUIRE(layout.menuLanguage < germanScreen.widgets.size());
+    const babylon::ui::Choice* pGerman = std::get_if<babylon::ui::Choice>(
+        &germanScreen.widgets[layout.menuLanguage]);
+    REQUIRE(pGerman != nullptr);
+    CHECK(pGerman->text == "Men\xC3\xBC" "sprache");
+    REQUIRE(pGerman->options.size() == 3u);
+    CHECK(pGerman->options[0] == "Automatisch");
+    CHECK(pGerman->options[1] == "English");
+    CHECK(pGerman->options[2] == "Deutsch");
+}
+
 TEST_CASE("the gameplay screen OK writes the original options and the enhancements")
 {
     SettingsTestContext testContext;
@@ -124,7 +173,7 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     // 0 show text, 1 show hints, 2 rotate map, 3 difficulty, 4 default to run, 5 reticle,
     // 6 blood, 7 profile (disabled), 8 profile note, 9 enhancements heading,
     // 10 interaction prompts, 11 quick whip, 12 fire flash, 13 external materials,
-    // 14 external keyframes, 15 simulation tick, 16 OK, 17 back.
+    // 14 external keyframes, 15 simulation tick, 16 menu language, 17 OK, 18 back.
     testContext.platform.PushKey(platform::Key::Enter); // show text on
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter); // show hints on
@@ -150,6 +199,7 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     testContext.platform.PushKey(platform::Key::Enter); // external keyframes off
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter); // simulation tick off -> on
+    testContext.platform.PushKey(platform::Key::Down);  // menu language (left on Automatic)
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter); // OK
 
@@ -180,6 +230,12 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     CHECK_FALSE(stdConfig_GetBool(SITHMATERIAL_CFG_CNDWORLDMATERIALS_LOADEXTERNAL, true));
     CHECK_FALSE(stdConfig_GetBool(SITHPUPPET_CFG_CNDWORLDKEYFRAMES_LOADEXTERNAL, true));
     CHECK(stdConfig_GetInt(JONESFIXEDTICK_CFG_ENGINE_SIM_FIXEDTICK, -1) == 50);
+
+    // The Menu language row was left on Automatic, so OK stores "auto".
+    char aMenuLanguage[16] = { 0 };
+    stdConfig_GetString(JONESCONFIG_CFG_UI_LANGUAGE, aMenuLanguage, sizeof(aMenuLanguage), "");
+    CHECK(std::strcmp(aMenuLanguage, "auto") == 0);
+
     // The profile is fixed by the build and written nowhere.
     CHECK_FALSE(stdConfig_Contains("game.profile"));
 }
@@ -232,6 +288,7 @@ TEST_CASE("the gameplay screen back writes nothing")
     CHECK(stdConfig_GetBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, false));
     CHECK(stdConfig_GetBool(SITHMATERIAL_CFG_CNDWORLDMATERIALS_LOADEXTERNAL, false));
     CHECK(stdConfig_GetBool(SITHPUPPET_CFG_CNDWORLDKEYFRAMES_LOADEXTERNAL, false));
+    CHECK_FALSE(stdConfig_Contains(JONESCONFIG_CFG_UI_LANGUAGE));
 }
 
 TEST_CASE("the retail profile disables the enhancements and writes them off")

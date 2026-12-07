@@ -72,6 +72,27 @@ static const JonesDataRelease JonesDataTest_aMixedReleases[] =
     },
 };
 
+// Release rows with and without the game-data language set (JonesData_GetReleaseLanguage).
+static const JonesDataRelease JonesDataTest_aLanguageReleases[] =
+{
+    {
+        "Release en",
+        {
+            { "Jones3D.GOB", 0, JONESDATA_TEST_HASH_EMPTY },
+        },
+        1,
+        "en"
+    },
+    {
+        "Release none",
+        {
+            { "CD1.GOB", 3, JONESDATA_TEST_HASH_ABC },
+        },
+        1,
+        NULL
+    },
+};
+
 static char g_aTempDir[JONESDATA_MAX_PATH];
 static unsigned int g_tempDirCounter;
 
@@ -722,6 +743,24 @@ TEST(JonesData, TestPrintHashRowsNoKnownFile)
     TEST_ASSERT_EQUAL_STRING("", aRows);
 }
 
+TEST(JonesData, TestGetReleaseLanguage)
+{
+    // The built-in table: the GOG English row says "en", the German community patch "de",
+    // unknown names and NULL give no language.
+    JonesData_SetReleaseTable(NULL, 0);
+    TEST_ASSERT_EQUAL_STRING("en", JonesData_GetReleaseLanguage("GOG.com, English"));
+    TEST_ASSERT_EQUAL_STRING("de", JonesData_GetReleaseLanguage("German community patch (INDY5_DE)"));
+    TEST_ASSERT_NULL(JonesData_GetReleaseLanguage("Steam"));
+    TEST_ASSERT_NULL(JonesData_GetReleaseLanguage(NULL));
+
+    // An injected table: the row's language is answered, and a row without one gives NULL.
+    JonesData_SetReleaseTable(JonesDataTest_aLanguageReleases,
+        sizeof(JonesDataTest_aLanguageReleases) / sizeof(JonesDataTest_aLanguageReleases[0]));
+    TEST_ASSERT_EQUAL_STRING("en", JonesData_GetReleaseLanguage("Release en"));
+    TEST_ASSERT_NULL(JonesData_GetReleaseLanguage("Release none"));
+    TEST_ASSERT_NULL(JonesData_GetReleaseLanguage("GOG.com, English"));
+}
+
 TEST_GROUP_RUNNER(JonesData)
 {
     RUN_TEST_CASE(JonesData, TestSha256KnownAnswers);
@@ -741,4 +780,5 @@ TEST_GROUP_RUNNER(JonesData)
     RUN_TEST_CASE(JonesData, TestCheckDirCacheIgnoresMalformed);
     RUN_TEST_CASE(JonesData, TestPrintHashRows);
     RUN_TEST_CASE(JonesData, TestPrintHashRowsNoKnownFile);
+    RUN_TEST_CASE(JonesData, TestGetReleaseLanguage);
 }

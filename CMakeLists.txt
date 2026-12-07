@@ -2,11 +2,11 @@ cmake_minimum_required(VERSION 3.15)
 
 cmake_policy(SET CMP0091 NEW)
 
-project(OpenJones3D VERSION 0.7.1)
+project(OpenJones3D VERSION 0.8.0)
 
 # The pre-release suffix is kept out of project(VERSION), which stays numeric. It is appended
 # to the version text used by --version, the configure summary and the package file names.
-set(JONES3D_VERSION_PRERELEASE "hotfix-3" CACHE STRING "Pre-release suffix appended to the version (empty for a final release)")
+set(JONES3D_VERSION_PRERELEASE "beta" CACHE STRING "Pre-release suffix appended to the version (empty for a final release)")
 if (JONES3D_VERSION_PRERELEASE)
     set(JONES3D_VERSION_TEXT "${PROJECT_VERSION}-${JONES3D_VERSION_PRERELEASE}")
     set(JONES3D_VERSION_PRERELEASE_SUFFIX "-${JONES3D_VERSION_PRERELEASE}")

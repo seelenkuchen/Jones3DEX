@@ -12,6 +12,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiSaveLoad.h>
 #include <Jones3D/Platform/Babylon/JonesUiSkin.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 #include <Jones3D/Platform/Null/JonesPlatformNull.h>
 
 #include <rdroid/Engine/rdMaterial.h>
@@ -71,25 +72,43 @@ namespace
     }
 
     // Resolves a JONES_STR_ key through the game's string table. When the table has no such key
-    // (the repo holds no game assets), the readable English text is used instead.
+    // (the repo holds no game assets), the readable English text is used instead, translated
+    // through the menu language table like every column-written text.
     std::string MenuLabel(const char* pKey, const char* pFallback)
     {
         const std::string text = JonesUiContext_ResolveString(pKey);
-        return text == pKey ? std::string(pFallback) : text;
+        return text == pKey ? std::string(JonesUiText_Get(pFallback)) : text;
     }
 
-    // Uppercases the ASCII and Latin-1 letters the game's string table stores one byte each.
+    // Uppercases ASCII letters and the Latin-1 letters in the UTF-8 form the menus work in: the
+    // two-byte sequence C3 A0..C3 BE is U+00C0..U+00DF, so 0x20 off its second byte uppercases
+    // U+00E0..U+00FE except U+00F7. Three-byte sequences such as the ellipsis stay as they are.
     std::string Uppercase(std::string text)
     {
-        for ( char& chr : text )
+        for ( std::size_t cur = 0; cur < text.size(); )
         {
-            const unsigned char value = (unsigned char)chr;
-            if ( (value >= 'a' && value <= 'z')
-                || (value >= 0xE0 && value <= 0xFE && value != 0xF7) )
+            const unsigned char value = (unsigned char)text[cur];
+            if ( value >= 'a' && value <= 'z' )
             {
-                chr = (char)(value - 0x20);
+                text[cur] = (char)(value - 0x20);
+                ++cur;
+            }
+            else if ( value == 0xC3 && cur + 1 < text.size() )
+            {
+                const unsigned char tail = (unsigned char)text[cur + 1];
+                if ( tail >= 0xA0 && tail <= 0xBE && tail != 0xB7 )
+                {
+                    text[cur + 1] = (char)(tail - 0x20);
+                }
+
+                cur += 2;
+            }
+            else
+            {
+                ++cur;
             }
         }
+
         return text;
     }
 
@@ -112,7 +131,7 @@ namespace
             Uppercase(MenuLabel("JONES_STR_OPTIONS", "Options")),
             kSettingsAction, true }); // TODO: [COMPAT] JONES_STR_SETTINGS is a format
         menu.widgets.emplace_back(Button{
-            "EXIT GAME", kQuitAction, true }); // TODO: [COMPAT] no game key holds exactly "Exit Game"
+            JonesUiText_Get("EXIT GAME"), kQuitAction, true }); // TODO: [COMPAT] no game key holds exactly "Exit Game"
         menu.backResult   = kQuitAction;
         menu.initialFocus = 0;
         return menu;
@@ -266,6 +285,11 @@ babylon::ui::Screen JonesUiMainMenu_BuildScreenForTest(bool bCanLoad)
 void JonesUiMainMenu_AppendScreensForTest(std::vector<babylon::ui::Screen>& screens)
 {
     screens.push_back(BuildMainMenuScreen(true));
+}
+
+std::string JonesUiMainMenu_UppercaseForTest(std::string text)
+{
+    return Uppercase(std::move(text));
 }
 #endif
 

@@ -1081,3 +1081,17 @@ int main(int argc, char** argv)
     context.applyCommandLine(argc, argv);
     return context.run();
 }
+
+// Added: the target compiles JonesUiText.cpp because JonesUiSkin reads it for the Toggle value
+// words. The wizard stays English and never detects or applies a menu language, so the two game
+// getters JonesUiText_ApplyConfig would read answer "nothing known".
+extern "C" const char* JonesMain_GetDataRelease(void)
+{
+    return nullptr;
+}
+
+extern "C" const char* J3DAPI jonesString_GetString(const char* pKey)
+{
+    (void)pKey;
+    return nullptr;
+}

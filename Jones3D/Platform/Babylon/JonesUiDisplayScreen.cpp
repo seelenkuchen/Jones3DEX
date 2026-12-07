@@ -122,7 +122,7 @@ namespace
         std::vector<std::string> lightingOptions;
         for ( const char* pLabel : kJonesDisplayLightingLabels )
         {
-            lightingOptions.emplace_back(pLabel);
+            lightingOptions.emplace_back(JonesUiDisplay_ResolveLabel(pLabel));
         }
         layout.lighting = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Choice{
@@ -144,7 +144,7 @@ namespace
         std::vector<std::string> renderScaleOptions;
         for ( const char* pLabel : kJonesDisplayRenderScaleLabels )
         {
-            renderScaleOptions.emplace_back(pLabel);
+            renderScaleOptions.emplace_back(JonesUiDisplay_ResolveLabel(pLabel));
         }
         layout.renderScale = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Choice{
@@ -158,7 +158,7 @@ namespace
         std::vector<std::string> antiAliasingOptions;
         for ( const char* pLabel : kJonesDisplayAntiAliasingLabels )
         {
-            antiAliasingOptions.emplace_back(pLabel);
+            antiAliasingOptions.emplace_back(JonesUiDisplay_ResolveLabel(pLabel));
         }
         layout.antiAliasing = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Choice{
@@ -172,7 +172,7 @@ namespace
         std::vector<std::string> bloomOptions;
         for ( const char* pLabel : kJonesDisplayBloomLabels )
         {
-            bloomOptions.emplace_back(pLabel);
+            bloomOptions.emplace_back(JonesUiDisplay_ResolveLabel(pLabel));
         }
         layout.bloom = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Choice{
@@ -186,7 +186,7 @@ namespace
         std::vector<std::string> lightShaftsOptions;
         for ( const char* pLabel : kJonesDisplayLightShaftsLabels )
         {
-            lightShaftsOptions.emplace_back(pLabel);
+            lightShaftsOptions.emplace_back(JonesUiDisplay_ResolveLabel(pLabel));
         }
         layout.lightShafts = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Choice{
@@ -200,7 +200,7 @@ namespace
         std::vector<std::string> ssaoOptions;
         for ( const char* pLabel : kJonesDisplaySsaoLabels )
         {
-            ssaoOptions.emplace_back(pLabel);
+            ssaoOptions.emplace_back(JonesUiDisplay_ResolveLabel(pLabel));
         }
         layout.ssao = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Choice{
@@ -239,7 +239,7 @@ namespace
         std::vector<std::string> motionBlurOptions;
         for ( const char* pLabel : kJonesDisplayMotionBlurLabels )
         {
-            motionBlurOptions.emplace_back(pLabel);
+            motionBlurOptions.emplace_back(JonesUiDisplay_ResolveLabel(pLabel));
         }
         layout.motionBlur = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Choice{
@@ -291,7 +291,7 @@ namespace
         std::vector<std::string> sharpeningOptions;
         for ( const char* pLabel : kJonesDisplaySharpeningLabels )
         {
-            sharpeningOptions.emplace_back(pLabel);
+            sharpeningOptions.emplace_back(JonesUiDisplay_ResolveLabel(pLabel));
         }
         layout.sharpening = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Choice{
@@ -306,7 +306,7 @@ namespace
         std::vector<std::string> toneMappingOptions;
         for ( const char* pLabel : kJonesDisplayToneMappingLabels )
         {
-            toneMappingOptions.emplace_back(pLabel);
+            toneMappingOptions.emplace_back(JonesUiDisplay_ResolveLabel(pLabel));
         }
         layout.toneMapping = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Choice{
@@ -326,7 +326,7 @@ namespace
         std::vector<std::string> colorGradingOptions;
         for ( const char* pLabel : kJonesDisplayColorGradingLabels )
         {
-            colorGradingOptions.emplace_back(pLabel);
+            colorGradingOptions.emplace_back(JonesUiDisplay_ResolveLabel(pLabel));
         }
         layout.colorGrading = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Choice{
@@ -341,7 +341,7 @@ namespace
         std::vector<std::string> anisotropicOptions;
         for ( const char* pLabel : kJonesDisplayAnisotropicLabels )
         {
-            anisotropicOptions.emplace_back(pLabel);
+            anisotropicOptions.emplace_back(JonesUiDisplay_ResolveLabel(pLabel));
         }
         layout.anisotropic = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Choice{
@@ -360,7 +360,7 @@ namespace
         std::vector<std::string> frameLimitOptions;
         for ( const char* pLabel : kJonesDisplayFrameLimitLabels )
         {
-            frameLimitOptions.emplace_back(pLabel);
+            frameLimitOptions.emplace_back(JonesUiDisplay_ResolveLabel(pLabel));
         }
         layout.frameLimit = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Choice{

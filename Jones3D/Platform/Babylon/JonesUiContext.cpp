@@ -5,6 +5,7 @@
 #include <Jones3D/Main/jonesString.h>
 #include <Jones3D/Platform/Babylon/JonesUiAssets.h>
 #include <Jones3D/Platform/Babylon/JonesUiSkin.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <babylon/files/FileSystem.h>
 #include <babylon/platform/Window.h>
@@ -269,6 +270,12 @@ JonesUiContext* JonesUiContext_Acquire()
         "steamdeck", "SteamDeck_A.png", "SteamDeck_B.png", "SteamDeck_L1.png",
         "SteamDeck_R1.png", "SteamDeck_Dpad.png", "SteamDeck_Y.png");
 
+    // The menu language settles here, before the context's default skin is created, so the
+    // skin's texts (the Toggle value words) follow it: every menu screen is built after the
+    // context exists, the config is open and the game's string table and data release are
+    // known by the first Acquire.
+    JonesUiText_ApplyConfig();
+
     pState->pUi = std::make_unique<babylon::ui::Ui>(pState->painter, *pContext->pCvars);
     if ( !pState->pUi->setSkin(JonesUiSkin_Create(pState->titleFont, pState->rowFont,
             &pState->painter, pState->promptFont)) )
@@ -284,6 +291,7 @@ JonesUiContext* JonesUiContext_Acquire()
     pState->refCount = 1;
     g_pContext = pState.release();
     stdRenderBabylon_SetPresentOverlay(&DrawOverlay, g_pContext);
+
     STDLOG_DEBUG("JonesUiContext_Acquire: context=%p refCount=1 (created)\n",
         (void*)g_pContext);
     return g_pContext;
@@ -349,6 +357,31 @@ extern "C" void J3DAPI jonesConfig_ReleaseDisplayResources(void)
     JonesUiContext_Shutdown();
 }
 
+std::string JonesUiContext_Latin1ToUtf8(const char* pLatin1)
+{
+    std::string text;
+    if ( !pLatin1 )
+    {
+        return text;
+    }
+
+    text.reserve(std::strlen(pLatin1));
+    for ( const unsigned char* pCur = (const unsigned char*)pLatin1; *pCur; ++pCur )
+    {
+        if ( *pCur < 0x80 )
+        {
+            text.push_back((char)*pCur);
+        }
+        else
+        {
+            text.push_back((char)(0xC0 | (*pCur >> 6)));
+            text.push_back((char)(0x80 | (*pCur & 0x3F)));
+        }
+    }
+
+    return text;
+}
+
 std::string JonesUiContext_ResolveString(const char* pValue)
 {
     if ( !pValue )
@@ -361,7 +394,7 @@ std::string JonesUiContext_ResolveString(const char* pValue)
         const char* pResolved = jonesString_GetString(pValue);
         if ( pResolved && pResolved[0] )
         {
-            return StripMnemonics(pResolved);
+            return StripMnemonics(JonesUiContext_Latin1ToUtf8(pResolved).c_str());
         }
     }
 
