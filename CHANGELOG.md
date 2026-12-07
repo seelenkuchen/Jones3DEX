@@ -1,4 +1,4 @@
-## Unreleased
+## Jones3D EX 0.7.1-hotfix-3
   - Fixed: the Temple level intro aborted with the fixed simulation tick on.
 
 ## Jones3D EX 0.7.1-hotfix-2
