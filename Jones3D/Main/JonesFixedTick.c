@@ -233,6 +233,16 @@ size_t JonesFixedTick_GetTickCount(void)
     return jonesFixedTick_tickCount;
 }
 
+bool JonesFixedTick_ShouldDeferGamesave(int gamesaveState, uint32_t msecGameTime)
+{
+    // Fixed: see the header. Only the pending level-start autosave on a frame that has not ticked
+    // yet is deferred; every other gamesave (restores, saves later in the level) and the measured
+    // clock path stay exactly as before.
+    return JonesFixedTick_IsEnabled()
+        && gamesaveState == SITHGAMESAVE_SAVE
+        && msecGameTime == 0u;
+}
+
 void JonesFixedTick_AccumReset(JonesFixedTickAccumulator* pAccum)
 {
     if ( !pAccum )

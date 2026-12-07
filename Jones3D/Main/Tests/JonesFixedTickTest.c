@@ -852,6 +852,37 @@ TEST(JonesFixedTick, ConfigureDevOverrideKeepsTheComparisonRates)
 #endif
 }
 
+TEST(JonesFixedTick, DeferGamesaveOnlyForThePendingLevelStartSave)
+{
+    // Added: the level-start autosave is requested before the frame loop ticks; it may only be
+    // deferred while game time is still 0 (no tick has run since the level's time reset).
+    // Restores and saves later in the level run on the frame that requests them.
+    JonesFixedTick_SetRateOverride(50);
+    JonesFixedTick_Configure();
+
+#ifdef J3D_QOL_IMPROVEMENTS
+    TEST_ASSERT_TRUE(JonesFixedTick_IsEnabled());
+    TEST_ASSERT_TRUE(JonesFixedTick_ShouldDeferGamesave(SITHGAMESAVE_SAVE, 0u));
+    TEST_ASSERT_FALSE(JonesFixedTick_ShouldDeferGamesave(SITHGAMESAVE_SAVE, 20u));
+    TEST_ASSERT_FALSE(JonesFixedTick_ShouldDeferGamesave(SITHGAMESAVE_RESTORE, 0u));
+    TEST_ASSERT_FALSE(JonesFixedTick_ShouldDeferGamesave(SITHGAMESAVE_NONE, 0u));
+#else
+    TEST_ASSERT_FALSE(JonesFixedTick_IsEnabled());
+    TEST_ASSERT_FALSE(JonesFixedTick_ShouldDeferGamesave(SITHGAMESAVE_SAVE, 0u));
+#endif
+}
+
+TEST(JonesFixedTick, DeferGamesaveNeverWhenTheTickIsOff)
+{
+    // Added: the measured-clock frame ran a sithUpdate before the save, so its order is already
+    // retail; the deferral must never fire with the option off.
+    JonesFixedTick_SetRateOverride(0);
+    JonesFixedTick_Configure();
+
+    TEST_ASSERT_FALSE(JonesFixedTick_IsEnabled());
+    TEST_ASSERT_FALSE(JonesFixedTick_ShouldDeferGamesave(SITHGAMESAVE_SAVE, 0u));
+}
+
 
 TEST(JonesFixedTick, PuppetPoseSamplesBetweenTicksAndRestores)
 {
@@ -2052,6 +2083,8 @@ TEST_GROUP_RUNNER(JonesFixedTick)
     RUN_TEST_CASE(JonesFixedTick, ConfigureHonoursTheOptionOnlyInQOLBuilds);
     RUN_TEST_CASE(JonesFixedTick, ConfigureAcceptsZeroAsOff);
     RUN_TEST_CASE(JonesFixedTick, ConfigureDevOverrideKeepsTheComparisonRates);
+    RUN_TEST_CASE(JonesFixedTick, DeferGamesaveOnlyForThePendingLevelStartSave);
+    RUN_TEST_CASE(JonesFixedTick, DeferGamesaveNeverWhenTheTickIsOff);
     RUN_TEST_CASE(JonesFixedTick, PuppetPoseSamplesBetweenTicksAndRestores);
     RUN_TEST_CASE(JonesFixedTick, PuppetSameTrackContinuesWithoutPoseCrossfade);
     RUN_TEST_CASE(JonesFixedTick, PuppetReplacedTrackNeedsPoseCrossfade);
