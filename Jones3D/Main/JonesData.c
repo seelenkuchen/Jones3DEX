@@ -70,6 +70,32 @@ static const JonesDataRelease JonesData_aBuiltInReleases[] =
         },
         8
     },
+    // Added: the German community patch. Hashed 2026-12-07 from the files in the community German
+    // patch installer INDY5_DE.exe:
+    //
+    //   File            Size        SHA-256
+    //   Jones3D.GOB     49423117    9ae412d20d88183f707e4062536bbfd55c8c076dcee405bc84cf91965abf305b
+    //   CD1.GOB         354811054   d6785910d9f9642dc0c8f6c3982c155458b6576148ff4d1f76d795d4fa6cab9b
+    //   CD2.GOB         439727366   956e63152339514dfce8bb60c3f49b6a27588dab6e4f98eb5b9bb1b3cb7a8b50
+    //   jonesopn.snm    11779030    3592bb34a7d929ded530bfd63845791516e52e2303089d833b3674b2c5a4f26a
+    //   jonesopn_3.snm  7702970     b566f5d2c42b43f46239660f17ad2358e7684236de42ad1fe63d431533e164cd
+    //   jonesopn_4.snm  9396026     8f7871b150af4923c5cf4d6aea9e02ffe9cd7e66f65bfc2965ae5d91ddfbc393
+    //   jonesopn_5.snm  11779030    3592bb34a7d929ded530bfd63845791516e52e2303089d833b3674b2c5a4f26a
+    //   jonesopn_8.snm  20161068    97e8ce84944012198bf97d822082d796ee818d0b600bde6768f3496173441744
+    {
+        "German community patch (INDY5_DE)",
+        {
+            { "Jones3D.GOB",   49423117LL,  "9ae412d20d88183f707e4062536bbfd55c8c076dcee405bc84cf91965abf305b" },
+            { "CD1.GOB",       354811054LL, "d6785910d9f9642dc0c8f6c3982c155458b6576148ff4d1f76d795d4fa6cab9b" },
+            { "CD2.GOB",       439727366LL, "956e63152339514dfce8bb60c3f49b6a27588dab6e4f98eb5b9bb1b3cb7a8b50" },
+            { "jonesopn.snm",  11779030LL,  "3592bb34a7d929ded530bfd63845791516e52e2303089d833b3674b2c5a4f26a" },
+            { "jonesopn_3.snm", 7702970LL,  "b566f5d2c42b43f46239660f17ad2358e7684236de42ad1fe63d431533e164cd" },
+            { "jonesopn_4.snm", 9396026LL,  "8f7871b150af4923c5cf4d6aea9e02ffe9cd7e66f65bfc2965ae5d91ddfbc393" },
+            { "jonesopn_5.snm", 11779030LL, "3592bb34a7d929ded530bfd63845791516e52e2303089d833b3674b2c5a4f26a" },
+            { "jonesopn_8.snm", 20161068LL, "97e8ce84944012198bf97d822082d796ee818d0b600bde6768f3496173441744" },
+        },
+        8
+    },
 };
 
 static const JonesDataRelease* JonesData_pReleases    = JonesData_aBuiltInReleases;
