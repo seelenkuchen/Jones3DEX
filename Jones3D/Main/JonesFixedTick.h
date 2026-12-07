@@ -172,6 +172,18 @@ float JonesFixedTick_GetAlpha(void);
 void JonesFixedTick_SetDrawAlpha(float alpha);
 size_t JonesFixedTick_GetTickCount(void);
 
+// Added: the level-start autosave must wait for the first tick. sithOpenPostProcess requests the
+// save (sithGamesave_Save) and resets game time before the frame loop runs, so the first
+// fixed-tick frame would process the save with zero ticks done: its user0 to the master cog
+// reaches the level while the startup cogs still sleep (07_tem's intro takes its player only
+// after Sleep(0.001), then asserted in SelectWeapon). Retail ran one sithUpdate before the save;
+// this restores that order. Returns true only when the fixed tick is enabled (IsEnabled),
+// gamesaveState is SITHGAMESAVE_SAVE and msecGameTime is 0, i.e. no simulation tick
+// has run since the level's time reset; false otherwise (restores, saves later in the level,
+// fixed tick off). Call from the rendered frame before JonesMain_ProcessGamesaveState; the save
+// request stays pending, so it runs unchanged on the first frame that has ticked. Reads only.
+bool JonesFixedTick_ShouldDeferGamesave(int gamesaveState, uint32_t msecGameTime);
+
 // Per simulation tick.
 void JonesFixedTick_BeforeTick(void);
 void JonesFixedTick_AfterTick(void);

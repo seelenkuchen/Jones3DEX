@@ -715,3 +715,16 @@ cur, so the new state draws exactly), is not a tick and does not advance the tic
 no-op when the fixed tick is disabled. This applies to every HUD path into the simulation: the
 inventory-menu actions in `JonesHud_MenuActivateItem` and the deferred weapon select in
 `JonesHud_Process`.
+
+## The level-start autosave waits for the first tick
+
+`sithOpenPostProcess` requests the level-start autosave and resets game time before the frame loop
+runs. Retail processed the save after one `sithUpdate`, so the save's `user0` to the master cog
+arrived once the level's startup cogs had finished: `07_tem`'s intro takes its player only after
+`Sleep(0.001)`. The first fixed-tick frame ticks zero times, so processing the save there sent
+`user0` while `startup` still slept; the cutscene ran without a player and `SelectWeapon` asserted.
+`JonesMain_ProcessGame` therefore skips `JonesMain_ProcessGamesaveState` on a fixed-tick frame when
+`JonesFixedTick_ShouldDeferGamesave` reports a pending `SITHGAMESAVE_SAVE` at game time `0`; the
+request stays pending and runs on the first frame that has ticked, restoring the retail order.
+Restores, saves made later in the level and the measured-clock path (option off, Retail profile) are
+unchanged.

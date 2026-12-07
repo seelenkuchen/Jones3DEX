@@ -1262,8 +1262,10 @@ int JonesMain_ProcessGame(void)
         // draw effects run (visibility marks, AI waypoint lasers, polyline updates). Menus, pause,
         // quicksave, save/load transitions, the HUD and the map stay on the rendered frame. With
         // the option off this is exactly the old single sithUpdate per frame.
+        bool bFixedTickFrame = false;
         if ( JonesFixedTick_IsEnabled() )
         {
+            bFixedTickFrame = true;
             const bool bPaused  = sithTime_IsPaused() != 0;
             const int  numTicks = JonesFixedTick_BeginFrame(bPaused);
             if ( numTicks <= 0 && bPaused )
@@ -1300,7 +1302,20 @@ int JonesMain_ProcessGame(void)
             JonesMain_OnQuickSaveTextTimer();
         }
 
-        if ( JonesMain_ProcessGamesaveState() )
+        // Fixed: retail ran one sithUpdate before the level-start autosave, so the save's user0 to
+        // the master cog arrived after the startup cogs. The first fixed-tick frame ticks zero times,
+        // and processing the save there let 07_tem's intro run user0 while startup still slept: no
+        // player, SelectWeapon assert. Skip the save until a tick has advanced game time; the request
+        // stays pending and runs on the next frame. The measured-clock path is untouched.
+        bool bDeferGamesave = false;
+        if ( bFixedTickFrame )
+        {
+            const char* pGamesaveFilename = NULL;
+            bDeferGamesave = JonesFixedTick_ShouldDeferGamesave(
+                sithGamesave_GetState(&pGamesaveFilename), sithTime_g_msecGameTime);
+        }
+
+        if ( !bDeferGamesave && JonesMain_ProcessGamesaveState() )
         {
             return -1;
         }
