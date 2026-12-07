@@ -88,9 +88,16 @@ bool JonesUiContext_DrawOverlayForTest(JonesUiContext& context,
     babylon::render::TextureHandle target);
 #endif
 
+// Encodes the Latin-1 bytes the game's string table stores as the UTF-8 the ui painter decodes:
+// a byte below 0x80 is copied, a byte from 0x80 on becomes the two UTF-8 bytes of that code point.
+// A null pointer yields the empty string. Text this column writes itself is already UTF-8 and
+// needs no conversion.
+std::string JonesUiContext_Latin1ToUtf8(const char* pLatin1);
+
 // Resolves a JONES_STR_* key through the game's string table, like the Win32 dialogs did with
-// jonesString_GetString. Any other text is used as given. The returned string owns its bytes
-// because jonesString_GetString hands back one shared buffer.
+// jonesString_GetString. The table's Latin-1 bytes are converted to UTF-8 before the string is
+// returned. Any other text is used as given. The returned string owns its bytes because
+// jonesString_GetString hands back one shared buffer.
 std::string JonesUiContext_ResolveString(const char* pValue);
 
 #endif // JONES3D_PLATFORM_BABYLON_JONESUICONTEXT_H

@@ -298,7 +298,9 @@ int JonesUiButtonLayout_RunScreen(babylon::ui::Ui& ui, babylon::ui::Painter* pPa
                 && !JonesUiButtonLayout_GetDeviceBinding(scheme, action, device, existing) )
             {
                 std::string text = "The action ";
-                text += JonesControlSchemes_GetCapActionName(action);
+                // The name comes from the game's string table, which holds Latin-1; the ui reads
+                // UTF-8.
+                text += JonesUiContext_Latin1ToUtf8(JonesControlSchemes_GetCapActionName(action));
                 text += " already has the maximum number of keys."; // TODO: [COMPAT]
                 JonesUiControls_ShowControlMessage(text);
                 return true;

@@ -74,13 +74,14 @@ namespace JonesUiButtonLayoutInternal
     std::string ActionName(JonesControlActions action)
     {
         const char* pName = JonesControlSchemes_GetActionName(action);
-        return pName ? std::string(pName) : std::string();
+        // The name comes from the game's string table, which holds Latin-1; the ui reads UTF-8.
+        return pName ? JonesUiContext_Latin1ToUtf8(pName) : std::string();
     }
 
     std::string CapActionName(JonesControlActions action)
     {
         const char* pName = JonesControlSchemes_GetCapActionName(action);
-        return pName ? std::string(pName) : std::string();
+        return pName ? JonesUiContext_Latin1ToUtf8(pName) : std::string();
     }
 
     std::string ControlName(std::size_t controlId)

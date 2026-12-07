@@ -349,6 +349,31 @@ extern "C" void J3DAPI jonesConfig_ReleaseDisplayResources(void)
     JonesUiContext_Shutdown();
 }
 
+std::string JonesUiContext_Latin1ToUtf8(const char* pLatin1)
+{
+    std::string text;
+    if ( !pLatin1 )
+    {
+        return text;
+    }
+
+    text.reserve(std::strlen(pLatin1));
+    for ( const unsigned char* pCur = (const unsigned char*)pLatin1; *pCur; ++pCur )
+    {
+        if ( *pCur < 0x80 )
+        {
+            text.push_back((char)*pCur);
+        }
+        else
+        {
+            text.push_back((char)(0xC0 | (*pCur >> 6)));
+            text.push_back((char)(0x80 | (*pCur & 0x3F)));
+        }
+    }
+
+    return text;
+}
+
 std::string JonesUiContext_ResolveString(const char* pValue)
 {
     if ( !pValue )
@@ -361,7 +386,7 @@ std::string JonesUiContext_ResolveString(const char* pValue)
         const char* pResolved = jonesString_GetString(pValue);
         if ( pResolved && pResolved[0] )
         {
-            return StripMnemonics(pResolved);
+            return StripMnemonics(JonesUiContext_Latin1ToUtf8(pResolved).c_str());
         }
     }
 

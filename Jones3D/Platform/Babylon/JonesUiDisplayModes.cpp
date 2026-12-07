@@ -2,6 +2,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiDisplaySettings.h>
 
 #include <Jones3D/Main/jonesString.h>
+#include <Jones3D/Platform/Babylon/JonesUiContext.h>
 
 #include <std/General/stdUtil.h>
 
@@ -38,7 +39,9 @@ namespace
             std::snprintf(&aText[pos], sizeof(aText) - pos, " (%u Hz)", (unsigned)refreshRate);
         }
 
-        return std::string(aText);
+        // The table's format text is Latin-1; the ui painter reads UTF-8. The digits appended
+        // above are ASCII, so converting the finished label is enough.
+        return JonesUiContext_Latin1ToUtf8(aText);
     }
 }
 
@@ -62,7 +65,7 @@ namespace JonesUiDisplaySettingsInternal
             // a unit test with no game assets.
             if ( pValue && pValue[0] && std::strcmp(pValue, pKey) != 0 )
             {
-                return std::string(pValue);
+                return JonesUiContext_Latin1ToUtf8(pValue);
             }
         }
 

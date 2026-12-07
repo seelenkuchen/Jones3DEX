@@ -339,8 +339,10 @@ int JonesUiDisplay_Apply(const JonesUiDisplayModel& model,
         const char* pMessage = jonesString_GetString("JONES_STR_PERFORMANCE");
         if ( pMessage )
         {
+            // The table's text is Latin-1; the ui reads UTF-8.
+            const std::string message = JonesUiContext_Latin1ToUtf8(pMessage);
             static_cast<void>(jonesConfig_ShowMessageDialog(nullptr, "JONES_STR_DPLY_OPTS",
-                pMessage, 136));
+                message.c_str(), 136));
         }
     }
 
@@ -356,8 +358,11 @@ int JonesUiDisplay_Apply(const JonesUiDisplayModel& model,
             pNote = "You must quit and restart the game for the high poly option to take effect.";
         }
 
-        static_cast<void>(jonesConfig_ShowMessageDialog(nullptr, "JONES_STR_GMPLY_OPTS", pNote,
-            136));
+        // The table's text is Latin-1; the ui reads UTF-8. The fallback is ASCII, so converting it
+        // changes nothing.
+        const std::string note = JonesUiContext_Latin1ToUtf8(pNote);
+        static_cast<void>(jonesConfig_ShowMessageDialog(nullptr, "JONES_STR_GMPLY_OPTS",
+            note.c_str(), 136));
     }
 
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_LITFACESENABLED,

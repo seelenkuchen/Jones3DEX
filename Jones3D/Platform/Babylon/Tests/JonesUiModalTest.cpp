@@ -377,6 +377,22 @@ TEST_CASE("the string resolver strips the string table's dialog mnemonics")
     CHECK(JonesUiContext_ResolveString("Back") == "Back");
 }
 
+TEST_CASE("the Latin-1 table text reaches the ui as UTF-8")
+{
+    // The string table holds Latin-1 bytes; the painter decodes UTF-8. The byte literals are split
+    // from the following letters because a \x escape would swallow their hex digits.
+    CHECK(JonesUiContext_Latin1ToUtf8("M\xF6" "chten") == "M\xC3\xB6" "chten");
+    CHECK(JonesUiContext_Latin1ToUtf8("Plain text") == "Plain text");
+    CHECK(JonesUiContext_Latin1ToUtf8(nullptr).empty());
+    CHECK(JonesUiContext_Latin1ToUtf8("\xFF") == "\xC3\xBF");
+    CHECK(JonesUiContext_Latin1ToUtf8("\x80") == "\xC2\x80");
+
+    // The resolver converts the table value it finds for a key.
+    JonesUiTest_SetString("JONES_STR_TEST_UMLAUT", "M\xF6" "chten");
+    CHECK(JonesUiContext_ResolveString("JONES_STR_TEST_UMLAUT") == "M\xC3\xB6" "chten");
+    JonesUiTest_SetString(nullptr, nullptr);
+}
+
 TEST_CASE("the message dialogs answer the Null value headless")
 {
     TestContext testContext;
