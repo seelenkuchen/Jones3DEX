@@ -24,7 +24,8 @@ Implemented in M8 (2026-11-14, amended 2026-11-15): the game searches for the da
 it against the table. When the windowed build cannot find it, the setup wizard installs it into
 `GameData` before the game window opens ([ADR-0034](ADR-0034-setup-wizard.md)); startup itself no longer
 searches stores or asks for a folder. The table holds the GOG English release and the German community
-patch (INDY5_DE) today. `--data` names a folder for one run, `--hash-data` prints the rows to add a
+patch (INDY5_DE) today. Since 2026-12-07 each release row also names its language (`en`, `de`), which the
+menus follow ([ADR-0045](ADR-0045-menu-language.md)). `--data` names a folder for one run, `--hash-data` prints the rows to add a
 release to the table, and `--user-dir` chooses the directory for settings and saves. A headless run has no
 wizard, so it reports the missing files and
 exits nonzero; use `--data`.

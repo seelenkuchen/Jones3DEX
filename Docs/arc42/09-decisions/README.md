@@ -49,3 +49,4 @@ context, decision, consequences. Decisions aren't edited after the fact; a new A
 | [ADR-0042](ADR-0042-babylon-second-game.md) | Babylon serves a second game | Accepted |
 | [ADR-0043](ADR-0043-babylon-postfx-module.md) | The Babylon post-processing module | Accepted |
 | [ADR-0044](ADR-0044-windows-installer.md) | The Windows installer and bundled innoextract | Accepted |
+| [ADR-0045](ADR-0045-menu-language.md) | The menu language follows the game data | Accepted |

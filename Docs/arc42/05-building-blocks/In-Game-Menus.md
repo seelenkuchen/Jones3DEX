@@ -92,7 +92,11 @@ no user copy of its own, so a later change to the shipped defaults reaches the p
   to the level table by its header file name, and a save without a thumbnail reserves no image row.
 - The wrappers keep each original function's return values and call order.
 - Text comes from the `JONES_STR_*` strings; layout uses a virtual canvas 480 units high, as wide as the
-  window's aspect. New labels added in M7 are English literals marked `TODO: [COMPAT]`.
+  window's aspect. Labels the original never had are English in code and go through `JonesUiText_Get`,
+  which answers German when the menu language is German ([ADR-0045](../09-decisions/ADR-0045-menu-language.md)).
+- Text encoding: the game's string table is Latin-1, the menus draw UTF-8. Table text is converted once where
+  the menus take it (`JonesUiContext_ResolveString`, `JonesUiContext_Latin1ToUtf8`); a new screen that reads
+  `jonesString_GetString` directly must convert too, or umlauts show as `?`.
 - The HUD item menu keeps working with keyboard and gamepad through the normal game actions. Escape opens
   the pause menu; the HUD menu opens on the active control scheme's interface key, with Tab and gamepad Back
   as a fallback when the scheme binds none. The Controls screen makes those binds editable
