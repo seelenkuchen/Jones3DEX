@@ -1,3 +1,6 @@
+## Unreleased
+  - Fixed: the Temple level intro aborted with the fixed simulation tick on.
+
 ## Jones3D EX 0.7.1-hotfix-2
   - Fixed: loading a save in the level you are playing could leave Indy where he stood instead of at the
     saved spot.
