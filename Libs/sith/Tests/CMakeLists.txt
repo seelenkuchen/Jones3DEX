@@ -4,6 +4,7 @@ set(SITH_TEST_SOURCES
     sithControlTest.c
     sithModernControlsTest.c
     ../Cog/Tests/sithCogTest.c
+    ../Cog/Tests/sithCogParseTest.c
     ../Engine/Tests/sithCameraTest.c
     ../Engine/Tests/sithModernCameraTest.c
     ../Engine/Tests/sithPhysicsTest.c
