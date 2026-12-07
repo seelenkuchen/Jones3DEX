@@ -16,6 +16,7 @@
 | The startup main menu is silent | The HUD loads the menu sounds with a level, so the main menu before a world opens plays no focus or accept cues; the pause and in-game menus play them | Load the cues with the UI skin, or start them independently of the HUD |
 | Escape now opens the pause menu | The HUD item menu moved to the scheme's interface key, or Tab and gamepad Back while a scheme binds none; players used to Escape opening the HUD menu see a different screen | The Controls screen makes the scheme's menu binds editable and documents the change |
 | Real audio, gamepad and display behavior is untested in CI | CI has no speakers, gamepad or real display, so the owner play-test is the first real check of sound output, device switching, pad input, fullscreen, Alt+Enter and high-density windows | Owner play-test on real hardware before the release |
+| German game data is less tested than English | The German community patch mixes 51 loose English 1.x COGs with the 1999 German GOBs; a German retail copy runs the 1999 German COGs. Only level starts were checked (18 levels, 2000 ticks each, German GOBs without the patch's COGs, 2026-12-07); a real German CD's file hashes are unknown | German players' play-tests before a German announcement; add a German retail release row once its hashes are known |
 
 ## 11.2 Technical debt
 
