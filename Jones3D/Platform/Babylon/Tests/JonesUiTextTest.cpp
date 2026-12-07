@@ -364,6 +364,8 @@ TEST_CASE("the German table carries one text of every migrated screen")
     CHECK(JonesUiText_Get("Select") == std::string("Ausw\xC3\xA4" "hlen"));
     CHECK(JonesUiText_Get("Tabs") == std::string("Reiter"));
     CHECK(JonesUiText_Get("  %d  (%d held)") == std::string("  %d  (%d im Besitz)"));
+    CHECK(JonesUiText_Get("Use") == std::string("Benutzen"));
+    CHECK(JonesUiText_Get("Push | Pull") == std::string("Schieben | Ziehen"));
     CHECK(JonesUiText_Get(
             "You must quit and restart the game for the high poly option to take effect.") ==
         std::string("Die Option f\xC3\xBC" "r viele Polygone wirkt erst nach Beenden und "
