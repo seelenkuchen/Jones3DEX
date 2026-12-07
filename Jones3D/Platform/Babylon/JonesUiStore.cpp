@@ -33,6 +33,7 @@
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <babylon/ui/Screen.h>
 #include <babylon/ui/UiEvent.h>
@@ -79,7 +80,7 @@ namespace
     std::string JonesUiStore_ItemText(std::size_t item, const JonesUiStoreCart& cart)
     {
         char aText[64] = { 0 };
-        std::snprintf(aText, sizeof(aText), "  %d  (%d held)",
+        std::snprintf(aText, sizeof(aText), JonesUiText_Get("  %d  (%d held)"),
             JonesUiStore_GetPrice(item), cart.held[item]);
         return JonesUiContext_ResolveString(JonesUiStore_GetNameKey(item)) + aText;
     }

@@ -5,6 +5,7 @@
 #include <Jones3D/Display/JonesDisplay.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <std/Babylon/stdBabylon.h>
 #include <std/Babylon/stdRenderBabylon.h>
@@ -148,20 +149,20 @@ namespace
     babylon::ui::Screen BuildScreen(float value, std::size_t& slider)
     {
         babylon::ui::Screen screen;
-        screen.title = kJonesBrightnessTitleText;
+        screen.title = JonesUiText_Get(kJonesBrightnessTitleText);
 
-        screen.widgets.emplace_back(babylon::ui::Label{ kJonesBrightnessHintText,
-            std::string() });
+        screen.widgets.emplace_back(babylon::ui::Label{
+            JonesUiText_Get(kJonesBrightnessHintText), std::string() });
 
         slider = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Slider{
-            kJonesBrightnessValueText, std::string(),
+            JonesUiText_Get(kJonesBrightnessValueText), std::string(),
             (double)kJonesUiBrightnessMin, (double)kJonesUiBrightnessMax,
             (double)kJonesUiBrightnessStep, true, (double)value });
 
         const std::size_t defaultButton = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Button{
-            kJonesBrightnessDefaultText, kJonesBrightnessActionDefault, true });
+            JonesUiText_Get(kJonesBrightnessDefaultText), kJonesBrightnessActionDefault, true });
 
         const std::size_t okButton = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Button{ "OK", kJonesBrightnessActionOk, true });
@@ -170,9 +171,10 @@ namespace
         screen.initialFocus = slider;
 
         screen.help.assign(screen.widgets.size(), std::string());
-        screen.help[slider] = "Drag until the symbol is barely visible.";
-        screen.help[defaultButton] = "Back to the default.";
-        screen.help[okButton] = "Keep and close.";
+        screen.help[slider] =
+            JonesUiText_Get("Drag until the symbol is barely visible.");
+        screen.help[defaultButton] = JonesUiText_Get("Back to the default.");
+        screen.help[okButton] = JonesUiText_Get("Keep and close.");
 
         return screen;
     }

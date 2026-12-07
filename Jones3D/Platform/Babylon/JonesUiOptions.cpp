@@ -78,8 +78,15 @@ namespace
 
     void SetTabs(babylon::ui::Screen& screen, std::size_t active)
     {
-        screen.title = kJonesOptionsTitleText;
-        screen.tabs.assign(kJonesOptionsTabNames, kJonesOptionsTabNames + kJonesOptionsNumTabs);
+        screen.title = JonesUiText_Get(kJonesOptionsTitleText);
+
+        std::vector<std::string> tabs;
+        tabs.reserve(kJonesOptionsNumTabs);
+        for ( const char* pTabName : kJonesOptionsTabNames )
+        {
+            tabs.push_back(JonesUiText_Get(pTabName));
+        }
+        screen.tabs.assign(tabs.begin(), tabs.end());
         screen.activeTab = std::min(active, kJonesOptionsNumTabs - 1);
     }
 
@@ -97,7 +104,7 @@ namespace
             if ( babylon::ui::Button* pButton =
                     std::get_if<babylon::ui::Button>(&screen.widgets[ok]) )
             {
-                pButton->text = kJonesOptionsApplyText;
+                pButton->text = JonesUiText_Get(kJonesOptionsApplyText);
             }
         }
 
@@ -233,28 +240,34 @@ namespace
         layout.back = babylon::ui::kNoWidget;
 
         screen.help.assign(screen.widgets.size(), std::string());
-        screen.help[layout.showText] = "Show spoken dialogue as text on screen.";
-        screen.help[layout.showHints] = "Show a hint when the game has one for your progress.";
-        screen.help[layout.rotateMap] = "The map turns with Indy.";
-        screen.help[layout.difficulty] = "Choose how hard combat and puzzles are.";
-        screen.help[layout.defaultRun] = "Indy runs instead of walking.";
-        screen.help[layout.reticle] = "Draw an aim reticle for the equipped weapon.";
-        screen.help[layout.blood] = "Show blood splatter effects when enemies are hit.";
+        screen.help[layout.showText] =
+            JonesUiText_Get("Show spoken dialogue as text on screen.");
+        screen.help[layout.showHints] =
+            JonesUiText_Get("Show a hint when the game has one for your progress.");
+        screen.help[layout.rotateMap] = JonesUiText_Get("The map turns with Indy.");
+        screen.help[layout.difficulty] =
+            JonesUiText_Get("Choose how hard combat and puzzles are.");
+        screen.help[layout.defaultRun] = JonesUiText_Get("Indy runs instead of walking.");
+        screen.help[layout.reticle] =
+            JonesUiText_Get("Draw an aim reticle for the equipped weapon.");
+        screen.help[layout.blood] =
+            JonesUiText_Get("Show blood splatter effects when enemies are hit.");
         screen.help[layout.interactionPrompts] =
-            "Show a button hint when Indy can use something.";
+            JonesUiText_Get("Show a button hint when Indy can use something.");
         screen.help[layout.quickWhip] =
-            "Swing the whip without putting your weapon away.";
-        screen.help[layout.profile] = "Set by this build.";
-        screen.help[layout.fireFlash] = "Show the flash at the weapon muzzle when firing.";
+            JonesUiText_Get("Swing the whip without putting your weapon away.");
+        screen.help[layout.profile] = JonesUiText_Get("Set by this build.");
+        screen.help[layout.fireFlash] =
+            JonesUiText_Get("Show the flash at the weapon muzzle when firing.");
         screen.help[layout.externalMaterials] =
-            "For mods: load textures from loose files.";
+            JonesUiText_Get("For mods: load textures from loose files.");
         screen.help[layout.externalKeyframes] =
-            "For mods: load animations from loose files.";
+            JonesUiText_Get("For mods: load animations from loose files.");
         screen.help[layout.fixedTick] =
-            "Smoother motion on fast screens. Takes effect after a restart.";
+            JonesUiText_Get("Smoother motion on fast screens. Takes effect after a restart.");
         screen.help[layout.menuLanguage] =
             JonesUiText_Get("Language of the menus. Automatic follows the game data.");
-        screen.help[layout.ok] = "Save and close.";
+        screen.help[layout.ok] = JonesUiText_Get("Save and close.");
         return screen;
     }
 
@@ -264,7 +277,7 @@ namespace
         babylon::ui::Screen screen = JonesUiControls_BuildOptionsTabScreen(model, layout);
         layout.ok = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Button{
-            kJonesOptionsApplyText, kJonesOptionsOk, true });
+            JonesUiText_Get(kJonesOptionsApplyText), kJonesOptionsOk, true });
         layout.back = babylon::ui::kNoWidget;
 
         screen.backResult = kJonesOptionsOk;
@@ -293,28 +306,33 @@ namespace
         }
 
         screen.help.assign(screen.widgets.size(), std::string());
-        screen.help[layout.scheme] = "Which button layout to use.";
-        screen.help[layout.newScheme] = "Create a new custom control scheme.";
-        screen.help[layout.deleteScheme] = "Delete the selected custom control scheme.";
-        screen.help[layout.controller] = "Change the gamepad button bindings.";
-        screen.help[layout.keyboard] = "Change the keyboard and mouse bindings.";
-        screen.help[layout.mouse] = "Turn the camera with the mouse.";
+        screen.help[layout.scheme] = JonesUiText_Get("Which button layout to use.");
+        screen.help[layout.newScheme] =
+            JonesUiText_Get("Create a new custom control scheme.");
+        screen.help[layout.deleteScheme] =
+            JonesUiText_Get("Delete the selected custom control scheme.");
+        screen.help[layout.controller] =
+            JonesUiText_Get("Change the gamepad button bindings.");
+        screen.help[layout.keyboard] =
+            JonesUiText_Get("Change the keyboard and mouse bindings.");
+        screen.help[layout.mouse] = JonesUiText_Get("Turn the camera with the mouse.");
         if ( layout.keyboardStyle < screen.help.size() )
         {
-            screen.help[layout.keyboardStyle] =
-                "Classic: the camera follows Indy. Modern: free camera with the mouse.";
+            screen.help[layout.keyboardStyle] = JonesUiText_Get(
+                "Classic: the camera follows Indy. Modern: free camera with the mouse.");
         }
         if ( layout.gamepadStyle < screen.help.size() )
         {
-            screen.help[layout.gamepadStyle] =
-                "Classic: the camera follows Indy. Modern: free camera on the right stick.";
+            screen.help[layout.gamepadStyle] = JonesUiText_Get(
+                "Classic: the camera follows Indy. Modern: free camera on the right stick.");
         }
-        screen.help[layout.rumble] = "Turn gamepad vibration on or off.";
+        screen.help[layout.rumble] = JonesUiText_Get("Turn gamepad vibration on or off.");
         if ( layout.reset < screen.help.size() )
         {
-            screen.help[layout.reset] = "Restore this layout's default buttons.";
+            screen.help[layout.reset] =
+                JonesUiText_Get("Restore this layout's default buttons.");
         }
-        screen.help[layout.ok] = "Save and close.";
+        screen.help[layout.ok] = JonesUiText_Get("Save and close.");
         return screen;
     }
 
@@ -331,76 +349,80 @@ namespace
         screen.help.assign(screen.widgets.size(), std::string());
         if ( layout.bitDepth )
         {
-            screen.help[*layout.bitDepth] = "Choose the color depth of the display mode.";
+            screen.help[*layout.bitDepth] =
+                JonesUiText_Get("Choose the color depth of the display mode.");
         }
         if ( layout.resolution )
         {
-            screen.help[*layout.resolution] = "Choose the screen resolution.";
+            screen.help[*layout.resolution] =
+                JonesUiText_Get("Choose the screen resolution.");
         }
-        screen.help[layout.windowed] = "Run the game in a window instead of fullscreen.";
-        screen.help[layout.filter] =
-            "How smooth distant textures look. Takes effect after a restart.";
-        screen.help[layout.fog] = "Fog in the distance.";
-        screen.help[layout.fogDensity] = "How thick the fog is.";
-        screen.help[layout.hiPoly] =
-            "More detailed character models. Takes effect after a restart.";
-        screen.help[layout.litFaces] =
-            "Needed for Per-pixel lighting. Takes effect after a restart.";
-        screen.help[layout.lighting] =
-            "Per-pixel makes lighters and torches light surfaces smoothly.";
-        screen.help[layout.gameplayFOV] = "How wide the view is.";
-        screen.help[layout.renderScale] =
-            "Sharper above 100 %, faster below. Takes effect after a restart.";
+        screen.help[layout.windowed] =
+            JonesUiText_Get("Run the game in a window instead of fullscreen.");
+        screen.help[layout.filter] = JonesUiText_Get(
+            "How smooth distant textures look. Takes effect after a restart.");
+        screen.help[layout.fog] = JonesUiText_Get("Fog in the distance.");
+        screen.help[layout.fogDensity] = JonesUiText_Get("How thick the fog is.");
+        screen.help[layout.hiPoly] = JonesUiText_Get(
+            "More detailed character models. Takes effect after a restart.");
+        screen.help[layout.litFaces] = JonesUiText_Get(
+            "Needed for Per-pixel lighting. Takes effect after a restart.");
+        screen.help[layout.lighting] = JonesUiText_Get(
+            "Per-pixel makes lighters and torches light surfaces smoothly.");
+        screen.help[layout.gameplayFOV] = JonesUiText_Get("How wide the view is.");
+        screen.help[layout.renderScale] = JonesUiText_Get(
+            "Sharper above 100 %, faster below. Takes effect after a restart.");
         screen.help[layout.antiAliasing] =
-            "Smooths jagged edges. Takes effect after a restart.";
-        screen.help[layout.bloom] =
-            "Soft glow around bright light. Higher is stronger. Takes effect after a restart.";
-        screen.help[layout.lightShafts] =
-            "Rays of light from the sky. Higher is stronger. Takes effect after a restart.";
-        screen.help[layout.ssao] =
+            JonesUiText_Get("Smooths jagged edges. Takes effect after a restart.");
+        screen.help[layout.bloom] = JonesUiText_Get(
+            "Soft glow around bright light. Higher is stronger. Takes effect after a restart.");
+        screen.help[layout.lightShafts] = JonesUiText_Get(
+            "Rays of light from the sky. Higher is stronger. Takes effect after a restart.");
+        screen.help[layout.ssao] = JonesUiText_Get(
             "Darker corners and creases. Higher is stronger and smoother. Takes effect after a "
-            "restart.";
-        screen.help[layout.shadows] = "Indy and other characters cast shadows.";
-        screen.help[layout.contactShadows] =
-            "Small shadows where feet and objects touch the ground.";
+            "restart.");
+        screen.help[layout.shadows] =
+            JonesUiText_Get("Indy and other characters cast shadows.");
+        screen.help[layout.contactShadows] = JonesUiText_Get(
+            "Small shadows where feet and objects touch the ground.");
         screen.help[layout.lightShadows] =
-            "The lighter casts shadows. Needs Per-pixel lighting.";
-        screen.help[layout.torchShadows] =
-            "Wall torches and lamps cast character shadows. Needs Per-pixel lighting.";
-        screen.help[layout.motionBlur] =
-            "Blur when the camera moves fast. Higher is stronger. Takes effect after a restart.";
-        screen.help[layout.lensFlare] =
-            "Lens flare when looking toward the sun. Takes effect after a restart.";
-        screen.help[layout.vignette] =
-            "Slightly darker screen edges. Takes effect after a restart.";
+            JonesUiText_Get("The lighter casts shadows. Needs Per-pixel lighting.");
+        screen.help[layout.torchShadows] = JonesUiText_Get(
+            "Wall torches and lamps cast character shadows. Needs Per-pixel lighting.");
+        screen.help[layout.motionBlur] = JonesUiText_Get(
+            "Blur when the camera moves fast. Higher is stronger. Takes effect after a restart.");
+        screen.help[layout.lensFlare] = JonesUiText_Get(
+            "Lens flare when looking toward the sun. Takes effect after a restart.");
+        screen.help[layout.vignette] = JonesUiText_Get(
+            "Slightly darker screen edges. Takes effect after a restart.");
         screen.help[layout.filmGrain] =
-            "Subtle film grain. Takes effect after a restart.";
+            JonesUiText_Get("Subtle film grain. Takes effect after a restart.");
         screen.help[layout.waterRipples] =
-            "Moving ripples on water. Takes effect after a restart.";
-        screen.help[layout.dofCutscenes] =
-            "Blurs the background in cutscenes. Takes effect after a restart.";
-        screen.help[layout.dofGameplay] =
-            "Blurs the far background while playing. Takes effect after a restart.";
-        screen.help[layout.sharpening] =
-            "Crisper detail. Higher is stronger. Takes effect after a restart.";
-        screen.help[layout.toneMapping] =
+            JonesUiText_Get("Moving ripples on water. Takes effect after a restart.");
+        screen.help[layout.dofCutscenes] = JonesUiText_Get(
+            "Blurs the background in cutscenes. Takes effect after a restart.");
+        screen.help[layout.dofGameplay] = JonesUiText_Get(
+            "Blurs the far background while playing. Takes effect after a restart.");
+        screen.help[layout.sharpening] = JonesUiText_Get(
+            "Crisper detail. Higher is stronger. Takes effect after a restart.");
+        screen.help[layout.toneMapping] = JonesUiText_Get(
             "How bright light looks. Filmic is softer, Clamp is the original. Takes effect "
-            "after a restart.";
-        screen.help[layout.exposure] =
-            "Overall brightness of the scene. Takes effect after a restart.";
-        screen.help[layout.colorGrading] =
+            "after a restart.");
+        screen.help[layout.exposure] = JonesUiText_Get(
+            "Overall brightness of the scene. Takes effect after a restart.");
+        screen.help[layout.colorGrading] = JonesUiText_Get(
             "A colour look for the picture. Neutral is the original. Takes effect after a "
-            "restart.";
-        screen.help[layout.anisotropic] =
+            "restart.");
+        screen.help[layout.anisotropic] = JonesUiText_Get(
             "Sharper floors and walls at an angle. Higher is sharper. Takes effect after a "
-            "restart.";
-        screen.help[layout.crispPixels] =
-            "Blocky, unfiltered textures like the original. Takes effect after a restart.";
+            "restart.");
+        screen.help[layout.crispPixels] = JonesUiText_Get(
+            "Blocky, unfiltered textures like the original. Takes effect after a restart.");
         screen.help[layout.frameLimit] =
-            "Caps the frame rate. V-Sync matches your screen.";
+            JonesUiText_Get("Caps the frame rate. V-Sync matches your screen.");
         screen.help[layout.brightness] =
-            "Adjust brightness with a test picture.";
-        screen.help[layout.ok] = "Save and close.";
+            JonesUiText_Get("Adjust brightness with a test picture.");
+        screen.help[layout.ok] = JonesUiText_Get("Save and close.");
         return screen;
     }
 
@@ -413,10 +435,12 @@ namespace
         layout.back = babylon::ui::kNoWidget;
 
         screen.help.assign(screen.widgets.size(), std::string());
-        screen.help[layout.volume] = "Set the master sound volume.";
-        screen.help[layout.reverse] = "Swap the left and right audio channels.";
-        screen.help[layout.outputDevice] = "Choose the audio output device.";
-        screen.help[layout.ok] = "Save and close.";
+        screen.help[layout.volume] = JonesUiText_Get("Set the master sound volume.");
+        screen.help[layout.reverse] =
+            JonesUiText_Get("Swap the left and right audio channels.");
+        screen.help[layout.outputDevice] =
+            JonesUiText_Get("Choose the audio output device.");
+        screen.help[layout.ok] = JonesUiText_Get("Save and close.");
         return screen;
     }
 
@@ -425,29 +449,36 @@ namespace
     {
         babylon::ui::Screen screen;
 
-        const char* pRelease = data.pRelease && data.pRelease[0] ? data.pRelease : "Unknown";
+        const char* pRelease = data.pRelease && data.pRelease[0]
+            ? data.pRelease : JonesUiText_Get("Unknown");
         const char* pFolder = data.pInstallPath && data.pInstallPath[0]
-            ? data.pInstallPath : "Unknown";
+            ? data.pInstallPath : JonesUiText_Get("Unknown");
+
+        // The column-written row names go through the menu text table; the release and the
+        // install path stay as the data reports them (they are names, not menu words).
+        const char* pReleaseName = JonesUiText_Get("Release");
+        const char* pFolderName  = JonesUiText_Get("Folder");
 
         // A Label draws its value right-aligned in the same row as the label, so the path may only
         // use the space left after "Folder" and the column gap.
         float folderWidth = rowTextWidth;
         if ( pPainter )
         {
-            const float labelWidth = pPainter->measureText(font, "Folder").width;
+            const float labelWidth = pPainter->measureText(font, pFolderName).width;
             folderWidth = std::max(1.0f, rowTextWidth - labelWidth - 8.0f);
         }
 
-        screen.widgets.emplace_back(babylon::ui::Label{ "Release", pRelease });
-        screen.widgets.emplace_back(babylon::ui::Label{ "Folder",
+        screen.widgets.emplace_back(babylon::ui::Label{ pReleaseName, pRelease });
+        screen.widgets.emplace_back(babylon::ui::Label{ pFolderName,
             ElideMiddle(pPainter, font, pFolder, folderWidth) });
 
         const std::size_t runSetup = screen.widgets.size();
-        screen.widgets.emplace_back(babylon::ui::Button{ "Run setup again...",
-            kJonesOptionsRunSetup, !data.bLevelRunning });
+        screen.widgets.emplace_back(babylon::ui::Button{
+            JonesUiText_Get("Run setup again..."), kJonesOptionsRunSetup,
+            !data.bLevelRunning });
 
         const std::size_t ok = screen.widgets.size();
-        screen.widgets.emplace_back(babylon::ui::Button{ kJonesOptionsApplyText,
+        screen.widgets.emplace_back(babylon::ui::Button{ JonesUiText_Get(kJonesOptionsApplyText),
             kJonesOptionsOk, true });
 
         screen.backResult = kJonesOptionsOk;
@@ -455,9 +486,9 @@ namespace
 
         screen.help.assign(screen.widgets.size(), std::string());
         screen.help[runSetup] = data.bLevelRunning
-            ? "Available from the main menu. Your settings and saves are kept."
-            : "Choose a new copy of the game. Your settings and saves are kept.";
-        screen.help[ok] = "Save and close.";
+            ? JonesUiText_Get("Available from the main menu. Your settings and saves are kept.")
+            : JonesUiText_Get("Choose a new copy of the game. Your settings and saves are kept.");
+        screen.help[ok] = JonesUiText_Get("Save and close.");
         return screen;
     }
 
@@ -465,13 +496,15 @@ namespace
         const JonesUiModalBackground& background)
     {
         babylon::ui::Screen screen;
-        screen.title = "Run setup again?";
+        screen.title = JonesUiText_Get("Run setup again?");
         screen.widgets.emplace_back(babylon::ui::Label{
-            "Jones3D EX closes the game and opens the setup.", std::string() });
+            JonesUiText_Get("Jones3D EX closes the game and opens the setup."), std::string() });
         screen.widgets.emplace_back(babylon::ui::Label{
-            "Your settings and saves are kept.", std::string() });
-        screen.widgets.emplace_back(babylon::ui::Button{ "Open setup", 1, true });
-        screen.widgets.emplace_back(babylon::ui::Button{ "Cancel", 2, true });
+            JonesUiText_Get("Your settings and saves are kept."), std::string() });
+        screen.widgets.emplace_back(babylon::ui::Button{
+            JonesUiText_Get("Open setup"), 1, true });
+        screen.widgets.emplace_back(babylon::ui::Button{
+            JonesUiText_Get("Cancel"), 2, true });
         screen.backResult = 2;
         screen.initialFocus = 0;
         return JonesUiModal_Run(ui, pPainter, screen, Identity, background) == 1;

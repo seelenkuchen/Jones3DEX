@@ -10,6 +10,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
 #include <Jones3D/Platform/Babylon/JonesUiPrompts.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <std/Babylon/stdBabylon.h>
 #include <std/Babylon/stdBabylonEvents.h>
@@ -61,13 +62,14 @@ namespace
     bool ConfirmReset(babylon::ui::Ui& ui, babylon::ui::Painter* pPainter)
     {
         babylon::ui::Screen screen;
-        screen.title = kResetText;
+        screen.title = JonesUiText_Get(kResetText);
         screen.widgets.emplace_back(babylon::ui::Label{
-            "Restore this device's default bindings?", std::string() }); // TODO: [COMPAT]
+            JonesUiText_Get("Restore this device's default bindings?"),
+            std::string() }); // TODO: [COMPAT]
         screen.widgets.emplace_back(babylon::ui::Button{
-            "Yes", kJonesDialogOk, true }); // TODO: [COMPAT]
+            JonesUiText_Get("Yes"), kJonesDialogOk, true }); // TODO: [COMPAT]
         screen.widgets.emplace_back(babylon::ui::Button{
-            "No", kJonesDialogCancel, true }); // TODO: [COMPAT]
+            JonesUiText_Get("No"), kJonesDialogCancel, true }); // TODO: [COMPAT]
         screen.backResult = kJonesDialogCancel;
         screen.initialFocus = 1;
         return JonesUiModal_Run(ui, pPainter, screen,
@@ -81,7 +83,8 @@ namespace
 
     void ShowMissing(const JonesControlsScheme& scheme)
     {
-        std::string text = "The following actions have no keys assigned:"; // TODO: [COMPAT]
+        std::string text =
+            JonesUiText_Get("The following actions have no keys assigned:"); // TODO: [COMPAT]
         text += "\n";
         text += JonesUiControls_GetMissingActions(scheme);
         JonesUiControls_ShowControlMessage(text);
@@ -92,9 +95,9 @@ namespace
     std::vector<babylon::ui::Prompt> BuildPrompts(const JonesUiPromptIcons& icons)
     {
         std::vector<babylon::ui::Prompt> prompts;
-        prompts.push_back(babylon::ui::Prompt{ icons.back, kBackText });
-        prompts.push_back(babylon::ui::Prompt{ icons.accept, kBindText });
-        prompts.push_back(babylon::ui::Prompt{ icons.reset, kResetText });
+        prompts.push_back(babylon::ui::Prompt{ icons.back, JonesUiText_Get(kBackText) });
+        prompts.push_back(babylon::ui::Prompt{ icons.accept, JonesUiText_Get(kBindText) });
+        prompts.push_back(babylon::ui::Prompt{ icons.reset, JonesUiText_Get(kResetText) });
         return prompts;
     }
 
@@ -130,8 +133,8 @@ namespace
 
         if ( !EnsureCustomScheme(model, index) )
         {
-            JonesUiControls_ShowControlMessage(
-                "Not enough memory for the control scheme."); // TODO: [COMPAT]
+            JonesUiControls_ShowControlMessage(JonesUiText_Get(
+                "Not enough memory for the control scheme.")); // TODO: [COMPAT]
             return false;
         }
 
@@ -176,7 +179,7 @@ int JonesUiButtonLayout_RunScreen(babylon::ui::Ui& ui, babylon::ui::Painter* pPa
     int aPadAxisDirection[static_cast<std::size_t>(babylon::platform::GamepadAxis::RightTrigger) + 1] = { 0 };
 
     babylon::ui::Screen screen;
-    screen.title = kTitleText;
+    screen.title = JonesUiText_Get(kTitleText);
     screen.backResult = kJonesDialogOk;
     screen.widgets.emplace_back(babylon::ui::Label{});
 
@@ -243,8 +246,9 @@ int JonesUiButtonLayout_RunScreen(babylon::ui::Ui& ui, babylon::ui::Painter* pPa
                 return false;
             }
 
-            JonesUiControls_ShowControlMessage(ownership == JonesUiStickOwnership::Left
-                ? kLeftStickModernText : kRightStickModernText);
+            JonesUiControls_ShowControlMessage(JonesUiText_Get(
+                ownership == JonesUiStickOwnership::Left
+                    ? kLeftStickModernText : kRightStickModernText));
             return true;
         };
 
@@ -297,12 +301,14 @@ int JonesUiButtonLayout_RunScreen(babylon::ui::Ui& ui, babylon::ui::Painter* pPa
             if ( JONESCONTROL_ACTION_HASMAXBINDS(scheme.aActions[action])
                 && !JonesUiButtonLayout_GetDeviceBinding(scheme, action, device, existing) )
             {
-                std::string text = "The action ";
-                // The name comes from the game's string table, which holds Latin-1; the ui reads
-                // UTF-8.
-                text += JonesUiContext_Latin1ToUtf8(JonesControlSchemes_GetCapActionName(action));
-                text += " already has the maximum number of keys."; // TODO: [COMPAT]
-                JonesUiControls_ShowControlMessage(text);
+                // One key per full sentence so the German can reorder the words. The name comes
+                // from the game's string table, which holds Latin-1; the ui reads UTF-8.
+                char aMessage[256] = { 0 };
+                std::snprintf(aMessage, sizeof(aMessage), JonesUiText_Get(
+                    "The action %s already has the maximum number of keys."),
+                    JonesUiContext_Latin1ToUtf8(
+                        JonesControlSchemes_GetCapActionName(action)).c_str()); // TODO: [COMPAT]
+                JonesUiControls_ShowControlMessage(aMessage);
                 return true;
             }
 

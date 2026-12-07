@@ -27,6 +27,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
 #include <Jones3D/Platform/Babylon/JonesUiSkin.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 #include <Jones3D/Platform/Babylon/JonesUiStore.h>
 #include <Jones3D/Play/jonesInventory.h>
 
@@ -320,7 +321,8 @@ babylon::ui::Screen JonesUiStatistics_BuildScreen(const SithGameStatistics& stat
     screen.title = JonesUiContext_ResolveString("JONES_STR_IQ");
     // No game string key holds a plain "Level" or "Chapter" label for this row.
     screen.widgets.emplace_back(babylon::ui::Choice{
-        "Chapter", std::string(), std::move(options), true }); // TODO: [COMPAT] no JONES_STR key
+        JonesUiText_Get("Chapter"), std::string(), std::move(options),
+        true }); // TODO: [COMPAT] no JONES_STR key
     JonesUiEndScreens_AppendStatisticsRow(screen, rows.front());
     screen.widgets.emplace_back(babylon::ui::Button{
         JonesUiContext_ResolveString("JONES_STR_CLOSE"), kJonesStatisticsActionClose, true });

@@ -14,6 +14,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
 #include <Jones3D/Platform/Babylon/JonesUiSkin.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <babylon/platform/Platform.h>
 #include <babylon/platform/Window.h>
@@ -214,7 +215,7 @@ extern "C" int J3DAPI jonesConfig_ShowDialogInsertCD(tSysWindow hWnd, intptr_t d
     std::string text = JonesUiContext_ResolveString(cdNum == 2 ? kJonesInsertText2 : kJonesInsertText1);
     if ( std::strncmp(text.c_str(), "JONES_STR_", 10) == 0 )
     {
-        text = cdNum == 2 ? "Insert CD 2" : "Insert CD 1";
+        text = JonesUiText_Get(cdNum == 2 ? "Insert CD 2" : "Insert CD 1");
     }
 
     StdBabylonContext* pContext = stdBabylon_GetContext();

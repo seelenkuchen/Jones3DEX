@@ -7,6 +7,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
 #include <Jones3D/Platform/Babylon/JonesUiPrompts.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <std/Babylon/stdBabylon.h>
 #include <std/Babylon/stdBabylonEvents.h>
@@ -43,7 +44,8 @@ namespace
     std::string UniqueCopyName(const JonesControlsConfig& config, const char* pBase)
     {
         char aName[128] = { 0 };
-        std::snprintf(aName, sizeof(aName), "%s custom", pBase ? pBase : "Scheme");
+        std::snprintf(aName, sizeof(aName), JonesUiText_Get("%s custom"),
+            pBase ? pBase : "Scheme");
         for ( int suffix = 2; suffix < 1000; ++suffix )
         {
             bool bUsed = false;
@@ -59,9 +61,10 @@ namespace
             {
                 return std::string(aName);
             }
-            std::snprintf(aName, sizeof(aName), "%s custom %d", pBase ? pBase : "Scheme", suffix);
+            std::snprintf(aName, sizeof(aName), JonesUiText_Get("%s custom %d"),
+                pBase ? pBase : "Scheme", suffix);
         }
-        return std::string("Custom");
+        return std::string(JonesUiText_Get("Custom"));
     }
 
     std::string CalloutTextFor(const JonesControlsScheme& scheme, std::size_t controlId,
@@ -160,7 +163,7 @@ std::vector<JonesUiButtonLayoutRow> JonesUiButtonLayout_BuildRows(
             && sithControl_IsModernGamepadStyle();
         if ( bQuickWhipRow )
         {
-            row.name = kQuickWhipText;
+            row.name = JonesUiText_Get(kQuickWhipText);
         }
 
         if ( JonesUiButtonLayout_GetDeviceBinding(scheme, (JonesControlActions)action, device,

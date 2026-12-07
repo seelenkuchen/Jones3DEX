@@ -50,18 +50,35 @@ namespace
         return text == pKey ? std::string(JonesUiText_Get(pFallback)) : text;
     }
 
-    // Uppercases the ASCII and Latin-1 letters the game's string table stores one byte each.
+    // Uppercases ASCII letters and the Latin-1 letters in the UTF-8 form the menus work in: the
+    // two-byte sequence C3 A0..C3 BE is U+00C0..U+00DF, so 0x20 off its second byte uppercases
+    // U+00E0..U+00FE except U+00F7. Three-byte sequences such as the ellipsis stay as they are.
     std::string Uppercase(std::string text)
     {
-        for ( char& chr : text )
+        for ( std::size_t cur = 0; cur < text.size(); )
         {
-            const unsigned char value = (unsigned char)chr;
-            if ( (value >= 'a' && value <= 'z')
-                || (value >= 0xE0 && value <= 0xFE && value != 0xF7) )
+            const unsigned char value = (unsigned char)text[cur];
+            if ( value >= 'a' && value <= 'z' )
             {
-                chr = (char)(value - 0x20);
+                text[cur] = (char)(value - 0x20);
+                ++cur;
+            }
+            else if ( value == 0xC3 && cur + 1 < text.size() )
+            {
+                const unsigned char tail = (unsigned char)text[cur + 1];
+                if ( tail >= 0xA0 && tail <= 0xBE && tail != 0xB7 )
+                {
+                    text[cur + 1] = (char)(tail - 0x20);
+                }
+
+                cur += 2;
+            }
+            else
+            {
+                ++cur;
             }
         }
+
         return text;
     }
 }

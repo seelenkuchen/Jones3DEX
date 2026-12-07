@@ -32,6 +32,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiBrightnessCalibration.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <sith/Engine/sithCamera.h>
 #include <sith/Engine/sithRender.h>
@@ -352,15 +353,20 @@ int JonesUiDisplay_Apply(const JonesUiDisplayModel& model,
     if ( values.bHiPoly != bWasHiPoly )
     {
         const char* pNote = jonesString_GetString("JONES_STR_HIPOLYGO");
-        if ( !pNote )
+        std::string note;
+        if ( pNote )
         {
-            // The original dialog's fallback text.
-            pNote = "You must quit and restart the game for the high poly option to take effect.";
+            // The table's text is Latin-1; the ui reads UTF-8.
+            note = JonesUiContext_Latin1ToUtf8(pNote);
+        }
+        else
+        {
+            // The original dialog's fallback text. It goes through the menu text table, so it
+            // is already UTF-8 and needs no Latin-1 conversion.
+            note = JonesUiText_Get(
+                "You must quit and restart the game for the high poly option to take effect.");
         }
 
-        // The table's text is Latin-1; the ui reads UTF-8. The fallback is ASCII, so converting it
-        // changes nothing.
-        const std::string note = JonesUiContext_Latin1ToUtf8(pNote);
         static_cast<void>(jonesConfig_ShowMessageDialog(nullptr, "JONES_STR_GMPLY_OPTS",
             note.c_str(), 136));
     }

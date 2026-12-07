@@ -1,6 +1,8 @@
 // Added: the button prompts of the Babylon column's menus; see JonesUiPrompts.h.
 #include <Jones3D/Platform/Babylon/JonesUiPrompts.h>
 
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
+
 #include <string>
 #include <utility>
 
@@ -55,18 +57,18 @@ std::vector<babylon::ui::Prompt> JonesUiPrompts_Build(const JonesUiPromptAssets&
 
     std::vector<babylon::ui::Prompt> prompts;
     prompts.reserve(bHasBack ? 4u : 3u);
-    addAction(prompts, icons.accept, 0, kPromptSelect);
+    addAction(prompts, icons.accept, 0, JonesUiText_Get(kPromptSelect));
     if ( bHasBack )
     {
-        addAction(prompts, icons.back, 0, kPromptBack);
+        addAction(prompts, icons.back, 0, JonesUiText_Get(kPromptBack));
     }
     if ( bChangesValue )
     {
-        addAction(prompts, icons.changeLeft, icons.changeRight, kPromptChange);
+        addAction(prompts, icons.changeLeft, icons.changeRight, JonesUiText_Get(kPromptChange));
     }
     if ( bHasTabs )
     {
-        addAction(prompts, icons.tabsLeft, icons.tabsRight, kPromptTabs);
+        addAction(prompts, icons.tabsLeft, icons.tabsRight, JonesUiText_Get(kPromptTabs));
     }
     return prompts;
 }

@@ -138,6 +138,9 @@ add_executable(Jones3DSetupWizardTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesSetupHost.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesGogInstaller.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiSkin.cpp"
+    # Added: JonesUiSkin reads the menu text table for the Toggle value words; the wizard test
+    # compiles the table too and stubs the two game getters JonesUiText_ApplyConfig reads.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiText.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Main/JonesInstall.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Main/JonesData.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Main/JonesDataLocate.c"
