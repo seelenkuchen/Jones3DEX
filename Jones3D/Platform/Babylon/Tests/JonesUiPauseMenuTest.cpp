@@ -25,6 +25,7 @@
 #include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Platform/Babylon/JonesUiPauseMenu.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <sith/Dss/sithGamesave.h>
 #include <sith/Dss/sithGamesaveSys.h>
@@ -459,6 +460,25 @@ TEST_CASE("the pause menu offers one Options entry")
     CHECK(options.text == "OPTIONS");
     CHECK(options.action == 4);
     CHECK(options.enabled);
+}
+
+TEST_CASE("the pause menu shows the German labels with German menus active")
+{
+    // The fallbacks and the column-written literals resolve through the menu text table; the
+    // list stays the uppercase style of the main menu.
+    JonesUiText_SetLanguage(JonesUiLanguage::German);
+    const ui::Screen screen = JonesUiPauseMenu_BuildScreen();
+    JonesUiText_SetLanguage(JonesUiLanguage::English);
+
+    CHECK(screen.widgets.size() == 6u);
+    const char* const aExpectedText[] = {
+        "FORTSETZEN", "SPIELSTAND SPEICHERN", "SPIELSTAND LADEN", "OPTIONEN",
+        "STATISTIK", "SPIEL VERLASSEN",
+    };
+    for ( std::size_t i = 0; i < screen.widgets.size() && i < 6u; ++i )
+    {
+        CHECK_MESSAGE(std::get<ui::Button>(screen.widgets[i]).text == aExpectedText[i], i);
+    }
 }
 
 TEST_CASE("the pause menu thumbnail captures the frame once and replaces an earlier one")

@@ -2,6 +2,7 @@
   - Fixed: the community German patch failed to start (long subtitle lines). Its data is now recognized as a
     known release.
   - Fixed: menus show umlauts and other accented letters from the game's text (German data showed '?').
+  - Added: menus in German when the game data is German (Options > Gameplay > Menu language).
 
 ## Jones3D EX 0.7.1-hotfix-2
   - Fixed: loading a save in the level you are playing could leave Indy where he stood instead of at the

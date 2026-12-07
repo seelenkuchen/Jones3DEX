@@ -28,6 +28,7 @@
 #include <Jones3D/Play/jonesInventory.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <sith/Devices/sithControl.h>
 #include <sith/Engine/sithPuppet.h>
@@ -40,6 +41,7 @@
 #include <std/Babylon/stdBabylon.h>
 #include <std/General/std.h>
 #include <std/General/stdConfig.h>
+#include <std/General/stdUtil.h>
 
 #include <babylon/ui/Screen.h>
 #include <babylon/ui/Types.h>
@@ -49,6 +51,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <optional>
 #include <string>
 #include <vector>
@@ -89,6 +92,14 @@ namespace
         "External CND keyframes"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayFixedTickText =
         "Simulation tick"; // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayMenuLanguageText = "Menu language"; // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayMenuLangAutoText = "Automatic";     // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayMenuLangEnglishText = "English";
+    constexpr const char* kJonesGameplayMenuLangGermanText = "Deutsch";
+
+    // The ui.language value of each Menu language choice, in choice order. The "English" and
+    // "Deutsch" labels stay in their own language, so JonesUiText_Get has no entry for them.
+    const char* const kJonesGameplayMenuLanguageKeys[] = { "auto", "en", "de" };
 
     // Added: M9.23/ADR-0039. The option is a toggle: Off, or On at the game's 50 Hz physics rate.
     constexpr int kJonesGameplayFixedTickRate = JONESFIXEDTICK_RATE_HZ;
@@ -129,11 +140,38 @@ namespace
         return stdConfig_HasStarted() ? stdConfig_GetInt(pKey, defaultValue) : defaultValue;
     }
 
+    void JonesUiGameplay_ReadConfigStr(const char* pKey, char* pDst, size_t size,
+        const char* pDefault)
+    {
+        if ( stdConfig_HasStarted() )
+        {
+            static_cast<void>(stdConfig_GetString(pKey, pDst, size, pDefault));
+            return;
+        }
+
+        std::snprintf(pDst, size, "%s", pDefault);
+    }
+
     // Added: the stored key is on when it is 50 or an old positive rate; a negative value keeps
     // the build's default (on in Enhanced), and 0 is Off. Retail is always off.
     bool JonesUiGameplay_FixedTickEnabled(bool bEnhancedProfile, int rateHz)
     {
         return bEnhancedProfile && rateHz != 0;
+    }
+
+    // The Menu language choice index of a stored ui.language value. An unknown value (and a
+    // missing key, which reads as "auto") is Automatic, like JonesUiText_ApplyConfig treats it.
+    std::size_t JonesUiGameplay_MenuLanguageIndex(const char* pValue)
+    {
+        for ( std::size_t i = 0; i < STD_ARRAYLEN(kJonesGameplayMenuLanguageKeys); ++i )
+        {
+            if ( std::strcmp(pValue, kJonesGameplayMenuLanguageKeys[i]) == 0 )
+            {
+                return i;
+            }
+        }
+
+        return 0;
     }
 
     void JonesUiGameplay_SetConfigBool(const char* pKey, bool value)
@@ -265,6 +303,18 @@ namespace
             JonesUiContext_ResolveString(kJonesGameplayFixedTickText), std::string(),
             bEnhancedProfile, values.bFixedTick });
 
+        // The menu language of this column's own screens. Presentation only, both profiles: it
+        // writes ui.language, and applying it (below, in the OK handler) takes effect for the
+        // next screen the menus build.
+        layout.menuLanguage = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Choice{
+            JonesUiContext_ResolveString(JonesUiText_Get(kJonesGameplayMenuLanguageText)),
+            std::string(),
+            { JonesUiContext_ResolveString(JonesUiText_Get(kJonesGameplayMenuLangAutoText)),
+                JonesUiContext_ResolveString(JonesUiText_Get(kJonesGameplayMenuLangEnglishText)),
+                JonesUiContext_ResolveString(JonesUiText_Get(kJonesGameplayMenuLangGermanText)) },
+            true, values.menuLanguage });
+
         layout.ok = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Button{
             JonesUiContext_ResolveString("OK"), kJonesGameplayActionOk, true });
@@ -304,6 +354,11 @@ JonesUiGameplayValues JonesUiGameplay_LoadValues(bool bEnhancedProfile)
     values.bFixedTick = JonesUiGameplay_FixedTickEnabled(bEnhancedProfile,
         JonesUiGameplay_ReadConfigInt(JONESFIXEDTICK_CFG_ENGINE_SIM_FIXEDTICK,
             JONESFIXEDTICK_DEFAULT_RATE));
+
+    char aMenuLanguage[16] = { 0 };
+    JonesUiGameplay_ReadConfigStr(JONESCONFIG_CFG_UI_LANGUAGE, aMenuLanguage,
+        sizeof(aMenuLanguage), "auto");
+    values.menuLanguage = JonesUiGameplay_MenuLanguageIndex(aMenuLanguage);
     return values;
 }
 
@@ -342,6 +397,8 @@ void JonesUiGameplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId
         values.bExternalKeyframes));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.fixedTick,
         values.bFixedTick));
+    static_cast<void>(JonesUiGameplay_ReadChoice(ui, screen, layout.menuLanguage,
+        values.menuLanguage));
 }
 
 int JonesUiGameplay_Apply(const JonesUiGameplayValues& values, bool bEnhancedProfile)
@@ -397,6 +454,17 @@ int JonesUiGameplay_Apply(const JonesUiGameplayValues& values, bool bEnhancedPro
     // takes effect on the next restart, not on the next level load.
     JonesUiGameplay_SetConfigInt(JONESFIXEDTICK_CFG_ENGINE_SIM_FIXEDTICK,
         values.bFixedTick ? kJonesGameplayFixedTickRate : 0);
+
+    // The Menu language row writes ui.language and the menu text settles on it right away, so
+    // the next screen the menus build shows the chosen language.
+    const std::size_t menuLanguage = std::min(values.menuLanguage,
+        STD_ARRAYLEN(kJonesGameplayMenuLanguageKeys) - 1);
+    if ( stdConfig_HasStarted() )
+    {
+        static_cast<void>(stdConfig_SetString(JONESCONFIG_CFG_UI_LANGUAGE,
+            kJonesGameplayMenuLanguageKeys[menuLanguage]));
+    }
+    JonesUiText_ApplyConfig();
 
     return kJonesDialogOk;
 }

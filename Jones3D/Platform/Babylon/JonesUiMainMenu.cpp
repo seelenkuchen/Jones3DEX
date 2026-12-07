@@ -12,6 +12,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiSaveLoad.h>
 #include <Jones3D/Platform/Babylon/JonesUiSkin.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 #include <Jones3D/Platform/Null/JonesPlatformNull.h>
 
 #include <rdroid/Engine/rdMaterial.h>
@@ -71,11 +72,12 @@ namespace
     }
 
     // Resolves a JONES_STR_ key through the game's string table. When the table has no such key
-    // (the repo holds no game assets), the readable English text is used instead.
+    // (the repo holds no game assets), the readable English text is used instead, translated
+    // through the menu language table like every column-written text.
     std::string MenuLabel(const char* pKey, const char* pFallback)
     {
         const std::string text = JonesUiContext_ResolveString(pKey);
-        return text == pKey ? std::string(pFallback) : text;
+        return text == pKey ? std::string(JonesUiText_Get(pFallback)) : text;
     }
 
     // Uppercases the ASCII and Latin-1 letters the game's string table stores one byte each.
@@ -112,7 +114,7 @@ namespace
             Uppercase(MenuLabel("JONES_STR_OPTIONS", "Options")),
             kSettingsAction, true }); // TODO: [COMPAT] JONES_STR_SETTINGS is a format
         menu.widgets.emplace_back(Button{
-            "EXIT GAME", kQuitAction, true }); // TODO: [COMPAT] no game key holds exactly "Exit Game"
+            JonesUiText_Get("EXIT GAME"), kQuitAction, true }); // TODO: [COMPAT] no game key holds exactly "Exit Game"
         menu.backResult   = kQuitAction;
         menu.initialFocus = 0;
         return menu;

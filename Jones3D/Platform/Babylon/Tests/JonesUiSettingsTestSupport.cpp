@@ -160,10 +160,21 @@ extern "C" void JonesMain_RefreshDisplayDevice(void)
 {
 }
 
-// Added: the real getters live in Jones3D/Main/JonesMain.c, which this executable does not link.
+// Added: the real getter lives in Jones3D/Main/JonesMain.c, which this executable does not link.
+// A case may inject a release name; the language cases use it, the default stays "no release".
+namespace
+{
+    const char* g_pTestDataRelease = nullptr;
+}
+
+extern "C" void JonesUiTest_SetDataRelease(const char* pRelease)
+{
+    g_pTestDataRelease = pRelease;
+}
+
 extern "C" const char* JonesMain_GetDataRelease(void)
 {
-    return nullptr;
+    return g_pTestDataRelease;
 }
 
 extern "C" const char* JonesMain_GetInstallPath(void)

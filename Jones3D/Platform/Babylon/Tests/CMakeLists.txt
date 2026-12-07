@@ -9,6 +9,7 @@ add_executable(Jones3DUiPainterTests
     JonesUiPromptsTest.cpp
     JonesUiSaveLoadTest.cpp
     JonesUiMainMenuTest.cpp
+    JonesUiTextTest.cpp
     JonesUiEndScreensTest.cpp
     JonesUiSettingsTestSupport.cpp
     JonesUiDisplaySettingsTest.cpp
@@ -28,6 +29,7 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiModalMessage.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWindowMode.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiContext.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiText.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiSaveLoad.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiMainMenu.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiEndScreens.cpp"
@@ -56,6 +58,9 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesReticle.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHudPrompt.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Play/jonesInventory.c"
+    # Added: the release table the menu language detection reads through JonesMain_GetDataRelease;
+    # the test stubs that getter, so only this table module is compiled in.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Main/JonesData.c"
     # Added: the sound layer compiled with J3D_TEST, so the Game Over case can install a synthetic
     # sound bank without a game asset. The library's copy is not pulled because this object
     # defines every Sound function.

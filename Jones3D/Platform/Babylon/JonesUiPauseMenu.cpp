@@ -11,6 +11,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
 #include <Jones3D/Platform/Babylon/JonesUiOptions.h>
 #include <Jones3D/Platform/Babylon/JonesUiSkin.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <sith/Dss/sithGamesave.h>
 #include <sith/Dss/sithGamesaveSys.h>
@@ -41,11 +42,12 @@ namespace
     constexpr int kJonesDialogCancel = 2;
 
     // Resolves a JONES_STR_ key through the game's string table. When the table has no such key
-    // (the repo holds no game assets), the readable English text is used instead.
+    // (the repo holds no game assets), the readable English text is used instead, translated
+    // through the menu language table like every column-written text.
     std::string MenuLabel(const char* pKey, const char* pFallback)
     {
         const std::string text = JonesUiContext_ResolveString(pKey);
-        return text == pKey ? std::string(pFallback) : text;
+        return text == pKey ? std::string(JonesUiText_Get(pFallback)) : text;
     }
 
     // Uppercases the ASCII and Latin-1 letters the game's string table stores one byte each.
@@ -73,7 +75,7 @@ babylon::ui::Screen JonesUiPauseMenu_BuildScreen(void)
     // TODO: [COMPAT] ADR-0028 names RESUME and STATISTICS; the string table only has "Return to Game" and
     // "Game Statistics".
     screen.widgets.emplace_back(babylon::ui::Button{
-        "RESUME", kJonesPauseResume, true });
+        Uppercase(JonesUiText_Get("RESUME")), kJonesPauseResume, true });
     screen.widgets.emplace_back(babylon::ui::Button{
         Uppercase(MenuLabel("JONES_STR_INV_SAVE", "Save Game")), kJonesPauseSave, true });
     screen.widgets.emplace_back(babylon::ui::Button{
@@ -81,7 +83,7 @@ babylon::ui::Screen JonesUiPauseMenu_BuildScreen(void)
     screen.widgets.emplace_back(babylon::ui::Button{
         Uppercase(MenuLabel("JONES_STR_OPTIONS", "Options")), kJonesPauseSettings, true });
     screen.widgets.emplace_back(babylon::ui::Button{
-        "STATISTICS", kJonesPauseStatistics, true });
+        Uppercase(JonesUiText_Get("STATISTICS")), kJonesPauseStatistics, true });
     screen.widgets.emplace_back(babylon::ui::Button{
         Uppercase(MenuLabel("JONES_STR_INV_EXIT", "Exit Game")), kJonesPauseExit, true });
 

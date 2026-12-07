@@ -18,6 +18,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiGameplaySettings.h>
 #include <Jones3D/Platform/Babylon/JonesUiSkin.h>
 #include <Jones3D/Platform/Babylon/JonesUiSoundSettings.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <sound/Sound.h>
 
@@ -251,6 +252,8 @@ namespace
             "For mods: load animations from loose files.";
         screen.help[layout.fixedTick] =
             "Smoother motion on fast screens. Takes effect after a restart.";
+        screen.help[layout.menuLanguage] =
+            JonesUiText_Get("Language of the menus. Automatic follows the game data.");
         screen.help[layout.ok] = "Save and close.";
         return screen;
     }

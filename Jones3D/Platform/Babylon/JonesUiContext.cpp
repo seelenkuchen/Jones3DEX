@@ -5,6 +5,7 @@
 #include <Jones3D/Main/jonesString.h>
 #include <Jones3D/Platform/Babylon/JonesUiAssets.h>
 #include <Jones3D/Platform/Babylon/JonesUiSkin.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <babylon/files/FileSystem.h>
 #include <babylon/platform/Window.h>
@@ -284,6 +285,11 @@ JonesUiContext* JonesUiContext_Acquire()
     pState->refCount = 1;
     g_pContext = pState.release();
     stdRenderBabylon_SetPresentOverlay(&DrawOverlay, g_pContext);
+
+    // The menu language settles here: every menu screen is built after the context exists, the
+    // config is open and the game's string table and data release are known by the first Acquire.
+    JonesUiText_ApplyConfig();
+
     STDLOG_DEBUG("JonesUiContext_Acquire: context=%p refCount=1 (created)\n",
         (void*)g_pContext);
     return g_pContext;

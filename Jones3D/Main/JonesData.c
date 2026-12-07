@@ -68,7 +68,8 @@ static const JonesDataRelease JonesData_aBuiltInReleases[] =
             { "jonesopn_5.snm", 11410752LL, "8102925a3f9552944e463d5edfa88f3e1e292136e20f96c642de4ea39d816af9" },
             { "jonesopn_8.snm", 19349746LL, "2e4ccdbe361c182059627e4694b1ac3c3077276c66682eac7391b95352ffa7e4" },
         },
-        8
+        8,
+        "en", // Added: the release's game-data language
     },
     // Added: the German community patch. Hashed 2026-12-07 from the files in the community German
     // patch installer INDY5_DE.exe:
@@ -94,7 +95,8 @@ static const JonesDataRelease JonesData_aBuiltInReleases[] =
             { "jonesopn_5.snm", 11779030LL, "3592bb34a7d929ded530bfd63845791516e52e2303089d833b3674b2c5a4f26a" },
             { "jonesopn_8.snm", 20161068LL, "97e8ce84944012198bf97d822082d796ee818d0b600bde6768f3496173441744" },
         },
-        8
+        8,
+        "de", // Added: the release's game-data language
     },
 };
 
@@ -590,6 +592,27 @@ void JonesData_SetReleaseTable(const JonesDataRelease* aReleases, size_t numRele
 
     JonesData_pReleases  = aReleases;
     JonesData_numReleases = numReleases;
+}
+
+// Added: the game-data language of a known release name, read from the active table. The menus
+// use it to follow the installed data's language (see JonesUiText in the Babylon column).
+const char* JonesData_GetReleaseLanguage(const char* pReleaseName)
+{
+    if ( !pReleaseName )
+    {
+        return NULL;
+    }
+
+    for ( size_t i = 0; i < JonesData_numReleases; ++i )
+    {
+        const JonesDataRelease* pRelease = &JonesData_pReleases[i];
+        if ( pRelease->pName && strcmp(pRelease->pName, pReleaseName) == 0 )
+        {
+            return pRelease->pLanguage;
+        }
+    }
+
+    return NULL;
 }
 
 // Added: plain C SHA-256 (FIPS 180-4), so the check does not depend on the C++ header sha256.h.
