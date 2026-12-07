@@ -654,3 +654,73 @@ TEST_CASE("a screen draw callback replaces widget drawing and its event tap runs
     CHECK(ui.isOpen(ui.topScreen()));
 }
 
+
+TEST_CASE("a Toggle draws and measures the skin's own on and off words")
+{
+    NullPainter painter(NullPainterDesc{ 8.0f, 16.0f, true });
+    cvars::Registry registry;
+    Ui ui(painter, registry);
+    REQUIRE(ui.setViewport(640, 480));
+
+    Skin skin;
+    skin.rowHeight = 20.0f;
+    skin.titleHeight = 0.0f;
+    skin.rowSpacing = 0.0f;
+    skin.panelPadding = 10.0f;
+    skin.minPanelWidth = 0.0f;
+    skin.canvasMargin = 8.0f;
+    skin.borderWidth = 0.0f;
+    skin.highlight = Color{ 0.0f, 0.0f, 0.0f, 0.0f };
+    skin.toggleOnText = "Ja";
+    skin.toggleOffText = "Nein";
+    REQUIRE(ui.setSkin(skin));
+
+    Screen screen;
+    screen.widgets = { Toggle{ "A", "", true, true }, Toggle{ "B", "", true, false } };
+    REQUIRE(ui.push(screen) != kInvalidScreen);
+
+    ui.draw();
+
+    const RecordedDrawText* on = nullptr;
+    const RecordedDrawText* off = nullptr;
+    const RecordedFillRect* panel = nullptr;
+    int numEnglish = 0;
+    for ( const RecordedCall& call : painter.recorded() )
+    {
+        if ( const RecordedDrawText* text = std::get_if<RecordedDrawText>(&call) )
+        {
+            if ( text->text == "Ja" )
+            {
+                on = text;
+            }
+            else if ( text->text == "Nein" )
+            {
+                off = text;
+            }
+
+            if ( text->text == "On" || text->text == "Off" )
+            {
+                ++numEnglish;
+            }
+        }
+        else if ( const RecordedFillRect* fill = std::get_if<RecordedFillRect>(&call) )
+        {
+            if ( fill->color == skin.panel )
+            {
+                panel = fill;
+            }
+        }
+    }
+
+    REQUIRE(on != nullptr);
+    REQUIRE(off != nullptr);
+    CHECK(numEnglish == 0);
+    CHECK(on->align == TextAlign::Right);
+    CHECK(off->align == TextAlign::Right);
+
+    // The width follows the words: the widest row is label "A" (one glyph),
+    // the column gap and the widest word "Nein" (four glyphs), plus the
+    // panel padding on both sides.
+    REQUIRE(panel != nullptr);
+    CHECK(panel->rect.width == 8.0f + 8.0f + 32.0f + 2.0f * skin.panelPadding);
+}

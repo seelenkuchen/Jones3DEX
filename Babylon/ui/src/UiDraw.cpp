@@ -166,7 +166,8 @@ namespace
         if ( const Toggle* toggle = detail::get<Toggle>(widget) )
         {
             drawRowText(skin.textFont, toggle->text, textRect, skin.rowAlign, color);
-            drawRowText(skin.textFont, currentToggle(state, index) ? "On" : "Off",
+            drawRowText(skin.textFont, currentToggle(state, index) ? skin.toggleOnText
+                                                                   : skin.toggleOffText,
                 textRect, TextAlign::Right, color);
             return;
         }
