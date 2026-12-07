@@ -251,6 +251,10 @@ void JonesHudPromptOverlay_EnsureInstalled(void)
         return;
     }
 
+    // A run that loads a level straight away (startMode 1, --load) shows no menu before the
+    // first prompt, so the menu language is settled here too: the string table and the data
+    // release are known once JonesMain_Startup has returned. Reading the config again is harmless.
+    JonesUiText_ApplyConfig();
     stdRenderBabylon_SetHudOverlay(&JonesHudPrompt_Draw, nullptr);
 }
 
