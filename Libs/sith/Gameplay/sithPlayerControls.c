@@ -156,6 +156,8 @@ static bool J3DAPI sithPlayerControls_CanStrafeMove(SithThing* pThing, int bMove
 static bool sithPlayerControls_CanClimbOn1m(SithThing* pThing);
 static bool sithPlayerControls_CanClimbOn2m(SithThing* pThing);
 static void sithPlayerControls_UpdateClimbingSpeed(SithThing* pThing, bool bFastClimb);
+static SithThing* sithPlayerControls_FindBoardableVehicle(SithThing* pThing, int* pVehicleType,
+    size_t* pVehiclePlayerNum, SithThing** ppVehiclePlayer); // Added
 
 void sithPlayerControls_ResetGlobals(void)
 {
@@ -1414,6 +1416,46 @@ static int sithPlayerControls_QueryWaterLedge(SithThing* pThing, SithPlayerInter
     return 1;
 }
 
+// Added: the thing names the boarding press enters; the prompt withholds Use for these when the
+// press would not board them.
+static int sithPlayerControls_IsVehicleThing(const SithThing* pThing)
+{
+    return pThing
+        && (streq(pThing->aName, SITHPLAYERCONTROLS_THINGNAME_JEEP)
+            || streq(pThing->aName, SITHPLAYERCONTROLS_THINGNAME_JEEP2)
+            || streq(pThing->aName, SITHPLAYERCONTROLS_THINGNAME_MINECAR));
+}
+
+// Added: the read-only wrapper around the boarding finder, for the prompt. It uses the same
+// collision bracket as the Activate target query, so it leaves the scratch as it found it.
+static SithThing* sithPlayerControls_FindBoardableVehicleReadOnly(SithThing* pThing,
+    int* pVehicleType, size_t* pVehiclePlayerNum, SithThing** ppVehiclePlayer)
+{
+    if ( !sithCollision_BeginReadOnlySearch() )
+    {
+        return NULL;
+    }
+
+    SithThing* pVehicleThing = sithPlayerControls_FindBoardableVehicle(pThing, pVehicleType,
+        pVehiclePlayerNum, ppVehiclePlayer);
+    sithCollision_EndReadOnlySearch();
+    return pVehicleThing;
+}
+
+int J3DAPI sithPlayerControls_CanBoardVehicle(SithThing* pThing)
+{
+    if ( !pThing || !pThing->pInSector )
+    {
+        return 0;
+    }
+
+    int vehicleType;
+    size_t vehiclePlayerNum;
+    SithThing* pVehiclePlayer;
+    return sithPlayerControls_FindBoardableVehicleReadOnly(pThing, &vehicleType,
+        &vehiclePlayerNum, &pVehiclePlayer) != NULL;
+}
+
 int J3DAPI sithPlayerControls_QueryInteraction(SithThing* pThing, SithPlayerInteraction* pOut)
 {
     if ( !pOut )
@@ -1586,9 +1628,32 @@ int J3DAPI sithPlayerControls_QueryInteraction(SithThing* pThing, SithPlayerInte
             return 1;
         }
 
+        // Added: the jeep and minecar prompt Drive only where the boarding press would work. The
+        // same check as sithPlayerControls_CanBoardVehicle, but the prompt also needs the vehicle
+        // thing it found.
+        int vehicleType;
+        size_t vehiclePlayerNum;
+        SithThing* pVehiclePlayerThing;
+        SithThing* pVehicleThing = sithPlayerControls_FindBoardableVehicleReadOnly(pThing,
+            &vehicleType, &vehiclePlayerNum, &pVehiclePlayerThing);
+        if ( pVehicleThing )
+        {
+            pOut->kind    = SITHPLAYERINTERACTION_DRIVE;
+            pOut->control = SITHCONTROL_ACT2;
+            pOut->pThing  = pVehicleThing;
+            return 1;
+        }
+
         SithPlayerActionsTarget target;
         if ( sithPlayerActions_QueryActivateTarget(pThing, &target) )
         {
+            // Added: a vehicle whose Activate COGs are reachable from a place the press cannot board
+            // is not a usable prompt, so it gets no Use hint.
+            if ( sithPlayerControls_IsVehicleThing(target.pThing) )
+            {
+                return 0;
+            }
+
             pOut->kind     = SITHPLAYERINTERACTION_USE;
             pOut->control  = SITHCONTROL_ACT2;
             pOut->pSurface = target.pSurface;
@@ -4241,11 +4306,16 @@ SithSurface* J3DAPI sithPlayerControls_FindClimbSurface(SithThing* pThing, const
     return bBlocked ? NULL : pClimbSurf;
 }
 
-int J3DAPI sithPlayerControls_BoardVehicle(SithThing* pThing, int bNoBoardAnim)
+// Added: the side-effect-free checks sithPlayerControls_BoardVehicle runs before boarding. It reads
+// game state and the collision scratch only. Returns the vehicle thing when the boarding press would
+// succeed, NULL otherwise. On success *pVehicleType is 1 for jeep or jeep2 and 3 for the minecar,
+// and *pVehiclePlayerNum / *ppVehiclePlayer name the matching vehicle player.
+static SithThing* sithPlayerControls_FindBoardableVehicle(SithThing* pThing, int* pVehicleType,
+    size_t* pVehiclePlayerNum, SithThing** ppVehiclePlayer)
 {
     if ( sithInventory_GetCurrentWeapon(pThing) != SITHWEAPON_NO_WEAPON || sithWeapon_IsMountingWeapon(pThing) )
     {
-        return 0;
+        return NULL;
     }
 
     //
@@ -4282,7 +4352,7 @@ int J3DAPI sithPlayerControls_BoardVehicle(SithThing* pThing, int bNoBoardAnim)
     sithCollision_DecreaseStackLevel();
     if ( foundVehicleType == 0 )
     {
-        return 0;
+        return NULL;
     }
 
     //
@@ -4314,7 +4384,7 @@ int J3DAPI sithPlayerControls_BoardVehicle(SithThing* pThing, int bNoBoardAnim)
     //          right after the code that checks player to vehicle enter position dot
     if ( !bHaveVehiclePlayer )
     {
-        return 0;
+        return NULL;
     }
 
     // Handle boarding jeep
@@ -4324,7 +4394,7 @@ int J3DAPI sithPlayerControls_BoardVehicle(SithThing* pThing, int bNoBoardAnim)
         float playerToJeepDot = rdVector_Dot3(&pThing->orient.lvec, &pVehicleThing->orient.rvec);
         if ( playerToJeepDot < 0.70700002f )
         {
-            return 0;
+            return NULL;
         }
 
         // Check player position relative to back of jeep (1m back from center)
@@ -4337,7 +4407,7 @@ int J3DAPI sithPlayerControls_BoardVehicle(SithThing* pThing, int bNoBoardAnim)
         float jeepEnterDot = rdVector_Dot3(&playerToEnterPos, &pVehicleThing->orient.lvec);
         if ( jeepEnterDot < 0.0f )
         {
-            return 0;
+            return NULL;
         }
 
         // Check player position relative to front of jeep (0.7m forward from center)
@@ -4347,9 +4417,68 @@ int J3DAPI sithPlayerControls_BoardVehicle(SithThing* pThing, int bNoBoardAnim)
         jeepEnterDot = rdVector_Dot3(&playerToEnterPos, &pVehicleThing->orient.lvec);
         if ( jeepEnterDot > 0.0f )
         {
-            return 0;
+            return NULL;
+        }
+    }
+    // Miencar boarding
+    else if ( foundVehicleType == 3 )
+    {
+        // Check if player is on the boarding side of minecar
+        float playerToMinecarDot = rdVector_Dot3(&pThing->orient.lvec, &pVehicleThing->orient.rvec);
+        if ( fabsf(playerToMinecarDot) < 0.70700002f ) // Note, has to be absolute since player can enter car from left & right side
+        {
+            return NULL;
         }
 
+        // Check dot player to entrance pos at 0.7m behind minecar center pos
+        rdVector3 minecarEnterPos;
+        rdVector_ScaleAdd3(&minecarEnterPos, &pVehicleThing->orient.lvec, -0.07f, &pVehicleThing->pos);
+
+        rdVector3 playerToEnterPos;
+        rdVector_Sub3(&playerToEnterPos, &pThing->pos, &minecarEnterPos);
+
+        float minecarEnterDot = rdVector_Dot3(&playerToEnterPos, &pVehicleThing->orient.lvec);
+        if ( minecarEnterDot < 0.0f )
+        {
+            return NULL;
+        }
+
+        // Check dot player to entrance pos at 0.7m forward of minecar center pos
+        rdVector_ScaleAdd3(&minecarEnterPos, &pVehicleThing->orient.lvec, 0.07f, &pVehicleThing->pos);
+        rdVector_Sub3(&playerToEnterPos, &pThing->pos, &minecarEnterPos);
+
+        minecarEnterDot = rdVector_Dot3(&playerToEnterPos, &pVehicleThing->orient.lvec);
+        if ( minecarEnterDot > 0.0f )
+        {
+            return NULL;
+        }
+    }
+    else
+    {
+        return NULL;
+    }
+
+    *pVehicleType      = foundVehicleType;
+    *pVehiclePlayerNum = vehiclePlayerNum;
+    *ppVehiclePlayer   = pVehiclePlayerThing;
+    return pVehicleThing;
+}
+
+int J3DAPI sithPlayerControls_BoardVehicle(SithThing* pThing, int bNoBoardAnim)
+{
+    int foundVehicleType;
+    size_t vehiclePlayerNum;
+    SithThing* pVehiclePlayerThing;
+    SithThing* pVehicleThing = sithPlayerControls_FindBoardableVehicle(pThing, &foundVehicleType,
+        &vehiclePlayerNum, &pVehiclePlayerThing);
+    if ( !pVehicleThing )
+    {
+        return 0;
+    }
+
+    // Handle boarding jeep
+    if ( foundVehicleType == 1 )
+    {
         //
         // All checks passed, now board jeep
         //
@@ -4454,35 +4583,8 @@ int J3DAPI sithPlayerControls_BoardVehicle(SithThing* pThing, int bNoBoardAnim)
     // Miencar boarding
     else if ( foundVehicleType == 3 )
     {
-        // Check if player is on the boarding side of minecar
+        // The finder already checked the side and along-range; the boarding animation needs the side.
         float playerToMinecarDot = rdVector_Dot3(&pThing->orient.lvec, &pVehicleThing->orient.rvec);
-        if ( fabsf(playerToMinecarDot) < 0.70700002f ) // Note, has to be absolute since player can enter car from left & right side
-        {
-            return 0;
-        }
-
-        // Check dot player to entrance pos at 0.7m behind minecar center pos
-        rdVector3 minecarEnterPos;
-        rdVector_ScaleAdd3(&minecarEnterPos, &pVehicleThing->orient.lvec, -0.07f, &pVehicleThing->pos);
-
-        rdVector3 playerToEnterPos;
-        rdVector_Sub3(&playerToEnterPos, &pThing->pos, &minecarEnterPos);
-
-        float minecarEnterDot = rdVector_Dot3(&playerToEnterPos, &pVehicleThing->orient.lvec);
-        if ( minecarEnterDot < 0.0f )
-        {
-            return 0;
-        }
-
-        // Check dot player to entrance pos at 0.7m forward of minecar center pos
-        rdVector_ScaleAdd3(&minecarEnterPos, &pVehicleThing->orient.lvec, 0.07f, &pVehicleThing->pos);
-        rdVector_Sub3(&playerToEnterPos, &pThing->pos, &minecarEnterPos);
-
-        minecarEnterDot = rdVector_Dot3(&playerToEnterPos, &pVehicleThing->orient.lvec);
-        if ( minecarEnterDot > 0.0f )
-        {
-            return 0;
-        }
 
         //
         // Board minecar

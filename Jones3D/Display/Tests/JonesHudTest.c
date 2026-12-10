@@ -1231,6 +1231,17 @@ TEST(JonesHud, UpdateHudLayoutAnchorsInsideSafeAreaAtTwentyOneByNine)
     TEST_ASSERT_EQUAL_FLOAT(288.74f, JonesHud_enduranceRect.x);
 }
 
+// Added: the jeep and minecar boarding prompt maps to its Drive label.
+TEST(JonesHud, InteractionPromptMapsDrive)
+{
+    TEST_ASSERT_EQUAL_INT(JONESHUD_INTERACTIONPROMPT_DRIVE,
+        JonesHud_InteractionPromptFromKind(SITHPLAYERINTERACTION_DRIVE));
+    TEST_ASSERT_EQUAL_STRING("Drive",
+        JonesHud_InteractionPromptVerb(JONESHUD_INTERACTIONPROMPT_DRIVE));
+    TEST_ASSERT_EQUAL_STRING("Use",
+        JonesHud_InteractionPromptVerb(JONESHUD_INTERACTIONPROMPT_USE));
+}
+
 TEST_GROUP_RUNNER(JonesHud)
 {
     RUN_TEST_CASE(JonesHud, LongDialogCancelThenCloseReleasesThemeBeforeClockResume);
@@ -1259,6 +1270,7 @@ TEST_GROUP_RUNNER(JonesHud)
     RUN_TEST_CASE(JonesHud, UpdateHudLayoutKeepsEdgeAnchorsAtFourByThree);
     RUN_TEST_CASE(JonesHud, UpdateHudLayoutKeepsEdgeAnchorsAtSixteenByNine);
     RUN_TEST_CASE(JonesHud, UpdateHudLayoutAnchorsInsideSafeAreaAtTwentyOneByNine);
+    RUN_TEST_CASE(JonesHud, InteractionPromptMapsDrive);
 }
 
 static void JonesHudTest_RunAllTests(void)

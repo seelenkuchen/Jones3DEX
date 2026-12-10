@@ -28,6 +28,11 @@ struct JonesUiOptionsData
     JonesSoundSettings* pSoundSettings = nullptr;
     JonesControlsConfig* pControlsConfig = nullptr;
 
+    // Added: when non-null, RunOptionsScreen sets it on OK to whether the Display tab's values or
+    // the display settings changed, so the caller knows whether the render device must restart.
+    // On Back/cancel paths that don't apply it is left untouched.
+    bool* pbDisplayChanged = nullptr;
+
     // Added: the read-only Game data tab. pRelease is the startup data check's release name (null
     // when unidentified), pInstallPath the folder this run opened, and bLevelRunning disables
     // "Run setup again..." while a level is loaded.

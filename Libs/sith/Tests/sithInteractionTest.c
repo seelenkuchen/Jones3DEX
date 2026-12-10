@@ -31,7 +31,7 @@ static SithSurface sithInteractionTest_aSurfaces[2];
 static int sithInteractionTest_aFaceVertices[4];
 static int sithInteractionTest_aFloorFaceVertices[4];
 static rdVector3 sithInteractionTest_aVertices[8];
-static SithThing sithInteractionTest_aThings[4];
+static SithThing sithInteractionTest_aThings[6];
 static SithPlayer sithInteractionTest_player;
 static SithCog sithInteractionTest_cog;
 static SithCogScript sithInteractionTest_script;
@@ -50,6 +50,8 @@ static SithThing* sithInteractionTest_pLastThing;
 #define COG (&sithInteractionTest_aThings[1])
 #define ITEM (&sithInteractionTest_aThings[2])
 #define OTHERPLAYER (&sithInteractionTest_aThings[3])
+#define VEHICLE (&sithInteractionTest_aThings[4])
+#define VEHICLEPLAYER (&sithInteractionTest_aThings[5])
 
 TEST_GROUP(sithInteraction);
 
@@ -181,6 +183,9 @@ static void sithInteractionTest_ResetScene(void)
     sithInteractionTest_InitThing(COG, 1, SITH_THING_COG, &frontPos);
     sithInteractionTest_InitThing(ITEM, 2, SITH_THING_ITEM, &frontPos);
     sithInteractionTest_InitThing(OTHERPLAYER, 3, SITH_THING_PLAYER, &frontPos);
+    // Added: the vehicle and its vehicle player are outside the sector until a vehicle scene uses them.
+    sithInteractionTest_InitThing(VEHICLE, 4, SITH_THING_COG, &zeroPos);
+    sithInteractionTest_InitThing(VEHICLEPLAYER, 5, SITH_THING_PLAYER, &zeroPos);
 
     // Added: a COG with an activated handler is linked to the surface and attached to the things.
     STD_ZEROMEM(&sithInteractionTest_cog, sizeof(sithInteractionTest_cog));
@@ -202,6 +207,8 @@ static void sithInteractionTest_ResetScene(void)
     sithWorld_g_pCurrentWorld      = &sithInteractionTest_world;
     sithPlayer_g_pLocalPlayerThing = PLAYER;
     sithPlayer_g_playerNum         = 0;
+    sithPlayer_g_numPlayers        = 1;
+    sithPlayer_g_aPlayers[0].pThing = PLAYER;
 
     sithTime_g_clockTime    = 1000u;
     sithTime_g_secGameTime  = 10.0;
@@ -1474,6 +1481,95 @@ TEST(sithInteraction, QuickWhipPadDoesNothingWhenUnavailable)
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NOWEAPONSELECTED, PLAYER->thingInfo.actorInfo.weaponInfo.selectedWeaponID);
 }
 
+// Added: a jeep at the origin with its forward axis on +y and its left side toward -x, and a
+// matching jeepplayer as a second local player. The surface loses its COG link so only the jeep
+// answers the Activate query, which is the case the prompt must not turn into Use.
+static void sithInteractionTest_SetUpJeepScene(const rdVector3* pPlayerPos,
+    const rdVector3* pPlayerLvec)
+{
+    sithInteractionTest_surface.flags = SITH_SURFACE_COLLISION;
+    sithInteractionTest_sector.pFirstThingInSector = VEHICLE;
+
+    const rdVector3 jeepPos = { 0.0f, 0.0f, 0.0f };
+    sithInteractionTest_InitThing(VEHICLE, 4, SITH_THING_COG, &jeepPos);
+    VEHICLE->flags        = SITH_TF_COGLINKED;
+    VEHICLE->pCog         = &sithInteractionTest_cog;
+    VEHICLE->collide.size = 0.15f;
+    VEHICLE->orient.lvec  = (rdVector3){ 0.0f, 1.0f, 0.0f };
+    VEHICLE->orient.rvec  = (rdVector3){ 1.0f, 0.0f, 0.0f };
+    VEHICLE->orient.uvec  = (rdVector3){ 0.0f, 0.0f, 1.0f };
+    STD_STRCPY(VEHICLE->aName, "jeep");
+    VEHICLE->pNextThingInSector = NULL;
+
+    sithInteractionTest_InitThing(VEHICLEPLAYER, 5, SITH_THING_PLAYER, &jeepPos);
+    STD_STRCPY(VEHICLEPLAYER->aName, "jeepplayer");
+    VEHICLEPLAYER->pNextThingInSector = NULL;
+
+    sithPlayer_g_numPlayers         = 2;
+    sithPlayer_g_aPlayers[0].pThing = PLAYER;
+    sithPlayer_g_aPlayers[1].pThing = VEHICLEPLAYER;
+
+    // Added: the earlier quick-whip cases leave a weapon mount wait behind; start the player's
+    // weapon state clean so the boarding readiness check sees empty hands.
+    sithWeapon_InitalizeActorWeapon(PLAYER);
+
+    PLAYER->pos          = *pPlayerPos;
+    PLAYER->orient.lvec  = *pPlayerLvec;
+    PLAYER->moveStatus   = SITHPLAYERMOVE_STILL;
+    PLAYER->attach.flags = 0;
+    PLAYER->thingInfo.actorInfo.weaponInfo.curWeaponID = SITHWEAPON_NO_WEAPON;
+    sithInteractionTest_player.curWeaponID             = SITHWEAPON_NO_WEAPON;
+}
+
+TEST(sithInteraction, JeepFromTheLeftFacingItShowsDrive)
+{
+    const rdVector3 playerPos  = { -0.05f, 0.0f, 0.0f };
+    const rdVector3 playerLvec = { 1.0f, 0.0f, 0.0f };
+    sithInteractionTest_SetUpJeepScene(&playerPos, &playerLvec);
+
+    TEST_ASSERT_EQUAL_INT(1, sithPlayerControls_CanBoardVehicle(PLAYER));
+
+    SithPlayerInteraction interaction;
+    TEST_ASSERT_TRUE(sithPlayerControls_QueryInteraction(PLAYER, &interaction));
+    TEST_ASSERT_EQUAL_INT(SITHPLAYERINTERACTION_DRIVE, interaction.kind);
+    TEST_ASSERT_EQUAL_INT(SITHCONTROL_ACT2, interaction.control);
+    TEST_ASSERT_EQUAL_PTR(VEHICLE, interaction.pThing);
+}
+
+TEST(sithInteraction, JeepFromBehindFacingAlongItShowsNoPrompt)
+{
+    const rdVector3 playerPos  = { 0.0f, -0.05f, 0.0f };
+    const rdVector3 playerLvec = { 0.0f, 1.0f, 0.0f };
+    sithInteractionTest_SetUpJeepScene(&playerPos, &playerLvec);
+
+    // The Activate ray still reaches the jeep, but boarding cannot start from behind.
+    SithPlayerActionsTarget target;
+    TEST_ASSERT_TRUE(sithPlayerActions_QueryActivateTarget(PLAYER, &target));
+    TEST_ASSERT_EQUAL_PTR(VEHICLE, target.pThing);
+    TEST_ASSERT_EQUAL_INT(0, sithPlayerControls_CanBoardVehicle(PLAYER));
+
+    SithPlayerInteraction interaction;
+    TEST_ASSERT_FALSE(sithPlayerControls_QueryInteraction(PLAYER, &interaction));
+    TEST_ASSERT_EQUAL_INT(SITHPLAYERINTERACTION_NONE, interaction.kind);
+}
+
+TEST(sithInteraction, JeepSideOutsideTheAlongRangeShowsNoPrompt)
+{
+    const rdVector3 playerPos  = { -0.05f, 0.12f, 0.0f };
+    const rdVector3 playerLvec = { 1.0f, 0.0f, 0.0f };
+    sithInteractionTest_SetUpJeepScene(&playerPos, &playerLvec);
+
+    // On the door side but too far forward: the Activate ray reaches the jeep, boarding does not.
+    SithPlayerActionsTarget target;
+    TEST_ASSERT_TRUE(sithPlayerActions_QueryActivateTarget(PLAYER, &target));
+    TEST_ASSERT_EQUAL_PTR(VEHICLE, target.pThing);
+    TEST_ASSERT_EQUAL_INT(0, sithPlayerControls_CanBoardVehicle(PLAYER));
+
+    SithPlayerInteraction interaction;
+    TEST_ASSERT_FALSE(sithPlayerControls_QueryInteraction(PLAYER, &interaction));
+    TEST_ASSERT_EQUAL_INT(SITHPLAYERINTERACTION_NONE, interaction.kind);
+}
+
 TEST_GROUP_RUNNER(sithInteraction)
 {
     RUN_TEST_CASE(sithInteraction, QueryAndActivateAgreeOnCogSurface);
@@ -1528,4 +1624,7 @@ TEST_GROUP_RUNNER(sithInteraction)
     RUN_TEST_CASE(sithInteraction, QuickWhipPadDoesNothingWhenUnavailable);
     RUN_TEST_CASE(sithInteraction, QuickWhipRestoreKeepsTheLastWeaponWithEmptyHands);
     RUN_TEST_CASE(sithInteraction, QuickWhipRestoreKeepsTheHeldWeaponAsLast);
+    RUN_TEST_CASE(sithInteraction, JeepFromTheLeftFacingItShowsDrive);
+    RUN_TEST_CASE(sithInteraction, JeepFromBehindFacingAlongItShowsNoPrompt);
+    RUN_TEST_CASE(sithInteraction, JeepSideOutsideTheAlongRangeShowsNoPrompt);
 }

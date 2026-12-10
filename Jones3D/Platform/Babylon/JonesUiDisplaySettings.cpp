@@ -239,6 +239,24 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
     return model;
 }
 
+bool JonesUiDisplay_SettingsEqual(const JonesDisplaySettings& a, const JonesDisplaySettings& b)
+{
+    return a.bWindowMode == b.bWindowMode
+        && a.bDualMonitor == b.bDualMonitor
+        && a.displayDeviceNum == b.displayDeviceNum
+        && a.videoModeNum == b.videoModeNum
+        && a.device3DNum == b.device3DNum
+        && a.filter == b.filter
+        && a.width == b.width
+        && a.height == b.height
+        && a.bBuffering == b.bBuffering
+        && a.bFog == b.bFog
+        && a.geoMode == b.geoMode
+        && a.lightMode == b.lightMode
+        && a.bClearBackBuffer == b.bClearBackBuffer
+        && a.fogDensity == b.fogDensity;
+}
+
 int JonesUiDisplay_Apply(const JonesUiDisplayModel& model,
     const JonesUiDisplayValues& values)
 {

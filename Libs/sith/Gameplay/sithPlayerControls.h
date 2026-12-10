@@ -26,9 +26,9 @@ int J3DAPI sithPlayerControls_Process(SithThing* pPlayerThing, float secDeltaTim
 // Added: what the activation and climb keys would do in the player's current movement state, for
 // the on-screen interaction prompt. The query follows the same order and guards as the input paths
 // (whip swing or climb while the whip is drawn or when quick whip can reach a target; item,
-// Activate, push/pull while standing; climb-on and wall mount while standing, walking or running;
-// pull-up while hanging or on a climbable wall; water ledge while swimming), changes no state, and
-// leaves the collision scratch as it found it.
+// Activate, vehicle boarding, push/pull while standing; climb-on and wall mount while standing,
+// walking or running; pull-up while hanging or on a climbable wall; water ledge while swimming),
+// changes no state, and leaves the collision scratch as it found it.
 // It is 0 when a press would do nothing this slice can label.
 typedef enum eSithPlayerInteractionKind
 {
@@ -42,6 +42,7 @@ typedef enum eSithPlayerInteractionKind
     SITHPLAYERINTERACTION_CLIMB,
     SITHPLAYERINTERACTION_WHIP_SWING,
     SITHPLAYERINTERACTION_WHIP_CLIMB,
+    SITHPLAYERINTERACTION_DRIVE,
 } SithPlayerInteractionKind;
 
 typedef struct sSithPlayerInteraction
@@ -57,10 +58,10 @@ typedef struct sSithPlayerInteraction
 } SithPlayerInteraction;
 
 // Returns 1 and fills pOut when a press would pick up an item, activate a COG-linked surface or
-// thing, grab a movable object to push or pull, climb onto a ledge, mount a climbable wall or pull
-// up from a hang. Returns 0, with pOut zeroed, otherwise. pOut must not be NULL. pSurface and
-// pThing name the target when the slice found a specific one; climb-on and water-ledge results may
-// leave both NULL. The call changes no game or collision state.
+// thing, board a jeep or minecar, grab a movable object to push or pull, climb onto a ledge, mount
+// a climbable wall or pull up from a hang. Returns 0, with pOut zeroed, otherwise. pOut must not be
+// NULL. pSurface and pThing name the target when the slice found a specific one; climb-on and
+// water-ledge results may leave both NULL. The call changes no game or collision state.
 int sithPlayerControls_QueryInteraction(SithThing* pThing, SithPlayerInteraction* pOut);
 
 #ifdef J3D_TEST
@@ -68,6 +69,13 @@ int sithPlayerControls_QueryInteraction(SithThing* pThing, SithPlayerInteraction
 // press's one-second guard without running a frame of input.
 void sithPlayerControls_SetSwimIdleTimeForTest(float sec);
 #endif
+
+// Added: reports whether sithPlayerControls_BoardVehicle would board right now, without changing
+// game or collision state. It is true from the side of a jeep, jeep2 or minecar where the boarding
+// press finds its matching vehicle player and passes the facing and along-range checks. The
+// interaction prompt applies the same check through its read-only finder, which also names the
+// vehicle thing.
+int J3DAPI sithPlayerControls_CanBoardVehicle(SithThing* pThing);
 
 int J3DAPI sithPlayerControls_BoardVehicle(SithThing* pThing, int bBoard);
 void J3DAPI sithPlayerControls_ExitVehicle(SithThing* pThing);

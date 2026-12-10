@@ -1119,12 +1119,15 @@ targets through the same target choice `sithWeapon_ActivateWhip` uses. Every sea
 `sithCollision_BeginReadOnlySearch`/`EndReadOnlySearch`, so the prompt can never change the collision scratch
 or the simulation
 ([ADR-0037](../09-decisions/ADR-0037-side-effect-free-presentation-queries.md)).
-**Use**, **Pick up**, **Push**, **Pull** and **Push | Pull** use the Activate binding; **Climb up** uses
+**Use**, **Pick up**, **Push**, **Pull** and **Push | Pull** use the Activate binding; **Drive** uses
+Activate only where the jeep or minecar boarding press would succeed; **Climb up** uses
 Activate at the top of a climbable wall, Forward while hanging and Jump for a climb-on or water ledge; **Climb**
 uses Jump to mount a climbable wall. The whip's **Swing** and **Climb** use Activate and appear while the whip
 is drawn. **Use** and **Pick up** are offered only when at least one COG that the
 press would message (the thing's own, template or class COG, its captured COG, or a matching link) has an
-`activated` handler; a COG-linked cactus without one gets no prompt. The developer log reports each change
+`activated` handler; a COG-linked cactus without one gets no prompt. A jeep or minecar reached by the Activate
+ray from a side where the boarding press cannot enter gets no prompt, so **Drive** and **Use** agree with the
+press. The developer log reports each change
 with the kind, the surface index or thing name, the handler COG names where they apply, and the sith frame
 number.
 
