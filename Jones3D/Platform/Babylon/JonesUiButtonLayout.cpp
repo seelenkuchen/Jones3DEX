@@ -59,6 +59,20 @@ namespace
     constexpr const char* kRightStickModernText =
         "Moved with the right stick in the Modern style."; // TODO: [COMPAT]
 
+    // Added: the eight stick-direction controls. In the Modern gamepad style the sticks always
+    // move Indy and turn the camera, so they must never bind another row.
+    bool IsStickDirectionControl(std::size_t controlId)
+    {
+        return controlId == JONESCONFIG_JOYAXISKID_UP
+            || controlId == JONESCONFIG_JOYAXISKID_DOWN
+            || controlId == JONESCONFIG_JOYAXISKID_LEFT
+            || controlId == JONESCONFIG_JOYAXISKID_RIGHT
+            || controlId == JONESCONTROLSCHEMES_JOYAXIS_RX_NEG
+            || controlId == JONESCONTROLSCHEMES_JOYAXIS_RX_POS
+            || controlId == JONESCONTROLSCHEMES_JOYAXIS_RY_NEG
+            || controlId == JONESCONTROLSCHEMES_JOYAXIS_RY_POS;
+    }
+
     bool ConfirmReset(babylon::ui::Ui& ui, babylon::ui::Painter* pPainter)
     {
         babylon::ui::Screen screen;
@@ -254,6 +268,17 @@ int JonesUiButtonLayout_RunScreen(babylon::ui::Ui& ui, babylon::ui::Painter* pPa
 
         const auto finishCapture = [&](const babylon::ui::Binding& binding) -> bool
         {
+            // Added: the Modern gamepad style always moves with the left stick and turns with the
+            // right stick, so a stick push must not bind a weapon or action row. Keep capturing so
+            // the row waits for a button or trigger; the Classic style keeps binding sticks.
+            std::size_t stickId = 0;
+            if ( sithControl_IsModernGamepadStyle()
+                && JonesUiControls_MapBinding(binding, stickId)
+                && IsStickDirectionControl(stickId) )
+            {
+                return true;
+            }
+
             if ( blockStickBinding() )
             {
                 modelRef.capturing = false;
