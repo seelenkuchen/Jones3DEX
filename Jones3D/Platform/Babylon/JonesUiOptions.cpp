@@ -540,6 +540,10 @@ int JonesUiOptions_RunOptionsScreen(babylon::ui::Ui& ui, babylon::ui::Painter* p
         pDisplay, displayValues);
     JonesUiDisplayLayout displayLayout;
 
+    // Added: keep what the Display tab loaded, so OK can tell whether it changed anything.
+    const JonesUiDisplayValues initialDisplayValues   = displayValues;
+    const JonesDisplaySettings initialDisplaySettings = *pDisplay;
+
     JonesSoundSettings soundFallback{};
     JonesSoundSettings* pSound = data.pSoundSettings;
     if ( !pSound )
@@ -719,9 +723,18 @@ int JonesUiOptions_RunOptionsScreen(babylon::ui::Ui& ui, babylon::ui::Painter* p
     {
         static_cast<void>(JonesUiControls_Apply(controlsModel, *data.pControlsConfig));
     }
+    bool bDisplayChanged = false;
     if ( data.pDisplaySettings )
     {
         static_cast<void>(JonesUiDisplay_Apply(displayModel, displayValues));
+        // Added: only a changed Display tab (or settings it wrote) needs the render device to
+        // restart; the brightness calibration writes its own key and is not counted here.
+        bDisplayChanged = displayValues != initialDisplayValues
+            || !JonesUiDisplay_SettingsEqual(*data.pDisplaySettings, initialDisplaySettings);
+    }
+    if ( data.pbDisplayChanged )
+    {
+        *data.pbDisplayChanged = bDisplayChanged;
     }
     if ( data.pSoundSettings )
     {
@@ -868,6 +881,10 @@ int JonesUiOptions_Show(const JonesUiModalBackground* pBackground, bool bLevelRu
     data.pDisplaySettings = pDisplaySettings;
     data.pSoundSettings   = &soundSettings;
     data.pControlsConfig  = bControlsLoaded ? &controlsConfig : nullptr;
+
+    // Added: a safe default; RunOptionsScreen lowers it on OK when the Display tab did not change.
+    bool bDisplayChanged = true;
+    data.pbDisplayChanged = &bDisplayChanged;
     data.pRelease         = JonesMain_GetDataRelease();
     data.pInstallPath     = JonesMain_GetInstallPath();
     data.bLevelRunning    = bLevelRunning;
@@ -908,7 +925,9 @@ int JonesUiOptions_Show(const JonesUiModalBackground* pBackground, bool bLevelRu
     if ( result == kJonesOptionsOk )
     {
         // The same post-OK work the standalone wrappers did.
-        if ( pDisplaySettings )
+        // Altered: only restart the render device when the Display tab changed something; a
+        // restart on every Options visit is wasted work and where the tester's crash happened.
+        if ( pDisplaySettings && bDisplayChanged )
         {
             JonesMain_RefreshDisplayDevice();
         }
