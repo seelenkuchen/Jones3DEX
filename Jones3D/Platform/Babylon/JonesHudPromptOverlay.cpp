@@ -43,6 +43,7 @@ namespace
         {
             case JONESHUD_INTERACTIONPROMPT_PICKUP:    return "Pick up";
             case JONESHUD_INTERACTIONPROMPT_USE:       return "Use";
+            case JONESHUD_INTERACTIONPROMPT_DRIVE:     return "Drive";
             case JONESHUD_INTERACTIONPROMPT_PUSH:      return "Push";
             case JONESHUD_INTERACTIONPROMPT_PULL:      return "Pull";
             case JONESHUD_INTERACTIONPROMPT_PUSH_PULL: return "Push | Pull";
