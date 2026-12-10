@@ -30,6 +30,8 @@
 #include <std/General/stdDisplay.h>
 #include <std/General/stdWin95.h>
 
+#include <wkernel/wkernel.h>
+
 // Added: Standalone builds have no retail executable to hold these. *_ResetGlobals sets the starting values.
 int JonesConsole_g_bVisible;
 int JonesConsole_g_bStarted;
@@ -345,11 +347,21 @@ void JonesConsole_ShowConsole(void)
     JonesConsole_cursorPos = 2;
 
     stdControl_SetActivation(0);
+
+    // Added: switch the game window's text input on so typed characters reach JonesMain_OnChar.
+    wkernel_EnableTextInput(1);
+
     JonesConsole_FlushCommandLine();
 }
 
 void J3DAPI JonesConsole_HandelChar(char chr)
 {
+    // Added: no control byte other than Enter and Backspace reaches the command line.
+    if ( (unsigned char)chr < 0x20 && chr != '\r' && chr != '\b' )
+    {
+        return;
+    }
+
     if ( chr == '\r' ) // if enter key pressed
     {
         if ( (unsigned int)JonesConsole_cursorPos > 2 && !JonesConsole_ExeCommand(&JonesConsole_aCmdLine[2]) )
@@ -388,6 +400,9 @@ void JonesConsole_HideConsole(void)
     JonesConsole_g_bVisible = 0;
     JonesConsole_ClearText(JONESCONSOLE_COMMANDLINEID);
     stdControl_SetActivation(1);
+
+    // Added: switch the game window's text input off again now that the console is closed.
+    wkernel_EnableTextInput(0);
 }
 
 int J3DAPI JonesConsole_PrintVersion(const SithConsoleCommand* pFunc, const char* pArg)

@@ -45,6 +45,11 @@ namespace
     constexpr int kActivateLogMax = 16;
     int aActivateLog[kActivateLogMax];
     int numActivateLog = 0;
+
+    // The characters wkernel handed to the char callback, oldest first.
+    constexpr int kCharLogMax = 32;
+    char aCharLog[kCharLogMax];
+    int numCharLog = 0;
 }
 
 // The intro skip callback under test: counts the calls.
@@ -69,6 +74,29 @@ extern "C" void J3DAPI RecordActivate(int bActive)
     ++numActivateLog;
 }
 
+// The char callback under test: it records the characters the game window's text arrives as.
+extern "C" void J3DAPI RecordChar(char chr)
+{
+    if ( numCharLog < kCharLogMax )
+    {
+        aCharLog[numCharLog] = chr;
+    }
+
+    ++numCharLog;
+}
+
+// A char callback that removes itself on its first character.
+extern "C" void J3DAPI RemoveSelfOnChar(char chr)
+{
+    if ( numCharLog < kCharLogMax )
+    {
+        aCharLog[numCharLog] = chr;
+    }
+
+    ++numCharLog;
+    wkernel_SetCharCallback(nullptr);
+}
+
 TEST_SETUP(wkernelBabylon)
 {
     pSavedContext = stdBabylon_GetContext();
@@ -90,14 +118,17 @@ TEST_SETUP(wkernelBabylon)
 
     numActivateLog = 0;
     numIntroSkips  = 0;
+    numCharLog     = 0;
     stdBabylonEvents_ResetForTest();
     TEST_ASSERT_TRUE(wkernel_SetActivateCallback(RecordActivate) == nullptr);
+    TEST_ASSERT_TRUE(wkernel_SetCharCallback(RecordChar) == nullptr);
 }
 
 TEST_TEAR_DOWN(wkernelBabylon)
 {
     wkernel_SetActivateCallback(nullptr);
     wkernel_SetIntroSkipCallback(nullptr);
+    wkernel_SetCharCallback(nullptr);
     stdBabylonEvents_ResetForTest();
     stdBabylon_SetContext(pSavedContext);
 
@@ -328,6 +359,128 @@ TEST(wkernelBabylon, IntroSkipIgnoresTheReleaseOfAClickThatStartedBeforeTheIntro
     TEST_ASSERT_EQUAL_INT(2, numIntroSkips);
 }
 
+TEST(wkernelBabylon, SetCharCallbackReturnsThePreviousOne)
+{
+    // The same answer pattern as wkernel_SetProcessProc; the setup installed RecordChar.
+    TEST_ASSERT_TRUE(wkernel_SetCharCallback(nullptr) == RecordChar);
+    TEST_ASSERT_TRUE(wkernel_SetCharCallback(RecordChar) == nullptr);
+}
+
+TEST(wkernelBabylon, TextInputDeliversLatin1CodePointsInOrder)
+{
+    const babylon::platform::WindowId id = pWindow->id();
+
+    // "a1ü": the last code point U+00FC arrives as the Latin-1 byte 0xFC.
+    pPlatform->pushEvent(babylon::platform::TextInput{ id, "a1\xC3\xBC" });
+    TEST_ASSERT_EQUAL_INT(0, wkernel_PeekProcessEvents());
+    TEST_ASSERT_EQUAL_INT(3, numCharLog);
+    TEST_ASSERT_EQUAL_INT('a', aCharLog[0]);
+    TEST_ASSERT_EQUAL_INT('1', aCharLog[1]);
+    TEST_ASSERT_EQUAL_INT(0xFC, static_cast<unsigned char>(aCharLog[2]));
+
+    // A code point above U+00FF (the euro sign, U+20AC) delivers nothing.
+    numCharLog = 0;
+    pPlatform->pushEvent(babylon::platform::TextInput{ id, "\xE2\x82\xAC" });
+    TEST_ASSERT_EQUAL_INT(0, wkernel_PeekProcessEvents());
+    TEST_ASSERT_EQUAL_INT(0, numCharLog);
+
+    // A malformed sequence (a lead byte with no continuation) delivers nothing and does not crash.
+    pPlatform->pushEvent(babylon::platform::TextInput{ id, "\xC3" });
+    TEST_ASSERT_EQUAL_INT(0, wkernel_PeekProcessEvents());
+    TEST_ASSERT_EQUAL_INT(0, numCharLog);
+
+    // A malformed byte in front of valid text is skipped one byte at a time, never past the end.
+    pPlatform->pushEvent(babylon::platform::TextInput{ id, "\xC3" "z" });
+    TEST_ASSERT_EQUAL_INT(0, wkernel_PeekProcessEvents());
+    TEST_ASSERT_EQUAL_INT(1, numCharLog);
+    TEST_ASSERT_EQUAL_INT('z', aCharLog[0]);
+}
+
+TEST(wkernelBabylon, TextKeysDeliverTheirControlChars)
+{
+    using babylon::platform::Key;
+    using babylon::platform::KeyChanged;
+    const babylon::platform::WindowId id = pWindow->id();
+
+    pPlatform->pushEvent(KeyChanged{ id, Key::Enter, true, false });
+    pPlatform->pushEvent(KeyChanged{ id, Key::KeypadEnter, true, false });
+    pPlatform->pushEvent(KeyChanged{ id, Key::Backspace, true, false });
+    pPlatform->pushEvent(KeyChanged{ id, Key::Backspace, true, true }); // the repeat
+    // Escape arrives on release, so its press and repeat deliver nothing.
+    pPlatform->pushEvent(KeyChanged{ id, Key::Escape, true, false });
+    pPlatform->pushEvent(KeyChanged{ id, Key::Escape, true, true }); // the repeat of the held key
+    TEST_ASSERT_EQUAL_INT(0, wkernel_PeekProcessEvents());
+    TEST_ASSERT_EQUAL_INT(4, numCharLog);
+    TEST_ASSERT_EQUAL_INT('\r', aCharLog[0]);
+    TEST_ASSERT_EQUAL_INT('\r', aCharLog[1]);
+    TEST_ASSERT_EQUAL_INT('\b', aCharLog[2]);
+    TEST_ASSERT_EQUAL_INT('\b', aCharLog[3]);
+
+    // The Escape release delivers its control character.
+    pPlatform->pushEvent(KeyChanged{ id, Key::Escape, false, false });
+    TEST_ASSERT_EQUAL_INT(0, wkernel_PeekProcessEvents());
+    TEST_ASSERT_EQUAL_INT(5, numCharLog);
+    TEST_ASSERT_EQUAL_INT(0x1B, static_cast<unsigned char>(aCharLog[4]));
+
+    // Key ups of the other text keys and other keys deliver nothing.
+    numCharLog = 0;
+    pPlatform->pushEvent(KeyChanged{ id, Key::Enter, false, false });
+    pPlatform->pushEvent(KeyChanged{ id, Key::KeypadEnter, false, false });
+    pPlatform->pushEvent(KeyChanged{ id, Key::Backspace, false, false });
+    pPlatform->pushEvent(KeyChanged{ id, Key::A, true, false });
+    TEST_ASSERT_EQUAL_INT(0, wkernel_PeekProcessEvents());
+    TEST_ASSERT_EQUAL_INT(0, numCharLog);
+}
+
+TEST(wkernelBabylon, OtherWindowEventsDeliverNoChars)
+{
+    const babylon::platform::WindowId id = pWindow->id() + 1;
+
+    pPlatform->pushEvent(babylon::platform::TextInput{ id, "a" });
+    pPlatform->pushEvent(babylon::platform::KeyChanged{ id, babylon::platform::Key::Enter, true, false });
+    TEST_ASSERT_EQUAL_INT(0, wkernel_PeekProcessEvents());
+    TEST_ASSERT_EQUAL_INT(0, numCharLog);
+}
+
+TEST(wkernelBabylon, CallbackThatRemovesItselfGetsOneCharFromAMultiCharText)
+{
+    TEST_ASSERT_TRUE(wkernel_SetCharCallback(RemoveSelfOnChar) == RecordChar);
+
+    pPlatform->pushEvent(babylon::platform::TextInput{ pWindow->id(), "abc" });
+    TEST_ASSERT_EQUAL_INT(0, wkernel_PeekProcessEvents());
+    TEST_ASSERT_EQUAL_INT(1, numCharLog);
+    TEST_ASSERT_EQUAL_INT('a', aCharLog[0]);
+
+    // The callback is still gone after the pump.
+    TEST_ASSERT_TRUE(wkernel_SetCharCallback(nullptr) == nullptr);
+}
+
+TEST(wkernelBabylon, BothEventLoopEntryPointsDeliverChars)
+{
+    const babylon::platform::WindowId id = pWindow->id();
+
+    pPlatform->pushEvent(babylon::platform::TextInput{ id, "p" });
+    TEST_ASSERT_EQUAL_INT(0, wkernel_PeekProcessEvents());
+    TEST_ASSERT_EQUAL_INT(1, numCharLog);
+    TEST_ASSERT_EQUAL_INT('p', aCharLog[0]);
+
+    pPlatform->pushEvent(babylon::platform::TextInput{ id, "q" });
+    TEST_ASSERT_EQUAL_INT(0, wkernel_ProcessEvents());
+    TEST_ASSERT_EQUAL_INT(2, numCharLog);
+    TEST_ASSERT_EQUAL_INT('q', aCharLog[1]);
+}
+
+TEST(wkernelBabylon, EnableTextInputDrivesTheGameWindowTextInput)
+{
+    TEST_ASSERT_FALSE(pWindow->textInput());
+
+    TEST_ASSERT_EQUAL_INT(1, wkernel_EnableTextInput(1));
+    TEST_ASSERT_TRUE(pWindow->textInput());
+
+    TEST_ASSERT_EQUAL_INT(1, wkernel_EnableTextInput(0));
+    TEST_ASSERT_FALSE(pWindow->textInput());
+}
+
 TEST_GROUP_RUNNER(wkernelBabylon)
 {
     RUN_TEST_CASE(wkernelBabylon, PeekProcessEventsDeliversFocusChangesOldestFirstAndAnswersQuit);
@@ -340,4 +493,11 @@ TEST_GROUP_RUNNER(wkernelBabylon)
     RUN_TEST_CASE(wkernelBabylon, WindowStylesDriveTheGameWindowFullscreenMode);
     RUN_TEST_CASE(wkernelBabylon, IntroSkipCallbackTakesTheIntroWindowProcSkipKeys);
     RUN_TEST_CASE(wkernelBabylon, IntroSkipIgnoresTheReleaseOfAClickThatStartedBeforeTheIntro);
+    RUN_TEST_CASE(wkernelBabylon, SetCharCallbackReturnsThePreviousOne);
+    RUN_TEST_CASE(wkernelBabylon, TextInputDeliversLatin1CodePointsInOrder);
+    RUN_TEST_CASE(wkernelBabylon, TextKeysDeliverTheirControlChars);
+    RUN_TEST_CASE(wkernelBabylon, OtherWindowEventsDeliverNoChars);
+    RUN_TEST_CASE(wkernelBabylon, CallbackThatRemovesItselfGetsOneCharFromAMultiCharText);
+    RUN_TEST_CASE(wkernelBabylon, BothEventLoopEntryPointsDeliverChars);
+    RUN_TEST_CASE(wkernelBabylon, EnableTextInputDrivesTheGameWindowTextInput);
 }

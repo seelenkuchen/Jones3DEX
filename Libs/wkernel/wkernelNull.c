@@ -57,3 +57,27 @@ WKERNELSKIPPROC J3DAPI wkernel_SetIntroSkipCallback(WKERNELSKIPPROC pfProc)
     wkernel_pfIntroSkip = pfProc;
     return pfCurProc;
 }
+
+// Added: the char callback exists for the Babylon column's wkernel (see wkernel.h). Stored so the Null
+// column links; there is no text input on this platform, so it is never called.
+static WKERNELCHARPROC wkernel_pfChar = NULL;
+
+WKERNELCHARPROC J3DAPI wkernel_SetCharCallback(WKERNELCHARPROC pfProc)
+{
+    WKERNELCHARPROC pfCurProc = wkernel_pfChar;
+    wkernel_pfChar = pfProc;
+    return pfCurProc;
+}
+
+// Added: there is no window whose text input could be switched, so the call is refused.
+int J3DAPI wkernel_EnableTextInput(int bEnable)
+{
+    (void)bEnable;
+    return 0;
+}
+
+// Added: clears the stored callbacks, here only the char callback the game installs.
+void wkernel_ResetGlobals(void)
+{
+    wkernel_pfChar = NULL;
+}
