@@ -1093,6 +1093,8 @@ static const char* JonesHud_InteractionPromptVerb(JonesHudInteractionPrompt prom
     switch ( prompt )
     {
         case JONESHUD_INTERACTIONPROMPT_USE:       return "Use";
+        // Added: the jeep and minecar boarding prompt.
+        case JONESHUD_INTERACTIONPROMPT_DRIVE:     return "Drive";
         case JONESHUD_INTERACTIONPROMPT_PICKUP:    return "Pick up";
         case JONESHUD_INTERACTIONPROMPT_PUSH:      return "Push";
         case JONESHUD_INTERACTIONPROMPT_PULL:      return "Pull";
@@ -1142,6 +1144,8 @@ static JonesHudInteractionPrompt JonesHud_InteractionPromptFromKind(SithPlayerIn
     switch ( kind )
     {
         case SITHPLAYERINTERACTION_USE:       return JONESHUD_INTERACTIONPROMPT_USE;
+        // Added: the jeep and minecar boarding prompt.
+        case SITHPLAYERINTERACTION_DRIVE:     return JONESHUD_INTERACTIONPROMPT_DRIVE;
         case SITHPLAYERINTERACTION_PICKUP:    return JONESHUD_INTERACTIONPROMPT_PICKUP;
         case SITHPLAYERINTERACTION_PUSH:      return JONESHUD_INTERACTIONPROMPT_PUSH;
         case SITHPLAYERINTERACTION_PULL:      return JONESHUD_INTERACTIONPROMPT_PULL;

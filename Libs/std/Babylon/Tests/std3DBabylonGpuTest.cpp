@@ -859,6 +859,11 @@ TEST_GROUP_RUNNER(std3DBabylonGpu)
     RUN_TEST_CASE(std3DBabylonGpu, WorldToViewMapsTheCameraBasisExactly);
     RUN_TEST_CASE(std3DBabylonGpu, LevelMapOnlyRecordsWithCharactersMaskAndStaticCasters);
     RUN_TEST_CASE(std3DBabylonGpu, LevelStaticCastersUploadOnceAndAgainAfterANewUpload);
+    RUN_TEST_CASE(std3DBabylonGpu, LevelStaticCastersReuploadAfterReopen);
+    RUN_TEST_CASE(std3DBabylonGpu, WaterRipplePipelineIsCreatedOnceAcrossFrames);
+    RUN_TEST_CASE(std3DBabylonGpu, LensFlarePipelineIsCreatedOnceAcrossFrames);
+    RUN_TEST_CASE(std3DBabylonGpu, AllEffectPipelinesStopGrowingAfterTheSecondFrame);
+    RUN_TEST_CASE(std3DBabylonGpu, ContactShadowPoolTargetsSurviveCaptureInsideAFrame);
     RUN_TEST_CASE(std3DBabylonGpu, ContactShadowsBindTheCasterMaskOnlyWhileItRuns);
     RUN_TEST_CASE(std3DBabylonGpu, ContactShadowsIgnoreTheCasterPixelsWhenCharacterShadowsRun);
     RUN_TEST_CASE(std3DBabylonGpu, MotionBlurOffIsByteIdentical);
@@ -875,6 +880,12 @@ TEST_GROUP_RUNNER(std3DBabylonGpu)
     RUN_TEST_CASE(std3DBabylonGpu, VignetteDarkensTheCornersAndLeavesTheCentre);
     RUN_TEST_CASE(std3DBabylonGpu, FilmGrainIsDeterministicAndFollowsTheFrameCounter);
     RUN_TEST_CASE(std3DBabylonGpu, LensFlareAddsLightAlongTheGhostLine);
+    RUN_TEST_CASE(std3DBabylonGpu, LensFlareFadesWhenItsCentreIsOnAWallBetweenTwoSkyOpenings);
+    RUN_TEST_CASE(std3DBabylonGpu, LensFlareAddsLightWhenTheCentroidIsOnDimSky);
+    RUN_TEST_CASE(std3DBabylonGpu, LensFlareAddsLightThroughADarkPillarOverBrightSky);
+    RUN_TEST_CASE(std3DBabylonGpu, LensFlareVisibilityFadesSmoothlyAfterSkyIsBlocked);
+    RUN_TEST_CASE(std3DBabylonGpu, LensFlareStaysOffWhenSkyReturnsAfterFadingOut);
+    RUN_TEST_CASE(std3DBabylonGpu, LensFlareAddsLightThroughANarrowVerticalSkyGap);
     RUN_TEST_CASE(std3DBabylonGpu, LensFlareAddsNothingWithoutASky);
     RUN_TEST_CASE(std3DBabylonGpu, CameraEffectsLeaveTheHudLayerPixelExact);
     RUN_TEST_CASE(std3DBabylonGpu, CameraEffectsRecordScratchThenTargetAndSurviveReopen);

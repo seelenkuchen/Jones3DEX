@@ -617,6 +617,11 @@ bool stdRenderBabylon_GetContactCameraMotionForTest(const float aCurrent[12],
 // Returns false without such a submit. Production builds don't compile it.
 bool stdRenderBabylon_GetLensFlareStateForTest(float* pU, float* pV, float* pStrength);
 
+// Added: test-only. Reads the smoothed lens-flare sky-mask visibility from the strength target's
+// green channel. Returns false without a presented lens-flare frame. Production builds don't
+// compile it.
+bool stdRenderBabylon_GetLensFlareVisibilityForTest(float* pVisibility);
+
 // Added: test-only. The number of textures the camera effects' scratch pool holds, idle or in use.
 // Returns 0 when the postfx objects are unavailable. Production builds don't compile it.
 std::size_t stdRenderBabylon_GetPostfxTargetCountForTest();

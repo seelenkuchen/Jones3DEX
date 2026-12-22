@@ -79,6 +79,133 @@ namespace
         }
     }
 
+    // A minimal device that accepts the shared checks and then refuses to submit, to test the
+    // return value of Device::submit when the backend drops the frame.
+    class RefusingSubmitDevice final : public Device
+    {
+    public:
+        const DeviceInfo& info() const override
+        {
+            static const DeviceInfo info{ "refusing", ShaderFormat::None, false,
+                TextureFormat::Bgra8, {} };
+            return info;
+        }
+
+        bool supportsFormat(TextureFormat, TextureUsage) const override
+        {
+            return false;
+        }
+
+        PresentModeSupport presentModeSupport() const override
+        {
+            return {};
+        }
+
+        PresentMode presentMode() const override
+        {
+            return PresentMode::Vsync;
+        }
+
+        bool setPresentMode(PresentMode) override
+        {
+            return true;
+        }
+
+    private:
+        const TextureDesc* findTexture(TextureHandle) const override
+        {
+            return nullptr;
+        }
+
+        const BufferDesc* findBuffer(BufferHandle) const override
+        {
+            return nullptr;
+        }
+
+        bool hasSampler(SamplerHandle) const override
+        {
+            return false;
+        }
+
+        const PipelineDesc* findPipeline(PipelineHandle) const override
+        {
+            return nullptr;
+        }
+
+        TextureHandle doCreateTexture(const TextureDesc&) override
+        {
+            return {};
+        }
+
+        void doDestroyTexture(TextureHandle) override
+        {
+        }
+
+        bool doUploadTexture(TextureHandle, const TextureRegion&, std::span<const std::byte>) override
+        {
+            return false;
+        }
+
+        std::vector<std::byte> doReadTexture(TextureHandle, std::uint32_t) override
+        {
+            return {};
+        }
+
+        BufferHandle doCreateBuffer(const BufferDesc&) override
+        {
+            return {};
+        }
+
+        void doDestroyBuffer(BufferHandle) override
+        {
+        }
+
+        bool doUploadBuffer(BufferHandle, std::uint32_t, std::span<const std::byte>) override
+        {
+            return false;
+        }
+
+        std::vector<std::byte> doReadBuffer(BufferHandle, std::uint32_t, std::uint32_t) override
+        {
+            return {};
+        }
+
+        SamplerHandle doCreateSampler(const SamplerDesc&) override
+        {
+            return {};
+        }
+
+        void doDestroySampler(SamplerHandle) override
+        {
+        }
+
+        PipelineHandle doCreatePipeline(const PipelineDesc&) override
+        {
+            return {};
+        }
+
+        void doDestroyPipeline(PipelineHandle) override
+        {
+        }
+
+        std::uint64_t doBeginFrame() override
+        {
+            return ++m_frame;
+        }
+
+        std::uint64_t currentFrame() const override
+        {
+            return m_frame;
+        }
+
+        bool doSubmit(std::vector<Command>, bool) override
+        {
+            return false;
+        }
+
+        std::uint64_t m_frame = 0;
+    };
+
     std::string joined(const CaptureSink& sink)
     {
         std::string text;
@@ -1172,4 +1299,13 @@ TEST_CASE("updateBuffer writes in list order, outside passes and within the buff
         device.destroyTexture(target);
         noWarning(sink);
     });
+}
+
+TEST_CASE("submit returns false when the backend refuses to submit the frame")
+{
+    RefusingSubmitDevice device;
+    CommandList frame = device.beginFrame();
+    CHECK_FALSE(device.submit(frame));
+    CHECK(frame.submitted());
+    CHECK(frame.commands().empty());
 }

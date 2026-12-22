@@ -426,7 +426,7 @@ namespace
         return m_state->frame;
     }
 
-    void NullDevice::doSubmit(std::vector<Command> commands, bool drawsToSwapchain)
+    bool NullDevice::doSubmit(std::vector<Command> commands, bool drawsToSwapchain)
     {
         for ( Command& command : commands )
         {
@@ -493,6 +493,7 @@ namespace
             m_state->recorded.emplace_back(FrameSubmitted{ m_state->frame,
                 drawsToSwapchain && m_state->info.hasSwapchain });
         }
+        return true;
     }
 
     std::unique_ptr<NullDevice> createNullDevice(const NullDeviceDesc& desc)

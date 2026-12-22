@@ -1107,6 +1107,14 @@ void JonesMain_OnChar(char chr)
 {
     if ( JonesConsole_g_bVisible )
     {
+        // Added: Escape typed into the open console closes it. It arrives on the key's release, so the
+        // pause key is not held any more when the game reads its keys again.
+        if ( chr == 0x1B )
+        {
+            JonesConsole_HideConsole();
+            return;
+        }
+
         JonesConsole_HandelChar(chr);
     }
 }

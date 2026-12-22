@@ -9,6 +9,8 @@
 #include <chrono>
 #include <cstddef>
 #include <optional>
+#include <string>
+#include <variant>
 
 #include <babylon/input/InputState.h>
 #include <babylon/platform/Event.h>
@@ -25,6 +27,7 @@ namespace
 {
     WKERNELACTIVATEPROC wkernelBabylon_pfActivate = nullptr;
     WKERNELSKIPPROC wkernelBabylon_pfIntroSkip     = nullptr;
+    WKERNELCHARPROC wkernelBabylon_pfChar         = nullptr;
     bool wkernelBabylon_bIntroLeftPressed = false;
 
     // True when the frame's input holds a skip key of the Win32 intro window procedure: a press of Enter (VK_RETURN,
@@ -51,6 +54,182 @@ namespace
             }
         }
     }
+
+    // Delivers one typed character to the installed callback, reading the pointer again so a callback
+    // that removes itself gets no further characters. False when there is no callback any more.
+    bool wkernelBabylon_DeliverChar(char chr)
+    {
+        WKERNELCHARPROC pfChar = wkernelBabylon_pfChar;
+        if ( !pfChar )
+        {
+            return false;
+        }
+
+        pfChar(chr);
+        return wkernelBabylon_pfChar != nullptr;
+    }
+
+    // Decodes the UTF-8 code point starting at rText[offset] and advances offset past it. Returns the
+    // code point, or -1 for malformed input; a malformed byte is skipped one at a time, so the caller
+    // always makes progress and never reads past rText.
+    int wkernelBabylon_DecodeUtf8(const std::string& rText, std::size_t& rOffset)
+    {
+        auto byteAt = [&rText](std::size_t index) {
+            return static_cast<unsigned char>(rText[index]);
+        };
+
+        const unsigned char b0 = byteAt(rOffset);
+        if ( b0 < 0x80 )
+        {
+            ++rOffset;
+            return b0;
+        }
+
+        std::size_t  numContinuation = 0;
+        unsigned int codePoint        = 0;
+        unsigned int minCodePoint     = 0;
+        if ( b0 >= 0xC2 && b0 <= 0xDF )
+        {
+            numContinuation = 1;
+            codePoint       = b0 & 0x1Fu;
+            minCodePoint    = 0x80u;
+        }
+        else if ( b0 >= 0xE0 && b0 <= 0xEF )
+        {
+            numContinuation = 2;
+            codePoint       = b0 & 0x0Fu;
+            minCodePoint    = 0x800u;
+        }
+        else if ( b0 >= 0xF0 && b0 <= 0xF4 )
+        {
+            numContinuation = 3;
+            codePoint       = b0 & 0x07u;
+            minCodePoint    = 0x10000u;
+        }
+        else
+        {
+            ++rOffset;
+            return -1;
+        }
+
+        // Not enough bytes left for the continuation bytes: skip the lead and let the rest be tried.
+        if ( rOffset + numContinuation >= rText.size() )
+        {
+            ++rOffset;
+            return -1;
+        }
+
+        for ( std::size_t i = 1; i <= numContinuation; ++i )
+        {
+            const unsigned char b = byteAt(rOffset + i);
+            if ( (b & 0xC0u) != 0x80u )
+            {
+                ++rOffset;
+                return -1;
+            }
+
+            codePoint = (codePoint << 6) | (b & 0x3Fu);
+        }
+
+        rOffset += numContinuation + 1;
+
+        // Reject overlong encodings, UTF-16 surrogates and anything above U+10FFFF.
+        if ( codePoint < minCodePoint || codePoint > 0x10FFFFu
+          || (codePoint >= 0xD800u && codePoint <= 0xDFFFu) )
+        {
+            return -1;
+        }
+
+        return static_cast<int>(codePoint);
+    }
+
+    // Hands the code points of rText that fit the game's Latin-1 string encoding (U+0020..U+00FF) to
+    // the char callback, in order. Code points above U+00FF and malformed bytes deliver nothing.
+    void wkernelBabylon_DeliverText(const std::string& rText)
+    {
+        std::size_t offset = 0;
+        while ( offset < rText.size() )
+        {
+            const int codePoint = wkernelBabylon_DecodeUtf8(rText, offset);
+            if ( codePoint >= 0x20 && codePoint <= 0xFF )
+            {
+                if ( !wkernelBabylon_DeliverChar(static_cast<char>(codePoint)) )
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    // Hands the last pump's game-window text and text keys to the char callback, in queue order, the
+    // way the Win32 window procedure turned WM_CHAR into JonesMain_OnChar. Enter, keypad Enter and
+    // Backspace arrive on their key-down (repeats included); Escape arrives on its key release, so it
+    // is no longer held when the game reads its keys again. Events of other windows deliver nothing.
+    void wkernelBabylon_DeliverChars()
+    {
+        StdBabylonContext* pContext = stdBabylon_GetContext();
+        if ( !pContext || !pContext->pWindow )
+        {
+            return;
+        }
+
+        const babylon::platform::WindowId windowId = pContext->pWindow->id();
+        for ( const babylon::platform::Event& rEvent : stdBabylonEvents_LastEvents() )
+        {
+            // A callback that removed itself ends the delivery for this pump.
+            if ( !wkernelBabylon_pfChar )
+            {
+                return;
+            }
+
+            if ( const auto* pText = std::get_if<babylon::platform::TextInput>(&rEvent) )
+            {
+                if ( pText->window == windowId )
+                {
+                    wkernelBabylon_DeliverText(pText->text);
+                }
+            }
+            else if ( const auto* pKey = std::get_if<babylon::platform::KeyChanged>(&rEvent) )
+            {
+                if ( pKey->window != windowId )
+                {
+                    continue;
+                }
+
+                using babylon::platform::Key;
+                char chr = 0;
+                switch ( pKey->key )
+                {
+                    case Key::Enter:
+                    case Key::KeypadEnter:
+                    case Key::Backspace:
+                        if ( !pKey->down )
+                        {
+                            continue;
+                        }
+
+                        chr = pKey->key == Key::Backspace ? '\b' : '\r';
+                        break;
+                    case Key::Escape:
+                        // The release, so the key is no longer held when the game reads its keys again.
+                        if ( pKey->down || pKey->repeat )
+                        {
+                            continue;
+                        }
+
+                        chr = static_cast<char>(0x1B);
+                        break;
+                    default:
+                        continue;
+                }
+
+                if ( chr != 0 )
+                {
+                    wkernelBabylon_DeliverChar(chr);
+                }
+            }
+        }
+    }
 }
 
 extern "C" {
@@ -67,6 +246,7 @@ int wkernel_PeekProcessEvents(void)
 
     stdBabylonEvents_Pump();
     wkernelBabylon_DeliverFocusChanges();
+    wkernelBabylon_DeliverChars();
 
     if ( wkernelBabylon_pfIntroSkip )
     {
@@ -101,6 +281,7 @@ int wkernel_ProcessEvents(void)
         if ( stdBabylonEvents_Pump() != 0 )
         {
             wkernelBabylon_DeliverFocusChanges();
+            wkernelBabylon_DeliverChars();
             return stdBabylonEvents_TakeQuitRequest() ? 1 : 0;
         }
 
@@ -159,6 +340,30 @@ WKERNELSKIPPROC J3DAPI wkernel_SetIntroSkipCallback(WKERNELSKIPPROC pfProc)
     wkernelBabylon_pfIntroSkip = pfProc;
     wkernelBabylon_bIntroLeftPressed = false;
     return pfCurProc;
+}
+
+WKERNELCHARPROC J3DAPI wkernel_SetCharCallback(WKERNELCHARPROC pfProc)
+{
+    WKERNELCHARPROC pfCurProc = wkernelBabylon_pfChar;
+    wkernelBabylon_pfChar = pfProc;
+    return pfCurProc;
+}
+
+int J3DAPI wkernel_EnableTextInput(int bEnable)
+{
+    StdBabylonContext* pContext = stdBabylon_GetContext();
+    if ( !pContext || !pContext->pWindow )
+    {
+        return 0;
+    }
+
+    return pContext->pWindow->setTextInput(bEnable != 0) ? 1 : 0;
+}
+
+// Added: clears the stored callbacks, here only the char callback the game installs.
+void wkernel_ResetGlobals(void)
+{
+    wkernelBabylon_pfChar = nullptr;
 }
 
 } // extern "C"

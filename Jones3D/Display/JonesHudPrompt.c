@@ -18,7 +18,7 @@ void J3DAPI JonesHudPrompt_SetInteraction(JonesHudInteractionPrompt prompt,
 void J3DAPI JonesHudPrompt_SetInteractionPerDevice(JonesHudInteractionPrompt prompt,
     JonesControlActions keyboardControl, JonesControlActions controllerControl)
 {
-    if ( prompt < JONESHUD_INTERACTIONPROMPT_NONE || prompt > JONESHUD_INTERACTIONPROMPT_WHIP_CLIMB )
+    if ( prompt < JONESHUD_INTERACTIONPROMPT_NONE || prompt > JONESHUD_INTERACTIONPROMPT_DRIVE )
     {
         prompt = JONESHUD_INTERACTIONPROMPT_NONE;
     }

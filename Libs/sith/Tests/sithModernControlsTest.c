@@ -1819,6 +1819,81 @@ TEST(sithModernControls, UpdateIgnoresTargetLockWhenClassic)
     sithModernControlsTest_ReadKey(STDKEY_F, 0);
 }
 
+// Added: owner report: in Jeep Trek the Modern gamepad's boost (LT) did nothing, because LT was
+// rebound to target lock and the jeep boost reads ACT1. While a vehicle is boarded LT must boost,
+// and the lock stays off so no target is picked and the camera is not snapped.
+TEST(sithModernControls, UpdateModernVehicleTriggerBoostsWithoutLocking)
+{
+    sithControl_SetModernControlStyle(true);
+    sithPlayerControls_SetVehicleBoardedThing(&sithModernControlsTest_player);
+
+    sithModernControlsTest_ReadKey(STDKEY_F, 1);
+    sithModernControls_Update(&sithModernControlsTest_player, 0.01f);
+
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_ACT1, NULL));
+    TEST_ASSERT_FALSE(sithModernControls_IsLockActive());
+    TEST_ASSERT_NULL(sithModernControls_GetLockedTarget());
+
+    // An airborne jeep reports the NONE status; the boost key must still be set that frame.
+    sithModernControlsTest_player.moveStatus = SITHPLAYERMOVE_FALLING;
+    sithModernControls_Update(&sithModernControlsTest_player, 0.01f);
+
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_ACT1, NULL));
+    TEST_ASSERT_FALSE(sithModernControls_IsLockActive());
+    TEST_ASSERT_NULL(sithModernControls_GetLockedTarget());
+
+    sithModernControlsTest_player.moveStatus = SITHPLAYERMOVE_STILL;
+    sithModernControlsTest_ReadKey(STDKEY_F, 0);
+    sithPlayerControls_SetVehicleBoardedThing(NULL);
+}
+
+// Added: with LT released the jeep boost is not pressed, and the real ACT1 bindings stay alone.
+TEST(sithModernControls, UpdateModernVehicleReleasedTriggerDoesNotBoost)
+{
+    sithControl_SetModernControlStyle(true);
+    sithPlayerControls_SetVehicleBoardedThing(&sithModernControlsTest_player);
+
+    sithModernControlsTest_ReadKey(STDKEY_F, 0);
+    sithModernControls_Update(&sithModernControlsTest_player, 0.01f);
+
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_ACT1, NULL));
+    TEST_ASSERT_FALSE(sithModernControls_IsLockActive());
+
+    sithPlayerControls_SetVehicleBoardedThing(NULL);
+}
+
+// Added: on foot the Modern gamepad's LT stays target lock and never presses the Run function.
+TEST(sithModernControls, UpdateModernOnFootTriggerStaysTargetLock)
+{
+    sithControl_SetModernControlStyle(true);
+    sithPlayerControls_SetVehicleBoardedThing(NULL);
+
+    sithModernControlsTest_ReadKey(STDKEY_F, 1);
+    sithModernControls_Update(&sithModernControlsTest_player, 0.01f);
+
+    TEST_ASSERT_TRUE(sithModernControls_IsLockActive());
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_ACT1, NULL));
+
+    sithModernControlsTest_ReadKey(STDKEY_F, 0);
+    sithModernControls_Update(&sithModernControlsTest_player, 0.01f);
+}
+
+// Added: the Classic gamepad style keeps LT as a real key, so a boarded vehicle gets no boost.
+TEST(sithModernControls, UpdateClassicVehicleTriggerDoesNotBoost)
+{
+    sithControl_SetModernControlStyle(true);
+    sithControl_SetModernGamepadStyle(false);
+    sithPlayerControls_SetVehicleBoardedThing(&sithModernControlsTest_player);
+
+    sithModernControlsTest_ReadKey(STDKEY_F, 1);
+    sithModernControls_Update(&sithModernControlsTest_player, 0.01f);
+
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_ACT1, NULL));
+
+    sithModernControlsTest_ReadKey(STDKEY_F, 0);
+    sithPlayerControls_SetVehicleBoardedThing(NULL);
+}
+
 TEST(sithModernControls, UpdateTurnsHorizontalMomentumWithTheFacing)
 {
     sithControl_SetModernControlStyle(true);
@@ -2356,6 +2431,10 @@ TEST_GROUP_RUNNER(sithModernControls)
     RUN_TEST_CASE(sithModernControls, LockedSidestepPlaysAtDoubleSpeed);
     RUN_TEST_CASE(sithModernControls, UpdateSnapsCameraOnceWhenLockHasNoTarget);
     RUN_TEST_CASE(sithModernControls, UpdateIgnoresTargetLockWhenClassic);
+    RUN_TEST_CASE(sithModernControls, UpdateModernVehicleTriggerBoostsWithoutLocking);
+    RUN_TEST_CASE(sithModernControls, UpdateModernVehicleReleasedTriggerDoesNotBoost);
+    RUN_TEST_CASE(sithModernControls, UpdateModernOnFootTriggerStaysTargetLock);
+    RUN_TEST_CASE(sithModernControls, UpdateClassicVehicleTriggerDoesNotBoost);
     RUN_TEST_CASE(sithModernControls, UpdateTurnsHorizontalMomentumWithTheFacing);
     RUN_TEST_CASE(sithModernControls, ApplyGroundAccelerationUsesTheOriginalSurfaceTarget);
     RUN_TEST_CASE(sithModernControls, MomentumAndAccelerationLeaveClassicAndWaterAndAirAlone);

@@ -770,6 +770,38 @@ static int JonesControlSchemes_IsValidControl(size_t controlId)
         || controlId == JONESCONTROLSCHEMES_JOYAXIS_RY_POS;
 }
 
+// Added: the eight left and right stick directions. In the Modern gamepad style the left stick
+// always moves Indy and the right stick always turns the camera, so these never bind to another row.
+static int JonesControlSchemes_IsStickDirection(size_t controlId)
+{
+    return controlId == JONESCONFIG_JOYAXISKID_UP
+        || controlId == JONESCONFIG_JOYAXISKID_DOWN
+        || controlId == JONESCONFIG_JOYAXISKID_LEFT
+        || controlId == JONESCONFIG_JOYAXISKID_RIGHT
+        || controlId == JONESCONTROLSCHEMES_JOYAXIS_RX_NEG
+        || controlId == JONESCONTROLSCHEMES_JOYAXIS_RX_POS
+        || controlId == JONESCONTROLSCHEMES_JOYAXIS_RY_NEG
+        || controlId == JONESCONTROLSCHEMES_JOYAXIS_RY_POS;
+}
+
+// Added: the Modern gamepad rows that must drop a stick-direction binding. Only Walk Forward, Walk
+// Back, Turn Left, Turn Right and Run keep theirs; the step rows carry quick whip and quick step
+// there, so they are blocked too. This repairs a scheme already saved with a stick on such a row.
+static int JonesControlSchemes_IsModernStickBlockedRow(JonesControlActions actionId)
+{
+    switch ( actionId )
+    {
+        case JONESCONTROL_ACTION_WALKFORWARD:
+        case JONESCONTROL_ACTION_WALKBACK:
+        case JONESCONTROL_ACTION_TURNLEFT:
+        case JONESCONTROL_ACTION_TURNRIGHT:
+        case JONESCONTROL_ACTION_RUN:
+            return 0;
+        default:
+            return 1;
+    }
+}
+
 // Added: true for the key ids the original ControlToString named. The table also has names for
 // SCROLL, SYSRQ and APPS, but the original switch sent those to the joystick branch and produced an
 // empty string, so they stay unnamed here to keep the writer's bytes identical.
@@ -2341,7 +2373,9 @@ void J3DAPI jonesConfig_BindControls(JonesControlsScheme* pConfig)
                                 sithControl_BindControl(functionId, controlId, (SithControlBindFlag)0);
                             }
                         }
-                        else
+                        else if ( !bGamepadModern
+                            || !JonesControlSchemes_IsStickDirection(controlId)
+                            || !JonesControlSchemes_IsModernStickBlockedRow(actionId) )
                         {
                             jonesConfig_BindJoystickControl(functionId, controlId);
                         }
@@ -2396,7 +2430,9 @@ void J3DAPI jonesConfig_BindControls(JonesControlsScheme* pConfig)
                         sithControl_BindControl(functionId, controlId, (SithControlBindFlag)0);
                     }
                 }
-                else
+                else if ( !bGamepadModern
+                    || !JonesControlSchemes_IsStickDirection(controlId)
+                    || !JonesControlSchemes_IsModernStickBlockedRow(actionId) )
                 {
                     jonesConfig_BindJoystickControl(functionId, controlId);
                 }
@@ -2486,7 +2522,9 @@ void J3DAPI jonesConfig_BindControls(JonesControlsScheme* pConfig)
                             sithControl_BindControl(bindFunctionId, controlId, (SithControlBindFlag)0);
                         }
                     }
-                    else
+                    else if ( !bGamepadModern
+                        || !JonesControlSchemes_IsStickDirection(controlId)
+                        || !JonesControlSchemes_IsModernStickBlockedRow(actionId) )
                     {
                         jonesConfig_BindJoystickControl(bindFunctionId, controlId);
                     }

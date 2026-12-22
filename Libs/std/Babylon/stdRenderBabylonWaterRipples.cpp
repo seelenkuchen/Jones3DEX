@@ -86,14 +86,17 @@ namespace
             return false;
         }
 
-        render::PipelineDesc desc;
-        desc.vertexShader   = stdBabylon::shaders::presentVert();
-        desc.fragmentShader = stdBabylon::shaders::waterRipplesFrag();
-        desc.primitive      = render::PrimitiveType::TriangleList;
-        desc.colorTargets   = { render::ColorTargetDesc{ stdRenderBabylon_state.colorFormat, {} } };
+        if ( stdRenderBabylon_state.waterRipplesPipeline.isNull() )
+        {
+            render::PipelineDesc desc;
+            desc.vertexShader   = stdBabylon::shaders::presentVert();
+            desc.fragmentShader = stdBabylon::shaders::waterRipplesFrag();
+            desc.primitive      = render::PrimitiveType::TriangleList;
+            desc.colorTargets   = { render::ColorTargetDesc{ stdRenderBabylon_state.colorFormat, {} } };
 
-        stdRenderBabylon_state.waterRipplesPipeline =
-            stdRenderBabylon_state.pDevice->createPipeline(desc);
+            stdRenderBabylon_state.waterRipplesPipeline =
+                stdRenderBabylon_state.pDevice->createPipeline(desc);
+        }
         if ( stdRenderBabylon_state.waterRipplesPipeline.isNull()
             || !stdRenderBabylon_EnsurePresentSampler()
             || !stdRenderBabylon_EnsureFinalSampler() )

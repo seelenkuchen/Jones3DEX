@@ -61,11 +61,12 @@ wall. The same rule applies to each kind:
   never snaps the player's orientation, clears a puppet mode, plays a voice line or moves a thing, which
   the press does only after its decision.
 - **The prompt shows the binding the press reads.** The query reports the Sith control function
-  (Activate for Use, Pick up and push/pull; Jump for climb-on, wall mount and water ledge; Forward for the
+  (Activate for Use, Pick up, Drive and push/pull; Jump for climb-on, wall mount and water ledge; Forward for the
   hanging pull-up). The overlay maps that to the active scheme instead of always using Activate.
-- Labels are **Push**, **Pull** or **Push | Pull** from the two move checks, **Climb up** for climb-on and
-  pull-up, and **Climb** for a climbable-wall mount. Priority follows the press: items before Activate,
-  Activate before push/pull, and 2m climb-on before 1m climb-on before wall mount.
+- Labels are **Push**, **Pull** or **Push | Pull** from the two move checks, **Drive** for a jeep or
+  minecar the boarding press would enter, **Climb up** for climb-on and pull-up, and **Climb** for a
+  climbable-wall mount. Priority follows the press: items before Activate, Activate before push/pull,
+  and 2m climb-on before 1m climb-on before wall mount.
 
 ## Amendment: Whip swing and climb prompts (2026-11-21)
 

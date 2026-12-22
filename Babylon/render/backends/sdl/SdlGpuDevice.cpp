@@ -809,7 +809,7 @@ namespace
             return m_frame;
         }
 
-        void doSubmit(std::vector<Command> commands, bool drawsToSwapchain) override;
+        bool doSubmit(std::vector<Command> commands, bool drawsToSwapchain) override;
 
         using CopyRecorder = std::function<void(SDL_GPUCopyPass*, SDL_GPUTransferBuffer*)>;
 
@@ -953,15 +953,17 @@ namespace
     // next render pass begins. A pass to the swapchain of a headless device,
     // or of a window that has no image (minimized), is skipped whole. Without a
     // swapchain acquisition to throttle submits, at most kMaxFramesInFlight
-    // submits run ahead of the CPU.
-    void SdlGpuDevice::doSubmit(std::vector<Command> commands, bool drawsToSwapchain)
+    // submits run ahead of the CPU. Returns false, having logged one warning,
+    // when the command buffer could not be acquired or submitted; a minimized
+    // window is not a failure.
+    bool SdlGpuDevice::doSubmit(std::vector<Command> commands, bool drawsToSwapchain)
     {
         (void)drawsToSwapchain;   // presenting is part of submitting the acquired image
         SDL_GPUCommandBuffer* const buffer = SDL_AcquireGPUCommandBuffer(m_device);
         if ( buffer == nullptr )
         {
             log::warning("render: submit: SDL_AcquireGPUCommandBuffer failed: {}", SDL_GetError());
-            return;
+            return false;
         }
 
         // Every updateBuffer's bytes go into one transfer buffer, at offsets
@@ -1225,13 +1227,16 @@ namespace
         }
         closeCopyPass();
 
-        // Submitting the buffer that acquired the swapchain image presents it.
-        if ( acquired )
+        bool submitted = true;
+        // Submitting the buffer that acquired the swapchain image presents it. A window with no
+        // image (minimized) acquired none, so it takes the fenced path to bound submits in flight.
+        if ( swapchain != nullptr )
         {
             if ( !SDL_SubmitGPUCommandBuffer(buffer) )
             {
                 log::warning("render: submit: SDL_SubmitGPUCommandBuffer failed: {}",
                     SDL_GetError());
+                submitted = false;
             }
         }
         else
@@ -1241,6 +1246,7 @@ namespace
             {
                 log::warning("render: submit: SDL_SubmitGPUCommandBufferAndAcquireFence failed: {}",
                     SDL_GetError());
+                submitted = false;
             }
             else
             {
@@ -1262,6 +1268,7 @@ namespace
         {
             SDL_ReleaseGPUTransferBuffer(m_device, transfer);
         }
+        return submitted;
     }
 
     std::string lowercase(const char* text)

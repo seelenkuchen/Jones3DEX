@@ -436,11 +436,19 @@ namespace
             bSubmitted = stdRenderBabylon_state.pDevice->submit(list);
             if ( !bSubmitted )
             {
-                STDLOG_ERROR("stdRenderBabylon_SubmitFrame: the device refused the frame.\n");
+                if ( !stdRenderBabylon_state.bSubmitFrameRefused )
+                {
+                    STDLOG_ERROR("stdRenderBabylon_SubmitFrame: the device refused the frame.\n");
+                    stdRenderBabylon_state.bSubmitFrameRefused = true;
+                }
             }
-            else if ( bDrawsBackBuffer )
+            else
             {
-                ++stdRenderBabylon_state.backBufferVersion;
+                stdRenderBabylon_state.bSubmitFrameRefused = false;
+                if ( bDrawsBackBuffer )
+                {
+                    ++stdRenderBabylon_state.backBufferVersion;
+                }
             }
         }
 
@@ -676,16 +684,17 @@ bool stdRenderBabylon_RenderPresentToTexture(render::TextureHandle target,
         STDLOG_ERROR("stdRenderBabylon_RenderPresentToTexture: could not record the camera effects.\n");
         if ( stdRenderBabylon_state.pPostfxTargets )
         {
-            stdRenderBabylon_state.pPostfxTargets->endFrame();
+            stdRenderBabylon_state.pPostfxTargets->releaseHeld();
         }
         return false;
     }
 
-    // Added: the camera effects are this path's only postfx pool user; return their scratch target
-    // after they record. With them off the previous frame's idle targets stay for the next present.
+    // Added: the camera effects are this path's only postfx pool user; return their held targets
+    // after they record without ending the frame, so another stage's targets stay alive. With them
+    // off the previous frame's idle targets stay for the next present.
     if ( bFx && stdRenderBabylon_state.pPostfxTargets )
     {
-        stdRenderBabylon_state.pPostfxTargets->endFrame();
+        stdRenderBabylon_state.pPostfxTargets->releaseHeld();
     }
 
     // Added: the captured presented frame includes the HUD layer, before the prompt and menu
@@ -712,9 +721,14 @@ bool stdRenderBabylon_RenderPresentToTexture(render::TextureHandle target,
 
     if ( !stdRenderBabylon_state.pDevice->submit(list) )
     {
-        STDLOG_ERROR("stdRenderBabylon_RenderPresentToTexture: the device refused the frame.\n");
+        if ( !stdRenderBabylon_state.bCaptureSubmitRefused )
+        {
+            STDLOG_ERROR("stdRenderBabylon_RenderPresentToTexture: the device refused the frame.\n");
+            stdRenderBabylon_state.bCaptureSubmitRefused = true;
+        }
         return false;
     }
+    stdRenderBabylon_state.bCaptureSubmitRefused = false;
 
     return true;
 }

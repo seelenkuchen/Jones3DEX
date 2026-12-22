@@ -462,3 +462,178 @@ TEST_CASE("leaving the options screen with back applies the changes")
     CHECK(stdConfig_GetBool(JONESDISPLAY_CFG_GRAPHICS_WINDOW, false));
     CHECK(ui.screenCount() == 0u);
 }
+
+TEST_CASE("accepting the options screen without changes does not request a display restart")
+{
+    SettingsTestContext testContext;
+    ConfigTest config;
+    SeedDisplayConfig();
+
+    StdDisplayEnvironment env;
+    StdDisplayInfo info;
+    std::vector<StdVideoMode> aModes;
+    BuildDisplayEnv(env, info, aModes);
+
+    JonesDisplaySettings display = DefaultDisplaySettings();
+    JonesSoundSettings sound{};
+    sound.maxSoundVolume = 1.0f;
+    JonesControlsConfig controls{};
+
+    JonesUiOptionsData data;
+    data.bEnhancedProfile = true;
+    data.pDisplayEnv      = &env;
+    data.pDisplaySettings = &display;
+    data.pSoundSettings   = &sound;
+    data.pControlsConfig  = &controls;
+
+    // Start true so the test proves the runner sets the flag to false, not that it stays false.
+    bool bDisplayChanged = true;
+    data.pbDisplayChanged = &bDisplayChanged;
+
+    ui::NullPainter painter;
+    ui::Ui ui(painter, testContext.cvars);
+
+    // Accept from the Gameplay tab without touching any row.
+    testContext.platform.PushKey(platform::Key::Up); // wrap to Apply
+    testContext.platform.PushKey(platform::Key::Enter);
+
+    REQUIRE(JonesUiOptions_RunOptionsScreen(ui, &painter, data) == 1);
+    CHECK_FALSE(bDisplayChanged);
+}
+
+TEST_CASE("changing a config-only Display row requests a display restart")
+{
+    SettingsTestContext testContext;
+    ConfigTest config;
+    SeedDisplayConfig();
+
+    StdDisplayEnvironment env;
+    StdDisplayInfo info;
+    std::vector<StdVideoMode> aModes;
+    BuildDisplayEnv(env, info, aModes);
+
+    JonesDisplaySettings display = DefaultDisplaySettings();
+    JonesSoundSettings sound{};
+    sound.maxSoundVolume = 1.0f;
+    JonesControlsConfig controls{};
+
+    JonesUiOptionsData data;
+    data.bEnhancedProfile = true;
+    data.pDisplayEnv      = &env;
+    data.pDisplaySettings = &display;
+    data.pSoundSettings   = &sound;
+    data.pControlsConfig  = &controls;
+
+    bool bDisplayChanged = false;
+    data.pbDisplayChanged = &bDisplayChanged;
+
+    ui::NullPainter painter;
+    ui::Ui ui(painter, testContext.cvars);
+
+    // Display tab rows: Bit depth, Resolution, Windowed, Filter, Fog, Fog density, Hi-poly,
+    // Lit faces, Lighting, Field of view, Render scale, Anti-aliasing, Bloom. Change Bloom.
+    testContext.platform.PushKey(platform::Key::E);
+    testContext.platform.PushKey(platform::Key::E);
+    for ( int row = 0; row < 12; ++row )
+    {
+        testContext.platform.PushKey(platform::Key::Down);
+    }
+    testContext.platform.PushKey(platform::Key::Right);
+    for ( int row = 0; row < 13; ++row )
+    {
+        testContext.platform.PushKey(platform::Key::Up); // wrap to Apply
+    }
+    testContext.platform.PushKey(platform::Key::Enter);
+
+    REQUIRE(JonesUiOptions_RunOptionsScreen(ui, &painter, data) == 1);
+    CHECK(bDisplayChanged);
+}
+
+TEST_CASE("changing a display-settings-backed Display row requests a display restart")
+{
+    SettingsTestContext testContext;
+    ConfigTest config;
+    SeedDisplayConfig();
+
+    StdDisplayEnvironment env;
+    StdDisplayInfo info;
+    std::vector<StdVideoMode> aModes;
+    BuildDisplayEnv(env, info, aModes);
+
+    JonesDisplaySettings display = DefaultDisplaySettings();
+    JonesSoundSettings sound{};
+    sound.maxSoundVolume = 1.0f;
+    JonesControlsConfig controls{};
+
+    JonesUiOptionsData data;
+    data.bEnhancedProfile = true;
+    data.pDisplayEnv      = &env;
+    data.pDisplaySettings = &display;
+    data.pSoundSettings   = &sound;
+    data.pControlsConfig  = &controls;
+
+    bool bDisplayChanged = false;
+    data.pbDisplayChanged = &bDisplayChanged;
+
+    ui::NullPainter painter;
+    ui::Ui ui(painter, testContext.cvars);
+
+    // Change the Windowed row, which lives in JonesDisplaySettings, and accept.
+    testContext.platform.PushKey(platform::Key::E);
+    testContext.platform.PushKey(platform::Key::E);
+    testContext.platform.PushKey(platform::Key::Down);
+    testContext.platform.PushKey(platform::Key::Down);
+    testContext.platform.PushKey(platform::Key::Enter); // windowed on
+    testContext.platform.PushKey(platform::Key::Up);
+    testContext.platform.PushKey(platform::Key::Up);
+    testContext.platform.PushKey(platform::Key::Up);    // wrap to Apply
+    testContext.platform.PushKey(platform::Key::Enter);
+
+    REQUIRE(JonesUiOptions_RunOptionsScreen(ui, &painter, data) == 1);
+    CHECK(display.bWindowMode == 1);
+    CHECK(bDisplayChanged);
+}
+
+TEST_CASE("changing only a Sound setting does not request a display restart")
+{
+    SettingsTestContext testContext;
+    ConfigTest config;
+    SeedDisplayConfig();
+
+    StdDisplayEnvironment env;
+    StdDisplayInfo info;
+    std::vector<StdVideoMode> aModes;
+    BuildDisplayEnv(env, info, aModes);
+
+    JonesDisplaySettings display = DefaultDisplaySettings();
+    JonesSoundSettings sound{};
+    sound.maxSoundVolume = 1.0f;
+    JonesControlsConfig controls{};
+
+    JonesUiOptionsData data;
+    data.bEnhancedProfile = true;
+    data.pDisplayEnv      = &env;
+    data.pDisplaySettings = &display;
+    data.pSoundSettings   = &sound;
+    data.pControlsConfig  = &controls;
+
+    bool bDisplayChanged = true;
+    data.pbDisplayChanged = &bDisplayChanged;
+
+    ui::NullPainter painter;
+    ui::Ui ui(painter, testContext.cvars);
+
+    // Sound tab rows: Volume, Reverse, Output device. Toggle Reverse and accept.
+    testContext.platform.PushKey(platform::Key::E);
+    testContext.platform.PushKey(platform::Key::E);
+    testContext.platform.PushKey(platform::Key::E); // Sound
+    testContext.platform.PushKey(platform::Key::Down); // Reverse
+    testContext.platform.PushKey(platform::Key::Enter); // toggle
+    testContext.platform.PushKey(platform::Key::Up);
+    testContext.platform.PushKey(platform::Key::Up);   // wrap to Apply
+    testContext.platform.PushKey(platform::Key::Enter);
+
+    REQUIRE(JonesUiOptions_RunOptionsScreen(ui, &painter, data) == 1);
+    CHECK(sound.bReverseSound == 1);
+    CHECK_FALSE(bDisplayChanged);
+}

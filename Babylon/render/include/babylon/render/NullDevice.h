@@ -121,7 +121,7 @@ namespace babylon::render
         void doDestroyPipeline(PipelineHandle pipeline) override;
         std::uint64_t doBeginFrame() override;
         std::uint64_t currentFrame() const override;
-        void doSubmit(std::vector<Command> commands, bool drawsToSwapchain) override;
+        bool doSubmit(std::vector<Command> commands, bool drawsToSwapchain) override;
 
         // The resources and the record, private to NullDevice.cpp.
         struct State;

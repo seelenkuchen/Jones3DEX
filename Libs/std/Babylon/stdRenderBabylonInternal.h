@@ -531,6 +531,10 @@ namespace stdRenderBabylonInternal
         // offscreen target of stdRenderBabylon_RenderPresentToTexture.
         StdRenderBabylonPresentOverlay presentOverlay = nullptr;
         void* presentOverlayUser = nullptr;
+        // Added: a presenting or capture submit was refused, so repeated failures log once until a
+        // submit succeeds.
+        bool bSubmitFrameRefused = false;
+        bool bCaptureSubmitRefused = false;
 
         // Added: the gameplay HUD overlay, drawn before the present overlay so a menu can cover it.
         StdRenderBabylonPresentOverlay hudOverlay = nullptr;

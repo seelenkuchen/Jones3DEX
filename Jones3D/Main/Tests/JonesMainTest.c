@@ -534,6 +534,16 @@ TEST(JonesMain, MovieDestinationTreatsZeroSizesAsTheWholeCanvas)
     JonesMainTest_CheckMovieDestination(0, 0, 1280, 720, 0, 0, 1280, 720);
 }
 
+// Added: Escape typed into the open console closes it instead of being put in the command line.
+TEST(JonesMain, TestOnCharEscapeClosesTheConsole)
+{
+    JonesConsole_g_bVisible = 1;
+
+    JonesMain_OnChar(0x1B);
+
+    TEST_ASSERT_EQUAL_INT(0, JonesConsole_g_bVisible);
+}
+
 TEST_GROUP_RUNNER(JonesMain)
 {
     RUN_TEST_CASE(JonesMain, TestFirstRunModeUsesTheDesktopForMissingKeys);
@@ -567,4 +577,5 @@ TEST_GROUP_RUNNER(JonesMain)
     RUN_TEST_CASE(JonesMain, MovieDestinationPillarboxesAtTwentyOneByNine);
     RUN_TEST_CASE(JonesMain, MovieDestinationLetterboxesATallCanvas);
     RUN_TEST_CASE(JonesMain, MovieDestinationTreatsZeroSizesAsTheWholeCanvas);
+    RUN_TEST_CASE(JonesMain, TestOnCharEscapeClosesTheConsole);
 }

@@ -950,6 +950,14 @@ static void sithModernControls_TriggerStep(SithThing* pPlayer, SithModernStep st
     }
 }
 
+// Added: a Modern gamepad maps LT to target lock, but the jeep boost still reads the Run function
+// (ACT1), which on foot comes from the stick. A boarded vehicle's LT is therefore the boost.
+static bool sithModernControls_IsModernVehicleBoarded(void)
+{
+    return sithPlayerControls_GetVehicleBoardedThing() != NULL
+        && sithControl_IsModernGamepadStyle();
+}
+
 void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
 {
     sithControl_ClearKeyOverrides();
@@ -1008,8 +1016,23 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         cameraPitch = cameraPYR.pitch;
     }
 
-    // Added: the target lock is read in every move state; only camera-relative states apply it.
-    sithModernControls_UpdateLock(pPlayer, mode, cameraYaw, secDeltaTime);
+    // Added: a vehicle's LT trigger is its boost, not a lock: the jeep boost still reads ACT1,
+    // which a Modern gamepad has no other key for. Reset the lock so no target is picked and the
+    // camera is not snapped while driving. This runs before the mode-NONE return for a jeep in the
+    // air. With LT released no override is set, so the real ACT1 bindings (keyboard) still work.
+    if ( sithModernControls_IsModernVehicleBoarded() )
+    {
+        sithModernControls_ResetLock();
+        if ( sithControl_GetKey(SITHCONTROL_TARGETLOCK, NULL) )
+        {
+            sithControl_SetKeyOverride(SITHCONTROL_ACT1, 1, 1.0f);
+        }
+    }
+    else
+    {
+        // Added: the target lock is read in every move state; only camera-relative states apply it.
+        sithModernControls_UpdateLock(pPlayer, mode, cameraYaw, secDeltaTime);
+    }
 
     // Added: a held physical sidestep key counts only its press edge, as before. The Modern and
     // Classic keyboard styles share this because the translator owns the movement in both.

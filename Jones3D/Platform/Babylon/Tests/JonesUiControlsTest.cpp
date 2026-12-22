@@ -1442,6 +1442,55 @@ TEST_CASE("Modern stick-owned rows do not capture a binding")
 #endif
 
 
+TEST_CASE("Modern weapon rows keep waiting after a stick push")
+{
+    sithControl_SetModernControlStyle(true);
+    ControlsTestContext testContext;
+    JonesControlsConfig config;
+    std::size_t index = 0;
+    REQUIRE(LoadSchemeForLayout(testContext, config, index));
+    config.selectedShemeIdx = (int)index;
+    testContext.StartControls();
+
+    ui::NullPainter painter;
+    ui::Ui ui(painter, testContext.cvars);
+
+    JonesUiButtonLayoutModel model;
+    model.pConfig = &config;
+    model.schemeIndex = index;
+    model.device = JonesUiButtonLayoutDevice::Controller;
+    model.focus = JONESCONTROL_ACTION_PPSH41;
+    JonesUiButtonLayout_RefreshRows(model);
+
+    // Arm the Submachine Gun Hot Key row, then push the left stick. The push must not bind; the
+    // screen keeps capturing until a real button arrives. Quit ends the first run so the test can
+    // observe the capture still being armed.
+    testContext.platform.PushKey(platform::Key::Enter);
+    testContext.platform.PushGamepadAxis(platform::GamepadAxis::LeftY, -1.0f);
+    testContext.platform.PushQuit();
+    REQUIRE(JonesUiButtonLayout_RunScreen(ui, &painter, model) == 1);
+
+    std::size_t controller = 0;
+    CHECK_FALSE(JonesUiButtonLayout_GetDeviceBinding(config.aSchemes[index],
+        JONESCONTROL_ACTION_PPSH41, JonesUiButtonLayoutDevice::Controller, controller));
+    CHECK(model.capturing);
+    stdBabylonEvents_Reset();
+
+    // Resume with the capture still armed and bind a free controller button.
+    testContext.platform.PushGamepadButton(platform::GamepadButton::RightStick);
+    testContext.platform.PushKey(platform::Key::Escape);
+    REQUIRE(JonesUiButtonLayout_RunScreen(ui, &painter, model) == 1);
+
+    REQUIRE(JonesUiButtonLayout_GetDeviceBinding(config.aSchemes[index],
+        JONESCONTROL_ACTION_PPSH41, JonesUiButtonLayoutDevice::Controller, controller));
+    CHECK(controller == STDCONTROL_JOYSTICK_GETBUTTON(0, 9));
+    CHECK_FALSE(model.capturing);
+
+    jonesConfig_FreeControlConfigEntry(&config);
+    sithControl_SetModernControlStyle(true);
+}
+
+
 TEST_CASE("Back on an unchanged built-in scheme closes without nagging")
 {
     sithControl_SetModernControlStyle(true);

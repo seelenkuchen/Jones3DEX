@@ -1,3 +1,16 @@
+## Jones3D EX 0.8.1
+  - Fixed: memory use grew the whole time the game ran with water ripples or lens flare on (both are on by
+    default).
+  - Fixed: level geometry stopped casting shadows on characters after changing a display option mid-level.
+  - Changed: the lens flare fades out when its centre is behind solid geometry, such as rock between two sky openings.
+  - Fixed: F10 opened the cheat console and the game looked frozen. The console takes typed text again, and
+    Escape closes it.
+  - Fixed: in the Modern gamepad style a stick push no longer gets bound to a weapon or action, which drew the
+    machine gun on every push. Controls already saved that way are repaired.
+  - Fixed: leaving Options restarts the renderer only when a Display setting changed.
+  - Fixed: the left trigger boosts the jeep in the Modern gamepad style.
+  - Changed: the button hint at the jeep and minecar says Drive, and shows only where Indy can board.
+
 ## Jones3D EX 0.8.0-beta
   - Fixed: the community German patch failed to start (long subtitle lines). Its data is now recognized as a
     known release.

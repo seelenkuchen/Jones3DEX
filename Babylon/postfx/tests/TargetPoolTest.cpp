@@ -59,6 +59,60 @@ namespace
         CHECK(pool.textureCount() == 0);
     }
 
+    TEST_CASE("The target pool releaseHeld returns held targets for reuse without destroying them")
+    {
+        NullDevice device;
+        TargetPool pool(device);
+
+        const TextureHandle first  = pool.acquire(16, 16, TextureFormat::Rgba8);
+        const TextureHandle second = pool.acquire(16, 16, TextureFormat::Rgba8);
+        REQUIRE_FALSE(first.isNull());
+        REQUIRE_FALSE(second.isNull());
+        CHECK(first != second);
+
+        pool.releaseHeld();
+        CHECK(pool.textureCount() == 2);
+
+        const TextureHandle reusedFirst  = pool.acquire(16, 16, TextureFormat::Rgba8);
+        const TextureHandle reusedSecond = pool.acquire(16, 16, TextureFormat::Rgba8);
+        CHECK(reusedFirst == first);
+        CHECK(reusedSecond == second);
+        CHECK(pool.textureCount() == 2);
+    }
+
+    TEST_CASE("The target pool still destroys a target unused for a whole frame after releaseHeld")
+    {
+        NullDevice device;
+        TargetPool pool(device);
+
+        REQUIRE_FALSE(pool.acquire(16, 16, TextureFormat::Rgba8).isNull());
+        pool.endFrame();
+        CHECK(pool.textureCount() == 1);
+
+        // No acquire during this frame, even with releaseHeld calls in between: endFrame frees it.
+        pool.releaseHeld();
+        pool.releaseHeld();
+        CHECK(pool.textureCount() == 1);
+        pool.endFrame();
+        CHECK(pool.textureCount() == 0);
+    }
+
+    TEST_CASE("The target pool frees a capture-only target after captures stop")
+    {
+        NullDevice device;
+        TargetPool pool(device);
+
+        const TextureHandle target = pool.acquire(16, 16, TextureFormat::Rgba8);
+        REQUIRE_FALSE(target.isNull());
+        pool.endFrame();
+
+        // An extra present acquires and releases it; once captures stop, the next endFrame frees it.
+        CHECK(pool.acquire(16, 16, TextureFormat::Rgba8) == target);
+        pool.releaseHeld();
+        pool.endFrame();
+        CHECK(pool.textureCount() == 0);
+    }
+
     TEST_CASE("The target pool refuses bad sizes and depth formats")
     {
         babylon::log::CaptureSink sink;

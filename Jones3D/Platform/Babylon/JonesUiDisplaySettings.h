@@ -117,7 +117,16 @@ struct JonesUiDisplayValues
     // preset 0..5; Neutral at index 0 in every build).
     std::size_t colorGrading = 0;
     bool bCrispPixels = false;
+
+    // Added: compares every row value, so a caller can tell whether the Display tab changed
+    // anything since it loaded. C++20 defaulted; no field is excluded.
+    bool operator==(const JonesUiDisplayValues&) const = default;
 };
+
+// Added: compares every field of two display settings one by one, so a caller can tell whether the
+// Display tab changed the settings that the render device reads when it opens. No memcmp: padding
+// is not part of the value. Returns true when all fields are equal.
+bool JonesUiDisplay_SettingsEqual(const JonesDisplaySettings& a, const JonesDisplaySettings& b);
 
 struct JonesUiDisplayLayout
 {

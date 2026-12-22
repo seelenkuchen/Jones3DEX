@@ -12,6 +12,8 @@
 // context); each test puts its own render device, and maybe a window, into that context.
 #include <unity_fixture.h>
 
+#include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -32,6 +34,7 @@
 #include <babylon/render/Device.h>
 #include <babylon/render/NullDevice.h>
 #include <babylon/render/SdlGpuDevice.h>
+#include <babylon/time/NullClock.h>
 
 #include <SDL3/SDL_stdinc.h>
 
@@ -42,6 +45,7 @@
 
 #include <std/Babylon/stdBabylon.h>
 #include <std/Babylon/stdBabylonTour.h>
+#include <std/Babylon/stdDisplayBabylon.h>
 #include <std/Babylon/stdRenderBabylon.h>
 
 #include "stdGeneralTest.h"
@@ -50,6 +54,224 @@ namespace render = babylon::render;
 
 namespace
 {
+    // A NullDevice behind the Device interface that reports a swapchain and can refuse submits,
+    // so the display's failed-present path and its frame limiter can be tested without a lost GPU.
+    class RefusingSubmitDevice final : public render::Device
+    {
+    public:
+        RefusingSubmitDevice()
+        {
+            m_pInner = render::createNullDevice();
+            m_info   = m_pInner->info();
+            m_info.hasSwapchain = true;
+        }
+
+        bool refuseSubmit = true;
+
+        const render::DeviceInfo& info() const override
+        {
+            return m_info;
+        }
+
+        bool supportsFormat(render::TextureFormat format, render::TextureUsage usage) const override
+        {
+            return m_pInner->supportsFormat(format, usage);
+        }
+
+        render::PresentModeSupport presentModeSupport() const override
+        {
+            return m_pInner->presentModeSupport();
+        }
+
+        render::PresentMode presentMode() const override
+        {
+            return m_pInner->presentMode();
+        }
+
+        bool setPresentMode(render::PresentMode mode) override
+        {
+            return m_pInner->setPresentMode(mode);
+        }
+
+    private:
+        struct TextureEntry
+        {
+            render::TextureHandle handle;
+            render::TextureDesc desc;
+        };
+        struct BufferEntry
+        {
+            render::BufferHandle handle;
+            render::BufferDesc desc;
+        };
+        struct PipelineEntry
+        {
+            render::PipelineHandle handle;
+            render::PipelineDesc desc;
+        };
+
+        const render::TextureDesc* findTexture(render::TextureHandle texture) const override
+        {
+            for ( const TextureEntry& entry : m_textures )
+            {
+                if ( entry.handle == texture )
+                {
+                    return &entry.desc;
+                }
+            }
+            return nullptr;
+        }
+
+        const render::BufferDesc* findBuffer(render::BufferHandle buffer) const override
+        {
+            for ( const BufferEntry& entry : m_buffers )
+            {
+                if ( entry.handle == buffer )
+                {
+                    return &entry.desc;
+                }
+            }
+            return nullptr;
+        }
+
+        bool hasSampler(render::SamplerHandle sampler) const override
+        {
+            return std::find(m_samplers.begin(), m_samplers.end(), sampler) != m_samplers.end();
+        }
+
+        const render::PipelineDesc* findPipeline(render::PipelineHandle pipeline) const override
+        {
+            for ( const PipelineEntry& entry : m_pipelines )
+            {
+                if ( entry.handle == pipeline )
+                {
+                    return &entry.desc;
+                }
+            }
+            return nullptr;
+        }
+
+        render::TextureHandle doCreateTexture(const render::TextureDesc& desc) override
+        {
+            const render::TextureHandle handle = m_pInner->createTexture(desc);
+            if ( !handle.isNull() )
+            {
+                m_textures.push_back(TextureEntry{ handle, desc });
+            }
+            return handle;
+        }
+
+        void doDestroyTexture(render::TextureHandle texture) override
+        {
+            Erase(m_textures, [texture](const TextureEntry& entry) { return entry.handle == texture; });
+            m_pInner->destroyTexture(texture);
+        }
+
+        bool doUploadTexture(render::TextureHandle texture, const render::TextureRegion& region,
+            std::span<const std::byte> data) override
+        {
+            return m_pInner->uploadTexture(texture, region, data);
+        }
+
+        std::vector<std::byte> doReadTexture(render::TextureHandle texture,
+            std::uint32_t mip) override
+        {
+            return m_pInner->readTexture(texture, mip);
+        }
+
+        render::BufferHandle doCreateBuffer(const render::BufferDesc& desc) override
+        {
+            const render::BufferHandle handle = m_pInner->createBuffer(desc);
+            if ( !handle.isNull() )
+            {
+                m_buffers.push_back(BufferEntry{ handle, desc });
+            }
+            return handle;
+        }
+
+        void doDestroyBuffer(render::BufferHandle buffer) override
+        {
+            Erase(m_buffers, [buffer](const BufferEntry& entry) { return entry.handle == buffer; });
+            m_pInner->destroyBuffer(buffer);
+        }
+
+        bool doUploadBuffer(render::BufferHandle buffer, std::uint32_t offset,
+            std::span<const std::byte> data) override
+        {
+            return m_pInner->uploadBuffer(buffer, offset, data);
+        }
+
+        std::vector<std::byte> doReadBuffer(render::BufferHandle buffer, std::uint32_t offset,
+            std::uint32_t size) override
+        {
+            return m_pInner->readBuffer(buffer, offset, size);
+        }
+
+        render::SamplerHandle doCreateSampler(const render::SamplerDesc& desc) override
+        {
+            const render::SamplerHandle handle = m_pInner->createSampler(desc);
+            if ( !handle.isNull() )
+            {
+                m_samplers.push_back(handle);
+            }
+            return handle;
+        }
+
+        void doDestroySampler(render::SamplerHandle sampler) override
+        {
+            std::erase(m_samplers, sampler);
+            m_pInner->destroySampler(sampler);
+        }
+
+        render::PipelineHandle doCreatePipeline(const render::PipelineDesc& desc) override
+        {
+            const render::PipelineHandle handle = m_pInner->createPipeline(desc);
+            if ( !handle.isNull() )
+            {
+                m_pipelines.push_back(PipelineEntry{ handle, desc });
+            }
+            return handle;
+        }
+
+        void doDestroyPipeline(render::PipelineHandle pipeline) override
+        {
+            Erase(m_pipelines, [pipeline](const PipelineEntry& entry)
+            {
+                return entry.handle == pipeline;
+            });
+            m_pInner->destroyPipeline(pipeline);
+        }
+
+        std::uint64_t doBeginFrame() override
+        {
+            return ++m_frame;
+        }
+
+        std::uint64_t currentFrame() const override
+        {
+            return m_frame;
+        }
+
+        bool doSubmit(std::vector<render::Command>, bool) override
+        {
+            return !refuseSubmit;
+        }
+
+        template <class T, class Match>
+        static void Erase(std::vector<T>& entries, Match match)
+        {
+            std::erase_if(entries, match);
+        }
+
+        std::unique_ptr<render::NullDevice> m_pInner;
+        render::DeviceInfo m_info;
+        std::vector<TextureEntry> m_textures;
+        std::vector<BufferEntry> m_buffers;
+        std::vector<render::SamplerHandle> m_samplers;
+        std::vector<PipelineEntry> m_pipelines;
+        std::uint64_t m_frame = 0;
+    };
+
     std::unique_ptr<render::Device> stdDisplayBabylonTest_pDevice;
     render::NullDevice* stdDisplayBabylonTest_pNullDevice = nullptr;
     babylon::platform::NullPlatform stdDisplayBabylonTest_platform;
@@ -257,6 +479,17 @@ namespace
             setenv(pName, value.c_str(), 1);
         }
 #endif
+    }
+
+    size_t CountOccurrences(const std::string& text, const std::string& needle)
+    {
+        size_t count = 0;
+        for ( size_t at = text.find(needle); at != std::string::npos;
+            at = text.find(needle, at + needle.size()) )
+        {
+            ++count;
+        }
+        return count;
     }
 }
 
@@ -949,6 +1182,57 @@ TEST(stdDisplayBabylon, UpdateSubmitsTheScenesStd3DRecorded)
     stdRenderBabylon_Close();
 }
 
+TEST(stdDisplayBabylon, FailedSubmitStillRunsTheFrameLimiterAndLogsOncePerStreak)
+{
+    const std::unique_ptr<babylon::time::NullClock> pClock =
+        std::make_unique<babylon::time::NullClock>();
+    StdBabylonContext* pContext = stdBabylon_GetContext();
+    TEST_ASSERT_NOT_NULL(pContext);
+    babylon::time::Clock* const pOldClock = pContext->pClock;
+    pContext->pClock = pClock.get();
+
+    auto pRefusingDevice = std::make_unique<RefusingSubmitDevice>();
+    RefusingSubmitDevice* const pRefusing = pRefusingDevice.get();
+    stdDisplayBabylonTest_pDevice = std::move(pRefusingDevice);
+    stdDisplayBabylonTest_pNullDevice = nullptr;
+    Context().pRenderDevice = stdDisplayBabylonTest_pDevice.get();
+
+    OpenWindowed(16u, 16u);
+    // The mode's own present refused once; a success clears the failure streak.
+    pRefusing->refuseSubmit = false;
+    TEST_ASSERT_EQUAL_INT(0, stdDisplay_Update());
+    pRefusing->refuseSubmit = true;
+    stdDisplayBabylon_SetFrameLimit(60);
+    StdGeneralTest_ResetDebugOutput();
+
+    const auto period = std::chrono::nanoseconds(1'000'000'000LL / 60);
+    for ( int frame = 1; frame <= 3; ++frame )
+    {
+        TEST_ASSERT_EQUAL_INT(1, stdDisplay_Update());
+        TEST_ASSERT_TRUE(pClock->now() == period * frame);
+    }
+    const std::string firstStreak = StdGeneralTest_GetDebugOutput();
+    const std::string refusedMessage = "the device refused the frame";
+    const std::string presentErrorMessage = "Error when presenting the frame.";
+    TEST_ASSERT_EQUAL_size_t(1u, CountOccurrences(firstStreak, refusedMessage));
+    TEST_ASSERT_EQUAL_size_t(1u, CountOccurrences(firstStreak, presentErrorMessage));
+
+    // A success resets the streak, so the next failure logs once again and the limiter still waits.
+    pRefusing->refuseSubmit = false;
+    TEST_ASSERT_EQUAL_INT(0, stdDisplay_Update());
+    TEST_ASSERT_TRUE(pClock->now() == period * 4);
+    pRefusing->refuseSubmit = true;
+    StdGeneralTest_ResetDebugOutput();
+    TEST_ASSERT_EQUAL_INT(1, stdDisplay_Update());
+    TEST_ASSERT_TRUE(pClock->now() == period * 5);
+    const std::string nextStreak = StdGeneralTest_GetDebugOutput();
+    TEST_ASSERT_EQUAL_size_t(1u, CountOccurrences(nextStreak, refusedMessage));
+    TEST_ASSERT_EQUAL_size_t(1u, CountOccurrences(nextStreak, presentErrorMessage));
+
+    stdDisplayBabylon_SetFrameLimit(0);
+    pContext->pClock = pOldClock;
+}
+
 TEST_GROUP_RUNNER(stdDisplayBabylon)
 {
     RUN_TEST_CASE(stdDisplayBabylon, OneDeviceWithTheRenderDeviceMemory);
@@ -967,6 +1251,7 @@ TEST_GROUP_RUNNER(stdDisplayBabylon)
     RUN_TEST_CASE(stdDisplayBabylon, SaveScreenCapturesTheWindowWithTheHudOverlay);
     RUN_TEST_CASE(stdDisplayBabylon, BugReportDirReadsTheEnvironment);
     RUN_TEST_CASE(stdDisplayBabylon, UpdateSubmitsTheScenesStd3DRecorded);
+    RUN_TEST_CASE(stdDisplayBabylon, FailedSubmitStillRunsTheFrameLimiterAndLogsOncePerStreak);
 }
 
 TEST_GROUP(stdDisplayBabylonGpu);

@@ -133,8 +133,9 @@ namespace
         return true;
     }
 
-    // Added: makes the GPU set on first use and uploads the CPU copy only while it is dirty. False when
-    // the device or an upload fails; the dirty flag stays set so the next frame tries again.
+    // Added: makes the GPU set on first use and uploads the CPU copy when it was just created or
+    // while it is dirty. False when the device or an upload fails; a failed first upload drops the
+    // new set so the next frame tries again, and the dirty flag stays set.
     bool stdRenderBabylon_EnsureLevelStaticCasters()
     {
         if ( !stdRenderBabylon_state.pDevice )
@@ -142,19 +143,26 @@ namespace
             return false;
         }
 
+        bool bCreated = false;
         if ( !stdRenderBabylon_state.pLevelStaticCasters )
         {
             stdRenderBabylon_state.pLevelStaticCasters =
                 std::make_unique<shadow::StaticCasterSet>(*stdRenderBabylon_state.pDevice);
+            bCreated = true;
         }
 
-        if ( std3DBabylonInternal::std3DBabylon_AreStaticShadowCastersDirty() )
+        if ( bCreated
+            || std3DBabylonInternal::std3DBabylon_AreStaticShadowCastersDirty() )
         {
             const std::vector<float>& aPositions =
                 std3DBabylonInternal::std3DBabylon_GetStaticShadowCasterPositions();
             if ( !stdRenderBabylon_state.pLevelStaticCasters->upload(
                     std::span<const float>(aPositions)) )
             {
+                if ( bCreated )
+                {
+                    stdRenderBabylon_state.pLevelStaticCasters.reset();
+                }
                 return false;
             }
 

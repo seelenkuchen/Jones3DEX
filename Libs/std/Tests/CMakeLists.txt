@@ -300,6 +300,7 @@ if (J3D_PLATFORM_BABYLON)
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonLightShadowsWiringTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/stdRenderBabylonTorchShadowsTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonLevelShadowsTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonStageResourcesTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonShadowCastersTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonLightShadowSlotsTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuSsaoMotionTest.cpp"

@@ -35,6 +35,13 @@ static void J3DAPI JonesBabylon_OnActivate(int bActive)
     JonesMain_OnAppActivate(NULL, bActive);
 }
 
+// Added: the console's typed characters, handed over by the Babylon wkernel, reach the game the way
+// WM_CHAR reached it on Windows.
+static void J3DAPI JonesBabylon_OnChar(char chr)
+{
+    JonesMain_OnChar(chr);
+}
+
 int JonesBabylon_Run(int argc, char** argv, const char* pUserDir)
 {
     // Added: --load <save.nds> answers the Null load-game dialog, like the headless runner's
@@ -125,6 +132,9 @@ int JonesBabylon_Run(int argc, char** argv, const char* pUserDir)
 
     // wkernel_Run: the window adapter hands the game window's focus changes to the game.
     wkernel_SetActivateCallback(JonesBabylon_OnActivate);
+
+    // Added: the window adapter hands the game window's typed characters to the game.
+    wkernel_SetCharCallback(JonesBabylon_OnChar);
 
     // wkernel_Run: the Startup callback (the WinMain.c Startup wrapper's logic).
     int startupResult = JonesMain_Startup(aCmdLine);

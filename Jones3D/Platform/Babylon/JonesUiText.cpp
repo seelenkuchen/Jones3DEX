@@ -131,6 +131,7 @@ namespace
             "Ziehen, bis das Symbol kaum noch sichtbar ist." },
         { "Draw an aim reticle for the equipped weapon.",
             "Ein Fadenkreuz f\xC3\xBCr die ausger\xC3\xBCstete Waffe zeigen." },
+        { "Drive", "Fahren" },
         { "EXIT GAME", "SPIEL VERLASSEN" },
         { "Edit", "Bearbeiten" },
         { "Enhanced", "Erweitert" },

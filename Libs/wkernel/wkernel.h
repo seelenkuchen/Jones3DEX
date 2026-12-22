@@ -40,6 +40,25 @@ WKERNELACTIVATEPROC J3DAPI wkernel_SetActivateCallback(WKERNELACTIVATEPROC pfPro
 typedef void (*WKERNELSKIPPROC)(void);
 WKERNELSKIPPROC J3DAPI wkernel_SetIntroSkipCallback(WKERNELSKIPPROC pfProc);
 
+// Added: typed characters for the console (the Win32 WM_CHAR path). The Win32 window procedure called
+// JonesMain_OnChar on WM_CHAR; the Babylon column has no window procedure, so while this callback is
+// installed its wkernel_PeekProcessEvents and wkernel_ProcessEvents hand it the game window's text in
+// queue order: the TextInput events' code points that fit the game's Latin-1 string encoding
+// (U+0020..U+00FF), one char each, plus a key-down of Enter or keypad Enter as '\r' and Backspace as
+// '\b' (the operating system's key repeats included), and an Escape key release as (char)0x1B (so the
+// key is no longer held when the game reads its keys again). Code points above U+00FF and malformed
+// UTF-8 deliver nothing. The callback is read again before every character, so one that
+// removes itself gets no further ones. wkernelNull.c stores it and never calls it. NULL removes it.
+// Returns the previous callback, like wkernel_SetActivateCallback.
+typedef void (J3DAPI* WKERNELCHARPROC)(char chr);
+WKERNELCHARPROC J3DAPI wkernel_SetCharCallback(WKERNELCHARPROC pfProc);
+
+// Added: turns the game window's text input on or off (the operating system's text and IME events,
+// the source of the TextInput events the char callback receives). The console switches it on while
+// it is open and off again when it closes. Returns 1 on success, 0 when the window refused or there
+// is no context or game window.
+int J3DAPI wkernel_EnableTextInput(int bEnable);
+
 void wkernel_ResetGlobals(void);
 
 J3D_EXTERN_C_END

@@ -97,14 +97,17 @@ namespace
             return false;
         }
 
-        render::PipelineDesc desc;
-        desc.vertexShader   = stdBabylon::shaders::presentVert();
-        desc.fragmentShader = stdBabylon::shaders::lensFlareFrag();
-        desc.primitive      = render::PrimitiveType::TriangleList;
-        desc.colorTargets   = { render::ColorTargetDesc{ stdRenderBabylon_state.colorFormat, {} } };
+        if ( stdRenderBabylon_state.flarePipeline.isNull() )
+        {
+            render::PipelineDesc desc;
+            desc.vertexShader   = stdBabylon::shaders::presentVert();
+            desc.fragmentShader = stdBabylon::shaders::lensFlareFrag();
+            desc.primitive      = render::PrimitiveType::TriangleList;
+            desc.colorTargets   = { render::ColorTargetDesc{ stdRenderBabylon_state.colorFormat, {} } };
 
-        stdRenderBabylon_state.flarePipeline =
-            stdRenderBabylon_state.pDevice->createPipeline(desc);
+            stdRenderBabylon_state.flarePipeline =
+                stdRenderBabylon_state.pDevice->createPipeline(desc);
+        }
         if ( stdRenderBabylon_state.flarePipeline.isNull()
             || !stdRenderBabylon_EnsurePresentSampler()
             || !stdRenderBabylon_EnsureFinalSampler() )
@@ -133,10 +136,12 @@ namespace stdRenderBabylonInternal
     }
 
     // Added: the lens-flare stage over the scene source, after light shafts and before bloom. It
-    // reads the 1 x 1 centroid and smoothed strength the shaft stage left, draws tinted ghosts along
-    // the light-to-centre line and a halo, and writes the scene-sized HDR target that bloom then
-    // reads. The shader itself adds nothing when no sky is visible or the centroid is off screen.
-    // False, having logged nothing, when a resource or pass fails.
+    // reads the 1 x 1 centroid and the smoothed strength (red) and sky-mask visibility (green) the
+    // shaft stage left, draws tinted ghosts along the light-to-centre line and a halo, and writes
+    // the scene-sized HDR target that bloom then reads. The strength pass fades visibility out
+    // when the mask around the centroid is empty (the centroid falls on solid geometry between sky
+    // openings), so the shader adds nothing when no sky is visible, the visibility is zero or the
+    // centroid is off screen. False, having logged nothing, when a resource or pass fails.
     bool stdRenderBabylon_RecordLensFlare(render::CommandList& list)
     {
         if ( !stdRenderBabylon_state.bLensFlare
@@ -252,6 +257,38 @@ bool stdRenderBabylon_GetLensFlareStateForTest(float* pU, float* pV, float* pStr
             stdRenderBabylon_state.shaftFormat, 0, 1u) / weight; }
         if ( pV ) { *pV = stdRenderBabylon_ReadShaftTexel(centroid,
             stdRenderBabylon_state.shaftFormat, 0, 2u) / weight; }
+    }
+    return true;
+}
+
+// Added: test-only. Reads the smoothed lens-flare visibility from the green channel of the 1 x 1
+// strength target. Returns false without a presented lens-flare frame.
+bool stdRenderBabylon_GetLensFlareVisibilityForTest(float* pVisibility)
+{
+    if ( pVisibility )
+    {
+        *pVisibility = 0.0f;
+    }
+
+    if ( !stdRenderBabylon_state.pDevice || !stdRenderBabylon_state.bFlareRan
+        || stdRenderBabylon_state.shaftStrengthTarget.isNull() )
+    {
+        return false;
+    }
+
+    const std::vector<std::byte> strength = stdRenderBabylon_state.pDevice->readTexture(
+        stdRenderBabylon_state.shaftStrengthTarget, 0);
+    const size_t texelBytes = stdRenderBabylon_state.shaftFormat == render::TextureFormat::Rgba16F
+        ? 8u : 4u;
+    if ( strength.size() < texelBytes )
+    {
+        return false;
+    }
+
+    if ( pVisibility )
+    {
+        *pVisibility = stdRenderBabylon_ReadShaftTexel(strength,
+            stdRenderBabylon_state.shaftFormat, 0, 1u);
     }
     return true;
 }

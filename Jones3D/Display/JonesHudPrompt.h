@@ -20,6 +20,7 @@ typedef enum eJonesHudInteractionPrompt
     JONESHUD_INTERACTIONPROMPT_CLIMB,
     JONESHUD_INTERACTIONPROMPT_WHIP_SWING,
     JONESHUD_INTERACTIONPROMPT_WHIP_CLIMB,
+    JONESHUD_INTERACTIONPROMPT_DRIVE,
 } JonesHudInteractionPrompt;
 
 // control names the action the press for this prompt would read, so the overlay shows the binding

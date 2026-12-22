@@ -922,6 +922,52 @@ TEST(JonesControlSchemes, TestClassicBinderKeepsStepRows)
     stdControl_GetNumJoysticks();
 }
 
+TEST(JonesControlSchemes, TestModernBinderSkipsStickOnActionRows)
+{
+    g_platform.pushEvent(babylon::platform::GamepadConnected{ 1 });
+    TEST_ASSERT_EQUAL_size_t(1, stdControl_GetNumJoysticks());
+
+    StartControls();
+    sithControl_SetModernControlStyle(true);
+
+    // Walk Forward keeps its default left-stick binding; the same direction added to the Submachine
+    // Gun Hot Key row would select the weapon on every stick push in the Modern style, and on the
+    // step-left row it would fire quick whip.
+    JonesControlsScheme scheme;
+    TEST_ASSERT_EQUAL_INT(1, JonesControlSchemes_SetDefaultScheme(&scheme, 0));
+    TEST_ASSERT_EQUAL_INT(1, JonesControlSchemes_AddBinding(&scheme,
+        JONESCONTROL_ACTION_PPSH41, JONESCONFIG_JOYAXISKID_UP));
+    TEST_ASSERT_EQUAL_INT(1, JonesControlSchemes_AddBinding(&scheme,
+        JONESCONTROL_ACTION_STEPLEFT, JONESCONFIG_JOYAXISKID_UP));
+    TEST_ASSERT_EQUAL_INT(1, JonesControlSchemes_SetActiveScheme(&scheme));
+
+    g_platform.pushEvent(babylon::platform::GamepadAxisMoved{ 1,
+        babylon::platform::GamepadAxis::LeftY, -1.0f });
+    stdControl_ReadControls();
+    TEST_ASSERT_EQUAL_INT(1, ReadKeyState(SITHCONTROL_FORWARD));
+    TEST_ASSERT_EQUAL_INT(0, ReadKeyState(SITHCONTROL_WSELECT7));
+    TEST_ASSERT_EQUAL_INT(0, ReadKeyState(SITHCONTROL_QUICKWHIP));
+    g_platform.pushEvent(babylon::platform::GamepadAxisMoved{ 1,
+        babylon::platform::GamepadAxis::LeftY, 0.0f });
+    stdControl_ReadControls();
+
+    // Classic still binds the same stick direction to the weapon row.
+    sithControl_SetModernControlStyle(false);
+    TEST_ASSERT_EQUAL_INT(1, JonesControlSchemes_SetActiveScheme(&scheme));
+
+    g_platform.pushEvent(babylon::platform::GamepadAxisMoved{ 1,
+        babylon::platform::GamepadAxis::LeftY, -1.0f });
+    stdControl_ReadControls();
+    TEST_ASSERT_EQUAL_INT(1, ReadKeyState(SITHCONTROL_FORWARD));
+    TEST_ASSERT_EQUAL_INT(1, ReadKeyState(SITHCONTROL_WSELECT7));
+
+    g_platform.pushEvent(babylon::platform::GamepadAxisMoved{ 1,
+        babylon::platform::GamepadAxis::LeftY, 0.0f });
+    g_platform.pushEvent(babylon::platform::GamepadDisconnected{ 1 });
+    stdControl_GetNumJoysticks();
+    sithControl_SetModernControlStyle(true);
+}
+
 TEST(JonesControlSchemes, TestModernDefaultSchemeBindsTargetLockKeys)
 {
     StartControls();
@@ -1403,6 +1449,7 @@ static void JonesControlSchemes_RunAllTests(void)
     RUN_TEST_CASE(JonesControlSchemes, TestModernDefaultSchemeBindsTargetLockKeys);
     RUN_TEST_CASE(JonesControlSchemes, TestModernBinderMapsLeftShoulderToQuickWhip);
     RUN_TEST_CASE(JonesControlSchemes, TestClassicBinderKeepsStepRows);
+    RUN_TEST_CASE(JonesControlSchemes, TestModernBinderSkipsStickOnActionRows);
 #endif
     RUN_TEST_CASE(JonesControlSchemes, TestStartupDropsControllerKey);
     RUN_TEST_CASE(JonesControlSchemes, TestStartupWritesPerDeviceStyleDefaults);

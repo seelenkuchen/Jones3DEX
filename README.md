@@ -52,7 +52,9 @@ Jones3D EX is at the start of its own road. See the [roadmap](Docs/Roadmap.md).
 - **Playable:** the windowed Babylon build plays with sound (through miniaudio), saving with thumbnails and
   the in-game menus. The Win32 and DirectX 9 build inherited from OpenJones3D is gone
   ([ADR-0011](Docs/arc42/09-decisions/ADR-0011-retire-win32-directx.md)).
-- **Released:** `v0.8.0-beta` (2026-12-07), which supports the German community patch: the game data is
+- **Released:** `v0.8.1` (2026-12-23), which fixes a memory leak that grew the whole time the game
+  ran, lost level shadows, the lens flare on walls and the first beta feedback (F10 console, gamepad bindings,
+  jeep boost). `v0.8.0-beta` (2026-12-07) added support for the German community patch: the game data is
   recognized, and the menus and button hints are German with German data. `v0.7.1-hotfix-3` (2026-12-07) fixed
   the Temple level intro aborting with the fixed tick. `v0.7.1-hotfix-2` (2026-12-05) fixed loading and saving with the fixed tick: Indy
   misplaced after a load in the same level, and a Load from "Game over" that looped. `v0.7.1-hotfix-1` fixed the

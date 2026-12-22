@@ -16,6 +16,8 @@
 #include <babylon/platform/SdlPlatform.h>
 #include <babylon/platform/Window.h>
 
+#include <SDL3/SDL_video.h>
+
 #include "GpuRequirement.h"
 #include "KeepGpuDriverLoaded.h"
 
@@ -196,6 +198,54 @@ TEST_CASE("An SDL GPU device on a window clears and presents its swapchain")
     device->destroyTexture(depth);
 
     // The device goes before its window, as SdlGpuDevice.h requires.
+    device.reset();
+    CHECK(sink.records().empty());
+}
+
+TEST_CASE("An SDL GPU device with a hidden window accepts submits with no swapchain image")
+{
+    const std::unique_ptr<babylon::platform::Platform> platform =
+        babylon::platform::createSdlPlatform();
+    if ( platform == nullptr )
+    {
+        FAIL("createSdlPlatform() returned nullptr: run this test with "
+            "the offscreen video driver");
+    }
+    const std::unique_ptr<babylon::platform::Window> window =
+        platform->createWindow(babylon::platform::WindowDesc{ "hidden", { 64, 48 } });
+    REQUIRE(window != nullptr);
+    SDL_Window* const sdlWindow = babylon::platform::sdlWindowOf(*window);
+    REQUIRE(sdlWindow != nullptr);
+    REQUIRE(SDL_HideWindow(sdlWindow));
+
+    test::keepGpuDriverLoaded();
+    CaptureSink sink;
+    std::unique_ptr<Device> device = createSdlGpuDevice(window.get());
+    if ( device == nullptr )
+    {
+        test::noGpuDevice("no GPU device for the hidden window: " + joined(sink));
+        return;
+    }
+    INFO("captured log: " << joined(sink));
+    CHECK(sink.records().empty());
+    REQUIRE(device->info().hasSwapchain);
+
+    // A hidden (minimised) window has no swapchain image, so passes to it are
+    // skipped whole but the submit still succeeds and nothing is logged. This
+    // does not check the bound on submits in flight.
+    for ( int i = 0; i < 10; ++i )
+    {
+        CommandList frame = device->beginFrame();
+        PassDesc pass;
+        pass.colorTargets = { ColorAttachment{ TextureHandle{}, 0, LoadOp::Clear,
+            StoreOp::Store, ClearColor{ 1.0f, 0.0f, 0.0f, 1.0f } } };
+        REQUIRE(frame.beginPass(pass));
+        REQUIRE(frame.endPass());
+        CHECK(device->submit(frame));
+    }
+    INFO("captured log: " << joined(sink));
+    CHECK(sink.records().empty());
+
     device.reset();
     CHECK(sink.records().empty());
 }
