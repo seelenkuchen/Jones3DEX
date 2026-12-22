@@ -400,6 +400,48 @@ TEST(std3DBabylonGpu, LensFlareAddsLightAlongTheGhostLine)
     TEST_ASSERT_TRUE(added >= 3);
 }
 
+TEST(std3DBabylonGpu, LensFlareFadesWhenItsCentreIsOnAWallBetweenTwoSkyOpenings)
+{
+    if ( !OpenGpuStd3D(64u, 64u) )
+    {
+        TEST_IGNORE_MESSAGE("no SDL GPU device");
+    }
+
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetAntiAliasing(false));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetSharpening(0.0f));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(false, false, 1.0f));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(0));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(false));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetVignette(false));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetFilmGrain(false));
+
+    // Two equally sized sky openings on the left and right, with a broad dark wall between them:
+    // their centroid lands on the wall at (0.5, 0.25), not on sky.
+    const auto drawTwoSkies = []
+    {
+        DrawQuad(nullptr, (Std3DRenderState)0, 0.0f, 0.0f, 64.0f, 64.0f, 0.95f, 0xFF101010u);
+        DrawQuad(nullptr, STD3D_RS_SURFACE_SKY, 0.0f, 0.0f, 24.0f, 32.0f, 0.9f, 0xFFFFFFFFu);
+        DrawQuad(nullptr, STD3D_RS_SURFACE_SKY, 40.0f, 0.0f, 64.0f, 32.0f, 0.9f, 0xFFFFFFFFu);
+    };
+
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(false));
+    RenderScene(drawTwoSkies);
+    const std::vector<std::byte> off = CapturePresented(64u, 64u);
+
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(true));
+    RenderScene(drawTwoSkies);
+    float flareU = -1.0f;
+    float flareV = -1.0f;
+    float flareStrength = 0.0f;
+    TEST_ASSERT_TRUE(stdRenderBabylon_GetLensFlareStateForTest(&flareU, &flareV, &flareStrength));
+    TEST_ASSERT_FLOAT_WITHIN(0.03f, 0.5f, flareU);
+    TEST_ASSERT_FLOAT_WITHIN(0.03f, 0.25f, flareV);
+    TEST_ASSERT_TRUE(flareStrength > 0.9f);
+    const std::vector<std::byte> on = CapturePresented(64u, 64u);
+    TEST_ASSERT_EQUAL_MEMORY(off.data(), on.data(), off.size());
+}
+
 TEST(std3DBabylonGpu, LensFlareAddsNothingWithoutASky)
 {
     if ( !OpenGpuStd3D(64u, 64u) )
