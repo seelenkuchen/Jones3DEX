@@ -5,7 +5,9 @@
 // sky enters or leaves the view. It also measures the lens-flare visibility: the half-res mask's
 // alpha (1 on any sky pixel, regardless of brightness) is averaged around the centroid with a
 // heavier centre tap and 12 fixed ring taps, then smoothed with the same blend into the output's
-// green channel. No light position keeps the previous green, or 0 on a snap.
+// green channel. When a light position exists and the previous red strength is <= 1e-3 (no flare
+// was visible), visibility takes the new target directly rather than smoothing stale green. No
+// light position keeps the previous green, or 0 on a snap.
 //
 // Fragment texture slot 0 is the centroid (x: mean weight), slot 1 the previous smoothed strength
 // (x red, y green visibility) and slot 2 the half-res sky mask (alpha: isSky, linear sampler).
@@ -61,7 +63,7 @@ float4 main(float2 uv : TEXCOORD0) : SV_Target0
         }
         const float targetVisibility = smoothstep(gVisibility.z,
             max(gVisibility.w, gVisibility.z + 1.0e-6), maskSum / 16.0);
-        visibility = blend >= 1.0 ? targetVisibility
+        visibility = ( blend >= 1.0 || previous <= 1.0e-3 ) ? targetVisibility
             : lerp(previousSample.y, targetVisibility, blend);
     }
     else if ( blend < 1.0 )

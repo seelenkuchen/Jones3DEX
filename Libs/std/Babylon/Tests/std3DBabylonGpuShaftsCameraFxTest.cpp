@@ -593,6 +593,70 @@ TEST(std3DBabylonGpu, LensFlareVisibilityFadesSmoothlyAfterSkyIsBlocked)
     TEST_ASSERT_EQUAL_MEMORY(offWall.data(), settled.data(), offWall.size());
 }
 
+TEST(std3DBabylonGpu, LensFlareStaysOffWhenSkyReturnsAfterFadingOut)
+{
+    if ( !OpenGpuStd3D(64u, 64u) )
+    {
+        TEST_IGNORE_MESSAGE("no SDL GPU device");
+    }
+
+    UseLensFlareOnly();
+
+    const auto drawLargeSky = []
+    {
+        DrawQuad(nullptr, STD3D_RS_SURFACE_SKY, 0.0f, 0.0f, 64.0f, 64.0f, 0.9f, 0xFFFFFFFFu);
+    };
+    const auto drawNoSky = []
+    {
+        DrawQuad(nullptr, (Std3DRenderState)0, 0.0f, 0.0f, 64.0f, 64.0f, 0.9f, 0xFF101010u);
+    };
+    const auto drawWallBetween = []
+    {
+        DrawQuad(nullptr, (Std3DRenderState)0, 0.0f, 0.0f, 64.0f, 64.0f, 0.9f, 0xFF101010u);
+        DrawQuad(nullptr, STD3D_RS_SURFACE_SKY, 0.0f, 0.0f, 24.0f, 32.0f, 0.9f, 0xFFFFFFFFu);
+        DrawQuad(nullptr, STD3D_RS_SURFACE_SKY, 40.0f, 0.0f, 64.0f, 32.0f, 0.9f, 0xFFFFFFFFu);
+    };
+
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(false));
+    RenderScene(drawWallBetween);
+    const std::vector<std::byte> offWall = CapturePresented(64u, 64u);
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(true));
+
+    // Settle on a large open sky: red strength and green visibility both reach 1.
+    std3D_SetFrameTime(0.25f);
+    RenderScene(drawLargeSky);
+    std3D_SetFrameTime(0.25f);
+    RenderScene(drawLargeSky);
+    float visibility = -1.0f;
+    TEST_ASSERT_TRUE(stdRenderBabylon_GetLensFlareVisibilityForTest(&visibility));
+    TEST_ASSERT_FLOAT_WITHIN(0.02f, 1.0f, visibility);
+
+    // Fade the red strength below 1e-3 with no sky. Green keeps its stale value meanwhile.
+    float flareU = 0.0f;
+    float flareV = 0.0f;
+    float strength = 1.0f;
+    bool bFaded = false;
+    for ( int frame = 0; frame < 64 && !bFaded; ++frame )
+    {
+        std3D_SetFrameTime(0.25f);
+        RenderScene(drawNoSky);
+        TEST_ASSERT_TRUE(stdRenderBabylon_GetLensFlareStateForTest(&flareU, &flareV, &strength));
+        bFaded = strength < 1.0e-3f;
+    }
+    TEST_ASSERT_TRUE(bFaded);
+
+    // Sky returns with its centroid on the wall: visibility takes the zero target directly, so the
+    // flare does not reappear on rock and the picture equals the flare-off one.
+    std3D_SetFrameTime(0.016f);
+    RenderScene(drawWallBetween);
+    TEST_ASSERT_TRUE(stdRenderBabylon_GetLensFlareVisibilityForTest(&visibility));
+    std::printf("M9.18 lens flare visibility after fade-out, then wall: %.4f\n",
+        (double)visibility);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, visibility);
+    const std::vector<std::byte> onWall = CapturePresented(64u, 64u);
+    TEST_ASSERT_EQUAL_MEMORY(offWall.data(), onWall.data(), offWall.size());
+}
+
 TEST(std3DBabylonGpu, LensFlareAddsLightThroughANarrowVerticalSkyGap)
 {
     if ( !OpenGpuStd3D(64u, 64u) )
