@@ -38,6 +38,13 @@ namespace
     constexpr float stdRenderBabylon_kLightShaftDecay         = 0.96f;
     constexpr float stdRenderBabylon_kLightShaftRayLength     = 0.95f;
     constexpr float stdRenderBabylon_kLightShaftSkyScale      = 0.15f; // keep the clouds themselves crisp
+    // Added: the strength pass also measures the lens-flare visibility from the half-res mask's
+    // alpha (sky coverage regardless of brightness), averaging the centre tap with weight 4 and
+    // 12 fixed ring taps within this radius (a fraction of the screen height). The visibility is
+    // smoothed over the same fade time as the strength, with these thresholds.
+    constexpr float stdRenderBabylon_kLightShaftVisibilityRadius       = 0.03f;
+    constexpr float stdRenderBabylon_kLightShaftVisibilityMinCoverage  = 0.05f;
+    constexpr float stdRenderBabylon_kLightShaftVisibilityFullCoverage = 0.25f;
 
     // Added: one dimension of a light-shaft reduce level, halved and at least one texel.
     uint32_t stdRenderBabylon_ShaftHalf(uint32_t size)
@@ -291,10 +298,11 @@ namespace stdRenderBabylonInternal
     }
 
     // Added: the mask, centroid reduction and strength part of the light-shaft stage. It masks the
-    // sky at half size, reduces the mask's mean weighted position to 1 x 1 and smooths a coverage
-    // strength against the previous frame. The 1 x 1 centroid and strength are kept in the state,
-    // so the lens-flare stage can reuse them without a readback, including when light shafts are
-    // off. False, having logged nothing, when a resource or pass fails.
+    // sky at half size (RGB weighted by brightness, alpha isSky), reduces the mask's mean weighted
+    // position to 1 x 1 and smooths a coverage strength (red) and lens-flare visibility (green)
+    // against the previous frame. The 1 x 1 centroid and strength are kept in the state, so the
+    // lens-flare stage can reuse them without a readback, including when light shafts are off.
+    // False, having logged nothing, when a resource or pass fails.
     bool stdRenderBabylon_RecordShaftMaskCentroid(render::CommandList& list)
     {
         if ( stdRenderBabylon_state.colorTarget.isNull()
@@ -373,8 +381,12 @@ namespace stdRenderBabylonInternal
             && stdRenderBabylon_state.shaftDeltaTime > 0.0f
             ? 1.0f - std::exp(-stdRenderBabylon_state.shaftDeltaTime / stdRenderBabylon_kLightShaftFadeTime)
             : 1.0f;
-        const float aStrength[4] = { blend, stdRenderBabylon_kLightShaftMinCoverage,
-            stdRenderBabylon_kLightShaftFullCoverage, 0.0f };
+        const float aStrength[8] = { blend, stdRenderBabylon_kLightShaftMinCoverage,
+            stdRenderBabylon_kLightShaftFullCoverage, 0.0f,
+            stdRenderBabylon_kLightShaftVisibilityRadius,
+            (float)width / (float)height,
+            stdRenderBabylon_kLightShaftVisibilityMinCoverage,
+            stdRenderBabylon_kLightShaftVisibilityFullCoverage };
         render::PassDesc strengthPass;
         strengthPass.colorTargets.push_back(render::ColorAttachment{
             stdRenderBabylon_state.aShaftStrengthTargets[nextIndex], 0, render::LoadOp::DontCare,
@@ -389,8 +401,10 @@ namespace stdRenderBabylonInternal
         list.bindTexture(render::ShaderStage::Fragment, 1,
             stdRenderBabylon_state.aShaftStrengthTargets[previousIndex],
             stdRenderBabylon_state.presentSampler);
+        list.bindTexture(render::ShaderStage::Fragment, 2,
+            stdRenderBabylon_state.shaftMaskTarget, stdRenderBabylon_state.finalSampler);
         list.pushUniforms(render::ShaderStage::Fragment, 0,
-            std::as_bytes(std::span<const float>(aStrength, 4u)));
+            std::as_bytes(std::span<const float>(aStrength, 8u)));
         list.draw(3);
         if ( !list.endPass() )
         {

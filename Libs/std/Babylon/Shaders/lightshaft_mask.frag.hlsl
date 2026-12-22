@@ -4,9 +4,11 @@
 // (stdRenderBabylon_kSurfaceTags.sky) and the scene luminance has to pass a soft threshold, so a dark
 // sky or lit geometry that is not sky contributes nothing.
 //
-// The output is (w, w * u, w * v, 0) with w the mask weight and (u, v) the pixel's centre. The
-// following reduce passes average this to 1 x 1, whose y / x and z / x are the luminance-weighted
-// centroid of the masked pixels; the mask's red channel is also the image the radial blur spreads.
+// The output is (w, w * u, w * v, isSky) with w the brightness mask weight, (u, v) the pixel's centre
+// and isSky 0 or 1 regardless of brightness. The following reduce passes average this to 1 x 1,
+// whose y / x and z / x are the luminance-weighted centroid of the masked pixels; the mask's red
+// channel is also the image the radial blur spreads. Alpha is the sky coverage the strength pass
+// reads for the lens-flare visibility, independent of how bright the sky is.
 //
 // Fragment texture slot 0 is the HDR scene (linear sampler), slot 1 the normal target (nearest
 // sampler). Uniform block 0: x is the sky tag, y and z the luminance threshold and knee, zw unused.
@@ -31,5 +33,5 @@ float4 main(float2 uv : TEXCOORD0) : SV_Target0
     const float bright = smoothstep(gMask.y, gMask.y + max(gMask.z, 1.0e-4), luma);
 
     const float w = isSky * bright;
-    return float4(w, w * uv.x, w * uv.y, 0.0);
+    return float4(w, w * uv.x, w * uv.y, isSky);
 }

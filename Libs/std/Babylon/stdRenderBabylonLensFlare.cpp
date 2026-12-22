@@ -48,12 +48,6 @@ namespace
     constexpr float stdRenderBabylon_kFlareGain      = 0.65f;
     constexpr float stdRenderBabylon_kFlareHaloRadius = 0.25f;
     constexpr float stdRenderBabylon_kFlareHaloIntensity = 0.30f;
-    // Added: the flare's sky-mask visibility test. It averages the half-res mask over the light
-    // position and 12 taps within this radius (a fraction of the screen height), then fades the
-    // flare in between the two coverage thresholds.
-    constexpr float stdRenderBabylon_kFlareVisibilityRadius = 0.03f;
-    constexpr float stdRenderBabylon_kFlareVisibilityStart  = 0.1f;
-    constexpr float stdRenderBabylon_kFlareVisibilityFull   = 0.5f;
 
     // Added: the lens-flare stage's scene-sized HDR target, made when its size changes. False,
     // logging why, when it can't be created.
@@ -142,18 +136,17 @@ namespace stdRenderBabylonInternal
     }
 
     // Added: the lens-flare stage over the scene source, after light shafts and before bloom. It
-    // reads the 1 x 1 centroid, smoothed strength and half-res sky mask the shaft stage left,
-    // draws tinted ghosts along the light-to-centre line and a halo, and writes the scene-sized
-    // HDR target that bloom then reads. The shader fades the flare out when the mask around the
-    // centroid is empty (the centroid falls on solid geometry between sky openings) and adds
-    // nothing when no sky is visible or the centroid is off screen. False, having logged nothing,
-    // when a resource or pass fails.
+    // reads the 1 x 1 centroid and the smoothed strength (red) and sky-mask visibility (green) the
+    // shaft stage left, draws tinted ghosts along the light-to-centre line and a halo, and writes
+    // the scene-sized HDR target that bloom then reads. The strength pass fades visibility out
+    // when the mask around the centroid is empty (the centroid falls on solid geometry between sky
+    // openings), so the shader adds nothing when no sky is visible, the visibility is zero or the
+    // centroid is off screen. False, having logged nothing, when a resource or pass fails.
     bool stdRenderBabylon_RecordLensFlare(render::CommandList& list)
     {
         if ( !stdRenderBabylon_state.bLensFlare
             || stdRenderBabylon_state.shaftCentroidTarget.isNull()
             || stdRenderBabylon_state.shaftStrengthTarget.isNull()
-            || stdRenderBabylon_state.shaftMaskTarget.isNull()
             || stdRenderBabylon_state.colorTarget.isNull() )
         {
             return false;
@@ -177,8 +170,7 @@ namespace stdRenderBabylonInternal
         float aParams[4] = { stdRenderBabylon_kFlareGain,
             (float)width / (float)height, stdRenderBabylon_kFlareHaloRadius,
             stdRenderBabylon_kFlareHaloIntensity };
-        const size_t numUniformRows = 1u + 2u * (size_t)stdRenderBabylon_kNumFlareGhosts + 1u;
-        float aUniforms[4 * (1 + 2 * stdRenderBabylon_kNumFlareGhosts + 1)] = { 0.0f };
+        float aUniforms[4 * (1 + 2 * stdRenderBabylon_kNumFlareGhosts)] = { 0.0f };
         std::memcpy(&aUniforms[0], aParams, sizeof(aParams));
         for ( int i = 0; i < stdRenderBabylon_kNumFlareGhosts; ++i )
         {
@@ -195,11 +187,6 @@ namespace stdRenderBabylonInternal
             aUniforms[tintAt + 2u] = ghost.aTint[2];
             aUniforms[tintAt + 3u] = 0.0f;
         }
-        const size_t visibilityAt = 4u + (size_t)2 * (size_t)stdRenderBabylon_kNumFlareGhosts * 4u;
-        aUniforms[visibilityAt + 0u] = stdRenderBabylon_kFlareVisibilityRadius;
-        aUniforms[visibilityAt + 1u] = stdRenderBabylon_kFlareVisibilityStart;
-        aUniforms[visibilityAt + 2u] = stdRenderBabylon_kFlareVisibilityFull;
-        aUniforms[visibilityAt + 3u] = 0.0f;
 
         const render::TextureHandle scene = stdRenderBabylon_SceneSource();
         render::PassDesc pass;
@@ -217,10 +204,9 @@ namespace stdRenderBabylonInternal
             stdRenderBabylon_state.shaftCentroidTarget, stdRenderBabylon_state.presentSampler);
         list.bindTexture(render::ShaderStage::Fragment, 2,
             stdRenderBabylon_state.shaftStrengthTarget, stdRenderBabylon_state.presentSampler);
-        list.bindTexture(render::ShaderStage::Fragment, 3,
-            stdRenderBabylon_state.shaftMaskTarget, stdRenderBabylon_state.finalSampler);
         list.pushUniforms(render::ShaderStage::Fragment, 0,
-            std::as_bytes(std::span<const float>(aUniforms, numUniformRows * 4u)));
+            std::as_bytes(std::span<const float>(aUniforms,
+                (size_t)4 * (1u + (size_t)2 * (size_t)stdRenderBabylon_kNumFlareGhosts))));
         list.draw(3);
         if ( !list.endPass() )
         {
@@ -271,6 +257,38 @@ bool stdRenderBabylon_GetLensFlareStateForTest(float* pU, float* pV, float* pStr
             stdRenderBabylon_state.shaftFormat, 0, 1u) / weight; }
         if ( pV ) { *pV = stdRenderBabylon_ReadShaftTexel(centroid,
             stdRenderBabylon_state.shaftFormat, 0, 2u) / weight; }
+    }
+    return true;
+}
+
+// Added: test-only. Reads the smoothed lens-flare visibility from the green channel of the 1 x 1
+// strength target. Returns false without a presented lens-flare frame.
+bool stdRenderBabylon_GetLensFlareVisibilityForTest(float* pVisibility)
+{
+    if ( pVisibility )
+    {
+        *pVisibility = 0.0f;
+    }
+
+    if ( !stdRenderBabylon_state.pDevice || !stdRenderBabylon_state.bFlareRan
+        || stdRenderBabylon_state.shaftStrengthTarget.isNull() )
+    {
+        return false;
+    }
+
+    const std::vector<std::byte> strength = stdRenderBabylon_state.pDevice->readTexture(
+        stdRenderBabylon_state.shaftStrengthTarget, 0);
+    const size_t texelBytes = stdRenderBabylon_state.shaftFormat == render::TextureFormat::Rgba16F
+        ? 8u : 4u;
+    if ( strength.size() < texelBytes )
+    {
+        return false;
+    }
+
+    if ( pVisibility )
+    {
+        *pVisibility = stdRenderBabylon_ReadShaftTexel(strength,
+            stdRenderBabylon_state.shaftFormat, 0, 1u);
     }
     return true;
 }

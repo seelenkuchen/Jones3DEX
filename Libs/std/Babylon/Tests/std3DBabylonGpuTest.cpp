@@ -881,6 +881,10 @@ TEST_GROUP_RUNNER(std3DBabylonGpu)
     RUN_TEST_CASE(std3DBabylonGpu, FilmGrainIsDeterministicAndFollowsTheFrameCounter);
     RUN_TEST_CASE(std3DBabylonGpu, LensFlareAddsLightAlongTheGhostLine);
     RUN_TEST_CASE(std3DBabylonGpu, LensFlareFadesWhenItsCentreIsOnAWallBetweenTwoSkyOpenings);
+    RUN_TEST_CASE(std3DBabylonGpu, LensFlareAddsLightWhenTheCentroidIsOnDimSky);
+    RUN_TEST_CASE(std3DBabylonGpu, LensFlareAddsLightThroughADarkPillarOverBrightSky);
+    RUN_TEST_CASE(std3DBabylonGpu, LensFlareVisibilityFadesSmoothlyAfterSkyIsBlocked);
+    RUN_TEST_CASE(std3DBabylonGpu, LensFlareAddsLightThroughANarrowVerticalSkyGap);
     RUN_TEST_CASE(std3DBabylonGpu, LensFlareAddsNothingWithoutASky);
     RUN_TEST_CASE(std3DBabylonGpu, CameraEffectsLeaveTheHudLayerPixelExact);
     RUN_TEST_CASE(std3DBabylonGpu, CameraEffectsRecordScratchThenTargetAndSurviveReopen);
