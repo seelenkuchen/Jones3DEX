@@ -436,11 +436,19 @@ namespace
             bSubmitted = stdRenderBabylon_state.pDevice->submit(list);
             if ( !bSubmitted )
             {
-                STDLOG_ERROR("stdRenderBabylon_SubmitFrame: the device refused the frame.\n");
+                if ( !stdRenderBabylon_state.bSubmitFrameRefused )
+                {
+                    STDLOG_ERROR("stdRenderBabylon_SubmitFrame: the device refused the frame.\n");
+                    stdRenderBabylon_state.bSubmitFrameRefused = true;
+                }
             }
-            else if ( bDrawsBackBuffer )
+            else
             {
-                ++stdRenderBabylon_state.backBufferVersion;
+                stdRenderBabylon_state.bSubmitFrameRefused = false;
+                if ( bDrawsBackBuffer )
+                {
+                    ++stdRenderBabylon_state.backBufferVersion;
+                }
             }
         }
 
@@ -713,9 +721,14 @@ bool stdRenderBabylon_RenderPresentToTexture(render::TextureHandle target,
 
     if ( !stdRenderBabylon_state.pDevice->submit(list) )
     {
-        STDLOG_ERROR("stdRenderBabylon_RenderPresentToTexture: the device refused the frame.\n");
+        if ( !stdRenderBabylon_state.bCaptureSubmitRefused )
+        {
+            STDLOG_ERROR("stdRenderBabylon_RenderPresentToTexture: the device refused the frame.\n");
+            stdRenderBabylon_state.bCaptureSubmitRefused = true;
+        }
         return false;
     }
+    stdRenderBabylon_state.bCaptureSubmitRefused = false;
 
     return true;
 }

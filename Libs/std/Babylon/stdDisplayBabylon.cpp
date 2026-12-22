@@ -279,29 +279,32 @@ int stdDisplay_Update(void)
         return 1;
     }
 
+    int result = 0;
     if ( !stdRenderBabylon_PresentFrame() )
     {
         STDLOG_ERROR("Error when presenting the frame.\n");
-        return 1;
+        result = 1;
     }
-
-    // Added: keep the presented frame in the flight recorder's GPU ring, without a readback.
-    stdDisplay_FlightRecorderCapture();
-
-    // Added: the scripted tour counts every presented frame, logs it, and asks for the BMP of a
-    // requested present after it has been presented.
-    stdBabylonTour_OnPresent();
-    if ( const char* pScreenshotPath = stdBabylonTour_TakeScreenshotPath() )
+    else
     {
-        if ( stdDisplay_SaveScreen(pScreenshotPath) != 0 )
+        // Added: keep the presented frame in the flight recorder's GPU ring, without a readback.
+        stdDisplay_FlightRecorderCapture();
+
+        // Added: the scripted tour counts every presented frame, logs it, and asks for the BMP of a
+        // requested present after it has been presented.
+        stdBabylonTour_OnPresent();
+        if ( const char* pScreenshotPath = stdBabylonTour_TakeScreenshotPath() )
         {
-            STDLOG_WARNING("stdDisplay: could not write the screenshot '%s'.\n", pScreenshotPath);
+            if ( stdDisplay_SaveScreen(pScreenshotPath) != 0 )
+            {
+                STDLOG_WARNING("stdDisplay: could not write the screenshot '%s'.\n", pScreenshotPath);
+            }
         }
     }
 
-    // Added: M9.23 frame limiter. It runs after the present and uses only the
-    // wall clock, never game time. Level loading (bNoSync), the virtual clock
-    // and a device without a swapchain never wait.
+    // Added: M9.23 frame limiter. It runs after the present (even a failed one) and uses only the
+    // wall clock, never game time. Level loading (bNoSync), the virtual clock and a device without
+    // a swapchain never wait.
     if ( stdDisplay_state.pFrameLimiter && stdDisplay_state.pDevice
         && stdDisplay_state.pDevice->info().hasSwapchain && !stdDisplay_state.bNoSync
         && !stdBabylon_VirtualClockActive() )
@@ -309,7 +312,7 @@ int stdDisplay_Update(void)
         stdDisplay_state.pFrameLimiter->wait();
     }
 
-    return 0;
+    return result;
 }
 
 void J3DAPI stdDisplay_Refresh(int bReload)

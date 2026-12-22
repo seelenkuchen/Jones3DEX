@@ -197,6 +197,24 @@ TEST(std3DBabylonGpu, AllEffectPipelinesStopGrowingAfterTheSecondFrame)
         TEST_ASSERT_EQUAL_size_t(pipelinesAfterSecond, PipelineCreateCount());
     }
 
+    // Every enabled stage ran in the last round.
+    TEST_ASSERT_TRUE(stdRenderBabylon_state.bBloomRan);
+    TEST_ASSERT_TRUE(stdRenderBabylon_state.bDofRan);
+    TEST_ASSERT_TRUE(stdRenderBabylon_state.bShaftsRan);
+    TEST_ASSERT_TRUE(stdRenderBabylon_state.bFlareRan);
+    TEST_ASSERT_TRUE(stdRenderBabylon_state.bWaterRan);
+    TEST_ASSERT_TRUE(stdRenderBabylon_state.bContactShadowsRan);
+    TEST_ASSERT_TRUE(stdRenderBabylon_state.bShadowsRan);
+    TEST_ASSERT_TRUE(stdRenderBabylon_state.bShadowMapRecorded);
+    TEST_ASSERT_TRUE(stdRenderBabylon_state.bShadowMaskRan);
+    TEST_ASSERT_TRUE(stdRenderBabylon_state.bLevelMapRecorded);
+    TEST_ASSERT_TRUE(stdRenderBabylon_state.bLevelShadowsRan);
+    TEST_ASSERT_TRUE(stdRenderBabylon_state.bSsaoRan);
+    TEST_ASSERT_TRUE(stdRenderBabylon_state.bMotionBlurRan);
+    TEST_ASSERT_FALSE(stdRenderBabylon_state.bSmaaSetupFailed);
+    TEST_ASSERT_FALSE(stdRenderBabylon_state.bCasSetupFailed);
+    TEST_ASSERT_FALSE(stdRenderBabylon_state.bFxSetupFailed);
+
     Null().destroyTexture(capture);
     std3D_SetStaticShadowCasters(nullptr, 0u);
 }
