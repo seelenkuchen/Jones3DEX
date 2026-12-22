@@ -548,3 +548,37 @@ TEST(std3DBabylonGpu, LevelStaticCastersUploadOnceAndAgainAfterANewUpload)
 
     ClearLevelCasters();
 }
+
+TEST(std3DBabylonGpu, LevelStaticCastersReuploadAfterReopen)
+{
+    UseNullDevice();
+    OpenStd3D(kSceneSize, kSceneSize);
+    UseShadowOnly();
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(true));
+    SetShadowCamera();
+    SetLevelCasters();
+
+    std::vector<RecordedPass> aPasses = RunScene(true, true);
+    TEST_ASSERT_EQUAL_size_t(2u, FindShadowMapPasses(aPasses).size());
+    const size_t before = stdRenderBabylon_GetLevelStaticCasterUploadCountForTest();
+
+    // A display restart drops the render frame owner and its GPU caster set; the CPU copy and its
+    // clean flag stay. The next frame must upload it into the new set without a new level load.
+    CloseStd3D();
+    stdRenderBabylon_Close();
+    DropDevice();
+
+    UseNullDevice();
+    OpenStd3D(kSceneSize, kSceneSize);
+    UseShadowOnly();
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(true));
+    SetShadowCamera();
+
+    aPasses = RunScene(true, true);
+    TEST_ASSERT_EQUAL_size_t(before + 1u,
+        stdRenderBabylon_GetLevelStaticCasterUploadCountForTest());
+    TEST_ASSERT_EQUAL_size_t(2u, FindShadowMapPasses(aPasses).size());
+    TEST_ASSERT_TRUE(HasLevelCasters());
+
+    ClearLevelCasters();
+}

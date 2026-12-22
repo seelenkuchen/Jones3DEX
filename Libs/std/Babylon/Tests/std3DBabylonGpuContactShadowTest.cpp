@@ -2,12 +2,16 @@
 // Part of the std3D Babylon adapter tests; see std3DBabylonTest.cpp for the fixture overview.
 #include "std3DBabylonTestSupport.h"
 
+#include "../stdRenderBabylonInternal.h"
+
 #include <babylon/postfx/ContactShadowEffect.h>
 
 #include <std/General/stdConfig.h>
 #include <std/General/stdJSON.h>
 
 #include <cstdio>
+#include <variant>
+#include <vector>
 
 using namespace std3DBabylonTest;
 
@@ -617,4 +621,92 @@ TEST(std3DBabylonGpu, ContactShadowsOptionDefaultsAndSetting)
     stdConfig_Shutdown();
     stdJSON_Shutdown();
     std::remove(kContactShadowConfigPath);
+}
+
+TEST(std3DBabylonGpu, ContactShadowPoolTargetsSurviveCaptureInsideAFrame)
+{
+    UseNullDevice();
+    OpenStd3D(64u, 64u);
+    UseContactShadowOnly();
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetContactShadows(true));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetVignette(true));
+    SetContactShadowCamera();
+
+    const render::TextureHandle capture = Null().createTexture(
+        render::TextureDesc{ 64u, 64u, 1u, render::TextureFormat::Bgra8,
+            render::TextureUsage::ColorTarget });
+    TEST_ASSERT_FALSE(capture.isNull());
+
+    const auto frameAndCapture = [&capture]()
+    {
+        RenderScene([] { DrawContactShadowScene(false); });
+        TEST_ASSERT_TRUE(stdRenderBabylonInternal::stdRenderBabylon_state.bContactShadowsRan);
+        TEST_ASSERT_TRUE(stdRenderBabylon_RenderPresentToTexture(capture, 64u, 64u));
+        TEST_ASSERT_EQUAL_size_t(2u, stdRenderBabylon_GetPostfxTargetCountForTest());
+    };
+
+    const auto collectTargets = []()
+    {
+        std::vector<render::TextureHandle> aTargets;
+        for ( const render::RecordedCommand& command : Null().recorded() )
+        {
+            if ( const render::BeginPass* pBegin = std::get_if<render::BeginPass>(&command) )
+            {
+                for ( const render::ColorAttachment& attachment : pBegin->desc.colorTargets )
+                {
+                    aTargets.push_back(attachment.target);
+                }
+                if ( pBegin->desc.depthTarget.has_value() )
+                {
+                    aTargets.push_back(pBegin->desc.depthTarget->target);
+                }
+            }
+        }
+        return aTargets;
+    };
+
+    // Targets used by the first two rounds are the baseline the later rounds must reuse; the two
+    // contact-shadow history targets ping-pong, so they are compared as a set, not per pass.
+    const auto addUnique = [](std::vector<render::TextureHandle>& aSet,
+        render::TextureHandle handle)
+    {
+        for ( const render::TextureHandle& existing : aSet )
+        {
+            if ( existing == handle )
+            {
+                return;
+            }
+        }
+        aSet.push_back(handle);
+    };
+
+    std::vector<render::TextureHandle> aBaseline;
+    for ( int round = 0; round < 4; ++round )
+    {
+        Null().clearRecorded();
+        frameAndCapture();
+        const std::vector<render::TextureHandle> aTargets = collectTargets();
+        TEST_ASSERT_FALSE(aTargets.empty());
+        if ( round < 2 )
+        {
+            for ( const render::TextureHandle& handle : aTargets )
+            {
+                addUnique(aBaseline, handle);
+            }
+        }
+        else
+        {
+            for ( const render::TextureHandle& handle : aTargets )
+            {
+                bool bKnown = false;
+                for ( const render::TextureHandle& existing : aBaseline )
+                {
+                    bKnown = bKnown || existing == handle;
+                }
+                TEST_ASSERT_TRUE(bKnown);
+            }
+        }
+    }
+
+    Null().destroyTexture(capture);
 }

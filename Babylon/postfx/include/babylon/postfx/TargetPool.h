@@ -23,8 +23,12 @@ namespace babylon::postfx
     // Scratch color targets for effects, sampled and renderable. acquire() hands out a texture of
     // the given size and format that no one else holds this frame; endFrame() returns every target
     // to the pool. A target not acquired during a whole frame is destroyed at the next endFrame(),
-    // so a size change frees the old targets one frame later. Textures persist across frames, so an
-    // effect may NOT assume a target's contents (another effect may have drawn into it).
+    // so a size change frees the old targets one frame later. releaseHeld() is for an extra present
+    // recorded after the frame's own endFrame(): it returns the targets that present acquired to
+    // the pool and destroys nothing, so the targets kept by that endFrame() survive to the next
+    // frame. Calling releaseHeld() before endFrame() makes the frame's own acquired targets count
+    // as unused, and that endFrame() destroys them. Textures persist across frames, so an effect
+    // may NOT assume a target's contents (another effect may have drawn into it).
     class TargetPool
     {
     public:
@@ -38,6 +42,9 @@ namespace babylon::postfx
         [[nodiscard]] render::TextureHandle acquire(std::uint32_t width, std::uint32_t height,
             render::TextureFormat format);
         void endFrame();
+        // Returns the held targets to the pool, destroying nothing. Call after endFrame() for an
+        // extra present recorded then: it leaves the targets that endFrame() kept alive.
+        void releaseHeld();
         void releaseAll();                // destroys every texture; the pool stays usable
         std::size_t textureCount() const; // textures alive, held or not (for tests)
 

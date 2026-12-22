@@ -81,6 +81,14 @@ namespace babylon::postfx
         }
     }
 
+    void TargetPool::releaseHeld()
+    {
+        for ( Entry& entry : m_entries )
+        {
+            entry.held = false;
+        }
+    }
+
     void TargetPool::releaseAll()
     {
         for ( Entry& entry : m_entries )

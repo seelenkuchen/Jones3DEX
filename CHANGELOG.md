@@ -1,3 +1,8 @@
+## Jones3D EX (unreleased)
+  - Fixed: memory use grew the whole time the game ran with water ripples or lens flare on (both are on by
+    default).
+  - Fixed: level geometry stopped casting shadows on characters after changing a display option mid-level.
+
 ## Jones3D EX 0.8.0-beta
   - Fixed: the community German patch failed to start (long subtitle lines). Its data is now recognized as a
     known release.
