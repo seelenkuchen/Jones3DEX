@@ -231,7 +231,8 @@ TEST_CASE("An SDL GPU device with a hidden window accepts submits with no swapch
     REQUIRE(device->info().hasSwapchain);
 
     // A hidden (minimised) window has no swapchain image, so passes to it are
-    // skipped whole but the submit still succeeds and nothing is logged.
+    // skipped whole but the submit still succeeds and nothing is logged. This
+    // does not check the bound on submits in flight.
     for ( int i = 0; i < 10; ++i )
     {
         CommandList frame = device->beginFrame();

@@ -36,6 +36,8 @@ namespace stdDisplayBabylonInternal
         bool bModeSet    = false;
         bool bFullscreen = false;
         bool bNoSync     = false;
+        // Added: a present error was logged, so repeated failures log once until a success.
+        bool bPresentErrorLogged = false;
 
         // Added: M9.23 frame pacing. frameLimit is STDDISPLAY_CFG_FRAMELIMIT:
         // 0 V-Sync, positive cap, -1 unlimited. bNoSync is the loading fast

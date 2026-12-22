@@ -282,11 +282,16 @@ int stdDisplay_Update(void)
     int result = 0;
     if ( !stdRenderBabylon_PresentFrame() )
     {
-        STDLOG_ERROR("Error when presenting the frame.\n");
+        if ( !stdDisplay_state.bPresentErrorLogged )
+        {
+            STDLOG_ERROR("Error when presenting the frame.\n");
+            stdDisplay_state.bPresentErrorLogged = true;
+        }
         result = 1;
     }
     else
     {
+        stdDisplay_state.bPresentErrorLogged = false;
         // Added: keep the presented frame in the flight recorder's GPU ring, without a readback.
         stdDisplay_FlightRecorderCapture();
 

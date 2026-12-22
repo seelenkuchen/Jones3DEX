@@ -1213,7 +1213,9 @@ TEST(stdDisplayBabylon, FailedSubmitStillRunsTheFrameLimiterAndLogsOncePerStreak
     }
     const std::string firstStreak = StdGeneralTest_GetDebugOutput();
     const std::string refusedMessage = "the device refused the frame";
+    const std::string presentErrorMessage = "Error when presenting the frame.";
     TEST_ASSERT_EQUAL_size_t(1u, CountOccurrences(firstStreak, refusedMessage));
+    TEST_ASSERT_EQUAL_size_t(1u, CountOccurrences(firstStreak, presentErrorMessage));
 
     // A success resets the streak, so the next failure logs once again and the limiter still waits.
     pRefusing->refuseSubmit = false;
@@ -1225,6 +1227,7 @@ TEST(stdDisplayBabylon, FailedSubmitStillRunsTheFrameLimiterAndLogsOncePerStreak
     TEST_ASSERT_TRUE(pClock->now() == period * 5);
     const std::string nextStreak = StdGeneralTest_GetDebugOutput();
     TEST_ASSERT_EQUAL_size_t(1u, CountOccurrences(nextStreak, refusedMessage));
+    TEST_ASSERT_EQUAL_size_t(1u, CountOccurrences(nextStreak, presentErrorMessage));
 
     stdDisplayBabylon_SetFrameLimit(0);
     pContext->pClock = pOldClock;
