@@ -931,8 +931,7 @@ namespace
 
         list.m_commands.clear();
         list.m_submitted = true;
-        doSubmit(std::move(accepted), drawsToSwapchain);
-        return true;
+        return doSubmit(std::move(accepted), drawsToSwapchain);
     }
 
 }

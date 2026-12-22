@@ -206,7 +206,10 @@ namespace babylon::render
         // whole pass; after any other command of a pass was dropped, the
         // pass's later draws are dropped too, without further warnings. An
         // updateBuffer of a stale buffer or past its end is dropped the same
-        // way. The rest executes in order, and true is returned.
+        // way. The rest executes in order, and true is returned. The list is
+        // consumed either way: false is returned, with one warning from the
+        // backend, when the backend could not submit it (for example a lost
+        // device or no command buffer).
         [[nodiscard]] bool submit(CommandList& list);
 
     private:
@@ -244,9 +247,11 @@ namespace babylon::render
 
         // Executes commands that passed every check: balanced passes, live
         // handles, matching formats, in-bounds ranges. drawsToSwapchain is
-        // true when a pass targets the swapchain. Cannot fail in a way the
-        // caller can act on; a lost device logs its own warning.
-        virtual void doSubmit(std::vector<Command> commands, bool drawsToSwapchain) = 0;
+        // true when a pass targets the swapchain. Returns false after logging
+        // one warning when the backend could not submit the commands (they
+        // are consumed either way); true otherwise, including when there is
+        // nothing to present (a headless device or a minimised window).
+        virtual bool doSubmit(std::vector<Command> commands, bool drawsToSwapchain) = 0;
     };
 
 }
