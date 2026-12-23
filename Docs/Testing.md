@@ -30,6 +30,7 @@ builds in two columns: the Null column (non-Windows) and the Babylon column
     - [🎞️ Trace Tests](#trace-tests)
     - [🎥 Renderer Testing](#renderer-testing)
         - [🎥 Render Capture And Replay](#render-capture)
+        - [🔍 Comparing Rendered Pixels Before And After A Change](#pixel-dump)
         - [🧪 Babylon Render Contract Tests](#babylon-render-contract-tests)
         - [🧪 std3D And stdDisplay On Babylon Tests](#std3d-on-babylon-tests)
         - [🖼️ Screenshot Pages](#screenshot-pages)
@@ -514,6 +515,31 @@ The headless Babylon column can write screenshots of chosen presents without a w
 `Jones3D-headless --render gpu --screenshot-dir <dir> --screenshot-at <n>[,<n>...]` writes
 `<dir>/frame-<n>.bmp` after those presents (present counts, not engine frames), in the same format as
 the windowed build. The options need `--render gpu`; with the default Null device the run exits `1`.
+
+<a name="pixel-dump"></a>
+
+#### 🔍 Comparing Rendered Pixels Before And After A Change
+
+A renderer change that must not alter the picture is checked by comparing the images the GPU tests capture.
+With `J3D_TEST_PIXEL_DUMP_DIR` set to a directory, every image `CapturePresented()` returns in
+`std3DBabylonTests` is also written there as raw BGRA bytes, top row first, named
+`<test>-<number>-<width>x<height>.bgra`. The directory is made when it is missing, and a file that can't be
+written fails the test. Without the variable nothing is written. Run the suite before and after the change,
+each time into a new directory, then compare them; no output means every image is the same:
+
+```bash
+# before the change, then again after it with $PWD/build/dump/after
+J3D_TEST_PIXEL_DUMP_DIR=$PWD/build/dump/before BABYLON_REQUIRE_GPU=1 ctest --test-dir <build> --output-on-failure -R std3DOnBabylon
+diff -r build/dump/before build/dump/after
+```
+
+Use an absolute path, since CTest runs the suite in its own working directory, and the same machine and GPU
+driver for both runs. `-v` hides the test names from the dump, so it fails with it. A new, renamed or reordered
+capture shows up as a difference too. The `std3DBabylonGpuParity` suite adds the scenes that combine the
+effects: all scene effects over several frames, every combination of the output effects, two render scales with
+the HUD, repeated captures and a back buffer resize. It also checks that each effect changes the picture. The
+images come from the capture path (`stdRenderBabylon_RenderPresentToTexture`); the passes that write a window's
+swapchain are not compared.
 
 <a name="babylon-render-contract-tests"></a>
 

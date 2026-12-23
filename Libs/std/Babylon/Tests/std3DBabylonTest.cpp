@@ -834,6 +834,7 @@ static void runAllTests(void)
     RUN_TEST_GROUP(stdRenderBabylonOption);
     RUN_TEST_GROUP(stdRenderReplayBabylonOption);
     RUN_TEST_GROUP(std3DBabylonGpu);
+    RUN_TEST_GROUP(std3DBabylonGpuParity);
     RUN_TEST_GROUP(std3DBabylonLightShadows);
     RUN_TEST_GROUP(std3DBabylonLightShadowsWiring);
     RUN_TEST_GROUP(stdRenderBabylonTorchShadows);
