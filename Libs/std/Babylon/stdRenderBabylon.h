@@ -275,7 +275,7 @@ bool stdRenderBabylon_GetFilmGrain();
 // normal target's alpha carries the water surface tag (1/3), the scene is sampled at a small
 // animated offset from two scrolling sine layers whose phase follows the frame's game time, and a
 // faint view-dependent highlight is added. The offset is a constant fraction of the output height,
-// so it scales with the resolution; a sample that lands on a non-water pixel falls back to the
+// so it scales with the resolution; a sample that takes in a non-water pixel falls back to the
 // unoffset sample, so geometry next to water never smears. Every other pixel is copied unchanged.
 // The HUD layer, menus and prompts come after and are untouched. Off, or a failure, skips the pass
 // and the image is byte-identical to the path without the option. Opening reads

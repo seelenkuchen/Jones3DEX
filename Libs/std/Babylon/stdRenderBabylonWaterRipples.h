@@ -18,9 +18,10 @@ namespace babylon::render
 namespace stdRenderBabylonInternal
 {
     // Animates the water of the scene: on pixels whose normal carries the water tag it samples the input at
-    // a small animated offset and adds a faint highlight; every other pixel is copied unchanged. A sample
-    // that lands on a pixel without the tag falls back to the unoffset one, so geometry next to water never
-    // smears in. It keeps nothing from frame to frame; the phase follows the time its owner sets.
+    // a small animated offset, a fraction of the input's height, and adds a faint highlight; every other pixel
+    // is copied unchanged. A sample that takes in a pixel without the tag falls back to the unoffset one, so
+    // geometry next to water never smears in. It keeps nothing from frame to frame; the phase follows the time
+    // its owner sets.
     class StdRenderBabylonWaterRipplesEffect final : public babylon::postfx::Effect
     {
     public:

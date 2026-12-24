@@ -316,6 +316,7 @@ if (J3D_PLATFORM_BABYLON)
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuOcclusionTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuParityTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuShadowStagesTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuWaterShiftTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuWaterTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonHdrEffectsTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonOutputEffectsTest.cpp"

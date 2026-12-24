@@ -27,6 +27,9 @@ TEST_GROUP_RUNNER(std3DBabylonGpu)
     RUN_TEST_CASE(std3DBabylonGpu, WaterRipplesOffLeavesTheImageByteIdentical);
     RUN_TEST_CASE(std3DBabylonGpu, WaterRipplesChangeOnlyWaterPixelsAndFollowGameTime);
     RUN_TEST_CASE(std3DBabylonGpu, WaterRipplesLeaveTheHudLayerPixelExact);
+    RUN_TEST_CASE(std3DBabylonGpu, WaterRipplesMoveADarkEdgeOverBrightWater);
+    RUN_TEST_CASE(std3DBabylonGpu, WaterRipplesShiftByTheSameFractionOfTheHeightAtEverySize);
+    RUN_TEST_CASE(std3DBabylonGpu, WaterRipplesNeverSmearTheShoreIntoTheWater);
     RUN_TEST_CASE(std3DBabylonGpu, SsaoOffLeavesTheImageByteIdentical);
     RUN_TEST_CASE(std3DBabylonGpu, SsaoDarkensACreaseAndLeavesOpenFlatAreas);
     RUN_TEST_CASE(std3DBabylonGpu, SsaoLeavesANearFlatFloorAlone);
