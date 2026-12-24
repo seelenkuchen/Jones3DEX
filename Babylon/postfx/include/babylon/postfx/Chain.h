@@ -73,8 +73,8 @@ namespace babylon::postfx
         // result and a copy of frame until the next recordScene() or record(), dropScene() or
         // close(). When no Hdr effect ran, the result is frame.color itself. The caller keeps
         // frame.color, frame.depth and frame.normals alive and unchanged as long as the scene is
-        // kept: later outputs read them. Never writes frame.color, which must not be a target of
-        // this chain (an earlier sceneResult()).
+        // kept: later outputs read them (recordOutput() names the one exception). Never writes
+        // frame.color, which must not be a target of this chain (an earlier sceneResult()).
         // False, with one warning and nothing recorded, when not open, frame.color is null, the
         // frame size is 0, or list is inside a pass. True otherwise, even when effects were skipped.
         // Every call ends the scene kept before, so after a refused one there is none.
@@ -85,12 +85,16 @@ namespace babylon::postfx
         // and format, in the scene's list or in one of a later frame, before or after endFrame().
         // The effects see the kept FrameInputs, so time and frame index are the scene's in every
         // output. Which effects are active is asked again in each call. Runs no Hdr effect and
-        // never writes a result that Hdr effects made. (A borrowed result is the caller's: an
-        // output into frame.color overwrites it, and later outputs then start from that image.)
+        // never writes the kept result, so every output of a scene starts from the same image.
+        // An output into sceneResult() is refused, because a pass can't sample the texture it
+        // draws into. That includes frame.color when no Hdr effect ran. When one did, the result is
+        // a target of the chain and an output into frame.color is taken: it overwrites the caller's
+        // image, and later outputs still start from the result. A Resolve or Ldr effect that
+        // samples ctx.frame.color itself rules such an output out; the chain can't check that.
         // False, with one warning and nothing recorded, when not open, without a kept scene, for an
-        // output size of 0 or an output texture that is the chain's own kept result, or when list
-        // is inside a pass; the scene stays kept. True otherwise, even when effects were skipped:
-        // the output always receives an image (at worst the plain copy).
+        // output size of 0 or an output texture that is sceneResult(), or when list is inside a
+        // pass; the scene stays kept. True otherwise, even when effects were skipped: the output
+        // always receives an image (at worst the plain copy).
         [[nodiscard]] bool recordOutput(render::CommandList& list, const OutputTarget& output);
 
         // Ends the pool's frame; call it once per presented frame, whether or not that frame had an
@@ -114,11 +118,14 @@ namespace babylon::postfx
 
         // Records the whole chain into list (the device's current frame, outside a pass) and ends
         // the pool's frame: the same as recordScene(), recordOutput() and endFrame(). The scene
-        // stays kept, so recordOutput() may follow. Never writes frame.color, unless it is the
-        // output. False, with one warning and nothing recorded, for anything that recordScene() or
-        // recordOutput() refuses; then no scene is kept and the pool's frame isn't ended. True
-        // otherwise, even when effects were skipped: the output always receives an image (at worst
-        // the plain copy).
+        // stays kept, so recordOutput() may follow. Never writes frame.color: an output into it is
+        // refused whether or not an Hdr effect would run, since an effect can still fail while it
+        // is recorded. The color of an earlier frame is an output like any other.
+        // False, with one warning and nothing recorded, for an output into frame.color or into the
+        // sceneResult() that Hdr effects made before this call, and for anything else that
+        // recordScene() or recordOutput() refuses; then no scene is kept and the pool's frame isn't
+        // ended. True otherwise, even when effects were skipped: the output always receives an
+        // image (at worst the plain copy).
         [[nodiscard]] bool record(render::CommandList& list, const FrameInputs& frame,
             const OutputTarget& output);
 
@@ -148,9 +155,10 @@ namespace babylon::postfx
 
         class ScratchPair;
 
-        // Each logs the one warning of a refusal; call names the refused function in it.
+        // Each logs the one warning of a refusal; call names the refused function in it, and source
+        // is the texture the output would be made from.
         bool checkFrame(std::string_view call, const FrameInputs& frame) const;
-        bool checkOutput(const OutputTarget& output) const;
+        bool checkOutput(const OutputTarget& output, render::TextureHandle source) const;
         static bool checkList(std::string_view call, const render::CommandList& list);
         // With a kept scene: whether its result is a target of m_targets, not frame.color.
         bool ownsResult() const;

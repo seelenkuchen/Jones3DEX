@@ -12,6 +12,7 @@
 #include <doctest.h>
 
 #include <cstddef>
+#include <string>
 #include <vector>
 
 namespace
@@ -403,5 +404,161 @@ namespace
         CHECK(list.commands().empty());
         CHECK(rig.chain.sceneResult().isNull());
         CHECK(rig.hdrA.calls == 1);
+    }
+
+    // The frame's color as an output: the same texture, so the format and size match it.
+    OutputTarget colorAsOutput(const FrameInputs& frame)
+    {
+        return OutputTarget{ frame.color, frame.colorFormat, frame.width, frame.height };
+    }
+
+    TEST_CASE("An output into the kept result is refused when that is the frame's color")
+    {
+        FullRig rig;
+        SUBCASE("no active Hdr effect")
+        {
+            rig.hdrA.isActive = false;
+            rig.hdrB.isActive = false;
+        }
+        SUBCASE("every Hdr effect failed")
+        {
+            rig.hdrA.fails        = true;
+            rig.hdrB.fails        = true;
+            rig.hdrB.scratchCount = 0;
+        }
+        SUBCASE("no Ldr effect either")
+        {
+            rig.hdrA.isActive = false;
+            rig.hdrB.isActive = false;
+            rig.ldrA.isActive = false;
+            rig.ldrB.isActive = false;
+        }
+        const std::size_t outputPasses = rig.showFrame(rig.frame, rig.window).size();
+        REQUIRE(rig.chain.sceneResult() == rig.frame.color);
+        const std::string ranBefore = lastRunText(rig.chain);
+        const int ldrCalls          = rig.ldrA.calls;
+
+        babylon::log::CaptureSink sink;
+        CommandList list = rig.device.beginFrame();
+        CHECK_FALSE(rig.chain.recordOutput(list, colorAsOutput(rig.frame)));
+        CHECK(sink.records().size() == 1);
+        CHECK(list.commands().empty());
+        CHECK(rig.ldrA.calls == ldrCalls);
+        CHECK(lastRunText(rig.chain) == ranBefore);
+
+        // The scene survives: the next output starts from it.
+        CHECK(rig.chain.sceneResult() == rig.frame.color);
+        const std::vector<PassInfo> passes = rig.showAgain(rig.window);
+        REQUIRE(passes.size() == outputPasses);
+        CHECK(passes.front().input == rig.frame.color);
+        CHECK(passes.back().target == rig.window.texture);
+        CHECK(sink.records().size() == 1);
+    }
+
+    TEST_CASE("An output into the frame's color is taken when an Hdr effect made the result")
+    {
+        babylon::log::CaptureSink sink;
+        FullRig rig;
+        rig.showFrame(rig.frame, rig.window);
+        const TextureHandle result = rig.chain.sceneResult();
+        REQUIRE(result != rig.frame.color);
+
+        const std::vector<PassInfo> passes = rig.showAgain(colorAsOutput(rig.frame));
+        REQUIRE(passes.size() == 3);
+        CHECK(passes[0].input == result);
+        CHECK(passes[2].target == rig.frame.color);
+        for ( const PassInfo& pass : passes )
+        {
+            CHECK(pass.input != rig.frame.color);
+        }
+
+        // Later outputs still start from what the Hdr effects made.
+        CHECK(rig.chain.sceneResult() == result);
+        CHECK(rig.showAgain(rig.window).front().input == result);
+        CHECK(sink.records().empty());
+    }
+
+    TEST_CASE("record() refuses an output into the frame's color or the old scene's own result")
+    {
+        FullRig rig;
+        rig.showFrame(rig.frame, rig.window);
+        const TextureHandle oldResult = rig.chain.sceneResult();
+        REQUIRE(oldResult != rig.frame.color);
+        FrameInputs next = rig.makeFrame(16);
+        OutputTarget bad = colorAsOutput(next);
+        SUBCASE("the color, with active Hdr effects") {}
+        SUBCASE("the color, without an active Hdr effect")
+        {
+            rig.hdrA.isActive = false;
+            rig.hdrB.isActive = false;
+        }
+        SUBCASE("the color of the scene that is kept")
+        {
+            next = rig.frame;
+            bad  = colorAsOutput(next);
+        }
+        SUBCASE("the result that Hdr effects made before") { bad.texture = oldResult; }
+
+        babylon::log::CaptureSink sink;
+        CommandList list = rig.device.beginFrame();
+        CHECK_FALSE(rig.chain.record(list, next, bad));
+        CHECK(sink.records().size() == 1);
+        CHECK(list.commands().empty());
+        CHECK(rig.chain.sceneResult().isNull());
+        CHECK(rig.hdrA.calls == 1);
+        CHECK(rig.ldrA.calls == 1);
+        CHECK(lastRunText(rig.chain) == "hdr-a hdr-b copy ldr-a ldr-b");  // unchanged
+    }
+
+    TEST_CASE("record() may draw into the color of the frame before")
+    {
+        babylon::log::CaptureSink sink;
+        FullRig rig;
+        rig.hdrA.isActive = false;
+        rig.hdrB.isActive = false;
+        rig.showFrame(rig.frame, rig.window);
+        REQUIRE(rig.chain.sceneResult() == rig.frame.color);
+
+        // The old scene ends with the call, so its borrowed result is just a texture again.
+        const FrameInputs next             = rig.makeFrame(16);
+        const std::vector<PassInfo> passes = rig.run([&](CommandList& list)
+        {
+            REQUIRE(rig.chain.record(list, next, colorAsOutput(rig.frame)));
+        });
+        REQUIRE(passes.size() == 3);
+        CHECK(passes[0].input == next.color);
+        CHECK(passes[2].target == rig.frame.color);
+        CHECK(rig.chain.sceneResult() == next.color);
+        CHECK(sink.records().empty());
+    }
+
+    TEST_CASE("The swapchain, which has no texture handle, is always taken as the output")
+    {
+        babylon::log::CaptureSink sink;
+        FullRig rig;
+        std::size_t hdrPasses = 4;
+        SUBCASE("with Hdr effects") {}
+        SUBCASE("without an Hdr effect")
+        {
+            rig.hdrA.isActive = false;
+            rig.hdrB.isActive = false;
+            hdrPasses         = 0;
+        }
+        OutputTarget swapchain;
+        swapchain.width  = 32;
+        swapchain.height = 32;
+
+        std::vector<PassInfo> passes = rig.run([&](CommandList& list)
+        {
+            REQUIRE(rig.chain.record(list, rig.frame, swapchain));
+        });
+        REQUIRE(passes.size() == hdrPasses + 3);
+        CHECK(passes.back().target.isNull());
+
+        passes = rig.showAgain(swapchain);
+        REQUIRE(passes.size() == 3);
+        CHECK(passes[0].input == rig.chain.sceneResult());
+        CHECK(passes[2].target.isNull());
+        CHECK(sink.records().empty());
     }
 }

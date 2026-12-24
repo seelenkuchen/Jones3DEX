@@ -171,7 +171,7 @@ namespace babylon::postfx
             log::warning("postfx: chain: recordOutput needs a kept scene");
             return false;
         }
-        if ( !checkOutput(output) || !checkList("recordOutput", list) )
+        if ( !checkOutput(output, m_scene->result.texture) || !checkList("recordOutput", list) )
         {
             return false;
         }
@@ -212,8 +212,10 @@ namespace babylon::postfx
     bool Chain::record(render::CommandList& list, const FrameInputs& frame,
         const OutputTarget& output)
     {
-        // Everything is checked first, so a bad output leaves no half-recorded frame.
-        if ( !checkFrame("record", frame) || !checkOutput(output) || !checkList("record", list) )
+        // Everything is checked first, so a bad output leaves no half-recorded frame. Whether an
+        // Hdr effect will make a result of its own isn't known yet, so frame.color counts as it.
+        if ( !checkFrame("record", frame) || !checkOutput(output, frame.color)
+            || !checkList("record", list) )
         {
             dropScene();
             return false;
@@ -246,7 +248,7 @@ namespace babylon::postfx
         return true;
     }
 
-    bool Chain::checkOutput(const OutputTarget& output) const
+    bool Chain::checkOutput(const OutputTarget& output, render::TextureHandle source) const
     {
         if ( output.width == 0 || output.height == 0 )
         {
@@ -256,6 +258,13 @@ namespace babylon::postfx
         if ( m_scene && ownsResult() && output.texture == m_scene->result.texture )
         {
             log::warning("postfx: chain: the output is the chain's own kept scene");
+            return false;
+        }
+        // A pass can't sample the texture it draws into. The swapchain has a null handle, which a
+        // source never has.
+        if ( output.texture == source )
+        {
+            log::warning("postfx: chain: the output is the frame's color, which it is made from");
             return false;
         }
         return true;
