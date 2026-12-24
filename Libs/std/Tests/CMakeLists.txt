@@ -311,6 +311,7 @@ if (J3D_PLATFORM_BABYLON)
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuSsaoMotionTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuShaftsFlareTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuCameraFxTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuMotionFocusTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuParityTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonHdrEffectsTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonOutputEffectsTest.cpp"

@@ -87,22 +87,9 @@ namespace stdRenderBabylonInternal
     }
 
     // Added: the scene after the post chain, the water-ripple stage, the contact-shadow stage, the
-    // character-shadow stage, the ambient-occlusion stage, the motion-blur stage and the
-    // depth-of-field stage, which the output chain then reads.
+    // character-shadow stage and the ambient-occlusion stage, which the output chain then reads.
     render::TextureHandle stdRenderBabylon_SceneSource()
     {
-        if ( stdRenderBabylon_state.bDofRan
-            && !stdRenderBabylon_state.dofColorTarget.isNull() )
-        {
-            return stdRenderBabylon_state.dofColorTarget;
-        }
-
-        if ( stdRenderBabylon_state.bMotionBlurRan
-            && !stdRenderBabylon_state.motionBlurColorTarget.isNull() )
-        {
-            return stdRenderBabylon_state.motionBlurColorTarget;
-        }
-
         if ( stdRenderBabylon_state.bSsaoRan
             && !stdRenderBabylon_state.ssaoColorTarget.isNull() )
         {

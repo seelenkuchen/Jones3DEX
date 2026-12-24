@@ -89,7 +89,7 @@ namespace stdRenderBabylonInternal
     inline constexpr int stdRenderBabylon_kBloomMaxLevel =
         (int)(sizeof(stdRenderBabylon_aBloomStrength) / sizeof(stdRenderBabylon_aBloomStrength[0])) - 1;
 
-    // Added: the built-in depth-of-field stage (M9.14). engine.renderer.dof.cutscenes and
+    // Added: the depth of field (M9.14), an Hdr effect of the output chain. engine.renderer.dof.cutscenes and
     // engine.renderer.dof.gameplay are read when the frame owner opens; the strength scales the
     // gather radius and is clamped to 0.5..2.0. The circle of confusion is computed from the
     // linearised depth in the shader; the constants here are its shape and the gather's radius.
@@ -170,8 +170,8 @@ namespace stdRenderBabylonInternal
     inline constexpr int stdRenderBabylon_kSsaoMaxLevel =
         (int)(sizeof(stdRenderBabylon_aSsaoLevels) / sizeof(stdRenderBabylon_aSsaoLevels[0])) - 1;
 
-    // Added: the built-in camera motion-blur stage (M9.19), after the ambient-occlusion stage and
-    // before depth of field. engine.renderer.motionBlur is 0 off, 1 Low, 2 Medium, 3 High. Each
+    // Added: the camera motion blur (M9.19), the output chain's first Hdr effect, before the depth of
+    // field. engine.renderer.motionBlur is 0 off, 1 Low, 2 Medium, 3 High. Each
     // level's tap count, shutter fraction (how much of the frame's motion the blur covers) and
     // maximum blur length as a fraction of the output height live here in one table, with the depth
     // falloff that downweights a much nearer tap. The previous camera is presentation state only; it
@@ -278,27 +278,20 @@ namespace stdRenderBabylonInternal
         bool bBloomSetupFailed = false;
         bool bBloomLogged = false; // one status line per open (or strength change) proves that it runs
 
-        // Added: the built-in depth-of-field stage after the post chain and before bloom. The
-        // half-res target holds the gather blur, the scene-sized target the composited result.
-        // focusDistance is the smoothed input; focusTarget is what the game last asked for.
+        // Added: the options and the focus of the depth of field, an Hdr effect of the output chain
+        // (stdRenderBabylonDepthOfField.h). focusDistance is the smoothed input; focusTarget is what the
+        // game last asked for. A failure keeps it off as it does bloom.
         bool bDofCutscenes = true;
         bool bDofGameplay  = true;
         float dofStrength  = 1.0f;
         bool bDofSetupFailed = false;
-        bool bDofRan         = false;
-        bool bDofLogged      = false;
+        bool bDofLogged      = false; // as bBloomLogged, or the line that the depth can't be sampled
         bool bHasFocus       = false;
         bool bFocusCutscene  = false;
         float focusTarget    = 0.0f;
         float focusDistance  = 0.0f;
         float focusNearPlane = 0.1f;
         float focusFarPlane  = 1000.0f;
-        render::TextureHandle dofBlurTarget;
-        render::TextureHandle dofColorTarget;
-        uint32_t dofWidth  = 0;
-        uint32_t dofHeight = 0;
-        render::PipelineHandle dofGatherPipeline;
-        render::PipelineHandle dofCompositePipeline;
 
         // Added: the options of the light shafts and the lens flare, Hdr effects of the output chain before
         // the bloom (stdRenderBabylonLightShafts.h, stdRenderBabylonLensFlare.h). A failure while setting
@@ -396,23 +389,19 @@ namespace stdRenderBabylonInternal
         render::PipelineHandle ssaoBlurPipeline;
         render::PipelineHandle ssaoCompositePipeline;
 
-        // Added: the built-in camera motion-blur stage after ambient occlusion and before depth of
-        // field. motionBlur is 0 off, 1 Low, 2 Medium, 3 High. The camera transforms are in the
+        // Added: the option and the camera history of the motion blur, an Hdr effect of the output chain
+        // (stdRenderBabylonMotionBlur.h). motionBlur is 0 off, 1 Low, 2 Medium, 3 High. A failure keeps it
+        // off as it does bloom. The contact shadows read the history too. The camera transforms are in the
         // shader's view convention (x right, y up, z forward), with the position in the w of each
         // basis float4; aLastCameraMatrix is the previous frame's for the jump and snap checks.
         int motionBlur = 0;
         bool bMotionBlurSetupFailed = false;
-        bool bMotionBlurRan         = false;
-        bool bMotionBlurLogged      = false;
+        bool bMotionBlurLogged      = false; // as bDofLogged
         bool bMotionBlurActive      = false; // this frame may blur (no cut, pause, teleport or snap)
         bool bHasCameraTransform    = false;
         float aLastCameraMatrix[12] = {};
         float aMotionBlurCurrent[12] = {};
         float aMotionBlurPrevious[12] = {};
-        render::TextureHandle motionBlurColorTarget;
-        uint32_t motionBlurWidth  = 0; // the scene size the target was made for
-        uint32_t motionBlurHeight = 0;
-        render::PipelineHandle motionBlurPipeline;
 
         // Added: the frame's projection for the ambient-occlusion reconstruction, set by
         // stdRenderBabylon_SetProjection from std3D_SetProjection. The fov is in degrees and is the
@@ -496,12 +485,10 @@ namespace stdRenderBabylonInternal
         uint8_t* pDst, uint32_t dstWidth, uint32_t dstHeight);
 
     // The stage targets' free functions, called when the back buffer is freed.
-    void stdRenderBabylon_FreeDoFTargets();
     void stdRenderBabylon_FreeWaterTargets();
     void stdRenderBabylon_FreeContactShadowTargets();
     void stdRenderBabylon_FreeShadowTargets();
     void stdRenderBabylon_FreeSsaoTargets();
-    void stdRenderBabylon_FreeMotionBlurTarget();
     void stdRenderBabylon_FreePostTargets();
 
     // The Babylon postfx objects and the effects of the stages before the final pass, made when the frame
@@ -516,7 +503,6 @@ namespace stdRenderBabylonInternal
     bool stdRenderBabylon_EnsureShadowMap();
     // Added: M11.2g. The character-shadow stage's scene-sized target, shared by the caster mask.
     bool stdRenderBabylon_EnsureShadowTargets(uint32_t width, uint32_t height);
-    bool stdRenderBabylon_RecordDoF(render::CommandList& list);
     bool stdRenderBabylon_RecordWaterRipples(render::CommandList& list);
     bool stdRenderBabylon_RecordContactShadows(render::CommandList& list);
     bool stdRenderBabylon_RecordShadowMap(render::CommandList& list);
@@ -540,7 +526,6 @@ namespace stdRenderBabylonInternal
     // option changes and from stdRenderBabylon_Close.
     void stdRenderBabylon_CloseLightShadows();
     bool stdRenderBabylon_RecordSsao(render::CommandList& list);
-    bool stdRenderBabylon_RecordMotionBlur(render::CommandList& list);
     void stdRenderBabylon_RecordPostChain(render::CommandList& list);
     bool stdRenderBabylon_RecordHudComposite(render::CommandList& list, render::TextureHandle target,
         render::TextureFormat format);

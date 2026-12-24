@@ -1,223 +1,123 @@
-// The camera motion-blur stage of the Babylon render adapter.
+// The camera motion blur of the Babylon render adapter: its effect and its option.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
-#include <babylon/render/CommandList.h>
+#include "stdRenderBabylonMotionBlur.h"
+
+#include <babylon/postfx/Resources.h>
 #include <babylon/render/Device.h>
-#include <babylon/render/Handle.h>
-#include <babylon/render/Pipeline.h>
-#include <babylon/render/Sampler.h>
-#include <babylon/render/Texture.h>
 #include <babylon/shaders/stdBabylonShaders.h>
-#include <babylon/platform/Window.h>
 
 #include <algorithm>
-#include <cmath>
-#include <cstdint>
 #include <cstring>
-#include <optional>
 #include <span>
-#include <variant>
-#include <vector>
 
 #include <std/General/std.h>
-#include <std/General/stdConfig.h>
 
-#include "stdBabylon.h"
 #include "stdRenderBabylon.h"
+#include "stdRenderBabylonFullscreenPass.h"
 #include "stdRenderBabylonInternal.h"
 
 namespace render = babylon::render;
+namespace postfx = babylon::postfx;
 using namespace stdRenderBabylonInternal;
-
-namespace
-{
-    // Added: the motion-blur stage's scene-sized target, made when its size changes. False, logging
-    // why, when it can't be created.
-    bool stdRenderBabylon_EnsureMotionBlurTarget(uint32_t width, uint32_t height)
-    {
-        if ( width == 0 || height == 0 )
-        {
-            return false;
-        }
-
-        if ( !stdRenderBabylon_state.motionBlurColorTarget.isNull()
-            && stdRenderBabylon_state.motionBlurWidth == width
-            && stdRenderBabylon_state.motionBlurHeight == height )
-        {
-            return true;
-        }
-
-        stdRenderBabylon_FreeMotionBlurTarget();
-
-        render::TextureDesc desc;
-        desc.width     = width;
-        desc.height    = height;
-        desc.mipLevels = 1;
-        desc.format    = stdRenderBabylon_state.colorFormat;
-        desc.usage     = render::TextureUsage::ColorTarget | render::TextureUsage::Sampled;
-        const render::TextureHandle target = stdRenderBabylon_state.pDevice->createTexture(desc);
-        if ( target.isNull() )
-        {
-            STDLOG_ERROR("stdRenderBabylon: could not create the %ux%u motion-blur target.\n",
-                width, height);
-            return false;
-        }
-
-        stdRenderBabylon_state.motionBlurColorTarget = target;
-        stdRenderBabylon_state.motionBlurWidth       = width;
-        stdRenderBabylon_state.motionBlurHeight      = height;
-        return true;
-    }
-
-    // Added: the motion-blur pipeline, made on first use.
-    bool stdRenderBabylon_EnsureMotionBlurResources()
-    {
-        if ( stdRenderBabylon_state.bMotionBlurSetupFailed )
-        {
-            return false;
-        }
-
-        if ( stdRenderBabylon_state.motionBlurPipeline.isNull() )
-        {
-            render::PipelineDesc desc;
-            desc.vertexShader   = stdBabylon::shaders::presentVert();
-            desc.fragmentShader = stdBabylon::shaders::motionBlurFrag();
-            desc.primitive      = render::PrimitiveType::TriangleList;
-            desc.colorTargets   = { render::ColorTargetDesc{
-                stdRenderBabylon_state.colorFormat, {} } };
-            stdRenderBabylon_state.motionBlurPipeline =
-                stdRenderBabylon_state.pDevice->createPipeline(desc);
-        }
-
-        if ( stdRenderBabylon_state.motionBlurPipeline.isNull()
-            || !stdRenderBabylon_EnsurePresentSampler()
-            || !stdRenderBabylon_EnsureFinalSampler() )
-        {
-            STDLOG_ERROR("stdRenderBabylon: could not create the motion-blur pass.\n");
-            stdRenderBabylon_state.bMotionBlurSetupFailed = true;
-            return false;
-        }
-
-        return true;
-    }
-
-}
 
 namespace stdRenderBabylonInternal
 {
-    // Added: frees the motion-blur stage's target. Recreated by the next present with the stage on
-    // after a scene size or render scale change.
-    void stdRenderBabylon_FreeMotionBlurTarget()
+    StdRenderBabylonMotionBlurEffect::StdRenderBabylonMotionBlurEffect(render::TextureFormat sceneFormat)
+        : m_sceneFormat(sceneFormat)
     {
-        stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.motionBlurColorTarget);
-        stdRenderBabylon_state.motionBlurColorTarget = {};
-        stdRenderBabylon_state.motionBlurWidth       = 0;
-        stdRenderBabylon_state.motionBlurHeight      = 0;
-        stdRenderBabylon_state.bMotionBlurRan        = false;
     }
 
-    // Added: the camera motion-blur stage over the scene source (the ambient-occlusion output, or
-    // the water-ripple or post-chain output when those stages did not run). It reconstructs each
-    // pixel's view position, reprojects it through the previous camera and gathers the scene along
-    // the screen-space velocity. bMotionBlurRan is set afterwards so depth of field and the later
-    // stages read the blurred image. False, having logged nothing, when the stage is off, inactive
-    // or a resource fails.
-    bool stdRenderBabylon_RecordMotionBlur(render::CommandList& list)
+    void StdRenderBabylonMotionBlurEffect::setSettings(const StdRenderBabylonMotionBlurSettings& settings)
     {
-        if ( stdRenderBabylon_state.motionBlur <= 0
-            || !stdRenderBabylon_state.bMotionBlurActive
-            || !stdRenderBabylon_state.bHasCameraTransform
-            || stdRenderBabylon_state.colorTarget.isNull()
-            || stdRenderBabylon_state.depthTarget.isNull()
-            || stdRenderBabylon_state.normalTarget.isNull()
-            || !stdRenderBabylon_state.bDepthSampled )
+        m_settings = settings;
+    }
+
+    bool StdRenderBabylonMotionBlurEffect::prepare(render::Device& device)
+    {
+        m_pDevice = &device;
+        if ( m_pipeline.isNull() )
         {
+            m_pipeline = stdRenderBabylon_CreateFullscreenPipeline(device,
+                stdBabylon::shaders::motionBlurFrag(), m_sceneFormat);
+        }
+
+        if ( m_pipeline.isNull() )
+        {
+            STDLOG_ERROR("stdRenderBabylon: could not create the motion-blur pass.\n");
             return false;
         }
 
-        const uint32_t width  = stdRenderBabylon_state.width;
-        const uint32_t height = stdRenderBabylon_state.height;
-        if ( !stdRenderBabylon_EnsureMotionBlurTarget(width, height)
-            || !stdRenderBabylon_EnsureMotionBlurResources() )
-        {
-            return false;
-        }
-
-        const StdRenderBabylonMotionBlurLevel& level =
-            stdRenderBabylon_aMotionBlurLevels[stdRenderBabylon_state.motionBlur];
-        if ( level.taps <= 0 )
-        {
-            return false;
-        }
-
-        if ( !stdRenderBabylon_state.bMotionBlurLogged )
-        {
-            STDLOG_STATUS("stdRenderBabylon: motion blur on, level %d, %d taps, shutter %g, up to %g px.\n",
-                stdRenderBabylon_state.motionBlur, level.taps, (double)level.shutter,
-                (double)(level.maxLength * (float)height));
-            stdRenderBabylon_state.bMotionBlurLogged = true;
-        }
-
-        const render::TextureHandle scene = stdRenderBabylon_state.bSsaoRan
-            ? stdRenderBabylon_state.ssaoColorTarget
-            : (stdRenderBabylon_state.bShadowsRan
-                ? stdRenderBabylon_state.shadowColorTarget
-                : (stdRenderBabylon_state.bContactShadowsRan
-                    ? stdRenderBabylon_state.contactShadowColorTarget
-                    : (stdRenderBabylon_state.bWaterRan
-                        ? stdRenderBabylon_state.waterColorTarget : stdRenderBabylon_ChainSource())));
-
-        float tanHalfX = 0.0f;
-        stdRenderBabylon_SsaoProjection(width, height, &tanHalfX, nullptr);
-
-        const float nearPlane = std::max(stdRenderBabylon_state.projectionNearPlane, 1.0e-5f);
-        const float farPlane  = std::max(stdRenderBabylon_state.projectionFarPlane,
-            nearPlane + 1.0e-3f);
-
-        float aCameras[24];
-        std::memcpy(aCameras, stdRenderBabylon_state.aMotionBlurCurrent,
-            sizeof(stdRenderBabylon_state.aMotionBlurCurrent));
-        std::memcpy(aCameras + 12, stdRenderBabylon_state.aMotionBlurPrevious,
-            sizeof(stdRenderBabylon_state.aMotionBlurPrevious));
-
-        const float aParams0[4] = { nearPlane, farPlane, level.shutter,
-            level.maxLength * (float)height };
-        const float aParams1[4] = { (float)width, (float)height, tanHalfX, (float)level.taps };
-        const float aParams2[4] = { level.depthFalloff, 0.0f, 0.0f, 0.0f };
-
-        render::PassDesc pass;
-        pass.colorTargets.push_back(render::ColorAttachment{
-            stdRenderBabylon_state.motionBlurColorTarget, 0, render::LoadOp::DontCare,
-            render::StoreOp::Store, {} });
-        if ( !list.beginPass(pass) )
-        {
-            return false;
-        }
-
-        list.setPipeline(stdRenderBabylon_state.motionBlurPipeline);
-        list.bindTexture(render::ShaderStage::Fragment, 0, scene,
-            stdRenderBabylon_state.finalSampler);
-        list.bindTexture(render::ShaderStage::Fragment, 1, stdRenderBabylon_state.depthTarget,
-            stdRenderBabylon_state.presentSampler);
-        list.bindTexture(render::ShaderStage::Fragment, 2, stdRenderBabylon_state.normalTarget,
-            stdRenderBabylon_state.presentSampler);
-        list.pushUniforms(render::ShaderStage::Fragment, 0,
-            std::as_bytes(std::span<const float>(aCameras, 24u)));
-        list.pushUniforms(render::ShaderStage::Fragment, 1,
-            std::as_bytes(std::span<const float>(aParams0, 4u)));
-        list.pushUniforms(render::ShaderStage::Fragment, 2,
-            std::as_bytes(std::span<const float>(aParams1, 4u)));
-        list.pushUniforms(render::ShaderStage::Fragment, 3,
-            std::as_bytes(std::span<const float>(aParams2, 4u)));
-        list.draw(3);
-        if ( !list.endPass() )
-        {
-            return false;
-        }
-
-        stdRenderBabylon_state.bMotionBlurRan = true;
         return true;
     }
 
+    std::string_view StdRenderBabylonMotionBlurEffect::name() const
+    {
+        return "motion blur";
+    }
+
+    postfx::Stage StdRenderBabylonMotionBlurEffect::stage() const
+    {
+        return postfx::Stage::Hdr;
+    }
+
+    postfx::Needs StdRenderBabylonMotionBlurEffect::needs() const
+    {
+        postfx::Needs needs;
+        needs.depth   = true;
+        needs.normals = true;
+        return needs;
+    }
+
+    bool StdRenderBabylonMotionBlurEffect::active() const
+    {
+        return m_settings.level > 0;
+    }
+
+    void StdRenderBabylonMotionBlurEffect::releaseResources()
+    {
+        if ( !m_pDevice )
+        {
+            return;
+        }
+
+        m_pDevice->destroyPipeline(m_pipeline);
+        m_pipeline = {};
+        m_pDevice  = nullptr;
+    }
+
+    bool StdRenderBabylonMotionBlurEffect::doRecord(postfx::PassContext& ctx)
+    {
+        if ( !prepare(ctx.resources.device()) )
+        {
+            return false;
+        }
+
+        const StdRenderBabylonMotionBlurLevel& level = stdRenderBabylon_aMotionBlurLevels[m_settings.level];
+        const postfx::Projection& projection         = ctx.frame.projection;
+        const float width  = (float)ctx.inputWidth;
+        const float height = (float)ctx.inputHeight;
+
+        float aCameras[24];
+        std::memcpy(aCameras, m_settings.aCurrentCamera, sizeof(m_settings.aCurrentCamera));
+        std::memcpy(aCameras + 12, m_settings.aPreviousCamera, sizeof(m_settings.aPreviousCamera));
+        const float aParams0[4] = { projection.nearPlane, projection.farPlane, level.shutter,
+            level.maxLength * height };
+        const float aParams1[4] = { width, height, projection.tanHalfFovX, (float)level.taps };
+        const float aParams2[4] = { level.depthFalloff, 0.0f, 0.0f, 0.0f };
+        const std::span<const float> aBlocks[] = { aCameras, aParams0, aParams1, aParams2 };
+
+        const render::SamplerHandle nearest = ctx.resources.nearestClamp();
+        const StdRenderBabylonPassInput aInputs[] = { { ctx.input, ctx.resources.linearClamp() },
+            { ctx.frame.depth, nearest }, { ctx.frame.normals, nearest } };
+        return stdRenderBabylon_RecordFullscreenPass(ctx.list, m_pipeline, aInputs, ctx.output, aBlocks);
+    }
+
+    void stdRenderBabylon_LogMotionBlur(int level, uint32_t height)
+    {
+        const StdRenderBabylonMotionBlurLevel& values = stdRenderBabylon_aMotionBlurLevels[level];
+        STDLOG_STATUS("stdRenderBabylon: motion blur on, level %d, %d taps, shutter %g, up to %g px.\n",
+            level, values.taps, (double)values.shutter, (double)(values.maxLength * (float)height));
+    }
 }
 
 bool stdRenderBabylon_SetMotionBlur(int level)
@@ -237,7 +137,6 @@ bool stdRenderBabylon_SetMotionBlur(int level)
 
     stdRenderBabylon_state.motionBlur             = clamped;
     stdRenderBabylon_state.bMotionBlurSetupFailed = false;
-    stdRenderBabylon_state.bMotionBlurRan         = false;
     stdRenderBabylon_state.bMotionBlurLogged      = false;
     // A new level starts a fresh history, so the first frame after the change has no blur.
     stdRenderBabylon_state.bMotionBlurActive      = false;

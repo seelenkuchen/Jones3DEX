@@ -7,6 +7,7 @@
 #include <babylon/render/Device.h>
 
 #include <algorithm>
+#include <cstring>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -77,11 +78,75 @@ namespace
         return bWanted && !bFailed;
     }
 
+    // The same for an effect that reads the depth. On a device that can't sample it the effect never runs,
+    // which is no failure: one line per open and option change says so, in place of the status line.
+    template<class HdrEffect>
+    bool stdRenderBabylon_PrepareDepthEffect(HdrEffect& effect, bool bWanted, bool& bFailed, bool& bLogged)
+    {
+        if ( bWanted && !stdRenderBabylon_state.bDepthSampled )
+        {
+            if ( !bLogged )
+            {
+                const std::string_view name = effect.name();
+                STDLOG_ERROR("stdRenderBabylon: %.*s needs the scene's depth, which this device can't sample; presenting without it.\n",
+                    (int)name.size(), name.data());
+                bLogged = true;
+            }
+            return false;
+        }
+        return stdRenderBabylon_PrepareHdrEffect(effect, bWanted, bFailed);
+    }
+
+    // Off in a frame without motion: after a cut, a jump or a pause, and until a second camera arrived.
+    void stdRenderBabylon_SetMotionBlurSettings(StdRenderBabylonOutput& output, bool bPresent)
+    {
+        StdRenderBabylonState& state = stdRenderBabylon_state;
+
+        StdRenderBabylonMotionBlurSettings settings;
+        const bool bWanted = bPresent && state.motionBlur > 0 && state.bMotionBlurActive && state.bHasCameraTransform;
+        if ( stdRenderBabylon_PrepareDepthEffect(output.motionBlur, bWanted, state.bMotionBlurSetupFailed,
+            state.bMotionBlurLogged) )
+        {
+            settings.level = state.motionBlur;
+            std::memcpy(settings.aCurrentCamera, state.aMotionBlurCurrent, sizeof(settings.aCurrentCamera));
+            std::memcpy(settings.aPreviousCamera, state.aMotionBlurPrevious, sizeof(settings.aPreviousCamera));
+        }
+        output.motionBlur.setSettings(settings);
+    }
+
+    // Off until the first focus, and while the option of the camera the focus came from is off.
+    void stdRenderBabylon_SetDepthOfFieldSettings(StdRenderBabylonOutput& output, bool bPresent)
+    {
+        StdRenderBabylonState& state = stdRenderBabylon_state;
+
+        const bool bOption = state.bFocusCutscene ? state.bDofCutscenes : state.bDofGameplay;
+        StdRenderBabylonDepthOfFieldSettings settings;
+        settings.bEnabled  = stdRenderBabylon_PrepareDepthEffect(output.depthOfField,
+            bPresent && state.bHasFocus && bOption, state.bDofSetupFailed, state.bDofLogged);
+        settings.bCutscene = state.bFocusCutscene;
+        settings.strength  = state.dofStrength;
+        settings.focus     = state.focusDistance;
+        settings.nearPlane = state.focusNearPlane;
+        settings.farPlane  = state.focusFarPlane;
+        output.depthOfField.setSettings(settings);
+    }
+
+    // Whether the back buffer has the targets effect reads beside the color.
+    bool stdRenderBabylon_HasNeeds(const postfx::Effect& effect)
+    {
+        const postfx::Needs needs = effect.needs();
+        return (!needs.depth || !stdRenderBabylon_state.depthTarget.isNull())
+            && (!needs.normals || !stdRenderBabylon_state.normalTarget.isNull());
+    }
+
     // Gives every Hdr effect its settings before a scene is recorded: those of its option for a present,
     // off for a capture.
     void stdRenderBabylon_SetHdrSettings(StdRenderBabylonOutput& output, bool bPresent)
     {
         StdRenderBabylonState& state = stdRenderBabylon_state;
+
+        stdRenderBabylon_SetMotionBlurSettings(output, bPresent);
+        stdRenderBabylon_SetDepthOfFieldSettings(output, bPresent);
 
         const bool bShafts = stdRenderBabylon_PrepareHdrEffect(output.lightShafts,
             bPresent && state.lightShaftStrength > 0.0f, state.bShaftsSetupFailed);
@@ -97,7 +162,7 @@ namespace
 
     // After a present recorded its scene: an Hdr effect that was on but isn't in it failed. It is logged
     // with pFailure and stays off until its option is set, or it would fail, and Babylon warn, in every frame.
-    // Only a frame without the normals it needs is no failure. True when it ran and its status line,
+    // Only a frame without a target it needs is no failure. True when it ran and its status line,
     // one per open and option change, is due.
     bool stdRenderBabylon_CheckHdrEffect(const postfx::Effect& effect, const char* pFailure, bool& bFailed,
         bool& bLogged)
@@ -109,7 +174,7 @@ namespace
 
         if ( !stdRenderBabylon_RanInOutputScene(effect) )
         {
-            if ( !effect.needs().normals || !stdRenderBabylon_state.normalTarget.isNull() )
+            if ( stdRenderBabylon_HasNeeds(effect) )
             {
                 STDLOG_ERROR("stdRenderBabylon: could not record the %s.\n", pFailure);
                 bFailed = true;
@@ -126,6 +191,16 @@ namespace
     {
         StdRenderBabylonState& state = stdRenderBabylon_state;
 
+        if ( stdRenderBabylon_CheckHdrEffect(output.motionBlur, "motion blur; presenting without it",
+            state.bMotionBlurSetupFailed, state.bMotionBlurLogged) )
+        {
+            stdRenderBabylon_LogMotionBlur(state.motionBlur, state.height);
+        }
+        if ( stdRenderBabylon_CheckHdrEffect(output.depthOfField, "depth of field; presenting without it",
+            state.bDofSetupFailed, state.bDofLogged) )
+        {
+            stdRenderBabylon_LogDepthOfField(state.bFocusCutscene, state.dofStrength, state.focusDistance);
+        }
         if ( stdRenderBabylon_CheckHdrEffect(output.lightShafts, "light shafts; presenting without them",
             state.bShaftsSetupFailed, state.bShaftsLogged) )
         {
@@ -144,6 +219,21 @@ namespace
         }
     }
 
+    // The projection of the scene, as the stages that reconstruct positions from the depth use it.
+    postfx::Projection stdRenderBabylon_SceneProjection()
+    {
+        const StdRenderBabylonState& state = stdRenderBabylon_state;
+
+        postfx::Projection projection;
+        stdRenderBabylon_SsaoProjection(state.width, state.height, &projection.tanHalfFovX,
+            &projection.tanHalfFovY);
+        projection.nearPlane = std::max(state.projectionNearPlane, 1.0e-5f);
+        projection.farPlane  = std::max(state.projectionFarPlane, projection.nearPlane + 1.0e-3f);
+        projection.depthNear = 0.1f; // rdCamera's depth of the near plane; nearer is the first-person overlay
+        projection.depthFar  = 1.0f;
+        return projection;
+    }
+
     // Records the scene the stages left with the Hdr effects as they are set, and keeps it. False without
     // a back buffer; no scene is kept then.
     bool stdRenderBabylon_KeepScene(StdRenderBabylonOutput& output, render::CommandList& list)
@@ -157,7 +247,10 @@ namespace
 
         postfx::FrameInputs frame;
         frame.color        = stdRenderBabylon_SceneSource();
+        frame.depth        = stdRenderBabylon_state.bDepthSampled ? stdRenderBabylon_state.depthTarget
+            : render::TextureHandle{};
         frame.normals      = stdRenderBabylon_state.normalTarget;
+        frame.projection   = stdRenderBabylon_SceneProjection();
         frame.colorFormat  = stdRenderBabylon_state.colorFormat;
         frame.width        = stdRenderBabylon_state.width;
         frame.height       = stdRenderBabylon_state.height;
@@ -224,7 +317,8 @@ namespace stdRenderBabylonInternal
             stdRenderBabylon_state.colorFormat);
 
         // The legacy presentation has no tone map: the chain's plain copy takes its place.
-        if ( !pOutput->chain.open() || !pOutput->chain.add(pOutput->lightShafts)
+        if ( !pOutput->chain.open() || !pOutput->chain.add(pOutput->motionBlur)
+            || !pOutput->chain.add(pOutput->depthOfField) || !pOutput->chain.add(pOutput->lightShafts)
             || !pOutput->chain.add(pOutput->lensFlare) || !pOutput->chain.add(pOutput->bloom)
             || (stdRenderBabylon_state.bToneMap && !pOutput->chain.add(pOutput->toneMap))
             || !pOutput->chain.add(pOutput->smaa) || !pOutput->chain.add(pOutput->sharpening)

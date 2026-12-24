@@ -27,6 +27,14 @@ namespace stdRenderBabylonInternal
         std::span<const StdRenderBabylonPassInput> aInputs, render::TextureHandle output,
         std::span<const float> aParams, render::LoadOp load)
     {
+        const std::span<const float> aBlocks[] = { aParams };
+        return stdRenderBabylon_RecordFullscreenPass(list, pipeline, aInputs, output, aBlocks, load);
+    }
+
+    bool stdRenderBabylon_RecordFullscreenPass(render::CommandList& list, render::PipelineHandle pipeline,
+        std::span<const StdRenderBabylonPassInput> aInputs, render::TextureHandle output,
+        std::span<const std::span<const float>> aBlocks, render::LoadOp load)
+    {
         render::PassDesc pass;
         pass.colorTargets.push_back(render::ColorAttachment{ output, 0, load,
             render::StoreOp::Store, {} });
@@ -41,7 +49,10 @@ namespace stdRenderBabylonInternal
             list.bindTexture(render::ShaderStage::Fragment, (uint32_t)slot, aInputs[slot].texture,
                 aInputs[slot].sampler);
         }
-        list.pushUniforms(render::ShaderStage::Fragment, 0, std::as_bytes(aParams));
+        for ( size_t slot = 0; slot < aBlocks.size(); ++slot )
+        {
+            list.pushUniforms(render::ShaderStage::Fragment, (uint32_t)slot, std::as_bytes(aBlocks[slot]));
+        }
         list.draw(3);
         return list.endPass();
     }

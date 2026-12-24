@@ -112,7 +112,7 @@ namespace std3DBabylonTest
 
     bool SwapchainDevice::supportsFormat(render::TextureFormat format, render::TextureUsage usage) const
     {
-        return m_pInner->supportsFormat(format, usage);
+        return !(lacksFormat && lacksFormat(format, usage)) && m_pInner->supportsFormat(format, usage);
     }
 
     render::PresentModeSupport SwapchainDevice::presentModeSupport() const

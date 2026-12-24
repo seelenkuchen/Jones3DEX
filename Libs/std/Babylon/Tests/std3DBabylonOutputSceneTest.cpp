@@ -68,6 +68,12 @@ namespace
         }
     }
 
+    // Where an Hdr effect of the output chain leaves its image, when it is the last one that ran.
+    render::TextureHandle ChainScene()
+    {
+        return stdRenderBabylon_state.pOutput->chain.sceneResult();
+    }
+
     const SceneStage aSceneStages[] = {
         { "post pass", SetPostPass, [] { return stdRenderBabylon_state.aPostTargets[0]; },
             TargetLife::Option },
@@ -80,16 +86,16 @@ namespace
         { "SSAO", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(bOn ? 1 : 0)); },
             [] { return stdRenderBabylon_state.ssaoColorTarget; } },
         { "motion blur", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetMotionBlur(bOn ? 1 : 0)); },
-            [] { return stdRenderBabylon_state.motionBlurColorTarget; } },
+            ChainScene, TargetLife::Pooled },
         { "depth of field",
             [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(bOn, bOn, 1.0f)); },
-            [] { return stdRenderBabylon_state.dofColorTarget; } },
+            ChainScene, TargetLife::Pooled },
         { "light shafts", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(bOn ? 1 : 0)); },
-            [] { return stdRenderBabylon_state.pOutput->chain.sceneResult(); }, TargetLife::Pooled },
+            ChainScene, TargetLife::Pooled },
         { "lens flare", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(bOn)); },
-            [] { return stdRenderBabylon_state.pOutput->chain.sceneResult(); }, TargetLife::Pooled },
+            ChainScene, TargetLife::Pooled },
         { "bloom", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(bOn ? 0.3f : 0.0f)); },
-            [] { return stdRenderBabylon_state.pOutput->chain.sceneResult(); }, TargetLife::Pooled },
+            ChainScene, TargetLife::Pooled },
     };
 
     // std3D on a new device with a swapchain and every effect off.
@@ -318,6 +324,38 @@ TEST(std3DBabylonOutputScene, OnlyAPresentRunsBloom)
     TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, composite));
 }
 
+TEST(std3DBabylonOutputScene, OnlyAPresentRunsMotionBlurAndDepthOfField)
+{
+    const render::ShaderDesc& motionBlur = gameShaders::motionBlurFrag();
+    const render::ShaderDesc& gather     = gameShaders::dofGatherFrag();
+    SwapchainDevice& device = OpenWindow();
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetMotionBlur(1));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(true, true, 1.0f));
+
+    // Neither a capture without a kept scene nor a flush, though there is motion and a focus. Not even
+    // their pipelines are made.
+    device.aFrames.clear();
+    PresentScene(); // two frames, the first one without motion
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetBackBufferSize(32u, 32u, nullptr));
+    TEST_ASSERT_EQUAL_size_t(1u, CountDraws(device, motionBlur));
+    TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, gather));
+    const size_t numPipelinesAsked = device.numPipelinesAsked;
+    AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), "without a kept scene");
+    TEST_ASSERT_TRUE(stdRenderBabylon_ClearBackBuffer(render::ClearColor{ 0.0f, 0.0f, 0.0f, 1.0f }));
+    TEST_ASSERT_TRUE(stdRenderBabylon_FlushFrame());
+    TEST_ASSERT_EQUAL_size_t(1u, CountDraws(device, motionBlur));
+    TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, gather));
+
+    // The next present does: the motion and the focus are still those of the last camera.
+    TEST_ASSERT_TRUE(stdRenderBabylon_PresentFrame());
+    TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, motionBlur));
+    TEST_ASSERT_EQUAL_size_t(3u, CountDraws(device, gather));
+    AssertCaptureReads(device, ChainScene(), "presented");
+    TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, motionBlur));
+    TEST_ASSERT_EQUAL_size_t(3u, CountDraws(device, gather));
+    TEST_ASSERT_EQUAL_size_t(numPipelinesAsked, device.numPipelinesAsked);
+}
+
 TEST(std3DBabylonOutputScene, ACaptureWithoutAKeptSceneRunsNoBloomAndTheNextPresentDoes)
 {
     const render::ShaderDesc& composite = gameShaders::bloomCompositeFrag();
@@ -465,6 +503,7 @@ TEST_GROUP_RUNNER(std3DBabylonOutputScene)
     RUN_TEST_CASE(std3DBabylonOutputScene, AStageSetOffStaysInCapturesUntilTheNextPresent);
     RUN_TEST_CASE(std3DBabylonOutputScene, AStageSetOnIsNotInCapturesUntilTheNextPresent);
     RUN_TEST_CASE(std3DBabylonOutputScene, OnlyAPresentRunsBloom);
+    RUN_TEST_CASE(std3DBabylonOutputScene, OnlyAPresentRunsMotionBlurAndDepthOfField);
     RUN_TEST_CASE(std3DBabylonOutputScene, ACaptureWithoutAKeptSceneRunsNoBloomAndTheNextPresentDoes);
     RUN_TEST_CASE(std3DBabylonOutputScene, ACaptureAfterAnOptionChangeShowsThePresentedImage);
     RUN_TEST_CASE(std3DBabylonOutputScene, TheBackBufferItselfIsLetGoWhereverItIsMadeAnew);

@@ -32,6 +32,9 @@ namespace std3DBabylonTest
         std::function<bool(const babylon::render::SamplerDesc&)> refuseSampler;
         std::function<bool(const babylon::render::PipelineDesc&)> refusePipeline;
 
+        // True for a format and usage the device then reports as unsupported. Empty lacks nothing.
+        std::function<bool(babylon::render::TextureFormat, babylon::render::TextureUsage)> lacksFormat;
+
         // The commands of every submitted frame, after the device's checks, oldest first.
         std::vector<std::vector<babylon::render::Command>> aFrames;
 

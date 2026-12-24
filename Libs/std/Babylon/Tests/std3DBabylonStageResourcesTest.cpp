@@ -7,6 +7,9 @@
 
 #include <cmath>
 #include <cstddef>
+#include <iterator>
+#include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -197,11 +200,15 @@ TEST(std3DBabylonGpu, AllEffectPipelinesStopGrowingAfterTheSecondFrame)
         TEST_ASSERT_EQUAL_size_t(pipelinesAfterSecond, PipelineCreateCount());
     }
 
-    // Every enabled stage ran in the last round.
-    TEST_ASSERT_TRUE(stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->lightShafts));
-    TEST_ASSERT_TRUE(stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->lensFlare));
-    TEST_ASSERT_TRUE(stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->bloom));
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bDofRan);
+    // Every enabled stage ran in the last round, the effects of the output chain in this order.
+    const char* const apEffects[] = { "motion blur", "depth of field", "light shafts", "lens flare", "bloom",
+        "tone map", "SMAA", "sharpening", "vignette", "film grain" };
+    const std::vector<std::string_view>& aRun = stdRenderBabylon_state.pOutput->chain.lastRun();
+    TEST_ASSERT_EQUAL_size_t(std::size(apEffects), aRun.size());
+    for ( size_t i = 0; i < aRun.size(); ++i )
+    {
+        TEST_ASSERT_EQUAL_STRING(apEffects[i], std::string(aRun[i]).c_str());
+    }
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bWaterRan);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bContactShadowsRan);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bShadowsRan);
@@ -210,7 +217,6 @@ TEST(std3DBabylonGpu, AllEffectPipelinesStopGrowingAfterTheSecondFrame)
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bLevelMapRecorded);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bLevelShadowsRan);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bSsaoRan);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bMotionBlurRan);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bSmaaSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bCasSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bFxSetupFailed);

@@ -35,8 +35,9 @@ namespace std3DBabylonOutputTest
 
     SwapchainDevice& UseWindowDevice(bool bSwapchain = true);
 
-    // std3D on a new device with a swapchain and every output effect off.
-    SwapchainDevice& OpenWindow();
+    // std3D on a new device with a swapchain and every effect of the output chain off. Without
+    // bSampledDepth the device can't sample the scene's depth.
+    SwapchainDevice& OpenWindow(bool bSampledDepth = true);
     void CloseWindow();
 
     // Presents one scene; the refusals' warnings are kept off the test output. The scene must reach
@@ -63,6 +64,11 @@ namespace std3DBabylonOutputTest
     // it again. Setting the option brings the effect, which draws with shader, back.
     void AssertSetupFailureSticks(SwapchainDevice& device, const bool& bFailed, const char* pMessage,
         const render::ShaderDesc& shader, void (*pfSetOption)());
+
+    // Each sets its option and gives the effect something to do until the option is set again: a camera
+    // that turned, a focus.
+    void SetMotionBlur();
+    void SetDepthOfField();
 
     void SetLightShafts();
     void SetLensFlare();

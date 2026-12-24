@@ -533,4 +533,8 @@ TEST_GROUP_RUNNER(std3DBabylonGpuParity)
     RUN_TEST_CASE(std3DBabylonGpuParity, ParityACaptureAdvancesNoEffect);
     RUN_TEST_CASE(std3DBabylonGpuParity, ParityEverythingOnAcrossABackBufferResize);
     RUN_TEST_CASE(std3DBabylonGpuParity, ParityLightShaftsAndLensFlareWhileTheSkyComesAndGoes);
+    RUN_TEST_CASE(std3DBabylonGpuParity, MotionBlurFollowsTheCameraFromFrameToFrame);
+    RUN_TEST_CASE(std3DBabylonGpuParity, DepthOfFieldFollowsTheFocusOverSeveralFrames);
+    RUN_TEST_CASE(std3DBabylonGpuParity, EachDepthOfFieldRowBlursOnlyItsOwnCamera);
+    RUN_TEST_CASE(std3DBabylonGpuParity, MotionBlurAndDepthOfFieldRunWithTheEffectsAfterThem);
 }

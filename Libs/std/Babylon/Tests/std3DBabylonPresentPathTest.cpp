@@ -486,6 +486,41 @@ namespace
             }
         }
     }
+
+    // Three frames of a turning camera and a moving focus for motion blur, depth of field and both, alone
+    // and before the light shafts, the lens flare and the bloom. The second frame is a cutscene's.
+    void CheckMotionBlurAndDepthOfField(float renderScale, const char* pScaleName)
+    {
+        SwapchainDevice& device = OpenWindowPath(renderScale);
+        SetOutputEffects(0u);
+        TEST_ASSERT_EQUAL_INT(0, std3D_SetProjection(80.0f, 0.2f, 60.0f));
+        for ( uint32_t effects = 1u; effects < 8u; ++effects )
+        {
+            const bool bRest = (effects & 4u) != 0;
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetMotionBlur((effects & 1u) ? 2 : 0));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField((effects & 2u) != 0, (effects & 2u) != 0, 1.5f));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(bRest ? 2 : 0));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(bRest));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(bRest ? 0.3f : 0.0f));
+            std::string name = pScaleName;
+            name += (effects & 1u) ? "-motion" : "";
+            name += (effects & 2u) ? "-focus" : "";
+            name += bRest ? "-rest" : "";
+
+            for ( uint32_t frame = 0; frame < 3u; ++frame )
+            {
+                const float yaw = 0.05f * (float)frame;
+                const float aCamera[12] = { std::cos(yaw), std::sin(yaw), 0.0f, -std::sin(yaw), std::cos(yaw), 0.0f,
+                    0.0f, 0.0f, 1.0f, 0.1f * (float)frame, 0.2f, 0.3f };
+                std3D_SetFrameTime(0.016f);
+                std3D_SetFocus(0.5f + (float)frame, frame == 1u, 0.016f);
+                std3D_SetCameraTransform(aCamera, false);
+                const std::vector<PresentPass> aPasses = PresentScene(device);
+                DumpText(name + "-frame" + std::to_string(frame + 1u), DescribeFrame(device, aPasses));
+                AssertPresentPath(device, aPasses, name.c_str());
+            }
+        }
+    }
 }
 
 TEST(std3DBabylonPresentPath, EveryOutputCombinationReachesTheWindowOnceAtScaleOne)
@@ -508,10 +543,20 @@ TEST(std3DBabylonPresentPath, EveryHdrCombinationReachesTheWindowOnceAtScaleHalf
     CheckEveryHdrCombination(0.5f, "scale050");
 }
 
+TEST(std3DBabylonPresentPath, MotionBlurAndDepthOfFieldReachTheWindowOnceAtBothScales)
+{
+    CheckMotionBlurAndDepthOfField(1.0f, "scale100");
+    CloseStd3D();
+    stdRenderBabylon_Close();
+    DropDevice();
+    CheckMotionBlurAndDepthOfField(0.5f, "scale050");
+}
+
 TEST_GROUP_RUNNER(std3DBabylonPresentPath)
 {
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryOutputCombinationReachesTheWindowOnceAtScaleOne);
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryOutputCombinationReachesTheWindowOnceAtScaleHalf);
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryHdrCombinationReachesTheWindowOnceAtScaleOne);
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryHdrCombinationReachesTheWindowOnceAtScaleHalf);
+    RUN_TEST_CASE(std3DBabylonPresentPath, MotionBlurAndDepthOfFieldReachTheWindowOnceAtBothScales);
 }

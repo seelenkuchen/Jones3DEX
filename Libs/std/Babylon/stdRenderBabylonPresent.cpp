@@ -168,38 +168,9 @@ namespace
                     stdRenderBabylon_state.bSsaoSetupFailed = true;
                 }
 
-                // Added: the camera motion-blur stage after ambient occlusion and before depth of
-                // field. Off, inactive (a cut, a paused frame, a teleport or a snap) or a failure
-                // skips every pass so the image is byte-identical to the path without it.
-                stdRenderBabylon_state.bMotionBlurRan = false;
-                if ( stdRenderBabylon_state.motionBlur > 0
-                    && stdRenderBabylon_state.bMotionBlurActive
-                    && stdRenderBabylon_state.bHasCameraTransform
-                    && !stdRenderBabylon_state.bMotionBlurSetupFailed
-                    && !stdRenderBabylon_RecordMotionBlur(list) )
-                {
-                    STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not record the motion-blur stage; presenting without it.\n");
-                    stdRenderBabylon_state.bMotionBlurSetupFailed = true;
-                }
-
-                // Added: the depth-of-field stage on the HDR scene, after the post chain and before
-                // bloom. Both Options rows off, or no focus set this run, skips it entirely so the
-                // image is byte-identical. A failure is logged once and the scene is presented
-                // without it.
-                stdRenderBabylon_state.bDofRan = false;
-                if ( !stdRenderBabylon_state.bDofSetupFailed
-                    && !stdRenderBabylon_RecordDoF(list)
-                    && stdRenderBabylon_state.bHasFocus
-                    && (stdRenderBabylon_state.bFocusCutscene
-                        ? stdRenderBabylon_state.bDofCutscenes
-                        : stdRenderBabylon_state.bDofGameplay) )
-                {
-                    STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not record the depth-of-field stage; presenting without it.\n");
-                    stdRenderBabylon_state.bDofSetupFailed = true;
-                }
-
-                // The stages are done. The output chain adds the light shafts, the lens flare and
-                // bloom, and keeps the scene for the window below and for later captures.
+                // The stages are done. The output chain adds the motion blur, the depth of field, the
+                // light shafts, the lens flare and bloom, and keeps the scene for the window below and
+                // for later captures.
                 const bool bScene = stdRenderBabylon_RecordOutputScene(list);
                 if ( stdRenderBabylon_state.pDevice->info().hasSwapchain )
                 {

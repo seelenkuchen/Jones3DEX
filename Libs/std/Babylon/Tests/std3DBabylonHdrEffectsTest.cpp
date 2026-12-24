@@ -83,6 +83,18 @@ namespace
         CloseWindow();
     }
 
+    // OpenWindow() with the stages before the output chain off too: they would start to work with the camera
+    // and the focus, and make or miss resources of their own.
+    SwapchainDevice& OpenSceneWindow(bool bSampledDepth = true)
+    {
+        SwapchainDevice& device = OpenWindow(bSampledDepth);
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(false));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetContactShadows(false));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(false));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(0));
+        return device;
+    }
+
     // Everything the sky light makes, with what it logs when it can't.
     struct SkyLightRefusal
     {
@@ -242,11 +254,14 @@ TEST(std3DBabylonOutputEffects, AFailedSkyLightTurnsOffOnlyWhatIsOn)
 TEST(std3DBabylonOutputEffects, AFrameWithoutNormalsIsNoFailure)
 {
     SwapchainDevice& device = OpenWindow();
+    SetMotionBlur();
+    SetDepthOfField();
     SetLightShafts();
     SetLensFlare();
     SetBloom();
     PresentScene(device);
     AssertShaftsAndFlare(device, true, true, "with normals");
+    TEST_ASSERT_TRUE(FrameUses(device, gameShaders::motionBlurFrag()));
 
     // Every back buffer has a normal target today, so this frame has to lose it by hand.
     const render::TextureHandle normals = stdRenderBabylon_state.normalTarget;
@@ -260,8 +275,11 @@ TEST(std3DBabylonOutputEffects, AFrameWithoutNormalsIsNoFailure)
         KeepWarnings(sink);
     }
     TEST_ASSERT_TRUE(bPresented);
+    TEST_ASSERT_FALSE(stdRenderBabylon_state.bMotionBlurSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bShaftsSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bFlareSetupFailed);
+    TEST_ASSERT_FALSE(FrameUses(device, gameShaders::motionBlurFrag()));
+    TEST_ASSERT_TRUE(FrameUses(device, gameShaders::dofCompositeFrag()));
     TEST_ASSERT_FALSE(FrameUses(device, gameShaders::lightshaftMaskFrag()));
     TEST_ASSERT_FALSE(FrameUses(device, gameShaders::lightshaftCompositeFrag()));
     TEST_ASSERT_FALSE(FrameUses(device, gameShaders::lensFlareFrag()));
@@ -269,7 +287,140 @@ TEST(std3DBabylonOutputEffects, AFrameWithoutNormalsIsNoFailure)
 
     PresentScene(device);
     AssertShaftsAndFlare(device, true, true, "with normals again");
+    TEST_ASSERT_TRUE(FrameUses(device, gameShaders::motionBlurFrag()));
+    TEST_ASSERT_EQUAL_size_t(0u, CountErrors("motion blur"));
     TEST_ASSERT_EQUAL_size_t(0u, CountErrors("the light shafts"));
     TEST_ASSERT_EQUAL_size_t(0u, CountErrors("the lens flare"));
     TEST_ASSERT_EQUAL_size_t(0u, CountWarnings("postfx"));
+}
+
+TEST(std3DBabylonOutputEffects, AFailedMotionBlurIsNotTriedAgainUntilTheOptionIsSet)
+{
+    const bool& bFailed = stdRenderBabylon_state.bMotionBlurSetupFailed;
+    const render::ShaderDesc& shader = gameShaders::motionBlurFrag();
+
+    SwapchainDevice* pDevice = &OpenSceneWindow();
+    RefusePipeline(*pDevice, shader);
+    AssertSetupFailureSticks(*pDevice, bFailed, "could not create the motion-blur pass", shader, SetMotionBlur);
+    TEST_ASSERT_EQUAL_size_t(0u, CountErrors("could not record the motion blur"));
+    CloseWindow();
+
+    // Its only target is the one the chain gives it for the result.
+    pDevice = &OpenSceneWindow();
+    RefuseTexture(*pDevice, kWidth, kHeight, stdRenderBabylon_GetColorFormat());
+    AssertSetupFailureSticks(*pDevice, bFailed, "could not record the motion blur; presenting without it", shader,
+        SetMotionBlur);
+    TEST_ASSERT_EQUAL_size_t(1u, CountWarnings("the scratch texture could not be created"));
+}
+
+TEST(std3DBabylonOutputEffects, AFailedDepthOfFieldIsNotTriedAgainUntilTheOptionIsSet)
+{
+    const bool& bFailed = stdRenderBabylon_state.bDofSetupFailed;
+    const render::ShaderDesc& composite = gameShaders::dofCompositeFrag();
+
+    const render::ShaderDesc aShaders[] = { gameShaders::dofGatherFrag(), composite };
+    for ( const render::ShaderDesc& shader : aShaders )
+    {
+        SwapchainDevice& device = OpenSceneWindow();
+        RefusePipeline(device, shader);
+        AssertSetupFailureSticks(device, bFailed, "could not create the depth-of-field passes", composite,
+            SetDepthOfField);
+        TEST_ASSERT_EQUAL_size_t(0u, CountErrors("could not record the depth of field"));
+        CloseWindow();
+    }
+
+    // Its blur, and the target the chain gives it for the result.
+    for ( const bool bBlur : { true, false } )
+    {
+        SwapchainDevice& device = OpenSceneWindow();
+        const size_t numTextures = device.GetTextureCount();
+        RefuseTexture(device, bBlur ? 32u : kWidth, bBlur ? 24u : kHeight, stdRenderBabylon_GetColorFormat());
+        AssertSetupFailureSticks(device, bFailed, "could not record the depth of field; presenting without it",
+            composite, SetDepthOfField);
+        TEST_ASSERT_EQUAL_size_t(bBlur ? 1u : 0u, CountErrors("could not create the 32x24 depth-of-field blur target"));
+        TEST_ASSERT_EQUAL_size_t(1u, CountWarnings("the scratch texture could not be created"));
+
+        // Off, its result and its blur are gone after an idle frame.
+        TEST_ASSERT_EQUAL_size_t(numTextures + 2u, device.GetTextureCount());
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(false, false, 1.0f));
+        PresentScene(device);
+        TEST_ASSERT_EQUAL_size_t(numTextures, device.GetTextureCount());
+        CloseWindow();
+    }
+}
+
+TEST(std3DBabylonOutputEffects, AFailureOfOneOfMotionBlurAndDepthOfFieldLeavesTheOtherOn)
+{
+    const render::ShaderDesc& motionBlur   = gameShaders::motionBlurFrag();
+    const render::ShaderDesc& depthOfField = gameShaders::dofCompositeFrag();
+    for ( const bool bMotionBlurFails : { true, false } )
+    {
+        SwapchainDevice& device = OpenSceneWindow();
+        SetMotionBlur();
+        SetDepthOfField();
+        SetBloom();
+        RefusePipeline(device, bMotionBlurFails ? motionBlur : depthOfField);
+        for ( int frame = 0; frame < 3; ++frame )
+        {
+            PresentScene(device);
+            TEST_ASSERT_EQUAL_INT(!bMotionBlurFails, FrameUses(device, motionBlur));
+            TEST_ASSERT_EQUAL_INT(bMotionBlurFails, FrameUses(device, depthOfField));
+            TEST_ASSERT_TRUE(FrameUses(device, gameShaders::bloomCompositeFrag()));
+        }
+        TEST_ASSERT_EQUAL_size_t(1u, CountErrors("stdRenderBabylon: "));
+        CloseWindow();
+    }
+}
+
+TEST(std3DBabylonOutputEffects, MotionBlurAndDepthOfFieldAreReportedOncePerOptionChangeWhenTheyRun)
+{
+    AssertReportedOncePerOptionChange(SetMotionBlur, "motion blur on",
+        "motion blur on, level 1, 8 taps, shutter 0.5, up to 0.96 px.");
+    AssertReportedOncePerOptionChange(SetDepthOfField, "depth of field on",
+        "depth of field on, gameplay, strength 1, focus 1.");
+    AssertReportedOncePerOptionChange([]
+    {
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(true, false, 1.5f));
+        std3D_SetFocus(2.0f, true, 0.0f);
+    }, "depth of field on", "depth of field on, cutscenes, strength 1.5, focus 2.");
+}
+
+TEST(std3DBabylonOutputEffects, WithoutASampledDepthOnlyMotionBlurAndDepthOfFieldAreLeftOut)
+{
+    SwapchainDevice& device = OpenSceneWindow(false);
+    TEST_ASSERT_FALSE(stdRenderBabylon_state.bDepthSampled);
+    StdGeneralTest_GetHostServices()->pStatusPrint = CaptureStatus;
+    outputEffectsTest_status.clear();
+    SetLightShafts();
+    SetLensFlare();
+    SetBloom();
+
+    // On but with nothing to do yet, they say nothing.
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetMotionBlur(1));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(true, true, 1.0f));
+    PresentScene(device);
+    TEST_ASSERT_EQUAL_STRING("", outputEffectsTest_errors.c_str());
+
+    for ( size_t change = 1; change <= 2u; ++change )
+    {
+        SetMotionBlur();
+        SetDepthOfField();
+        for ( int frame = 0; frame < 3; ++frame )
+        {
+            PresentScene(device);
+            TEST_ASSERT_FALSE(FrameUses(device, gameShaders::motionBlurFrag()));
+            TEST_ASSERT_FALSE(FrameUses(device, gameShaders::dofGatherFrag()));
+            TEST_ASSERT_FALSE(FrameUses(device, gameShaders::dofCompositeFrag()));
+            AssertShaftsAndFlare(device, true, true, "without a sampled depth");
+            TEST_ASSERT_TRUE(FrameUses(device, gameShaders::bloomCompositeFrag()));
+        }
+        TEST_ASSERT_EQUAL_size_t(change, CountErrors("motion blur needs the scene's depth"));
+        TEST_ASSERT_EQUAL_size_t(change, CountErrors("depth of field needs the scene's depth"));
+        TEST_ASSERT_EQUAL_size_t(2u * change, CountErrors("stdRenderBabylon: "));
+        TEST_ASSERT_FALSE(stdRenderBabylon_state.bMotionBlurSetupFailed);
+        TEST_ASSERT_FALSE(stdRenderBabylon_state.bDofSetupFailed);
+    }
+    TEST_ASSERT_EQUAL_size_t(0u, Count(outputEffectsTest_status, "motion blur on"));
+    TEST_ASSERT_EQUAL_size_t(0u, Count(outputEffectsTest_status, "depth of field on"));
+    TEST_ASSERT_EQUAL_STRING("", outputEffectsTest_warnings.c_str());
 }

@@ -362,21 +362,22 @@ bool stdRenderBabylon_GetLightShadows();
 bool stdRenderBabylon_SetTorchShadows(bool bEnabled);
 bool stdRenderBabylon_GetTorchShadows();
 
-// Added: the built-in camera motion-blur stage over the HDR scene, after the ambient-occlusion
-// stage and before depth of field. level is 0 (Off), 1 (Low), 2 (Medium) or 3 (High); each level's
-// tap count, shutter fraction and maximum blur length (a fraction of the output height) live with
-// the stage's other constants in stdRenderBabylon.cpp. The game feeds the camera each frame through
-// std3D_SetCameraTransform; the pass reconstructs each pixel's view position from the depth target
-// exactly as the ambient-occlusion pass does, takes it to the world with the current camera and into
-// the previous frame's camera, projects it with the same tangents and gathers the HDR scene along
-// the resulting screen-space velocity. Sky pixels take part, so a camera rotation blurs the sky;
-// pixels with nothing drawn and the first-person overlay (sz < 0.1) do not move. The blur is
-// skipped after a camera cut, when the frame's game-time step is zero, after a teleport or a large
-// snap, and on the first frame after open. Off, or a failure, skips the pass and the image is
-// byte-identical to the path without the option. The HUD layer, menus and prompts come after and
-// are untouched. A level outside 0..3 is clamped. Opening reads engine.renderer.motionBlur (default
-// 1 Low in Enhanced builds, 0 in Retail/QOL-off ones); this setter changes it until the next open.
-// Closing frees the stage's target and pipeline.
+// Added: the camera motion blur over the HDR scene, the output chain's first Hdr effect, after the
+// ambient-occlusion stage and before depth of field. level is 0 (Off), 1 (Low), 2 (Medium) or 3
+// (High); each level's tap count, shutter fraction and maximum blur length (a fraction of the
+// output height) live with the adapter's other constants in stdRenderBabylonInternal.h. The game
+// feeds the camera each frame through std3D_SetCameraTransform; the pass reconstructs each pixel's
+// view position from the depth target exactly as the ambient-occlusion pass does, takes it to the
+// world with the current camera and into the previous frame's camera, projects it with the same
+// tangents and gathers the HDR scene along the resulting screen-space velocity. Sky pixels take
+// part, so a camera rotation blurs the sky; pixels with nothing drawn and the first-person overlay
+// (sz < 0.1) do not move. The blur is skipped after a camera cut, when the frame's game-time step
+// is zero, after a teleport or a large snap, and on the first frame after open. Off, a device that
+// can't sample the depth, or a failure skips the pass and the image is byte-identical to the path
+// without the option. The HUD layer, menus and prompts come after and are untouched. A level
+// outside 0..3 is clamped. Opening reads engine.renderer.motionBlur (default 1 Low in Enhanced
+// builds, 0 in Retail/QOL-off ones); this setter changes it until the next open. Closing frees the
+// effect's pipeline.
 bool stdRenderBabylon_SetMotionBlur(int level);
 int stdRenderBabylon_GetMotionBlur();
 
@@ -396,22 +397,22 @@ void stdRenderBabylon_SetProjection(float fovDegrees, float nearPlane, float far
 // Presentation state only; a non-finite value is ignored and the step is clamped to 0.25 s.
 void stdRenderBabylon_SetFrameTime(float deltaTime);
 
-// Added: the built-in depth-of-field stage on the HDR scene, after the post-processing chain and
-// before bloom. The game feeds it each frame with std3D_SetFocus: the view-space distance from the
-// camera to its focus thing, whether the camera is a cutscene camera, and the frame's near and far
-// planes. The renderer smooths the distance over about 0.2 s of game time (it is presentation
-// state, never saved or simulated). The circle of confusion comes from the depth target
-// (linearised with the near and far planes): gameplay mode blurs only the background, with the
-// clear blur starting at three times the focus distance and strengthening over the next several
+// Added: the depth of field on the HDR scene, the output chain's Hdr effect after the motion blur
+// and before the light shafts. The game feeds it each frame with std3D_SetFocus: the view-space
+// distance from the camera to its focus thing, whether the camera is a cutscene camera, and the
+// frame's near and far planes. The renderer smooths the distance over about 0.2 s of game time (it
+// is presentation state, never saved or simulated). The circle of confusion comes from the depth
+// target (linearised with the near and far planes): gameplay mode blurs only the background, with
+// the clear blur starting at three times the focus distance and strengthening over the next several
 // times that, so Indy, the foreground and the HUD-less near geometry stay sharp; cutscene mode
 // blurs both nearer and farther than the focus. A half-resolution gather blur (20 taps in a disc)
 // weighted by the circle of confusion is composited back over the scene with the same weight. The
-// constants live in stdRenderBabylon.cpp. Both options off, or no focus set this run, skip the
-// stage and the image is byte-identical to the path without it. The HUD layer, menus and prompts
-// come after and are untouched. Opening reads engine.renderer.dof.cutscenes and
-// engine.renderer.dof.gameplay (default 1 in Enhanced builds, 0 without QOL) and
-// engine.renderer.dof.strength (0.5..2.0, default 1.0); this setter changes them until the next
-// open. Closing frees the stage's targets and pipelines.
+// constants live in stdRenderBabylonDepthOfField.cpp. Both options off, no focus set this run, or a
+// device that can't sample the depth skip it and the image is byte-identical to the path without
+// it. The HUD layer, menus and prompts come after and are untouched. Opening reads
+// engine.renderer.dof.cutscenes and engine.renderer.dof.gameplay (default 1 in Enhanced builds, 0
+// without QOL) and engine.renderer.dof.strength (0.5..2.0, default 1.0); this setter changes them
+// until the next open. Closing frees the effect's pipelines.
 bool stdRenderBabylon_SetDepthOfField(bool bCutscenes, bool bGameplay, float strength);
 bool stdRenderBabylon_GetDepthOfFieldCutscenes();
 bool stdRenderBabylon_GetDepthOfFieldGameplay();

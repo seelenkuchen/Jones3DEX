@@ -36,4 +36,10 @@ namespace stdRenderBabylonInternal
         babylon::render::PipelineHandle pipeline, std::span<const StdRenderBabylonPassInput> aInputs,
         babylon::render::TextureHandle output, std::span<const float> aParams,
         babylon::render::LoadOp load = babylon::render::LoadOp::DontCare);
+
+    // The same for a shader with several uniform blocks: it reads aBlocks as blocks 0 on.
+    bool stdRenderBabylon_RecordFullscreenPass(babylon::render::CommandList& list,
+        babylon::render::PipelineHandle pipeline, std::span<const StdRenderBabylonPassInput> aInputs,
+        babylon::render::TextureHandle output, std::span<const std::span<const float>> aBlocks,
+        babylon::render::LoadOp load = babylon::render::LoadOp::DontCare);
 }

@@ -72,10 +72,19 @@ namespace std3DBabylonOutputTest
         return *pDevice;
     }
 
-    SwapchainDevice& OpenWindow()
+    SwapchainDevice& OpenWindow(bool bSampledDepth)
     {
         SwapchainDevice& device = UseWindowDevice();
+        if ( !bSampledDepth )
+        {
+            device.lacksFormat = [](render::TextureFormat format, render::TextureUsage usage)
+            {
+                return format == render::TextureFormat::D24S8 && render::hasUsage(usage, render::TextureUsage::Sampled);
+            };
+        }
         OpenStd3D(kWidth, kHeight);
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetMotionBlur(0));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(false, false, 1.0f));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(0));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(false));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
@@ -187,6 +196,24 @@ namespace std3DBabylonOutputTest
         PresentScene(device);
         TEST_ASSERT_FALSE_MESSAGE(bFailed, pMessage);
         TEST_ASSERT_TRUE_MESSAGE(FrameUses(device, shader), pMessage);
+    }
+
+    void SetMotionBlur()
+    {
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetMotionBlur(1));
+        std3D_SetFrameTime(0.016f);
+        for ( const float yaw : { 0.0f, 0.07f } )
+        {
+            const float aCamera[12] = { std::cos(yaw), std::sin(yaw), 0.0f, -std::sin(yaw), std::cos(yaw), 0.0f,
+                0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f };
+            std3D_SetCameraTransform(aCamera, false);
+        }
+    }
+
+    void SetDepthOfField()
+    {
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(true, true, 1.0f));
+        std3D_SetFocus(1.0f, false, 0.0f);
     }
 
     void SetLightShafts()
