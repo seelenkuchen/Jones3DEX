@@ -41,6 +41,7 @@
 #include <sith/World/sithWorld.h>
 
 #include <rdroid/Main/rdroid.h>
+#include <rdroid/Primitives/rdParticleEffectDraw.h>
 
 #include <std/Babylon/stdBabylon.h>
 #include <std/Babylon/std3DBabylon.h>
@@ -185,6 +186,9 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
         kJonesDisplayFilmGrainDefault);
     model.bWaterRipples = JonesUiDisplay_ReadConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_WATER_RIPPLES,
         kJonesDisplayWaterRipplesDefault);
+    model.bParticlesEnhanced = J3D_QOL_VALUE(JonesUiDisplay_ReadConfigBool(
+        JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED, kJonesDisplayParticlesEnhancedDefault) != 0,
+        0) != 0;
     model.bDofCutscenes = JonesUiDisplay_ReadConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_DOF_CUTSCENES,
         kJonesDisplayDofCutscenesDefault);
     model.bDofGameplay = JonesUiDisplay_ReadConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_DOF_GAMEPLAY,
@@ -232,6 +236,7 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
     values.bVignette = model.bVignette;
     values.bFilmGrain = model.bFilmGrain;
     values.bWaterRipples = model.bWaterRipples;
+    values.bParticlesEnhanced = model.bParticlesEnhanced;
     values.bDofCutscenes = model.bDofCutscenes;
     values.bDofGameplay = model.bDofGameplay;
     values.sharpening = JonesUiDisplay_SharpeningIndex(model.sharpening);
@@ -480,6 +485,13 @@ int JonesUiDisplay_Apply(const JonesUiDisplayModel& model,
     // Added: M9.17. Read when the frame owner opens, like bloom.
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_WATER_RIPPLES,
         values.bWaterRipples);
+
+    // Added: enhanced particles are applied at once through the rdroid setter; the stored value
+    // is forced off in Retail/QOL-off builds like the other presentation toggles.
+    const bool bParticlesEnhanced = J3D_QOL_VALUE(values.bParticlesEnhanced ? 1 : 0, 0) != 0;
+    JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED,
+        bParticlesEnhanced);
+    rdParticle_SetEffectEnabled(bParticlesEnhanced);
 
     // Added: M9.14. Read when the frame owner opens, like bloom. The strength key is only read
     // there, so this screen leaves it unchanged.

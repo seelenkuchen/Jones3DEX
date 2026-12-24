@@ -1488,6 +1488,18 @@ void J3DAPI sithThing_RegisterUnknownFunc(SithThingUnknownFunc pFunc)
 
 int J3DAPI sithThing_Draw(SithThing* pThing)
 {
+    // Added: with the fixed tick off there is no snapshot blend, so compute the enhanced particle
+    // age and life from game time at the draw. A cloud without a life limit stores life 0.
+    if ( pThing->type == SITH_THING_PARTICLE && pThing->renderData.type == RD_THING_PARTICLE
+        && pThing->renderData.data.pParticle && !sithTime_g_bFixedStep )
+    {
+        rdParticle* pParticle = pThing->renderData.data.pParticle;
+        pParticle->secEffectAge = sithParticle_GetEffectAge(pParticle, sithTime_g_msecGameTime);
+        pParticle->secEffectLife = pThing->msecLifeLeft != 0
+            ? pParticle->secEffectAge + (float)pThing->msecLifeLeft * 0.001f
+            : 0.0f;
+    }
+
     if ( pThing->type == SITH_THING_POLYLINE )
     {
         if ( !pThing->renderData.data.pPolyline )
@@ -3907,6 +3919,11 @@ int J3DAPI sithThing_ReadStaticThingsListBinary(tFileHandle fh, SithWorld* pWorl
         {
             sithThing_FreeThing(pWorld, pThing);
         }
+        if ( pThing->type == SITH_THING_PARTICLE )
+        {
+            // Added: the static binary reader assigns signatures after Initialize.
+            sithParticle_SetupEffect(pThing);
+        }
     }
 
     sithThing_LoadPostProcess(pWorld);
@@ -4593,6 +4610,11 @@ int J3DAPI sithThing_ParseThingPlacement(SithWorld* pWorld)
 
     SITH_ASSERTREL(pNewThing != NULL); // TODO: Why this check here???
     STD_STRCPY(pNewThing->aName, stdConffile_g_entry.aArgs[2].argValue);
+    if ( pNewThing->type == SITH_THING_PARTICLE )
+    {
+        // Added: signature and parsed particle arguments are final now.
+        sithParticle_SetupEffect(pNewThing);
+    }
     return 0;
 }
 

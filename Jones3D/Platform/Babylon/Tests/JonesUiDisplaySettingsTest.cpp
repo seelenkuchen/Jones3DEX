@@ -2,6 +2,7 @@
 #include "JonesUiSettingsTestSupport.h"
 
 #include <sith/Engine/sithFirelight.h>
+#include <rdroid/Primitives/rdParticleEffectDraw.h>
 
 namespace
 {
@@ -84,6 +85,76 @@ TEST_CASE("the display screen reads the ambient occlusion default per build")
     CHECK(layout.lightShafts < layout.ssao);
     CHECK(layout.ssao < layout.motionBlur);
     CHECK(layout.motionBlur < layout.waterRipples);
+}
+
+TEST_CASE("the display screen reads and round-trips the enhanced particles default per build")
+{
+    SettingsTestContext testContext;
+    ConfigTest config;
+    SeedDisplayConfig();
+
+    StdDisplayEnvironment env;
+    StdDisplayInfo info;
+    std::vector<StdVideoMode> aModes;
+    BuildDisplayEnv(env, info, aModes);
+
+    JonesDisplaySettings settings = DefaultDisplaySettings();
+    JonesUiDisplayValues values;
+    JonesUiDisplayLayout layout;
+    JonesUiDisplayModel model = JonesUiDisplay_LoadModel(&env, &settings, values);
+    babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+
+    REQUIRE(layout.particlesEnhanced < screen.widgets.size());
+    REQUIRE(layout.waterRipples < screen.widgets.size());
+    REQUIRE(layout.dofCutscenes < screen.widgets.size());
+    const babylon::ui::Toggle* pToggle =
+        std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.particlesEnhanced]);
+    REQUIRE(pToggle != nullptr);
+    CHECK(pToggle->text == "Enhanced particles");
+    CHECK(layout.waterRipples < layout.particlesEnhanced);
+    CHECK(layout.particlesEnhanced < layout.dofCutscenes);
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(pToggle->value);
+#else
+    CHECK_FALSE(pToggle->value);
+#endif
+
+    // A stored off reaches the row.
+    REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED, false));
+    model = JonesUiDisplay_LoadModel(&env, &settings, values);
+    screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    pToggle = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.particlesEnhanced]);
+    REQUIRE(pToggle != nullptr);
+    CHECK_FALSE(pToggle->value);
+
+    // A stored on reaches the row in Enhanced and stays off in Retail/QOL-off.
+    REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED, true));
+    model = JonesUiDisplay_LoadModel(&env, &settings, values);
+    screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    pToggle = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.particlesEnhanced]);
+    REQUIRE(pToggle != nullptr);
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(pToggle->value);
+#else
+    CHECK_FALSE(pToggle->value);
+#endif
+
+    // Applying on round-trips the key and switches the rdroid drawer; off turns it back off.
+    JonesUiDisplayValues applyValues = values;
+    applyValues.bParticlesEnhanced = true;
+    CHECK(JonesUiDisplay_Apply(model, applyValues) == 1);
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED, false));
+    CHECK(rdParticle_IsEffectEnabled());
+#else
+    CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED, true));
+    CHECK_FALSE(rdParticle_IsEffectEnabled());
+#endif
+
+    applyValues.bParticlesEnhanced = false;
+    CHECK(JonesUiDisplay_Apply(model, applyValues) == 1);
+    CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED, true));
+    CHECK_FALSE(rdParticle_IsEffectEnabled());
 }
 
 TEST_CASE("the display screen reads the shadow defaults per build")
@@ -393,10 +464,10 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
     // 7 hi-poly, 8 lit faces, 9 lighting, 10 field of view, 11 render scale, 12 anti-aliasing,
     // 13 bloom, 14 light shafts, 15 ambient occlusion, 16 shadows, 17 contact shadows,
     // 18 light shadows, 19 torch shadows, 20 flickering firelight, 21 motion blur, 22 lens flare,
-    // 23 vignette, 24 film grain, 25 water ripples, 26 depth of field (cutscenes),
-    // 27 depth of field (gameplay), 28 sharpening, 29 tone mapping, 30 exposure,
-    // 31 colour grading, 32 anisotropic filtering, 33 crisp pixels, 34 frame rate limit,
-    // 35 Brightness..., 36 OK, 37 back.
+    // 23 vignette, 24 film grain, 25 water ripples, 26 enhanced particles,
+    // 27 depth of field (cutscenes), 28 depth of field (gameplay), 29 sharpening, 30 tone mapping,
+    // 31 exposure, 32 colour grading, 33 anisotropic filtering, 34 crisp pixels, 35 frame rate limit,
+    // 36 Brightness..., 37 OK, 38 back.
     testContext.platform.PushKey(platform::Key::Right); // 16 -> 32 bit
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Right); // 640x480 -> 800x600
@@ -447,6 +518,8 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
     testContext.platform.PushKey(platform::Key::Down);  // film grain
     testContext.platform.PushKey(platform::Key::Enter); // off -> on
     testContext.platform.PushKey(platform::Key::Down);  // water ripples
+    testContext.platform.PushKey(platform::Key::Enter);
+    testContext.platform.PushKey(platform::Key::Down);  // enhanced particles
     testContext.platform.PushKey(platform::Key::Enter);
     testContext.platform.PushKey(platform::Key::Down);  // depth of field (cutscenes)
     testContext.platform.PushKey(platform::Key::Enter);
@@ -534,6 +607,14 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
     // Without QOL they start off, so Enter turns them on.
     CHECK(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_WATER_RIPPLES, false));
 #endif
+#ifdef J3D_QOL_IMPROVEMENTS
+    // Enhanced starts enhanced particles on, so Enter turns them off.
+    CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED, true));
+#else
+    // Without QOL they start off, so Enter turns them on, but Retail/QOL-off writes them off.
+    CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED, true));
+#endif
+    CHECK_FALSE(rdParticle_IsEffectEnabled());
 #ifdef J3D_QOL_IMPROVEMENTS
     // Enhanced starts both on, so Enter turns them off.
     CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_DOF_CUTSCENES, true));

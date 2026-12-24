@@ -401,6 +401,8 @@ namespace
             JonesUiText_Get("Subtle film grain. Takes effect after a restart.");
         screen.help[layout.waterRipples] =
             JonesUiText_Get("Moving ripples on water. Takes effect after a restart.");
+        screen.help[layout.particlesEnhanced] =
+            JonesUiText_Get("More natural snow and particle effects.");
         screen.help[layout.dofCutscenes] = JonesUiText_Get(
             "Blurs the background in cutscenes. Takes effect after a restart.");
         screen.help[layout.dofGameplay] = JonesUiText_Get(

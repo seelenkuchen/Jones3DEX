@@ -320,6 +320,33 @@ typedef struct srdVector2
 } rdVector2;
 J3D_ASSERT_SIZE32(sizeof(rdVector2) == 8, "sizeof(rdVector2) == 8");
 
+// Added: per-particle effect style, moved here so rdParticle can embed it.
+typedef enum eRdParticleMotion
+{
+    RDPARTICLE_MOTION_DRIFT = 0, // spread around the cloud centre, slow fall and sideways sway (snow, dust)
+    RDPARTICLE_MOTION_BURST = 1  // flies out from the centre, slowed by drag, pulled by gravity (sparks)
+} rdParticleMotion;
+
+typedef struct sRdParticleStyle
+{
+    rdParticleMotion motion;
+    float countScale;          // drawn particles per cloud particle, >= 0
+    float minRadius;           // start distance from the centre, units
+    float maxRadius;
+    float minSpeed;            // units/s, outward (BURST only)
+    float maxSpeed;
+    float drag;                // 1/s, 0 = none (BURST only)
+    float gravity;             // units/s^2, positive pulls down (-z)
+    float swayRadius;          // units, sideways wander (DRIFT only)
+    float swayRate;            // turns per second
+    float minLife;             // share of the cloud's life, 0..1
+    float maxLife;
+    float minSize;             // factor on the cloud's particle size
+    float maxSize;
+    float aSizeCurve[4];       // factor at 0, 1/3, 2/3 and 1 of the particle's life, linear between
+    rdVector4 aColorCurve[4];  // same, red green blue alpha, 0..1
+} rdParticleStyle;
+
 typedef struct srdCanvas
 {
     int flags;
@@ -469,8 +496,15 @@ typedef struct srdParticle
     rdMaterial* pMaterial;
     float radius;
     rdVector3 insertOffset;
+
+    // Added: per-particle effect fields; drawing only, never part of the simulation or savegames.
+    bool bEffect;
+    rdParticleStyle effectStyle;
+    uint32_t effectSeed;
+    float secEffectAge;
+    float secEffectLife;
+    uint32_t msecBorn; // Added: game time when the cloud was created, for the effect age.
 } rdParticle;
-J3D_ASSERT_SIZE32(sizeof(rdParticle) == 112, "sizeof(rdParticle) == 112");
 
 typedef struct srdSprite3
 {

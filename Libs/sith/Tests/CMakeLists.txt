@@ -12,6 +12,8 @@ set(SITH_TEST_SOURCES
     ../Engine/Tests/sithRenderShadowEmittersTest.c
     ../Engine/Tests/sithRenderFadePlateTest.c
     ../Engine/Tests/sithFirelightTest.c
+    ../Engine/Tests/sithParticleStyleTest.c
+    ../Engine/Tests/sithParticleTest.c
     ../World/Tests/sithModelTest.c
     ../World/Tests/sithTemplateTest.c
     ../World/Tests/sithThingTest.c

@@ -280,6 +280,12 @@ namespace
             JonesUiDisplay_ResolveLabel(kJonesDisplayWaterRipplesText), std::string(), true,
             values.bWaterRipples });
 
+        // Added: enhanced particles draw snow clouds as many separate fading flakes.
+        layout.particlesEnhanced = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Toggle{
+            JonesUiDisplay_ResolveLabel(kJonesDisplayParticlesEnhancedText), std::string(), true,
+            values.bParticlesEnhanced });
+
         // Added: M9.14. Depth of field softens the background; cutscenes blur both sides of the
         // focus. The HUD, menus and prompts are never blurred.
         layout.dofCutscenes = screen.widgets.size();
@@ -513,6 +519,8 @@ void JonesUiDisplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId 
         values.bFilmGrain));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.waterRipples,
         values.bWaterRipples));
+    static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.particlesEnhanced,
+        values.bParticlesEnhanced));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.dofCutscenes,
         values.bDofCutscenes));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.dofGameplay,

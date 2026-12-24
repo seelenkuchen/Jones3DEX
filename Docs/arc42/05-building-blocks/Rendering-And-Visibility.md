@@ -834,6 +834,7 @@ profiles; turning one off is what makes its part of the image byte-identical to 
 | `engine.renderer.brightness` | `0.6`..`1.8`, step `0.05` | `1.0` | `1.0` | Display: Brightness... |
 | `engine.renderer.bloom` | `0`..`3` (Off, Subtle, Normal, Strong; strengths `0`, `0.15`, `0.3`, `0.5`) | `1` | `0` | Display: Bloom |
 | `engine.renderer.water.ripples` | bool | `true` | `false` | Display: Water ripples |
+| `engine.renderer.particles.enhanced` | bool | `true` | `false` | Display: Enhanced particles |
 | `engine.renderer.ssao` | `0`..`3` (Off, Subtle, Normal, Strong) | `1` | `0` | Display: Ambient occlusion |
 | `engine.renderer.motionBlur` | `0`..`3` (Off, Subtle, Normal, Strong) | `1` | `0` | Display: Motion blur |
 | `engine.renderer.dof.cutscenes` | bool | `true` | `false` | Display: Depth of field (cutscenes) |
