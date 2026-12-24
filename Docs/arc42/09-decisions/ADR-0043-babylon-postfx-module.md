@@ -47,10 +47,7 @@ of it (`babylon_add_shaders`).
   more effects are written; the M11.1 contact shadows are then a Babylon `Hdr` effect that needs depth.
 - An effect's look may differ slightly from the adapter's version; the switch happens only after the
   screenshot comparison of ADR-0042 item 4.
-- Until all generic effects have moved, the adapter keeps its own pass order and calls Babylon effects one by
-  one (item 4); adopting the whole chain in the adapter is a later step. Since 2026-12-24 the Resolve and Ldr
-  stages (tone map, SMAA, sharpening, vignette, film grain) run through one chain, for the window and for
-  captures, and the water ripples, the contact shadows, the level and character shadows, the ambient occlusion,
-  the motion blur, the depth of field, the light shafts, the lens flare and bloom are its Hdr effects. The
-  adapter orders no scene stage of its own any more; it records only the shadow maps and the caster mask, in
-  front of the chain.
+- The adapter has moved onto the chain (2026-12-24): all full-screen effects of Jones3D EX run through one chain,
+  for the window and for captures. The adapter orders none itself; in front of the chain it records only the
+  shadow maps and the caster mask. The order is in
+  [Rendering-And-Visibility](../05-building-blocks/Rendering-And-Visibility.md#the-order-of-a-frame).

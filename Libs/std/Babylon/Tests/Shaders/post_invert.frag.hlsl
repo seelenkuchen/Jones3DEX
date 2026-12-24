@@ -1,5 +1,5 @@
-// Added: a test pass of stdRenderBabylon's post-processing chain (std3DBabylonTest.cpp): the previous
-// output with its color inverted and its alpha kept. Fragment texture slot 0 (SDL GPU: space2).
+// Added: an HDR effect the tests add to stdRenderBabylon's output chain (std3DBabylonTestEffect.h): the
+// previous output with its color inverted and its alpha kept. Fragment texture slot 0 (SDL GPU: space2).
 
 Texture2D<float4> gPrevious : register(t0, space2);
 SamplerState gPreviousSampler : register(s0, space2);

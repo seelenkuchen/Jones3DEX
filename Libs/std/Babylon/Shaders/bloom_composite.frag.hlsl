@@ -1,4 +1,4 @@
-// Added: the composite of stdRenderBabylon's built-in bloom stage, used with present.vert.hlsl. It
+// Added: the composite of stdRenderBabylon's bloom, an HDR effect, used with present.vert.hlsl. It
 // adds the blurred bloom result, times the option's strength, to the scene source and writes the
 // scene-format target the tone map then reads. The scene is sampled 1:1 with the nearest sampler and
 // the half-size bloom with the linear one. gComposite.x is the strength; the scene alpha is kept so

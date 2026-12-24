@@ -90,11 +90,11 @@ namespace stdRenderBabylonInternal
     // Added: the depth of field (M9.14), an Hdr effect of the output chain. engine.renderer.dof.cutscenes and
     // engine.renderer.dof.gameplay are read when the frame owner opens; the strength scales the
     // gather radius and is clamped to 0.5..2.0. The circle of confusion is computed from the
-    // linearised depth in the shader; the constants here are its shape and the gather's radius.
-    // Gameplay blurs the background only: nothing nearer than the focus blurs, and the ramp starts
-    // at three times the focus distance (with an absolute floor for a first-person camera whose
-    // focus distance is nearly zero) over a span that keeps the ramp gentle. Cutscene mode ramps
-    // from either side of the focus, with a small dead zone so the subject stays sharp.
+    // linearised depth in the shader; the constants of its shape and the gather's radius live in
+    // stdRenderBabylonDepthOfField.cpp. Gameplay blurs the background only: the ramp starts at six
+    // times the focus distance and spans another twenty-four times, both with an absolute floor for a
+    // first-person camera whose focus distance is nearly zero. Cutscene mode ramps from either side of
+    // the focus, with a small dead zone so the subject stays sharp.
     inline constexpr const char* stdRenderBabylon_kDofCutscenesKey = "engine.renderer.dof.cutscenes";
     inline constexpr const char* stdRenderBabylon_kDofGameplayKey  = "engine.renderer.dof.gameplay";
     inline constexpr const char* stdRenderBabylon_kDofStrengthKey  = "engine.renderer.dof.strength";

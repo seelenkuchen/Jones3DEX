@@ -1,5 +1,5 @@
-// Added: the depth-aware blur pass of stdRenderBabylon's screen-space ambient occlusion stage
-// (M9.17b), used with present.vert.hlsl. Written for this project. A 4 x 4 bilateral box over the
+// Added: the depth-aware blur pass of stdRenderBabylon's screen-space ambient occlusion
+// (M9.17b), an HDR effect, used with present.vert.hlsl. Written for this project. A 4 x 4 bilateral box over the
 // half-res occlusion term: each tap is weighted by how close its linearised depth is to the
 // centre's, so the crease stays sharp while the fixed rotation pattern is smoothed away. Tap and
 // centre depths below 0.1 are the first-person overlay range and carry no occlusion.

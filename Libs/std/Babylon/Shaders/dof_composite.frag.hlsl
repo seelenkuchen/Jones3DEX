@@ -1,4 +1,4 @@
-// Added: the composite pass of stdRenderBabylon's depth-of-field stage (M9.14), used with
+// Added: the composite pass of stdRenderBabylon's depth of field (M9.14), an HDR effect, used with
 // present.vert.hlsl. Written for this project. It samples the HDR scene in fragment texture slot 0,
 // the half-resolution gather blur in slot 1 (with the linear, clamping sampler) and the scene depth
 // in slot 2, recomputes the circle of confusion and blends the blur over the scene by it. The scene

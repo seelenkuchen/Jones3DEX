@@ -592,12 +592,15 @@ needs shaders.
 against values derived from the DX9 backend's rules. The GPU group repeats the texture readback and renders
 synthetic scenes on the SDL GPU device, comparing back-buffer pixels for formats, alpha test and blending, Z,
 fog, lines, points and perspective; it also checks the windowed present and that the replay writes BMP frames.
-Since M6.9a both groups cover the normal target and the post-processing chain: the Null group checks the scene
-pass's two color targets and the normal target's clears, and the command stream with the chain empty, with one
-pass and with three chained passes reading the normal and depth targets; the GPU group checks the constant
-normal where Z is written and the clear elsewhere, that a test pass (`Tests/Shaders/post_invert.frag.hlsl`)
-changes the presented image but not the back buffer that `stdRenderBabylon_ReadBackBuffer` returns, that a
-pass reads the normal target, and the windowed present through the chain.
+Since M6.9a both groups cover the normal target and the output chain: the Null group checks the scene pass's two
+color targets and the normal target's clears, and the command stream without an effect and with an added HDR
+effect; the GPU group checks the constant normal where Z is written and the clear elsewhere, that an HDR effect
+added by the test (`Tests/Shaders/post_invert.frag.hlsl`) changes the presented image but not the back buffer that
+`stdRenderBabylon_ReadBackBuffer` returns, that such an effect reads the normal target, and the windowed present
+through the chain. The `std3DBabylonPresentPath` group records the frame for the window with every combination of
+the output effects and with combinations of the HDR effects, on a Null device that reports a swapchain; the
+`std3DBabylonOutputEffects` and `std3DBabylonOutputScene` groups check failures and captures. The
+[order of a frame](arc42/05-building-blocks/Rendering-And-Visibility.md#the-order-of-a-frame) is in the arc42 docs.
 Since M6.9b both groups also cover lit draws (`std3D_DrawRenderListLit`): the Null group checks their pipeline
 (the lit shaders, the 56-byte `StdVertexLit` layout), their own vertex buffer and their place in the command
 stream next to a classic draw; the GPU group draws a quad with per-vertex normals and compares the normal

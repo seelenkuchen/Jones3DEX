@@ -310,7 +310,7 @@ int stdRenderBabylon_GetSsao();
 // without a camera transform the effect is skipped. A short ray is marched through the depth target
 // toward the light, and only ordinary surfaces (the normal target's alpha is the ordinary surface
 // tag, class 3) are darkened; sky-tagged, water-tagged, empty and the 0..0.1 first-person overlay
-// pixels are returned unchanged, as are the HUD, 2D layer, menus and prompts. Off, a device that
+// pixels are returned unchanged, as are the HUD, menus and prompts. Off, a device that
 // can't sample the depth, or a failure leaves the image byte-identical to the path without the
 // option. A setter before the frame owner is open fails, logging why; closing frees the effect's
 // resources. Opening reads engine.renderer.contactShadows (default on in Enhanced builds, off in
@@ -332,7 +332,7 @@ bool stdRenderBabylon_GetContactShadows();
 // frame and its image is byte-identical. `std3D_DrawsThingShadows` reports it so the game can skip
 // the original blob shadow while it is on; when it is off or could not be set up the blob stays.
 // Sky-tagged, water-tagged, empty and the 0..0.1 first-person overlay pixels are returned unchanged,
-// as are the HUD, 2D layer, menus and prompts. A setter before the frame owner is open fails, logging
+// as are the HUD, menus and prompts. A setter before the frame owner is open fails, logging
 // why; closing frees the map and the effect's resources. Opening reads
 // engine.renderer.shadows (default on in Enhanced builds, off in Retail/QOL-off ones); this setter
 // changes it until the next open.
@@ -398,14 +398,14 @@ void stdRenderBabylon_SetFrameTime(float deltaTime);
 // distance from the camera to its focus thing, whether the camera is a cutscene camera, and the
 // frame's near and far planes. The renderer smooths the distance over about 0.2 s of game time (it
 // is presentation state, never saved or simulated). The circle of confusion comes from the depth
-// target (linearised with the near and far planes): gameplay mode blurs only the background, with
-// the clear blur starting at three times the focus distance and strengthening over the next several
-// times that, so Indy, the foreground and the HUD-less near geometry stay sharp; cutscene mode
-// blurs both nearer and farther than the focus. A half-resolution gather blur (20 taps in a disc)
-// weighted by the circle of confusion is composited back over the scene with the same weight. The
-// constants live in stdRenderBabylonDepthOfField.cpp. Both options off, no focus set this run, or a
-// device that can't sample the depth skip it and the image is byte-identical to the path without
-// it. The HUD layer, menus and prompts come after and are untouched. Opening reads
+// target (linearised with the near and far planes): gameplay mode blurs only the background, starting
+// at six times the focus distance (at least 1.5 units) and reaching full blur after another
+// twenty-four times the focus distance (at least 6 units), so Indy, the foreground and nearby
+// geometry stay sharp; cutscene mode blurs both nearer and farther than the focus. A half-resolution
+// gather blur (20 taps in a disc) weighted by the circle of confusion is composited back over the
+// scene with the same weight. The constants live in stdRenderBabylonDepthOfField.cpp. Both options
+// off, no focus set this run, or a device that can't sample the depth skip it and the image is
+// byte-identical to the path without it. The HUD layer, menus and prompts come after and are untouched. Opening reads
 // engine.renderer.dof.cutscenes and engine.renderer.dof.gameplay (default 1 in Enhanced builds, 0
 // without QOL) and engine.renderer.dof.strength (0.5..2.0, default 1.0); this setter changes them
 // until the next open. Closing frees the effect's pipelines.
@@ -497,9 +497,9 @@ bool stdRenderBabylon_HasHudOverlay();
 bool stdRenderBabylon_RenderPresentToTexture(babylon::render::TextureHandle target,
     std::uint32_t width, std::uint32_t height);
 
-// The built-in final tone-map pass's parameters. It runs after the effects on the HDR scene (reading
-// the back buffer when none ran) and writes the presented image, or what the effects after it read
-// when one is on. It samples the source with a 1:1
+// The parameters of the final tone-map pass, the output chain's step from the HDR scene to the presented
+// size. It runs after the HDR effects (reading the back buffer when none ran) and writes the presented
+// image, or what the output effects after it read when one is on. It samples the source with a 1:1
 // nearest-neighbour sampler at render scale 1 (exactly the pre-M9.4 present) and with a linear
 // sampler otherwise, so the scaled scene resolves to the presented size. exposure is multiplied
 // into the sampled color before the operator. Operator 0 adds no curve and clamps each color

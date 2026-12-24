@@ -1,4 +1,4 @@
-// The std3DBabylonGpuParity suite: the post-processing effects combined, over several frames. With
+// The std3DBabylonGpuParity suite: the output chain's effects combined, over several frames. With
 // J3D_TEST_PIXEL_DUMP_DIR set, the captures of a run before a renderer change can be compared byte for
 // byte with those of a run after it. Every case also proves that each effect changes its picture, since
 // an effect that silently doesn't run would compare equal.

@@ -1,4 +1,4 @@
-// Added: the radial blur of stdRenderBabylon's light-shaft stage (M9.16), used with
+// Added: the radial blur of stdRenderBabylon's light shafts (M9.16), an HDR effect, used with
 // present.vert.hlsl. Written for this project, from the standard screen-space light-shaft
 // formulation: march from each pixel toward the luminance-weighted sky centroid, sample the sky mask
 // along the ray and weight the samples with an exponential decay, so the mask smears into shafts that

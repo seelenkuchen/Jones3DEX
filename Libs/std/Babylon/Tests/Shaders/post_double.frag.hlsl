@@ -1,5 +1,5 @@
-// Added: a test pass of stdRenderBabylon's post-processing chain (std3DBabylonTest.cpp) that doubles
-// its input. It writes values above 1 through the Rgba16F intermediate to the tone map. Fragment
+// Added: an HDR effect the tests add to stdRenderBabylon's output chain (std3DBabylonTestEffect.h). It
+// doubles its input. It writes values above 1 through the Rgba16F intermediate to the tone map. Fragment
 // texture slot 0 (SDL GPU: space2).
 
 Texture2D<float4> gPrevious : register(t0, space2);

@@ -1,4 +1,4 @@
-// Added: SMAA 1x luma edge detection, the first pass of stdRenderBabylon's anti-aliasing stage.
+// Added: SMAA 1x luma edge detection, the first pass of stdRenderBabylon's SMAA output effect.
 // Adapted from SMAA.hlsl of the SMAA reference implementation (https://github.com/iryoku/smaa),
 // preset high. It samples the tone-mapped LDR image and writes the horizontal (r) and vertical (g)
 // edges; pixels without an edge are discarded, so the target is cleared to zero first.
