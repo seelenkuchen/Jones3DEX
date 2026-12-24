@@ -5,10 +5,8 @@
 
 #include "../stdRenderBabylonInternal.h"
 
-#include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -107,14 +105,14 @@ TEST(std3DBabylonGpu, LensFlarePipelineIsCreatedOnceAcrossFrames)
     };
 
     RenderScene(drawSky);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bFlareRan);
+    TEST_ASSERT_TRUE(stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->lensFlare));
     const size_t pipelinesAfterFirst = PipelineCreateCount();
     TEST_ASSERT_TRUE(pipelinesAfterFirst > 0u);
 
     for ( int frame = 0; frame < 3; ++frame )
     {
         RenderScene(drawSky);
-        TEST_ASSERT_TRUE(stdRenderBabylon_state.bFlareRan);
+        TEST_ASSERT_TRUE(stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->lensFlare));
         TEST_ASSERT_EQUAL_size_t(pipelinesAfterFirst, PipelineCreateCount());
     }
 }
@@ -200,11 +198,10 @@ TEST(std3DBabylonGpu, AllEffectPipelinesStopGrowingAfterTheSecondFrame)
     }
 
     // Every enabled stage ran in the last round.
-    const std::vector<std::string_view>& aRun = stdRenderBabylon_state.pOutput->chain.lastRun();
-    TEST_ASSERT_TRUE(std::find(aRun.begin(), aRun.end(), "bloom") != aRun.end());
+    TEST_ASSERT_TRUE(stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->lightShafts));
+    TEST_ASSERT_TRUE(stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->lensFlare));
+    TEST_ASSERT_TRUE(stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->bloom));
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bDofRan);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bShaftsRan);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bFlareRan);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bWaterRan);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bContactShadowsRan);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bShadowsRan);

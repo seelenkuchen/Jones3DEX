@@ -103,7 +103,7 @@ namespace stdRenderBabylonInternal
     inline constexpr float stdRenderBabylon_kMinDofStrength        = 0.5f;
     inline constexpr float stdRenderBabylon_kMaxDofStrength        = 2.0f;
 
-    // Added: the built-in light-shaft stage (M9.16), after depth of field and before bloom.
+    // Added: the light shafts (M9.16), an Hdr effect of the output chain before the lens flare and bloom.
     // engine.renderer.lightShafts is 0 off, 1 Low, 2 Medium, 3 High; the strengths live here in one
     // table. The mask keeps sky pixels above the luminance threshold (soft knee), the centroid is
     // the mean of (w, w * u, w * v) reduced to 1 x 1, and the shafts fade over the fade time when
@@ -204,8 +204,8 @@ namespace stdRenderBabylonInternal
     // all live here. Values are presentation only.
     inline constexpr const char* stdRenderBabylon_kWaterRipplesKey       = "engine.renderer.water.ripples";
 
-    // Added: the M9.18 camera effects. Lens flare is a toggle; it reuses the light-shaft stage's sky
-    // centroid and smoothed strength, so its constants sit with that stage's. The ghosts lie along
+    // Added: the M9.18 camera effects. Lens flare is a toggle; it shares the light shafts' sky
+    // centroid and smoothed strength (stdRenderBabylonSkyLight.h). The ghosts lie along
     // the line from the light through the screen centre: t is the fraction of that line (1 is the
     // centre), radius is in screen-height units and tint is the rgb the ghost adds. The halo is a
     // soft disc around the light. Vignette and film grain are toggles on the presented LDR image;
@@ -300,48 +300,19 @@ namespace stdRenderBabylonInternal
         render::PipelineHandle dofGatherPipeline;
         render::PipelineHandle dofCompositePipeline;
 
-        // Added: the built-in light-shaft stage after depth of field and before bloom. The mask and
-        // the radial blur are half the scene size, the centroid is the mask reduced to 1 x 1, the
-        // smoothed strength ping-pongs between two 1 x 1 targets, and the composite is scene sized.
-        // shaftDeltaTime is the frame's game time, set by stdRenderBabylon_SetFrameTime; the stage
-        // is presentation only.
+        // Added: the options of the light shafts and the lens flare, Hdr effects of the output chain before
+        // the bloom (stdRenderBabylonLightShafts.h, stdRenderBabylonLensFlare.h). A failure while setting
+        // one up or recording it keeps it off until its option is set.
         int lightShafts = 0; // 0 off, 1 Low, 2 Medium, 3 High
         float lightShaftStrength = 0.0f;
-        bool bShaftsSetupFailed = false;
-        bool bShaftsRan         = false;
-        bool bShaftsLogged      = false;
-        bool bShaftStrengthValid = false;
-        int shaftStrengthIndex  = 0;
-        float shaftDeltaTime    = 0.0f;
-        render::TextureHandle shaftMaskTarget;
-        render::TextureHandle shaftBlurTarget;
-        render::TextureHandle shaftColorTarget;
-        std::vector<render::TextureHandle> aShaftReduceTargets;
-        render::TextureHandle aShaftStrengthTargets[2];
-        render::TextureFormat shaftFormat = render::TextureFormat::Rgba16F;
-        uint32_t shaftWidth  = 0; // the scene size the targets were made for
-        uint32_t shaftHeight = 0;
-        render::PipelineHandle shaftMaskPipeline;
-        render::PipelineHandle shaftReducePipeline;
-        render::PipelineHandle shaftStrengthPipeline;
-        render::PipelineHandle shaftBlurPipeline;
-        render::PipelineHandle shaftCompositePipeline;
-        // The mask reduced to 1 x 1 and the smoothed strength most recently written. The lens-flare
-        // stage reads both; light shafts write them too, so the flare needs no readback.
-        render::TextureHandle shaftCentroidTarget;
-        render::TextureHandle shaftStrengthTarget;
+        bool bShaftsSetupFailed  = false;
+        bool bShaftsLogged       = false; // as bBloomLogged
+        bool bLensFlare          = false;
+        bool bFlareSetupFailed   = false;
+        bool bFlareLogged        = false;
 
-        // Added: the built-in lens-flare stage after light shafts and before bloom. bLensFlare is
-        // the option; flareColorTarget is the scene-sized HDR result that bloom then reads.
-        // bFlareRan tells SceneSource to return it.
-        bool bLensFlare        = false;
-        bool bFlareSetupFailed = false;
-        bool bFlareRan         = false;
-        bool bFlareLogged      = false;
-        render::TextureHandle flareColorTarget;
-        uint32_t flareWidth  = 0;
-        uint32_t flareHeight = 0;
-        render::PipelineHandle flarePipeline;
+        // The frame's game time in seconds, set by stdRenderBabylon_SetFrameTime. Presentation only.
+        float frameDeltaTime = 0.0f;
 
         // Added: the M11.1 contact-shadow stage after the water ripples and before ambient
         // occlusion. Its one scene-sized target holds the result in the scene color format and is
@@ -531,8 +502,6 @@ namespace stdRenderBabylonInternal
     void stdRenderBabylon_FreeShadowTargets();
     void stdRenderBabylon_FreeSsaoTargets();
     void stdRenderBabylon_FreeMotionBlurTarget();
-    void stdRenderBabylon_FreeShaftTargets();
-    void stdRenderBabylon_FreeFlareTargets();
     void stdRenderBabylon_FreePostTargets();
 
     // The Babylon postfx objects and the effects of the stages before the final pass, made when the frame
@@ -572,9 +541,6 @@ namespace stdRenderBabylonInternal
     void stdRenderBabylon_CloseLightShadows();
     bool stdRenderBabylon_RecordSsao(render::CommandList& list);
     bool stdRenderBabylon_RecordMotionBlur(render::CommandList& list);
-    bool stdRenderBabylon_RecordShaftMaskCentroid(render::CommandList& list);
-    bool stdRenderBabylon_RecordShaftComposite(render::CommandList& list);
-    bool stdRenderBabylon_RecordLensFlare(render::CommandList& list);
     void stdRenderBabylon_RecordPostChain(render::CommandList& list);
     bool stdRenderBabylon_RecordHudComposite(render::CommandList& list, render::TextureHandle target,
         render::TextureFormat format);
@@ -607,8 +573,6 @@ namespace stdRenderBabylonInternal
 
 #ifdef J3D_TEST
     extern bool stdRenderBabylon_bLegacyPresentationForTest;
-    float stdRenderBabylon_ReadShaftTexel(const std::vector<std::byte>& texels,
-        render::TextureFormat format, size_t index, size_t channel = 0);
     std::size_t stdRenderBabylon_GetLevelStaticCasterUploadCountForTest();
     render::BufferHandle stdRenderBabylon_GetLevelStaticCasterBufferForTest();
     bool stdRenderBabylon_GetLevelShadowReceiveSettingsForTest(

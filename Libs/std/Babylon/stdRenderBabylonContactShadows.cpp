@@ -278,7 +278,7 @@ namespace stdRenderBabylonInternal
         frame.width       = width;
         frame.height      = height;
         // The frame's game time, the same delta the light shafts and water ripples use.
-        frame.deltaSeconds = stdRenderBabylon_state.shaftDeltaTime;
+        frame.deltaSeconds = stdRenderBabylon_state.frameDeltaTime;
         frame.projection.nearPlane   = nearPlane;
         frame.projection.farPlane    = farPlane;
         frame.projection.tanHalfFovX = tanHalfX;

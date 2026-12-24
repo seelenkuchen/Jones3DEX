@@ -1,6 +1,6 @@
-// The end of a presented frame in the Babylon render adapter: one postfx chain. Bloom works on the scene,
-// once per present; the tone map, SMAA, sharpening, the vignette and the film grain follow in every
-// output, for the window and for captures.
+// The end of a presented frame in the Babylon render adapter: one postfx chain. The light shafts,
+// the lens flare and the bloom work on the scene, once per present; the tone map, SMAA, sharpening, the
+// vignette and the film grain follow in every output, for the window and for captures.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
 #pragma once
 
@@ -13,7 +13,10 @@
 #include <cstdint>
 
 #include "stdRenderBabylonBloom.h"
+#include "stdRenderBabylonLensFlare.h"
+#include "stdRenderBabylonLightShafts.h"
 #include "stdRenderBabylonSharpening.h"
+#include "stdRenderBabylonSkyLight.h"
 #include "stdRenderBabylonSmaa.h"
 #include "stdRenderBabylonToneMap.h"
 
@@ -29,12 +32,19 @@ namespace stdRenderBabylonInternal
     struct StdRenderBabylonOutput
     {
         StdRenderBabylonOutput(babylon::render::Device& device, babylon::render::TextureFormat sceneFormat)
-            : bloom(sceneFormat)
+            : skyLight(device, sceneFormat)
+            , lightShafts(skyLight, sceneFormat)
+            , lensFlare(skyLight, sceneFormat)
+            , bloom(sceneFormat)
             , chain(device)
         {
         }
 
-        // Hdr, on the scene. Only a present records them, once; a capture never does.
+        StdRenderBabylonSkyLight skyLight; // what the shafts and the flare share; before them, they borrow it
+
+        // Hdr, on the scene, in this order. Only a present records them, once; a capture never does.
+        StdRenderBabylonLightShaftsEffect lightShafts;
+        StdRenderBabylonLensFlareEffect lensFlare;
         StdRenderBabylonBloomEffect bloom;
 
         // Resolve and Ldr, in every output.
@@ -73,6 +83,12 @@ namespace stdRenderBabylonInternal
     bool stdRenderBabylon_RecordOutput(babylon::render::CommandList& list,
         babylon::render::TextureHandle target, babylon::render::TextureFormat format, uint32_t width,
         uint32_t height);
+
+    // Whether effect, an Hdr one, ran in the last scene a present or a capture kept. False when closed.
+    bool stdRenderBabylon_RanInOutputScene(const babylon::postfx::Effect& effect);
+
+    // For a new back buffer: what the Hdr effects carry from frame to frame starts anew. Safe when closed.
+    void stdRenderBabylon_RestartOutputHistory();
 
     // Forgets the kept scene when it was recorded from texture, which is about to be destroyed.
     // stdRenderBabylon_DestroyTexture calls it, so everything a stage frees through that is covered.

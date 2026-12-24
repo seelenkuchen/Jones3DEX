@@ -15,11 +15,11 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <span>
 
 #include <std/General/std.h>
 
 #include "stdRenderBabylon.h"
+#include "stdRenderBabylonFullscreenPass.h"
 #include "stdRenderBabylonInternal.h"
 
 namespace render = babylon::render;
@@ -37,52 +37,6 @@ namespace
     uint32_t stdRenderBabylon_BloomDimension(uint32_t size, int level)
     {
         return std::max(1u, (size + (1u << (level - 1))) >> level);
-    }
-
-    // The pipeline of one of the full-screen passes; null when the device refuses it.
-    render::PipelineHandle stdRenderBabylon_CreateBloomPipeline(render::Device& device,
-        const render::ShaderDesc& fragmentShader, render::TextureFormat format,
-        const render::BlendState& blend = {})
-    {
-        render::PipelineDesc desc;
-        desc.vertexShader   = stdBabylon::shaders::presentVert();
-        desc.fragmentShader = fragmentShader;
-        desc.primitive      = render::PrimitiveType::TriangleList;
-        desc.colorTargets   = { render::ColorTargetDesc{ format, blend } };
-        return device.createPipeline(desc);
-    }
-
-    // What a pass reads in one fragment texture slot.
-    struct StdRenderBabylonBloomInput
-    {
-        render::TextureHandle texture;
-        render::SamplerHandle sampler;
-    };
-
-    // Records one full-screen pass that samples aInputs from fragment slot 0 on and writes output.
-    // False when the pass can't be started or ended.
-    bool stdRenderBabylon_RecordBloomPass(render::CommandList& list, render::PipelineHandle pipeline,
-        std::span<const StdRenderBabylonBloomInput> aInputs, render::TextureHandle output,
-        render::LoadOp load, const float (&aParams)[4])
-    {
-        render::PassDesc pass;
-        pass.colorTargets.push_back(render::ColorAttachment{ output, 0, load,
-            render::StoreOp::Store, {} });
-        if ( !list.beginPass(pass) )
-        {
-            return false;
-        }
-
-        list.setPipeline(pipeline);
-        for ( size_t slot = 0; slot < aInputs.size(); ++slot )
-        {
-            list.bindTexture(render::ShaderStage::Fragment, (uint32_t)slot, aInputs[slot].texture,
-                aInputs[slot].sampler);
-        }
-        list.pushUniforms(render::ShaderStage::Fragment, 0,
-            std::as_bytes(std::span<const float>(aParams)));
-        list.draw(3);
-        return list.endPass();
     }
 }
 
@@ -103,12 +57,12 @@ namespace stdRenderBabylonInternal
         m_pDevice = &device;
         if ( m_prefilterPipeline.isNull() )
         {
-            m_prefilterPipeline = stdRenderBabylon_CreateBloomPipeline(device,
+            m_prefilterPipeline = stdRenderBabylon_CreateFullscreenPipeline(device,
                 stdBabylon::shaders::bloomPrefilterFrag(), m_sceneFormat);
         }
         if ( m_downsamplePipeline.isNull() )
         {
-            m_downsamplePipeline = stdRenderBabylon_CreateBloomPipeline(device,
+            m_downsamplePipeline = stdRenderBabylon_CreateFullscreenPipeline(device,
                 stdBabylon::shaders::bloomDownsampleFrag(), m_sceneFormat);
         }
         if ( m_upsamplePipeline.isNull() )
@@ -122,12 +76,12 @@ namespace stdRenderBabylonInternal
             blend.srcAlpha = render::BlendFactor::One;
             blend.dstAlpha = render::BlendFactor::One;
             blend.alphaOp  = render::BlendOp::Add;
-            m_upsamplePipeline = stdRenderBabylon_CreateBloomPipeline(device,
+            m_upsamplePipeline = stdRenderBabylon_CreateFullscreenPipeline(device,
                 stdBabylon::shaders::bloomUpsampleFrag(), m_sceneFormat, blend);
         }
         if ( m_compositePipeline.isNull() )
         {
-            m_compositePipeline = stdRenderBabylon_CreateBloomPipeline(device,
+            m_compositePipeline = stdRenderBabylon_CreateFullscreenPipeline(device,
                 stdBabylon::shaders::bloomCompositeFrag(), m_sceneFormat);
         }
 
@@ -206,11 +160,11 @@ namespace stdRenderBabylonInternal
 
         const render::SamplerHandle linear = ctx.resources.linearClamp();
 
-        const StdRenderBabylonBloomInput aScene[] = { { ctx.input, linear } };
+        const StdRenderBabylonPassInput aScene[] = { { ctx.input, linear } };
         const float aPrefilter[4] = { stdRenderBabylon_kBloomThreshold, stdRenderBabylon_kBloomKnee,
             1.0f / (float)ctx.inputWidth, 1.0f / (float)ctx.inputHeight };
-        if ( !stdRenderBabylon_RecordBloomPass(ctx.list, m_prefilterPipeline, aScene, aLevels[0].texture,
-            render::LoadOp::DontCare, aPrefilter) )
+        if ( !stdRenderBabylon_RecordFullscreenPass(ctx.list, m_prefilterPipeline, aScene, aLevels[0].texture,
+            aPrefilter) )
         {
             return false;
         }
@@ -220,10 +174,10 @@ namespace stdRenderBabylonInternal
             render::LoadOp load)
         {
             const Level& source = aLevels[from];
-            const StdRenderBabylonBloomInput aInputs[] = { { source.texture, linear } };
+            const StdRenderBabylonPassInput aInputs[] = { { source.texture, linear } };
             const float aParams[4] = { 1.0f / (float)source.width, 1.0f / (float)source.height, 0.0f, 0.0f };
-            return stdRenderBabylon_RecordBloomPass(ctx.list, pipeline, aInputs, aLevels[to].texture, load,
-                aParams);
+            return stdRenderBabylon_RecordFullscreenPass(ctx.list, pipeline, aInputs, aLevels[to].texture,
+                aParams, load);
         };
         for ( int i = 1; i < stdRenderBabylon_kBloomLevels; ++i )
         {
@@ -240,11 +194,11 @@ namespace stdRenderBabylonInternal
             }
         }
 
-        const StdRenderBabylonBloomInput aComposited[] = { { ctx.input, ctx.resources.nearestClamp() },
+        const StdRenderBabylonPassInput aComposited[] = { { ctx.input, ctx.resources.nearestClamp() },
             { aLevels[0].texture, linear } };
         const float aComposite[4] = { m_strength, 0.0f, 0.0f, 0.0f };
-        return stdRenderBabylon_RecordBloomPass(ctx.list, m_compositePipeline, aComposited, ctx.output,
-            render::LoadOp::DontCare, aComposite);
+        return stdRenderBabylon_RecordFullscreenPass(ctx.list, m_compositePipeline, aComposited, ctx.output,
+            aComposite);
     }
 
     void stdRenderBabylon_LogBloom(float strength, uint32_t width, uint32_t height)

@@ -198,53 +198,8 @@ namespace
                     stdRenderBabylon_state.bDofSetupFailed = true;
                 }
 
-                // Added: the built-in light-shaft stage after depth of field and before bloom, and
-                // the lens-flare stage after it. The flare reuses the shaft stage's mask, centroid
-                // and smoothed strength, so those run when either option needs them; only the
-                // shaft blur and composite are skipped when light shafts are off. Off, or a
-                // failure, skips the rest so the image is byte-identical to the path without it.
-                stdRenderBabylon_state.bShaftsRan = false;
-                stdRenderBabylon_state.bFlareRan  = false;
-                const bool bShaftsNeeded = stdRenderBabylon_state.lightShaftStrength > 0.0f
-                    && !stdRenderBabylon_state.bShaftsSetupFailed;
-                const bool bFlareNeeded = stdRenderBabylon_state.bLensFlare
-                    && !stdRenderBabylon_state.bFlareSetupFailed;
-                if ( bShaftsNeeded || bFlareNeeded )
-                {
-                    const bool bShaftLight = !stdRenderBabylon_state.bShaftsSetupFailed
-                        && stdRenderBabylon_RecordShaftMaskCentroid(list);
-                    if ( !bShaftLight )
-                    {
-                        if ( bShaftsNeeded )
-                        {
-                            STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not record the light-shaft stage; presenting without it.\n");
-                            stdRenderBabylon_state.bShaftsSetupFailed = true;
-                        }
-                        if ( bFlareNeeded )
-                        {
-                            STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not record the lens-flare stage; presenting without it.\n");
-                            stdRenderBabylon_state.bFlareSetupFailed = true;
-                        }
-                    }
-                    else
-                    {
-                        if ( bShaftsNeeded
-                            && !stdRenderBabylon_RecordShaftComposite(list) )
-                        {
-                            STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not record the light-shaft stage; presenting without it.\n");
-                            stdRenderBabylon_state.bShaftsSetupFailed = true;
-                        }
-                        if ( bFlareNeeded
-                            && !stdRenderBabylon_RecordLensFlare(list) )
-                        {
-                            STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not record the lens-flare stage; presenting without it.\n");
-                            stdRenderBabylon_state.bFlareSetupFailed = true;
-                        }
-                    }
-                }
-
-                // The stages are done. The output chain adds bloom and keeps the scene for the window
-                // below and for later captures.
+                // The stages are done. The output chain adds the light shafts, the lens flare and
+                // bloom, and keeps the scene for the window below and for later captures.
                 const bool bScene = stdRenderBabylon_RecordOutputScene(list);
                 if ( stdRenderBabylon_state.pDevice->info().hasSwapchain )
                 {

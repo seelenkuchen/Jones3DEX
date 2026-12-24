@@ -1,5 +1,5 @@
 // The std3DBabylonPresentPath suite: the passes a presented frame records for the window, for every
-// combination of the output effects. The pixel tests capture through RenderPresentToTexture and never
+// combination of the output effects and of the chain's Hdr effects. The pixel tests capture through RenderPresentToTexture and never
 // see this half. With J3D_TEST_PIXEL_DUMP_DIR set, each frame is also written there as text, so the
 // recordings of two builds can be compared.
 // Part of the std3D Babylon adapter tests; see std3DBabylonTest.cpp for the fixture overview.
@@ -409,10 +409,15 @@ namespace
             TEST_ASSERT_EQUAL_size_t_MESSAGE(1u, pass.desc.colorTargets.size(), pName);
             TEST_ASSERT_TRUE_MESSAGE(pass.aTextures.size() >= 1u, pName);
 
-            // The last pass is the HUD, loading what the scene's one window pass, before it, wrote.
+            // The last pass is the HUD, on top of what the scene's one window pass, before it, wrote. Only a
+            // pass that blends, as the HUD and bloom's upsamples do, loads its target.
             const bool bHud = i + 1u == aPasses.size();
+            const render::PipelineDesc* pPipeline = device.GetPipelineDesc(pass.pipeline);
+            TEST_ASSERT_NOT_NULL_MESSAGE(pPipeline, pName);
+            const bool bBlended = pPipeline->colorTargets[0].blend.enabled;
             TEST_ASSERT_EQUAL_INT_MESSAGE(i + 2u >= aPasses.size(), bWindow, pName);
-            TEST_ASSERT_EQUAL_INT_MESSAGE(bHud, pass.desc.colorTargets[0].load == render::LoadOp::Load, pName);
+            TEST_ASSERT_EQUAL_INT_MESSAGE(bBlended, pass.desc.colorTargets[0].load == render::LoadOp::Load, pName);
+            TEST_ASSERT_FALSE_MESSAGE(bWindow && bBlended != bHud, pName);
             if ( bHud )
             {
                 TEST_ASSERT_TRUE_MESSAGE(
@@ -454,6 +459,33 @@ namespace
             AssertPresentPath(device, aPasses, name.c_str());
         }
     }
+
+    // Three frames of every combination of the light shafts, the lens flare and the bloom, the second one
+    // without game time.
+    void CheckEveryHdrCombination(float renderScale, const char* pScaleName)
+    {
+        SwapchainDevice& device = OpenWindowPath(renderScale);
+        SetOutputEffects(0u);
+        for ( uint32_t effects = 1u; effects < 8u; ++effects )
+        {
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts((effects & 1u) ? 2 : 0));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare((effects & 2u) != 0));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom((effects & 4u) ? 0.3f : 0.0f));
+            std::string name = pScaleName;
+            name += (effects & 1u) ? "-shafts" : "";
+            name += (effects & 2u) ? "-flare" : "";
+            name += (effects & 4u) ? "-bloom" : "";
+
+            const float aDeltaTimes[] = { 0.016f, 0.0f, 0.1f };
+            for ( size_t frame = 0; frame < std::size(aDeltaTimes); ++frame )
+            {
+                std3D_SetFrameTime(aDeltaTimes[frame]);
+                const std::vector<PresentPass> aPasses = PresentScene(device);
+                DumpText(name + "-frame" + std::to_string(frame + 1u), DescribeFrame(device, aPasses));
+                AssertPresentPath(device, aPasses, name.c_str());
+            }
+        }
+    }
 }
 
 TEST(std3DBabylonPresentPath, EveryOutputCombinationReachesTheWindowOnceAtScaleOne)
@@ -466,8 +498,20 @@ TEST(std3DBabylonPresentPath, EveryOutputCombinationReachesTheWindowOnceAtScaleH
     CheckEveryCombination(0.5f, "scale050");
 }
 
+TEST(std3DBabylonPresentPath, EveryHdrCombinationReachesTheWindowOnceAtScaleOne)
+{
+    CheckEveryHdrCombination(1.0f, "scale100");
+}
+
+TEST(std3DBabylonPresentPath, EveryHdrCombinationReachesTheWindowOnceAtScaleHalf)
+{
+    CheckEveryHdrCombination(0.5f, "scale050");
+}
+
 TEST_GROUP_RUNNER(std3DBabylonPresentPath)
 {
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryOutputCombinationReachesTheWindowOnceAtScaleOne);
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryOutputCombinationReachesTheWindowOnceAtScaleHalf);
+    RUN_TEST_CASE(std3DBabylonPresentPath, EveryHdrCombinationReachesTheWindowOnceAtScaleOne);
+    RUN_TEST_CASE(std3DBabylonPresentPath, EveryHdrCombinationReachesTheWindowOnceAtScaleHalf);
 }

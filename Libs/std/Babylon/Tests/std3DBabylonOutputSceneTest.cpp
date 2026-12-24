@@ -85,9 +85,9 @@ namespace
             [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(bOn, bOn, 1.0f)); },
             [] { return stdRenderBabylon_state.dofColorTarget; } },
         { "light shafts", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(bOn ? 1 : 0)); },
-            [] { return stdRenderBabylon_state.shaftColorTarget; } },
+            [] { return stdRenderBabylon_state.pOutput->chain.sceneResult(); }, TargetLife::Pooled },
         { "lens flare", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(bOn)); },
-            [] { return stdRenderBabylon_state.flareColorTarget; } },
+            [] { return stdRenderBabylon_state.pOutput->chain.sceneResult(); }, TargetLife::Pooled },
         { "bloom", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(bOn ? 0.3f : 0.0f)); },
             [] { return stdRenderBabylon_state.pOutput->chain.sceneResult(); }, TargetLife::Pooled },
     };

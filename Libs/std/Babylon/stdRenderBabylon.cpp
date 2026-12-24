@@ -11,11 +11,12 @@
 // format, so an Rgba16F scene keeps HDR values through the passes, reading the output of the pass
 // before (the back buffer color for the first) and, as its shader declares, the normal and depth
 // targets. The output chain (stdRenderBabylonOutput.h) then samples the last output instead of the
-// back buffer, adds bloom and writes the frame (the swapchain, or the target of RenderPresentToTexture):
-// the final tone-map pass, then SMAA, sharpening, the vignette and the film grain. The tone map and
-// present.vert are the plain present pass plus exposure and the operator (0 clamp, 1 PBR Neutral,
-// 2 ACES fitted); at exposure 1 and operator 0 it clamps to 0..1 and presents the same image as the
-// pre-M9.3 present. The back buffer itself is never written by the chain or the final pass.
+// back buffer, adds light shafts, lens flare and bloom, and writes the frame (the swapchain, or the
+// target of RenderPresentToTexture): the final tone-map pass, then SMAA, sharpening, the vignette and
+// the film grain. The tone map and present.vert are the plain present pass plus exposure and the
+// operator (0 clamp, 1 PBR Neutral, 2 ACES fitted); at exposure 1 and operator 0 it clamps to 0..1 and
+// presents the same image as the pre-M9.3 present. The back buffer itself is never written by the
+// chain or the final pass.
 //
 // The scene color target is Rgba16F on a device that can render and sample it, else Bgra8, so
 // shaders may write values outside 0..1 for a later tone map. ReadBackBuffer and WriteBackBuffer
@@ -574,12 +575,6 @@ void stdRenderBabylon_Close()
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.hudCapturePipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.dofGatherPipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.dofCompositePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shaftMaskPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shaftReducePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shaftStrengthPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shaftBlurPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shaftCompositePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.flarePipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.waterRipplesPipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.ssaoPipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.ssaoBlurPipeline);
@@ -618,8 +613,7 @@ void stdRenderBabylon_FreeBackBuffer()
     stdRenderBabylon_FreeShadowTargets();
     stdRenderBabylon_FreeSsaoTargets();
     stdRenderBabylon_FreeMotionBlurTarget();
-    stdRenderBabylon_FreeShaftTargets();
-    stdRenderBabylon_FreeFlareTargets();
+    stdRenderBabylon_RestartOutputHistory();
     stdRenderBabylon_state.colorTarget     = {};
     stdRenderBabylon_state.depthTarget     = {};
     stdRenderBabylon_state.normalTarget    = {};
@@ -968,7 +962,7 @@ void stdRenderBabylon_SetCameraTransform(const float aMatrix[12], bool bCut)
     stdRenderBabylon_ToShaderCamera(aMatrix, aNew);
 
     bool bReset = bCut || !stdRenderBabylon_state.bHasCameraTransform
-        || stdRenderBabylon_state.shaftDeltaTime <= 0.0f;
+        || stdRenderBabylon_state.frameDeltaTime <= 0.0f;
     if ( !bReset )
     {
         const float dx = aNew[3] - stdRenderBabylon_state.aLastCameraMatrix[3];
@@ -1045,7 +1039,7 @@ void stdRenderBabylon_SetFrameTime(float deltaTime)
     // presentation only. A long step (loading, a stalled frame) still settles within the fade time;
     // the growth is clamped so it cannot overflow the exponential.
     const float step = std::clamp(deltaTime, 0.0f, 0.25f);
-    stdRenderBabylon_state.shaftDeltaTime = step;
+    stdRenderBabylon_state.frameDeltaTime = step;
 
     // Added: accumulate the water phase in game time, so it pauses with the game and never runs on
     // wall-clock time. Wrapped to keep the float precise over a long session.

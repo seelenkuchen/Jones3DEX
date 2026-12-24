@@ -9,15 +9,14 @@
 // stdDisplay_Update with stdRenderBabylon_PresentFrame. That submit first runs the post-processing
 // chain, an ordered list of full-screen passes that is empty by default, then the built-in
 // depth-of-field stage when its cutscene or gameplay option is on and the game set a focus, then
-// the built-in light-shaft stage when it is on, the built-in lens-flare stage when it is on, then the
-// built-in bloom stage when it is on, and then, on a device with a swapchain, runs the built-in final
-// tone-map pass
-// over that output (the back buffer color when the chain is empty and the later stages are off) and writes it
-// to the swapchain at the presented size, sampling with linear filtering when the render scale is
-// not 1 so supersampled scenes resolve cleanly. When the
-// anti-aliasing option is on (SMAA 1x, engine.renderer.antiAliasing) the tone map writes an LDR
-// image at the presented size instead, three SMAA passes smooth the scene's edges, and the last one
-// writes the swapchain; with it off the image is byte-identical to the plain tone-map present.
+// the light shafts, the lens flare and the bloom, each when it is on, and then, on a device with a
+// swapchain, runs the built-in final tone-map pass over that output (the back buffer color when the
+// chain is empty and the later stages are off) and writes it to the swapchain at the presented size,
+// sampling with linear filtering when the render scale is not 1 so supersampled scenes resolve
+// cleanly. When the anti-aliasing option is on (SMAA 1x, engine.renderer.antiAliasing) the tone map
+// writes an LDR image at the presented size instead, three SMAA passes smooth the scene's edges, and
+// the last one writes the swapchain; with it off the image is byte-identical to the plain tone-map
+// present.
 // Added: the sharpening option (AMD FidelityFX CAS, engine.renderer.sharpening) then runs one
 // contrast-adaptive sharpening pass on that presented-size LDR image, after SMAA or after the tone
 // map when anti-aliasing is off; at 0 it is skipped and the image is byte-identical. The vignette and
@@ -230,31 +229,34 @@ float stdRenderBabylon_GetSharpening();
 bool stdRenderBabylon_SetBloom(float strength);
 float stdRenderBabylon_GetBloom();
 
-// Added: the built-in light-shaft stage over the HDR scene, after depth of field and before bloom.
-// level is 0 (Off), 1 (Low), 2 (Medium) or 3 (High); the strengths are 0, 0.25, 0.5 and 0.8 and
-// live with the stage's other constants in stdRenderBabylon.cpp. On: a half-resolution mask keeps
-// the bright sky pixels (the normal target's alpha is the sky surface tag), the mask's mean
-// weighted position is reduced to 1 x 1 on the GPU as the light position, a 40-tap radial blur of
-// the mask toward it is scaled by a strength smoothed over about 0.3 s of game time, and a
-// scene-sized composite adds the result to the HDR scene. No sky visible fades the strength to zero.
-// Off, or a failure, skips every pass and the image is byte-identical to the path without the
-// option. The HUD layer, menus and prompts come after and are untouched. A level outside 0..3 is
+// Added: the light shafts over the HDR scene, after depth of field and before the lens flare. level is
+// 0 (Off), 1 (Low), 2 (Medium) or 3 (High); the strengths are 0, 0.25, 0.5 and 0.8 and live in the
+// adapter. On: a half-resolution mask keeps the bright sky pixels (the normal target's alpha is the
+// sky surface tag), the mask's mean weighted position is reduced to 1 x 1 on the GPU as the light
+// position, a 40-tap radial blur of the mask toward it is scaled by a strength smoothed over about 0.3
+// s of game time, and a scene-sized composite adds the result to the HDR scene. No sky visible fades
+// the strength to zero. The strength moves once per presented frame, never for a capture, and starts
+// anew with a new back buffer. The other targets belong to the output chain, which frees them after a
+// frame without them. Off: no pass is recorded and the image is byte-identical to the path without the
+// option. A failure is logged once, and frames are presented without the shafts until this is set
+// again. The HUD layer, menus and prompts come after and are untouched. A level outside 0..3 is
 // clamped. Opening reads engine.renderer.lightShafts (default 1 Low in Enhanced builds, 0 in
-// Retail/QOL-off ones); this setter changes it until the next open. Closing frees the stage's
-// targets and pipelines.
+// Retail/QOL-off ones); this setter changes it until the next open. Closing frees the targets and
+// pipelines.
 bool stdRenderBabylon_SetLightShafts(int level);
 int stdRenderBabylon_GetLightShafts();
 
-// Added: the built-in lens-flare stage over the HDR scene, after the light-shaft stage and before
-// bloom, so the flare blooms with the rest of the bright image. It reuses the light-shaft stage's
-// GPU-reduced 1 x 1 sky centroid and its smoothed visible-sky strength (no readback): a few tinted
-// ghosts sit along the line from the light through the screen centre and a soft halo surrounds the
-// light, both scaled by the strength. With light shafts off, only the mask and centroid reduction
-// needed for the centroid run, not the shaft blur. No sky visible, or a centroid off screen, adds
-// nothing. Off, or a failure, records no pass and the image is byte-identical to the path without
-// it. The HUD layer, menus and prompts come after and are untouched. Opening reads
-// engine.renderer.lensFlare (default on in Enhanced builds, off without QOL); this setter changes
-// it until the next open. Closing frees the stage's target and pipeline.
+// Added: the lens flare over the HDR scene, after the light shafts and before bloom, so the flare
+// blooms with the rest of the bright image. It shares the light shafts' GPU-reduced 1 x 1 sky centroid
+// and smoothed visible-sky strength (no readback): a few tinted ghosts sit along the line from the
+// light through the screen centre and a soft halo surrounds the light, both scaled by the strength.
+// With light shafts off, only the mask and centroid reduction needed for the centroid run, not the
+// shaft blur. No sky visible, or a centroid off screen, adds nothing. Off: no pass is recorded and the
+// image is byte-identical to the path without it. A failure is logged once, and frames are presented
+// without the flare until this is set again; a failure of the shared sky light turns off both. The HUD
+// layer, menus and prompts come after and are untouched. Opening reads engine.renderer.lensFlare
+// (default on in Enhanced builds, off without QOL); this setter changes it until the next open.
+// Closing frees the target and pipeline.
 bool stdRenderBabylon_SetLensFlare(bool bEnabled);
 bool stdRenderBabylon_GetLensFlare();
 
@@ -622,8 +624,8 @@ bool stdRenderBabylon_GetContactCameraMotionForTest(const float aCurrent[12],
     const float aPrevious[12], float aOut[12]);
 
 // Added: test-only. Reads the 1 x 1 light position and smoothed strength a presenting submit left,
-// whether they came from the light-shaft stage or from the lens-flare stage's mask reduction.
-// Returns false without such a submit. Production builds don't compile it.
+// with light shafts on or off. Returns false without a presented lens-flare frame. Production builds
+// don't compile it.
 bool stdRenderBabylon_GetLensFlareStateForTest(float* pU, float* pV, float* pStrength);
 
 // Added: test-only. Reads the smoothed lens-flare sky-mask visibility from the strength target's

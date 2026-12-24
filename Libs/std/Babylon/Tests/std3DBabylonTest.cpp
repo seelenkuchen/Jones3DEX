@@ -839,6 +839,7 @@ static void runAllTests(void)
     RUN_TEST_GROUP(std3DBabylonOutputEffects);
     RUN_TEST_GROUP(std3DBabylonOutputPipelines);
     RUN_TEST_GROUP(std3DBabylonOutputScene);
+    RUN_TEST_GROUP(std3DBabylonSkyLight);
     RUN_TEST_GROUP(std3DBabylonLightShadows);
     RUN_TEST_GROUP(std3DBabylonLightShadowsWiring);
     RUN_TEST_GROUP(stdRenderBabylonTorchShadows);

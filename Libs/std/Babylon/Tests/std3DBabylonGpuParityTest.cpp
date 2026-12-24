@@ -83,9 +83,23 @@ namespace
         { 76.0f, 0.013f, 0.004f, 0.025f, 0.30f, 48.0f },
     };
 
+    // The sky goes out of view and comes back, in a step, over several frames and with the game paused.
+    constexpr ParityFrame aSkyFrames[] = {
+        { 75.0f, 0.000f, 0.000f, 0.016f, 0.30f, 48.0f },
+        { 77.0f, 0.004f, 0.002f, 0.050f, 0.40f, 20.0f },
+        { 79.5f, 0.008f, 0.003f, 0.100f, 0.45f, 0.0f },
+        { 77.5f, 0.011f, 0.001f, 0.033f, 0.35f, 0.0f },
+        { 76.0f, 0.013f, 0.004f, 0.050f, 0.30f, 30.0f },
+        { 76.0f, 0.013f, 0.004f, 0.000f, 0.30f, 48.0f },
+        { 78.0f, 0.010f, 0.002f, 0.250f, 0.30f, 0.0f },
+        { 75.0f, 0.006f, 0.001f, 0.016f, 0.30f, 12.0f },
+    };
+
     // One run of the scene from a freshly opened renderer.
     struct ParityRun
     {
+        std::span<const ParityFrame> aFrames = ::aFrames;
+        std::span<const uint32_t> aEffects; // the effects of each frame, in place of those of the run
         uint32_t numFrames        = 1u;
         uint32_t firstCapture     = 0u; // the frames before it are presented without a capture
         uint32_t numExtraCaptures = 0u; // further captures of each frame before the last
@@ -247,18 +261,23 @@ namespace
         TEST_ASSERT_EQUAL_INT(0, std3D_SetProjection(90.0f, kNearPlane, kFarPlane));
         if ( effects & PARITY_LEVEL_SHADOWS )
         {
-            SetLedge(aFrames[0]);
+            SetLedge(run.aFrames[0]);
         }
         else
         {
             std3D_SetStaticShadowCasters(nullptr, 0u);
         }
 
-        TEST_ASSERT_TRUE(run.numFrames <= std::size(aFrames));
+        TEST_ASSERT_TRUE(run.numFrames <= run.aFrames.size());
+        TEST_ASSERT_TRUE(run.aEffects.empty() || run.numFrames <= run.aEffects.size());
         std::vector<Image> aImages;
         for ( uint32_t i = 0; i < run.numFrames; ++i )
         {
-            const ParityFrame& frame = aFrames[i];
+            const ParityFrame& frame = run.aFrames[i];
+            if ( !run.aEffects.empty() )
+            {
+                SetEffects(run.aEffects[i]);
+            }
             if ( i > 0u && i == run.resizeFrame )
             {
                 stdDisplay_SetDefaultResolution(kResizedWidth, kResizedHeight);
@@ -469,6 +488,43 @@ TEST(std3DBabylonGpuParity, ParityEverythingOnAcrossABackBufferResize)
     AssertEveryEffectShows(run, kAllEffects, aOn);
 }
 
+TEST(std3DBabylonGpuParity, ParityLightShaftsAndLensFlareWhileTheSkyComesAndGoes)
+{
+    if ( !OpenGpuStd3D(kWidth, kHeight) )
+    {
+        TEST_IGNORE_MESSAGE("no SDL GPU device");
+    }
+
+    constexpr uint32_t kBoth = PARITY_LIGHT_SHAFTS | PARITY_LENS_FLARE;
+    ParityRun run;
+    run.aFrames   = aSkyFrames;
+    run.numFrames = (uint32_t)std::size(aSkyFrames);
+    const std::vector<Image> aOff = RenderRun(run, 0u);
+
+    // Each frame with a sky shows the effects that are on, and none without one does.
+    const auto check = [&run, &aOff](uint32_t effects)
+    {
+        const std::vector<Image> aImages = RenderRun(run, effects);
+        for ( size_t i = 0; i < aImages.size(); ++i )
+        {
+            const uint32_t on = run.aEffects.empty() ? effects : run.aEffects[i];
+            char aMessage[64];
+            std::snprintf(aMessage, sizeof(aMessage), "effects 0x%x, frame %zu", on, i);
+            TEST_ASSERT_EQUAL_INT_MESSAGE(on != 0u && aSkyFrames[i].skyRight > 0.0f,
+                NumDifferentPixels(aImages[i], aOff[i]) > 0u, aMessage);
+        }
+    };
+    check(PARITY_LIGHT_SHAFTS);
+    check(PARITY_LENS_FLARE);
+    check(kBoth);
+
+    // Each option switched on and off, alone, together and in either order.
+    const uint32_t aSwitched[] = { PARITY_LIGHT_SHAFTS, kBoth, PARITY_LENS_FLARE, 0u, PARITY_LENS_FLARE, kBoth, 0u,
+        PARITY_LIGHT_SHAFTS };
+    run.aEffects = aSwitched;
+    check(0u);
+}
+
 TEST_GROUP_RUNNER(std3DBabylonGpuParity)
 {
     RUN_TEST_CASE(std3DBabylonGpuParity, ParityAllSceneEffectsOverFiveFrames);
@@ -476,4 +532,5 @@ TEST_GROUP_RUNNER(std3DBabylonGpuParity)
     RUN_TEST_CASE(std3DBabylonGpuParity, ParityEverythingOnWithTheHudAtTwoRenderScales);
     RUN_TEST_CASE(std3DBabylonGpuParity, ParityACaptureAdvancesNoEffect);
     RUN_TEST_CASE(std3DBabylonGpuParity, ParityEverythingOnAcrossABackBufferResize);
+    RUN_TEST_CASE(std3DBabylonGpuParity, ParityLightShaftsAndLensFlareWhileTheSkyComesAndGoes);
 }

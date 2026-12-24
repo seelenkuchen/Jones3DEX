@@ -65,39 +65,82 @@ namespace
         return true;
     }
 
+    // Whether an Hdr effect that is wanted can run: its pipelines are made here, before a scene is
+    // recorded. When that fails, which the effect logs, it stays off until its option is set.
+    template<class HdrEffect>
+    bool stdRenderBabylon_PrepareHdrEffect(HdrEffect& effect, bool bWanted, bool& bFailed)
+    {
+        if ( bWanted && !bFailed )
+        {
+            bFailed = !effect.prepare(*stdRenderBabylon_state.pDevice);
+        }
+        return bWanted && !bFailed;
+    }
+
     // Gives every Hdr effect its settings before a scene is recorded: those of its option for a present,
-    // off for a capture. An effect whose setup failed is logged once and stays off until its option is set.
+    // off for a capture.
     void stdRenderBabylon_SetHdrSettings(StdRenderBabylonOutput& output, bool bPresent)
     {
         StdRenderBabylonState& state = stdRenderBabylon_state;
 
-        if ( bPresent && state.bloom > 0.0f && !state.bBloomSetupFailed )
-        {
-            state.bBloomSetupFailed = !output.bloom.prepare(*state.pDevice); // logged there
-        }
-        output.bloom.setStrength(bPresent && !state.bBloomSetupFailed ? state.bloom : 0.0f);
+        const bool bShafts = stdRenderBabylon_PrepareHdrEffect(output.lightShafts,
+            bPresent && state.lightShaftStrength > 0.0f, state.bShaftsSetupFailed);
+        output.lightShafts.setStrength(bShafts ? state.lightShaftStrength : 0.0f);
+
+        output.lensFlare.setEnabled(stdRenderBabylon_PrepareHdrEffect(output.lensFlare,
+            bPresent && state.bLensFlare, state.bFlareSetupFailed));
+
+        const bool bBloom = stdRenderBabylon_PrepareHdrEffect(output.bloom,
+            bPresent && state.bloom > 0.0f, state.bBloomSetupFailed);
+        output.bloom.setStrength(bBloom ? state.bloom : 0.0f);
     }
 
     // After a present recorded its scene: an Hdr effect that was on but isn't in it failed. It is logged
-    // and stays off until its option is set, or it would fail, and Babylon warn, in every frame.
+    // with pFailure and stays off until its option is set, or it would fail, and Babylon warn, in every frame.
+    // Only a frame without the normals it needs is no failure. True when it ran and its status line,
+    // one per open and option change, is due.
+    bool stdRenderBabylon_CheckHdrEffect(const postfx::Effect& effect, const char* pFailure, bool& bFailed,
+        bool& bLogged)
+    {
+        if ( !effect.active() )
+        {
+            return false;
+        }
+
+        if ( !stdRenderBabylon_RanInOutputScene(effect) )
+        {
+            if ( !effect.needs().normals || !stdRenderBabylon_state.normalTarget.isNull() )
+            {
+                STDLOG_ERROR("stdRenderBabylon: could not record the %s.\n", pFailure);
+                bFailed = true;
+            }
+            return false;
+        }
+
+        const bool bDue = !bLogged;
+        bLogged = true;
+        return bDue;
+    }
+
     void stdRenderBabylon_CheckHdrEffects(const StdRenderBabylonOutput& output)
     {
         StdRenderBabylonState& state = stdRenderBabylon_state;
-        const auto failed = [&output](const postfx::Effect& effect)
-        {
-            const std::vector<std::string_view>& aRun = output.chain.lastRun();
-            return effect.active() && std::find(aRun.begin(), aRun.end(), effect.name()) == aRun.end();
-        };
 
-        if ( failed(output.bloom) )
+        if ( stdRenderBabylon_CheckHdrEffect(output.lightShafts, "light shafts; presenting without them",
+            state.bShaftsSetupFailed, state.bShaftsLogged) )
         {
-            STDLOG_ERROR("stdRenderBabylon: could not record the bloom; presenting without it.\n");
-            state.bBloomSetupFailed = true;
+            stdRenderBabylon_LogLightShafts(state.lightShafts, state.lightShaftStrength,
+                *output.skyLight.light(), state.width, state.height);
         }
-        else if ( output.bloom.active() && !state.bBloomLogged )
+        if ( stdRenderBabylon_CheckHdrEffect(output.lensFlare, "lens flare; presenting without it",
+            state.bFlareSetupFailed, state.bFlareLogged) )
+        {
+            stdRenderBabylon_LogLensFlare(state.width, state.height);
+        }
+        if ( stdRenderBabylon_CheckHdrEffect(output.bloom, "bloom; presenting without it",
+            state.bBloomSetupFailed, state.bBloomLogged) )
         {
             stdRenderBabylon_LogBloom(state.bloom, state.width, state.height);
-            state.bBloomLogged = true;
         }
     }
 
@@ -113,11 +156,13 @@ namespace
         }
 
         postfx::FrameInputs frame;
-        frame.color       = stdRenderBabylon_SceneSource();
-        frame.colorFormat = stdRenderBabylon_state.colorFormat;
-        frame.width       = stdRenderBabylon_state.width;
-        frame.height      = stdRenderBabylon_state.height;
-        frame.frameIndex  = stdRenderBabylon_state.grainFrame;
+        frame.color        = stdRenderBabylon_SceneSource();
+        frame.normals      = stdRenderBabylon_state.normalTarget;
+        frame.colorFormat  = stdRenderBabylon_state.colorFormat;
+        frame.width        = stdRenderBabylon_state.width;
+        frame.height       = stdRenderBabylon_state.height;
+        frame.frameIndex   = stdRenderBabylon_state.grainFrame;
+        frame.deltaSeconds = stdRenderBabylon_state.frameDeltaTime;
         if ( !output.chain.recordScene(list, frame) )
         {
             return false;
@@ -179,7 +224,8 @@ namespace stdRenderBabylonInternal
             stdRenderBabylon_state.colorFormat);
 
         // The legacy presentation has no tone map: the chain's plain copy takes its place.
-        if ( !pOutput->chain.open() || !pOutput->chain.add(pOutput->bloom)
+        if ( !pOutput->chain.open() || !pOutput->chain.add(pOutput->lightShafts)
+            || !pOutput->chain.add(pOutput->lensFlare) || !pOutput->chain.add(pOutput->bloom)
             || (stdRenderBabylon_state.bToneMap && !pOutput->chain.add(pOutput->toneMap))
             || !pOutput->chain.add(pOutput->smaa) || !pOutput->chain.add(pOutput->sharpening)
             || !pOutput->chain.add(pOutput->vignette) || !pOutput->chain.add(pOutput->filmGrain) )
@@ -209,6 +255,7 @@ namespace stdRenderBabylonInternal
     {
         StdRenderBabylonOutput& output = *stdRenderBabylon_state.pOutput;
         stdRenderBabylon_SetHdrSettings(output, true);
+        output.skyLight.startFrame();
         if ( !stdRenderBabylon_KeepScene(output, list) )
         {
             return false;
@@ -236,6 +283,26 @@ namespace stdRenderBabylonInternal
         StdRenderBabylonOutput& output = *stdRenderBabylon_state.pOutput;
         stdRenderBabylon_SetOutputSettings(output);
         return output.chain.recordOutput(list, postfx::OutputTarget{ target, format, width, height });
+    }
+
+    bool stdRenderBabylon_RanInOutputScene(const postfx::Effect& effect)
+    {
+        const StdRenderBabylonOutput* const pOutput = stdRenderBabylon_state.pOutput.get();
+        if ( !pOutput )
+        {
+            return false;
+        }
+
+        const std::vector<std::string_view>& aRun = pOutput->chain.lastRun();
+        return std::find(aRun.begin(), aRun.end(), effect.name()) != aRun.end();
+    }
+
+    void stdRenderBabylon_RestartOutputHistory()
+    {
+        if ( stdRenderBabylon_state.pOutput )
+        {
+            stdRenderBabylon_state.pOutput->skyLight.restart();
+        }
     }
 
     void stdRenderBabylon_ForgetOutputScene(render::TextureHandle texture)
