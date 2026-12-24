@@ -89,6 +89,8 @@ typedef struct sJonesFixedTickThingState
     bool                        bSkipBuildingJoints; // Added: the tick's joints carry consumed root motion
     bool                        bParticle;
     float                       particleRadius;
+    float                       particleAge; // Added: enhanced particle age in seconds at the tick
+    float                       particleLife; // Added: enhanced particle life in seconds at the tick
     rdVector4                   lightColor;
     float                       lightMinRadius;
     float                       lightMaxRadius;

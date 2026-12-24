@@ -11,6 +11,7 @@
 #include <rdroid/Math/rdMatrix.h>
 #include <rdroid/Math/rdVector.h>
 #include <rdroid/Primitives/rdModel3.h>
+#include <rdroid/Primitives/rdParticleEffectDraw.h>
 #include <rdroid/Primitives/rdPrimit3.h>
 #include <rdroid/Raster/rdCache.h>
 #include <rdroid/Raster/rdFace.h>
@@ -1544,7 +1545,10 @@ void sithRender_RenderThings(void)
                         break;
 
                     case RD_THING_PARTICLE:
-                        radius = prdThing->data.pParticle->radius;
+                        // Added: on a real fixed-tick draw cull against the enhanced draw radius.
+                        radius = !sithRender_bMarkSimulationOnly && sithTime_g_bFixedStep
+                            ? rdParticleEffect_GetDrawRadius(prdThing->data.pParticle)
+                            : prdThing->data.pParticle->radius;
                         break;
 
                     case RD_THING_POLYLINE:

@@ -97,6 +97,8 @@ struct JonesUiDisplayValues
     bool bFilmGrain = false;
     // Added: water ripples, a toggle (on in Enhanced, off in Retail/QOL-off).
     bool bWaterRipples = true;
+    // Added: enhanced particles, a toggle (on in Enhanced, off in Retail/QOL-off).
+    bool bParticlesEnhanced = true;
     // Added: depth of field, a toggle for cutscene cameras and one for gameplay cameras.
     bool bDofCutscenes = true;
     bool bDofGameplay = true;
@@ -155,6 +157,7 @@ struct JonesUiDisplayLayout
     std::size_t vignette = 0; // Added: M9.18 vignette toggle
     std::size_t filmGrain = 0; // Added: M9.18 film grain toggle
     std::size_t waterRipples = 0; // Added: M9.17 water ripples toggle
+    std::size_t particlesEnhanced = 0; // Added: enhanced particles toggle
     std::size_t dofCutscenes = 0; // Added: M9.14 depth of field in cutscenes
     std::size_t dofGameplay = 0; // Added: M9.14 depth of field in gameplay
     std::size_t sharpening = 0; // Added
@@ -201,6 +204,7 @@ struct JonesUiDisplayModel
     bool bVignette = false;     // Added: engine.renderer.vignette
     bool bFilmGrain = false;    // Added: engine.renderer.filmGrain
     bool bWaterRipples = true;  // Added: engine.renderer.water.ripples
+    bool bParticlesEnhanced = true; // Added: engine.renderer.particles.enhanced
     bool bDofCutscenes = true;  // Added: engine.renderer.dof.cutscenes
     bool bDofGameplay = true;   // Added: engine.renderer.dof.gameplay
     float sharpening = 0.3f;    // Added: engine.renderer.sharpening, 0..1

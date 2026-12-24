@@ -52,6 +52,7 @@ J3D_EXTERN_C_START
 #define JONESDISPLAY_CFG_ENGINE_RENDER_VIGNETTE                  "engine.renderer.vignette" // Added: M9.18 vignette
 #define JONESDISPLAY_CFG_ENGINE_RENDER_FILMGRAIN                 "engine.renderer.filmGrain" // Added: M9.18 film grain
 #define JONESDISPLAY_CFG_ENGINE_RENDER_WATER_RIPPLES             "engine.renderer.water.ripples" // Added: M9.17 water ripples
+#define JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED        "engine.renderer.particles.enhanced" // Added: Options > Display, "Enhanced particles"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_COLORGRADING              "engine.renderer.colorGrading" // Added: M9.13 color-grading preset
 #define JONESDISPLAY_CFG_ENGINE_RENDER_DOF_CUTSCENES             "engine.renderer.dof.cutscenes" // Added: M9.14 depth of field in cutscenes
 #define JONESDISPLAY_CFG_ENGINE_RENDER_DOF_GAMEPLAY              "engine.renderer.dof.gameplay" // Added: M9.14 depth of field in gameplay

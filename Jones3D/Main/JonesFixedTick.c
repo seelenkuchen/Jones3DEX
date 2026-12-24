@@ -13,6 +13,7 @@
 
 #include <sith/Devices/sithSoundMixer.h>
 #include <sith/Engine/sithCamera.h>
+#include <sith/Engine/sithParticle.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithTime.h>
 #include <sith/World/sithSector.h>
@@ -506,6 +507,17 @@ void JonesFixedTick_CaptureThing(JonesFixedTickThingState* pDst, const SithThing
 
     pDst->bParticle = pThing->type == SITH_THING_PARTICLE && pThing->renderData.data.pParticle != NULL;
     pDst->particleRadius = pDst->bParticle ? pThing->renderData.data.pParticle->radius : 0.0f;
+    // Added: enhanced particle age and life at this tick, from birth and game time.
+    pDst->particleAge    = 0.0f;
+    pDst->particleLife   = 0.0f;
+    if ( pDst->bParticle )
+    {
+        const rdParticle* pParticle = pThing->renderData.data.pParticle;
+        pDst->particleAge  = sithParticle_GetEffectAge(pParticle, sithTime_g_msecGameTime);
+        pDst->particleLife = pThing->msecLifeLeft != 0
+            ? pDst->particleAge + (float)pThing->msecLifeLeft * 0.001f
+            : 0.0f;
+    }
 
     pDst->lightColor     = pThing->light.color;
     pDst->lightMinRadius = pThing->light.minRadius;
@@ -1709,6 +1721,9 @@ bool JonesFixedTick_BlendThing(const JonesFixedTickThingState* pPrev,
         if ( pCur->bParticle && pThing->type == SITH_THING_PARTICLE && pThing->renderData.data.pParticle )
         {
             pThing->renderData.data.pParticle->radius = pCur->particleRadius;
+            // Added: the effect age and life follow the same snap as radius.
+            pThing->renderData.data.pParticle->secEffectAge = pCur->particleAge;
+            pThing->renderData.data.pParticle->secEffectLife = pCur->particleLife;
         }
         pThing->light.color     = pCur->lightColor;
         pThing->light.minRadius = pCur->lightMinRadius;
@@ -1735,12 +1750,20 @@ bool JonesFixedTick_BlendThing(const JonesFixedTickThingState* pPrev,
     {
         pThing->renderData.data.pParticle->radius = pPrev->particleRadius
             + (pCur->particleRadius - pPrev->particleRadius) * alpha;
+        // Added: blend the enhanced particle age between the two ticks; life follows the current
+        // tick so a cloud without a limit turns off cleanly.
+        pThing->renderData.data.pParticle->secEffectAge = pPrev->particleAge
+            + (pCur->particleAge - pPrev->particleAge) * alpha;
+        pThing->renderData.data.pParticle->secEffectLife = pCur->particleLife;
     }
     else if ( pCur->bParticle && pThing->type == SITH_THING_PARTICLE
         && pThing->renderData.data.pParticle )
     {
-        // Added: a particle created this tick is drawn at its current size.
+        // Added: a particle created this tick is drawn at its current size and age.
         pThing->renderData.data.pParticle->radius = pCur->particleRadius;
+        // Added: a cloud created this tick uses its current effect age and life.
+        pThing->renderData.data.pParticle->secEffectAge = pCur->particleAge;
+        pThing->renderData.data.pParticle->secEffectLife = pCur->particleLife;
     }
 
     pThing->light.color.red   = pPrev->lightColor.red
@@ -1776,6 +1799,9 @@ void JonesFixedTick_RestoreThing(const JonesFixedTickThingState* pCur, SithThing
     if ( pCur->bParticle && pThing->type == SITH_THING_PARTICLE && pThing->renderData.data.pParticle )
     {
         pThing->renderData.data.pParticle->radius = pCur->particleRadius;
+        // Added: restore the tick's effect age and life with the radius.
+        pThing->renderData.data.pParticle->secEffectAge = pCur->particleAge;
+        pThing->renderData.data.pParticle->secEffectLife = pCur->particleLife;
     }
 
     pThing->light.color     = pCur->lightColor;

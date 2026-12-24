@@ -5,6 +5,7 @@
 
 #include <rdroid/Engine/rdCanvas.h>
 #include <rdroid/Main/rdroid.h>
+#include <rdroid/Primitives/rdParticleEffectDraw.h>
 #include <rdroid/Primitives/rdWallpaper.h>
 #include <rdroid/Raster/rdCache.h>
 
@@ -330,6 +331,11 @@ int J3DAPI JonesDisplay_Open(JonesDisplaySettings* pSettings)
     {
         stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_LITFACESENABLED, bLitFaces);
     }
+
+    // Added: enhanced particle drawing, read when the display opens. On in Enhanced, always off
+    // in Retail/QOL-off builds.
+    rdParticle_SetEffectEnabled(J3D_QOL_VALUE(
+        stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED, true), false));
 
     rdSetGeometryMode(pSettings->geoMode);
     rdSetLitFaces(bLitFaces); // Added

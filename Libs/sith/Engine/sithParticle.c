@@ -4,9 +4,12 @@
 #include <rdroid/Math/rdMatrix.h>
 #include <rdroid/Math/rdVector.h>
 #include <rdroid/Primitives/rdParticle.h>
+#include <rdroid/Primitives/rdParticleEffect.h>
 
+#include <sith/Engine/sithParticleStyle.h>
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithPlayerActions.h>
+#include <sith/Gameplay/sithTime.h>
 #include <sith/World/sithMaterial.h>
 #include <sith/World/sithThing.h>
 
@@ -241,6 +244,44 @@ void J3DAPI sithParticle_Update(SithThing* pThing, float secDeltaTime)
     }
 }
 
+// Added: age of the enhanced effect, clamped to 0 when the game time is before birth.
+float J3DAPI sithParticle_GetEffectAge(const rdParticle* pParticle, uint32_t msecGameTime)
+{
+    if ( !pParticle || msecGameTime <= pParticle->msecBorn )
+    {
+        return 0.0f;
+    }
+
+    return (float)(msecGameTime - pParticle->msecBorn) * 0.001f;
+}
+
+// Added: fill the drawing-only enhanced particle fields of a cloud from its template and owner.
+void J3DAPI sithParticle_SetupEffect(SithThing* pThing)
+{
+    if ( !pThing || pThing->type != SITH_THING_PARTICLE || pThing->renderData.type != RD_THING_PARTICLE
+        || !pThing->renderData.data.pParticle )
+    {
+        return;
+    }
+
+    rdParticle* pParticle = pThing->renderData.data.pParticle;
+    pParticle->bEffect       = false;
+    memset(&pParticle->effectStyle, 0, sizeof(pParticle->effectStyle));
+    pParticle->effectSeed    = pThing->signature;
+    pParticle->secEffectAge  = 0.0f;
+    pParticle->secEffectLife = 0.0f;
+    pParticle->msecBorn      = sithTime_g_msecGameTime;
+
+    const char* pTemplateName = pThing->pTemplate ? pThing->pTemplate->aName : pThing->aName;
+    bool bHasStyle = sithParticleStyle_Build(pTemplateName, &pThing->thingInfo.particleInfo,
+        &pParticle->effectStyle);
+    if ( bHasStyle && pThing->msecLifeLeft != 0 )
+    {
+        pParticle->bEffect       = true;
+        pParticle->secEffectLife = (float)pThing->msecLifeLeft * 0.001f;
+    }
+}
+
 void J3DAPI sithParticle_Initalize(SithThing* pThing)
 {
     SITH_ASSERTREL(pThing && (pThing->type == SITH_THING_PARTICLE));
@@ -260,6 +301,7 @@ void J3DAPI sithParticle_Initalize(SithThing* pThing)
         {
             pThing->renderData.data.pParticle->numVertices = 1;
         }
+        sithParticle_SetupEffect(pThing); // Added: enhanced particle state for the duplicated cloud
         return;
     }
 
@@ -326,6 +368,7 @@ void J3DAPI sithParticle_Initalize(SithThing* pThing)
             pThing->renderData.data.pParticle->numVertices = 1;
         }
 
+        sithParticle_SetupEffect(pThing); // Added: enhanced particle state for the new cloud
         return;
     }
 }

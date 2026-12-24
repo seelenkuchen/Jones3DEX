@@ -45,6 +45,7 @@ namespace JonesUiDisplaySettingsInternal
     inline constexpr const char* kJonesDisplayVignetteText = "Vignette"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayFilmGrainText = "Film grain"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayWaterRipplesText = "Water ripples"; // TODO: [COMPAT]
+    inline constexpr const char* kJonesDisplayParticlesEnhancedText = "Enhanced particles"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayDofCutscenesText = "Depth of field (cutscenes)"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayDofGameplayText = "Depth of field (gameplay)"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplaySharpeningText = "Sharpening"; // TODO: [COMPAT]
@@ -112,6 +113,9 @@ namespace JonesUiDisplaySettingsInternal
 
     // Added: M9.17 water ripples; on in Enhanced builds and off in Retail/QOL-off ones.
     inline constexpr bool kJonesDisplayWaterRipplesDefault = J3D_QOL_VALUE(1, 0) != 0;
+
+    // Added: enhanced particles; on in Enhanced builds and off in Retail/QOL-off ones.
+    inline constexpr bool kJonesDisplayParticlesEnhancedDefault = J3D_QOL_VALUE(1, 0) != 0;
 
     // Added: M9.14 depth-of-field rows. Both are on in Enhanced builds and off in Retail/QOL-off
     // ones. The strength has no row; the Options apply path leaves its key as it is.

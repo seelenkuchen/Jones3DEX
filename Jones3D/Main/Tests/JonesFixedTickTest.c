@@ -1266,6 +1266,127 @@ TEST(JonesFixedTick, ParticleSizeBlendsAndRestores)
     TEST_ASSERT_EQUAL_FLOAT(14.0f, particle.radius);
 }
 
+TEST(JonesFixedTick, ParticleEffectAgeBlendsAndRestores)
+{
+    rdParticle particle;
+    memset(&particle, 0, sizeof(particle));
+    particle.radius   = 10.0f;
+    particle.msecBorn = 1000u;
+
+    SithThing thing;
+    memset(&thing, 0, sizeof(thing));
+    thing.type                      = SITH_THING_PARTICLE;
+    thing.signature                 = 5;
+    thing.renderData.type           = RD_THING_PARTICLE;
+    thing.renderData.data.pParticle = &particle;
+
+    const uint32_t savedGameTime = sithTime_g_msecGameTime;
+
+    sithTime_g_msecGameTime = 2000u;
+    thing.msecLifeLeft      = 2000u;
+    JonesFixedTickThingState prev;
+    JonesFixedTick_CaptureThing(&prev, &thing);
+
+    sithTime_g_msecGameTime = 2200u;
+    thing.msecLifeLeft      = 1500u;
+    JonesFixedTickThingState cur;
+    JonesFixedTick_CaptureThing(&cur, &thing);
+
+    TEST_ASSERT_TRUE(JonesFixedTick_BlendThing(&prev, &cur, &thing, 0.5f));
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 1.1f, particle.secEffectAge);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 2.7f, particle.secEffectLife);
+
+    JonesFixedTick_RestoreThing(&cur, &thing);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 1.2f, particle.secEffectAge);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 2.7f, particle.secEffectLife);
+
+    sithTime_g_msecGameTime = savedGameTime;
+}
+
+TEST(JonesFixedTick, ParticleEffectAgeClampsAndLifeIsZeroWithoutLimit)
+{
+    rdParticle particle;
+    memset(&particle, 0, sizeof(particle));
+    particle.msecBorn = 5000u;
+
+    SithThing thing;
+    memset(&thing, 0, sizeof(thing));
+    thing.type                      = SITH_THING_PARTICLE;
+    thing.signature                 = 5;
+    thing.renderData.type           = RD_THING_PARTICLE;
+    thing.renderData.data.pParticle = &particle;
+    thing.msecLifeLeft              = 1500u;
+
+    const uint32_t savedGameTime = sithTime_g_msecGameTime;
+
+    // Game time moved before birth after a load: age clamps to 0 instead of wrapping.
+    sithTime_g_msecGameTime = 4000u;
+    JonesFixedTickThingState cur;
+    JonesFixedTick_CaptureThing(&cur, &thing);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.0f, cur.particleAge);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 1.5f, cur.particleLife);
+
+    // A cloud without a life limit stores life 0, and the blend keeps the current tick's life.
+    particle.msecBorn       = 1000u;
+    thing.msecLifeLeft      = 1000u;
+    sithTime_g_msecGameTime = 2000u;
+    JonesFixedTickThingState prev;
+    JonesFixedTick_CaptureThing(&prev, &thing);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 1.0f, prev.particleAge);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 2.0f, prev.particleLife);
+
+    thing.msecLifeLeft = 0u;
+    sithTime_g_msecGameTime = 2000u;
+    JonesFixedTick_CaptureThing(&cur, &thing);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 1.0f, cur.particleAge);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.0f, cur.particleLife);
+
+    TEST_ASSERT_TRUE(JonesFixedTick_BlendThing(&prev, &cur, &thing, 0.5f));
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 1.0f, particle.secEffectAge);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.0f, particle.secEffectLife);
+
+    sithTime_g_msecGameTime = savedGameTime;
+}
+
+TEST(JonesFixedTick, ParticleEffectAgeOfCreatedCloudIsNotBlended)
+{
+    rdParticle particle;
+    memset(&particle, 0, sizeof(particle));
+    particle.radius   = 14.0f;
+    particle.msecBorn = 2000u;
+
+    SithThing thing;
+    memset(&thing, 0, sizeof(thing));
+    thing.type                      = SITH_THING_PARTICLE;
+    thing.signature                 = 5;
+    thing.renderData.type           = RD_THING_PARTICLE;
+    thing.renderData.data.pParticle = &particle;
+    thing.msecLifeLeft              = 1500u;
+
+    const uint32_t savedGameTime = sithTime_g_msecGameTime;
+    sithTime_g_msecGameTime = 2500u;
+
+    JonesFixedTickThingState prev;
+    memset(&prev, 0, sizeof(prev));
+    prev.valid     = true;
+    prev.type      = SITH_THING_PARTICLE;
+    prev.signature = 5;
+    prev.bParticle = false;
+
+    JonesFixedTickThingState cur;
+    JonesFixedTick_CaptureThing(&cur, &thing);
+
+    TEST_ASSERT_TRUE(JonesFixedTick_BlendThing(&prev, &cur, &thing, 0.5f));
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.5f, particle.secEffectAge);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 2.0f, particle.secEffectLife);
+
+    JonesFixedTick_RestoreThing(&cur, &thing);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.5f, particle.secEffectAge);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 2.0f, particle.secEffectLife);
+
+    sithTime_g_msecGameTime = savedGameTime;
+}
+
 TEST(JonesFixedTick, ParticleCreatedBetweenTicksIsNotBlended)
 {
     rdParticle particle;
@@ -2098,6 +2219,9 @@ TEST_GROUP_RUNNER(JonesFixedTick)
     RUN_TEST_CASE(JonesFixedTick, SkyOffsetsBlendAndRestore);
     RUN_TEST_CASE(JonesFixedTick, SectorLightBlendsAndRestores);
     RUN_TEST_CASE(JonesFixedTick, ParticleSizeBlendsAndRestores);
+    RUN_TEST_CASE(JonesFixedTick, ParticleEffectAgeBlendsAndRestores);
+    RUN_TEST_CASE(JonesFixedTick, ParticleEffectAgeClampsAndLifeIsZeroWithoutLimit);
+    RUN_TEST_CASE(JonesFixedTick, ParticleEffectAgeOfCreatedCloudIsNotBlended);
     RUN_TEST_CASE(JonesFixedTick, ParticleCreatedBetweenTicksIsNotBlended);
     RUN_TEST_CASE(JonesFixedTick, DrawRebuildsJointsBuiltAtTheTickPlacement);
     RUN_TEST_CASE(JonesFixedTick, SkippedJointThingKeepsItsPoseAndFollowsTheInterpolatedPlacement);
