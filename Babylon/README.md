@@ -60,7 +60,10 @@ time, so the module is built only when `BABYLON_BUILD_SHADERS` is on.
 `Effect` records its passes from one input texture into one output texture, given the frame's color,
 optional depth and normals, size, projection and game time; `Chain` runs the HDR effects, the resolve
 tone map and the LDR effects in order over pooled scratch targets, and a `Resources` holds the shared
-clamping samplers and full-screen vertex shader. Effects own their pipelines and can also be recorded
+clamping samplers and full-screen vertex shader. A frame is recorded in two parts (ADR-0046):
+`recordScene()` runs the HDR effects once and keeps their result, and `recordOutput()` runs the resolve and
+the LDR effects from it into an output, also again later and at another size, for a screenshot or a
+recording; `record()` does both for one output. Effects own their pipelines and can also be recorded
 alone, without the chain. Its shaders are compiled at build time, so it too needs
 `BABYLON_BUILD_SHADERS`.
 

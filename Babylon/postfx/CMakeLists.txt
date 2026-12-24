@@ -4,8 +4,8 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 babylon_add_module(postfx
-    SOURCES src/Resources.cpp src/TargetPool.cpp src/Effect.cpp src/Chain.cpp src/CopyEffect.cpp
-        src/VignetteEffect.cpp src/FilmGrainEffect.cpp src/DepthMath.cpp src/ContactShadowEffect.cpp
+    SOURCES src/Resources.cpp src/TargetPool.cpp src/Effect.cpp src/Chain.cpp src/ChainStages.cpp
+        src/CopyEffect.cpp src/VignetteEffect.cpp src/FilmGrainEffect.cpp src/DepthMath.cpp src/ContactShadowEffect.cpp
         src/ShadowReceiveEffect.cpp
     DEPS log
     PUBLIC_DEPS render)
@@ -22,6 +22,7 @@ babylon_add_shaders(babylon_postfx
 babylon_add_module_tests(postfx
     DEPS log render shadow
     SOURCES tests/TargetPoolTest.cpp tests/ChainTest.cpp tests/ChainGpuTest.cpp
+        tests/ChainSplitTest.cpp tests/ChainTargetsTest.cpp tests/ChainSplitGpuTest.cpp
         tests/VignetteEffectTest.cpp tests/FilmGrainEffectTest.cpp tests/StockEffectsGpuTest.cpp
         tests/DepthMathTest.cpp tests/ContactShadowEffectTest.cpp
         tests/ShadowReceiveEffectTest.cpp)

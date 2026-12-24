@@ -13,7 +13,6 @@
 #include <babylon/log/Log.h>
 
 #include <algorithm>
-#include <cstddef>
 
 namespace babylon::postfx
 {
@@ -52,6 +51,7 @@ namespace babylon::postfx
             return;
         }
 
+        dropScene();
         for ( Effect* pEffect : m_hdr )
         {
             pEffect->releaseResources();
@@ -138,12 +138,99 @@ namespace babylon::postfx
         return true;
     }
 
-    bool Chain::record(render::CommandList& list, const FrameInputs& frame,
-        const OutputTarget& output)
+    bool Chain::recordScene(render::CommandList& list, const FrameInputs& frame)
+    {
+        dropScene();
+        if ( !checkFrame("recordScene", frame) || !checkList("recordScene", list) )
+        {
+            return false;
+        }
+
+        // A second scene in the same frame reuses the targets of the first.
+        m_targets.releaseAfter(0);
+        m_lastRun.clear();
+
+        const Image result = runHdr(list, frame);
+        m_scene            = Scene{ frame, result, m_lastRun.size() };
+        if ( ownsResult() )
+        {
+            m_targets.keep(result.texture);
+        }
+        return true;
+    }
+
+    bool Chain::recordOutput(render::CommandList& list, const OutputTarget& output)
     {
         if ( !m_open )
         {
-            log::warning("postfx: chain: record needs an open chain");
+            log::warning("postfx: chain: recordOutput needs an open chain");
+            return false;
+        }
+        if ( !m_scene )
+        {
+            log::warning("postfx: chain: recordOutput needs a kept scene");
+            return false;
+        }
+        if ( !checkOutput(output) || !checkList("recordOutput", list) )
+        {
+            return false;
+        }
+
+        // The list reads the result, so it must outlive the submit even if the scene is dropped.
+        m_targets.touch(m_scene->result.texture);
+        m_lastRun.resize(m_scene->effectsRun);
+
+        const render::TextureFormat format = output.texture.isNull()
+            ? m_device.info().swapchainFormat : output.format;
+        const TargetPool::Checkpoint start = m_targets.checkpoint();
+        runOutput(list, *m_scene, Image{ output.texture, format, output.width, output.height });
+
+        // The next output of this frame reuses these targets; the scene's own stay held.
+        m_targets.releaseAfter(start);
+        return true;
+    }
+
+    void Chain::endFrame()
+    {
+        m_targets.endFrame();
+    }
+
+    void Chain::dropScene()
+    {
+        if ( m_scene && ownsResult() )
+        {
+            m_targets.unkeep(m_scene->result.texture);
+        }
+        m_scene.reset();
+    }
+
+    render::TextureHandle Chain::sceneResult() const
+    {
+        return m_scene ? m_scene->result.texture : render::TextureHandle{};
+    }
+
+    bool Chain::record(render::CommandList& list, const FrameInputs& frame,
+        const OutputTarget& output)
+    {
+        // Everything is checked first, so a bad output leaves no half-recorded frame.
+        if ( !checkFrame("record", frame) || !checkOutput(output) || !checkList("record", list) )
+        {
+            dropScene();
+            return false;
+        }
+        if ( !recordScene(list, frame) || !recordOutput(list, output) )
+        {
+            return false;
+        }
+        endFrame();
+        return true;
+    }
+
+    bool Chain::checkFrame(std::string_view call, const FrameInputs& frame) const
+    {
+        if ( !m_open )
+        {
+            log::warning("postfx: chain: {} needs an open chain", call);
             return false;
         }
         if ( frame.color.isNull() )
@@ -156,253 +243,37 @@ namespace babylon::postfx
             log::warning("postfx: chain: the frame has a zero size");
             return false;
         }
+        return true;
+    }
+
+    bool Chain::checkOutput(const OutputTarget& output) const
+    {
         if ( output.width == 0 || output.height == 0 )
         {
             log::warning("postfx: chain: the output has a zero size");
             return false;
         }
-        if ( list.inPass() )
+        if ( m_scene && ownsResult() && output.texture == m_scene->result.texture )
         {
-            log::warning("postfx: chain: record needs a command list outside a pass");
+            log::warning("postfx: chain: the output is the chain's own kept scene");
             return false;
         }
-
-        m_lastRun.clear();
-
-        const render::TextureFormat outputFormat = output.texture.isNull()
-            ? m_device.info().swapchainFormat : output.format;
-
-        const auto canRun = [&frame](const Effect& effect)
-        {
-            if ( !effect.active() )
-            {
-                return false;
-            }
-            const Needs needs = effect.needs();
-            if ( needs.depth && frame.depth.isNull() )
-            {
-                return false;
-            }
-            if ( needs.normals && frame.normals.isNull() )
-            {
-                return false;
-            }
-            return true;
-        };
-        const auto noteFailure = [this](Effect& effect)
-        {
-            if ( std::find(m_failing.begin(), m_failing.end(), &effect) == m_failing.end() )
-            {
-                m_failing.push_back(&effect);
-                log::warning("postfx: chain: the effect '{}' failed and is skipped",
-                    effect.name());
-            }
-        };
-        const auto noteSuccess = [this](Effect& effect)
-        {
-            m_failing.erase(std::remove(m_failing.begin(), m_failing.end(), &effect),
-                m_failing.end());
-        };
-
-        render::TextureHandle input       = frame.color;
-        render::TextureFormat inputFormat = frame.colorFormat;
-        std::uint32_t inputWidth          = frame.width;
-        std::uint32_t inputHeight         = frame.height;
-
-        // Hdr effects ping-pong between two scene-sized targets of the frame's color format.
-        render::TextureHandle hdrTargets[2];
-        for ( Effect* pEffect : m_hdr )
-        {
-            if ( !canRun(*pEffect) )
-            {
-                continue;
-            }
-
-            render::TextureHandle& slot =
-                (input == hdrTargets[0]) ? hdrTargets[1] : hdrTargets[0];
-            if ( slot.isNull() )
-            {
-                slot = m_targets.acquire(frame.width, frame.height, frame.colorFormat);
-            }
-            if ( slot.isNull() )
-            {
-                continue;
-            }
-
-            PassContext ctx{ list, m_resources, m_targets, frame, input, inputFormat,
-                inputWidth, inputHeight, slot, frame.colorFormat, frame.width, frame.height };
-            if ( pEffect->record(ctx) )
-            {
-                noteSuccess(*pEffect);
-                m_lastRun.push_back(pEffect->name());
-                input       = slot;
-                inputFormat = frame.colorFormat;
-                inputWidth  = frame.width;
-                inputHeight = frame.height;
-            }
-            else
-            {
-                noteFailure(*pEffect);
-            }
-        }
-
-        // The eligible Ldr effects decide whether the resolve writes a scratch target or the
-        // OutputTarget directly.
-        std::vector<Effect*> ldrRun;
-        for ( Effect* pEffect : m_ldr )
-        {
-            if ( canRun(*pEffect) )
-            {
-                ldrRun.push_back(pEffect);
-            }
-        }
-
-        Effect* pResolve = m_resolve != nullptr ? m_resolve : &m_copy;
-        if ( !canRun(*pResolve) )
-        {
-            // The built-in copy always runs, so a skipped custom resolve still yields an image.
-            pResolve = &m_copy;
-        }
-
-        render::TextureHandle ldrTargets[2];
-        bool ldrCanRun     = !ldrRun.empty();
-        bool outputWritten = false;
-        bool resolveWrote  = false;
-
-        if ( canRun(*pResolve) )
-        {
-            bool resolveToOutput = !ldrCanRun;
-            render::TextureHandle resolveOutput;
-            render::TextureFormat resolveFormat = outputFormat;
-            if ( resolveToOutput )
-            {
-                resolveOutput = output.texture;
-            }
-            else
-            {
-                render::TextureHandle& slot =
-                    (input == ldrTargets[0]) ? ldrTargets[1] : ldrTargets[0];
-                if ( slot.isNull() )
-                {
-                    slot = m_targets.acquire(output.width, output.height,
-                        render::TextureFormat::Rgba8);
-                }
-                if ( slot.isNull() )
-                {
-                    // No scratch target: write straight to the output and skip the Ldr stage.
-                    ldrCanRun       = false;
-                    resolveToOutput = true;
-                    resolveOutput   = output.texture;
-                }
-                else
-                {
-                    resolveOutput = slot;
-                    resolveFormat = render::TextureFormat::Rgba8;
-                }
-            }
-
-            PassContext ctx{ list, m_resources, m_targets, frame, input, inputFormat,
-                inputWidth, inputHeight, resolveOutput, resolveFormat, output.width,
-                output.height };
-            if ( pResolve->record(ctx) )
-            {
-                noteSuccess(*pResolve);
-                m_lastRun.push_back(pResolve->name());
-                input        = resolveOutput;
-                inputFormat  = resolveFormat;
-                inputWidth   = output.width;
-                inputHeight  = output.height;
-                resolveWrote = true;
-                if ( resolveToOutput )
-                {
-                    outputWritten = true;
-                }
-            }
-            else
-            {
-                noteFailure(*pResolve);
-                ldrCanRun = false;
-            }
-        }
-        else
-        {
-            ldrCanRun = false;
-        }
-
-        // Ldr effects run at output size, ping-ponging in Rgba8 targets; the last one writes the
-        // OutputTarget directly.
-        if ( resolveWrote && ldrCanRun )
-        {
-            for ( std::size_t index = 0; index < ldrRun.size(); ++index )
-            {
-                Effect* pEffect   = ldrRun[index];
-                const bool isLast = (index + 1 == ldrRun.size());
-
-                render::TextureHandle passOutput;
-                render::TextureFormat passFormat = render::TextureFormat::Rgba8;
-                if ( isLast )
-                {
-                    passOutput = output.texture;
-                    passFormat = outputFormat;
-                }
-                else
-                {
-                    render::TextureHandle& slot =
-                        (input == ldrTargets[0]) ? ldrTargets[1] : ldrTargets[0];
-                    if ( slot.isNull() )
-                    {
-                        slot = m_targets.acquire(output.width, output.height,
-                            render::TextureFormat::Rgba8);
-                    }
-                    if ( slot.isNull() )
-                    {
-                        continue;
-                    }
-                    passOutput = slot;
-                }
-
-                PassContext ctx{ list, m_resources, m_targets, frame, input, inputFormat,
-                    inputWidth, inputHeight, passOutput, passFormat, output.width,
-                    output.height };
-                if ( pEffect->record(ctx) )
-                {
-                    noteSuccess(*pEffect);
-                    m_lastRun.push_back(pEffect->name());
-                    input       = passOutput;
-                    inputFormat = passFormat;
-                    inputWidth  = output.width;
-                    inputHeight = output.height;
-                    if ( isLast )
-                    {
-                        outputWritten = true;
-                    }
-                }
-                else
-                {
-                    noteFailure(*pEffect);
-                }
-            }
-        }
-
-        // A skipped or failed final effect must still leave an image in the output.
-        if ( !outputWritten )
-        {
-            PassContext ctx{ list, m_resources, m_targets, frame, input, inputFormat,
-                inputWidth, inputHeight, output.texture, outputFormat, output.width,
-                output.height };
-            if ( m_copy.record(ctx) )
-            {
-                noteSuccess(m_copy);
-                m_lastRun.push_back(m_copy.name());
-            }
-            else
-            {
-                noteFailure(m_copy);
-            }
-        }
-
-        m_targets.endFrame();
         return true;
+    }
+
+    bool Chain::checkList(std::string_view call, const render::CommandList& list)
+    {
+        if ( list.inPass() )
+        {
+            log::warning("postfx: chain: {} needs a command list outside a pass", call);
+            return false;
+        }
+        return true;
+    }
+
+    bool Chain::ownsResult() const
+    {
+        return m_scene->result.texture != m_scene->frame.color;
     }
 
     const std::vector<std::string_view>& Chain::lastRun() const
