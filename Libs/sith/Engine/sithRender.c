@@ -19,6 +19,7 @@
 #include <sith/Cog/sithCog.h>
 #include <sith/Devices/sithConsole.h>
 #include <sith/Engine/sithCamera.h>
+#include <sith/Engine/sithFirelight.h> // Added: lighter flame flicker on the drawn light copy
 #include <sith/Engine/sithPuppet.h>
 #include <sith/Engine/sithRenderFadePlate.h>
 #include <sith/Engine/sithRenderSky.h>
@@ -983,7 +984,11 @@ void J3DAPI sithRender_BuildVisibleSector(SithSector* pSector, const rdClipFrust
                 sithRender_aThingLights[sithRender_numThingLights].minRadius = pThing->light.minRadius;
                 sithRender_aThingLights[sithRender_numThingLights].maxRadius = pThing->light.maxRadius;
 
-                rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[sithRender_numThingLights], &pThing->pos);
+                // Added: flicker only the drawn light copy and position, never pThing itself.
+                rdVector3 lightPos = pThing->pos;
+                sithFirelight_Apply(pThing, &sithRender_aThingLights[sithRender_numThingLights], &lightPos);
+
+                rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[sithRender_numThingLights], &lightPos);
                 ++sithRender_numThingLights;
             }
 
@@ -1379,7 +1384,11 @@ void sithRender_CollectThingLights(const SithThing* pThing)
             sithRender_aThingLights[sithRender_numThingLights].minRadius = pThing->light.minRadius;
             sithRender_aThingLights[sithRender_numThingLights].maxRadius = pThing->light.maxRadius;
 
-            rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[sithRender_numThingLights], &pThing->pos);
+            // Added: flicker only the drawn light copy and position, never pThing itself.
+            rdVector3 lightPos = pThing->pos;
+            sithFirelight_Apply(pThing, &sithRender_aThingLights[sithRender_numThingLights], &lightPos);
+
+            rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[sithRender_numThingLights], &lightPos);
             ++sithRender_numThingLights;
         }
 

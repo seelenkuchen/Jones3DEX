@@ -234,6 +234,12 @@ namespace
             JonesUiDisplay_ResolveLabel(kJonesDisplayTorchShadowsText), std::string(), true,
             values.bTorchShadows });
 
+        // Added: the lighter's flame flickers like a real one; only the drawn light changes.
+        layout.firelightFlicker = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Toggle{
+            JonesUiDisplay_ResolveLabel(kJonesDisplayFirelightFlickerText), std::string(), true,
+            values.bFirelightFlicker });
+
         // Added: M9.19. Motion blur smears moving parts of the 3D scene along the camera's motion;
         // the HUD, menus and prompts are never blurred.
         std::vector<std::string> motionBlurOptions;
@@ -495,6 +501,8 @@ void JonesUiDisplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId 
         values.bLightShadows));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.torchShadows,
         values.bTorchShadows));
+    static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.firelightFlicker,
+        values.bFirelightFlicker));
     static_cast<void>(JonesUiDisplay_ReadChoice(ui, screen, layout.motionBlur,
         values.motionBlur));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.lensFlare,

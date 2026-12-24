@@ -35,6 +35,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <sith/Engine/sithCamera.h>
+#include <sith/Engine/sithFirelight.h> // Added: lighter flame flicker option
 #include <sith/Engine/sithRender.h>
 #include <sith/World/sithModel.h>
 #include <sith/World/sithWorld.h>
@@ -170,6 +171,9 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
     model.bTorchShadows = J3D_QOL_VALUE(JonesUiDisplay_ReadConfigBool(
         JONESDISPLAY_CFG_ENGINE_RENDER_TORCHSHADOWS, kJonesDisplayTorchShadowsDefault) != 0,
         0) != 0;
+    model.bFirelightFlicker = J3D_QOL_VALUE(JonesUiDisplay_ReadConfigBool(
+        JONESDISPLAY_CFG_ENGINE_RENDER_FIRELIGHTFLICKER,
+        kJonesDisplayFirelightFlickerDefault) != 0, 0) != 0;
     model.motionBlur = std::clamp(JonesUiDisplay_ReadConfigInt(
         JONESDISPLAY_CFG_ENGINE_RENDER_MOTIONBLUR, J3D_QOL_VALUE(1, 0)), 0,
         (int)STD_ARRAYLEN(kJonesDisplayMotionBlurValues) - 1);
@@ -222,6 +226,7 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
     values.bContactShadows = model.bContactShadows;
     values.bLightShadows = model.bLightShadows;
     values.bTorchShadows = model.bTorchShadows;
+    values.bFirelightFlicker = model.bFirelightFlicker;
     values.motionBlur = JonesUiDisplay_MotionBlurIndex(model.motionBlur);
     values.bLensFlare = model.bLensFlare;
     values.bVignette = model.bVignette;
@@ -445,6 +450,11 @@ int JonesUiDisplay_Apply(const JonesUiDisplayModel& model,
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTSHADOWS, bLightShadows);
     const bool bTorchShadows = J3D_QOL_VALUE(values.bTorchShadows ? 1 : 0, 0) != 0;
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_TORCHSHADOWS, bTorchShadows);
+    // Added: lighter flame flicker, applied at once through the sith render hook.
+    const bool bFirelightFlicker = J3D_QOL_VALUE(values.bFirelightFlicker ? 1 : 0, 0) != 0;
+    JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_FIRELIGHTFLICKER,
+        bFirelightFlicker);
+    sithFirelight_SetEnabled(bFirelightFlicker);
     if ( stdRenderBabylon_IsOpen() )
     {
         static_cast<void>(stdRenderBabylon_SetShadows(bShadows));

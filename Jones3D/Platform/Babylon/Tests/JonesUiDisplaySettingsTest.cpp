@@ -1,6 +1,8 @@
 // Added: the logic tests of the Babylon column's Display settings screen and its resolution list.
 #include "JonesUiSettingsTestSupport.h"
 
+#include <sith/Engine/sithFirelight.h>
+
 namespace
 {
     using namespace babylon;
@@ -126,7 +128,8 @@ TEST_CASE("the display screen reads the shadow defaults per build")
     CHECK(layout.shadows < layout.contactShadows);
     CHECK(layout.contactShadows < layout.lightShadows);
     CHECK(layout.lightShadows < layout.torchShadows);
-    CHECK(layout.torchShadows < layout.motionBlur);
+    CHECK(layout.torchShadows < layout.firelightFlicker);
+    CHECK(layout.firelightFlicker < layout.motionBlur);
 #ifdef J3D_QOL_IMPROVEMENTS
     CHECK(pShadows->value);
     CHECK(pContactShadows->value);
@@ -185,6 +188,80 @@ TEST_CASE("the display screen reads the shadow defaults per build")
     CHECK_FALSE(pContactShadows->value);
     CHECK_FALSE(pLightShadows->value);
     CHECK_FALSE(pTorchShadows->value);
+}
+
+TEST_CASE("the display firelight flicker row defaults, reads and round-trips")
+{
+    SettingsTestContext testContext;
+    ConfigTest config;
+    SeedDisplayConfig();
+
+    StdDisplayEnvironment env;
+    StdDisplayInfo info;
+    std::vector<StdVideoMode> aModes;
+    BuildDisplayEnv(env, info, aModes);
+
+    JonesDisplaySettings settings = DefaultDisplaySettings();
+    JonesUiDisplayValues values;
+    JonesUiDisplayLayout layout;
+    JonesUiDisplayModel model = JonesUiDisplay_LoadModel(&env, &settings, values);
+    babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+
+    // The row sits directly after Torch shadows.
+    REQUIRE(layout.firelightFlicker < screen.widgets.size());
+    const babylon::ui::Toggle* pToggle =
+        std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.firelightFlicker]);
+    REQUIRE(pToggle != nullptr);
+    CHECK(pToggle->text == "Flickering firelight");
+    CHECK(layout.torchShadows < layout.firelightFlicker);
+    CHECK(layout.firelightFlicker < layout.motionBlur);
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(pToggle->value);
+    CHECK(values.bFirelightFlicker);
+#else
+    CHECK_FALSE(pToggle->value);
+    CHECK_FALSE(values.bFirelightFlicker);
+#endif
+
+    // A stored on still reports off in Retail/QOL-off, as the shadow rows do.
+    REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_FIRELIGHTFLICKER, true));
+    model = JonesUiDisplay_LoadModel(&env, &settings, values);
+    screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    pToggle = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.firelightFlicker]);
+    REQUIRE(pToggle != nullptr);
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(pToggle->value);
+    CHECK(values.bFirelightFlicker);
+#else
+    CHECK_FALSE(pToggle->value);
+    CHECK_FALSE(values.bFirelightFlicker);
+#endif
+
+    // Round trip off, then on.
+    values.bFirelightFlicker = false;
+    sithFirelight_SetEnabled(true);
+    REQUIRE(JonesUiDisplay_Apply(model, values) == 1);
+    CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_FIRELIGHTFLICKER, true));
+    CHECK_FALSE(sithFirelight_IsEnabled());
+    model = JonesUiDisplay_LoadModel(&env, &settings, values);
+    CHECK_FALSE(values.bFirelightFlicker);
+
+    values.bFirelightFlicker = true;
+    REQUIRE(JonesUiDisplay_Apply(model, values) == 1);
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_FIRELIGHTFLICKER, false));
+    CHECK(sithFirelight_IsEnabled());
+#else
+    CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_FIRELIGHTFLICKER, true));
+    CHECK_FALSE(sithFirelight_IsEnabled());
+#endif
+    model = JonesUiDisplay_LoadModel(&env, &settings, values);
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(values.bFirelightFlicker);
+#else
+    CHECK_FALSE(values.bFirelightFlicker);
+#endif
+    sithFirelight_SetEnabled(false);
 }
 
 TEST_CASE("the display screen reads the motion blur default per build")
@@ -315,10 +392,11 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
     // 0 bit depth, 1 resolution, 2 windowed, 3 filter, 4 fog, 5 fog density, 6 performance,
     // 7 hi-poly, 8 lit faces, 9 lighting, 10 field of view, 11 render scale, 12 anti-aliasing,
     // 13 bloom, 14 light shafts, 15 ambient occlusion, 16 shadows, 17 contact shadows,
-    // 18 light shadows, 19 torch shadows, 20 motion blur, 21 lens flare, 22 vignette, 23 film grain,
-    // 24 water ripples, 25 depth of field (cutscenes), 26 depth of field (gameplay),
-    // 27 sharpening, 28 tone mapping, 29 exposure, 30 colour grading, 31 anisotropic filtering,
-    // 32 crisp pixels, 33 frame rate limit, 34 Brightness..., 35 OK, 36 back.
+    // 18 light shadows, 19 torch shadows, 20 flickering firelight, 21 motion blur, 22 lens flare,
+    // 23 vignette, 24 film grain, 25 water ripples, 26 depth of field (cutscenes),
+    // 27 depth of field (gameplay), 28 sharpening, 29 tone mapping, 30 exposure,
+    // 31 colour grading, 32 anisotropic filtering, 33 crisp pixels, 34 frame rate limit,
+    // 35 Brightness..., 36 OK, 37 back.
     testContext.platform.PushKey(platform::Key::Right); // 16 -> 32 bit
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Right); // 640x480 -> 800x600
@@ -357,6 +435,8 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
     testContext.platform.PushKey(platform::Key::Down);  // light shadows
     testContext.platform.PushKey(platform::Key::Enter); // on -> off in Enhanced, off -> on without QOL
     testContext.platform.PushKey(platform::Key::Down);  // torch shadows
+    testContext.platform.PushKey(platform::Key::Enter); // on -> off in Enhanced, off -> on without QOL
+    testContext.platform.PushKey(platform::Key::Down);  // flickering firelight
     testContext.platform.PushKey(platform::Key::Enter); // on -> off in Enhanced, off -> on without QOL
     testContext.platform.PushKey(platform::Key::Down);  // motion blur
     testContext.platform.PushKey(platform::Key::Left);  // Low/Off -> Off
@@ -434,6 +514,8 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
     CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_CONTACTSHADOWS, true));
     CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTSHADOWS, true));
     CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_TORCHSHADOWS, true));
+    CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_FIRELIGHTFLICKER, true));
+    CHECK_FALSE(sithFirelight_IsEnabled());
     CHECK(stdConfig_GetInt(JONESDISPLAY_CFG_ENGINE_RENDER_MOTIONBLUR, -1) == 0);
 #ifdef J3D_QOL_IMPROVEMENTS
     // Enhanced starts lens flare on, so Enter turns it off.
