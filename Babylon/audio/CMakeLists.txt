@@ -5,7 +5,7 @@
 
 babylon_add_module(audio
     SOURCES src/Device.cpp src/NullDevice.cpp
-        backends/miniaudio/MiniaudioDevice.cpp
+        backends/miniaudio/MiniaudioDevice.cpp backends/miniaudio/MiniaudioMixer.cpp
     DEPS log
     LIBS miniaudio)
 babylon_add_module_tests(audio
