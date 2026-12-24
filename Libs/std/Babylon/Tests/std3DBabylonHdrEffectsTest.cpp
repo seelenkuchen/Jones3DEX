@@ -91,7 +91,6 @@ namespace
         TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(false));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetContactShadows(false));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(false));
-        TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(0));
         return device;
     }
 
@@ -254,6 +253,7 @@ TEST(std3DBabylonOutputEffects, AFailedSkyLightTurnsOffOnlyWhatIsOn)
 TEST(std3DBabylonOutputEffects, AFrameWithoutNormalsIsNoFailure)
 {
     SwapchainDevice& device = OpenWindow();
+    SetAmbientOcclusion();
     SetMotionBlur();
     SetDepthOfField();
     SetLightShafts();
@@ -261,6 +261,7 @@ TEST(std3DBabylonOutputEffects, AFrameWithoutNormalsIsNoFailure)
     SetBloom();
     PresentScene(device);
     AssertShaftsAndFlare(device, true, true, "with normals");
+    TEST_ASSERT_TRUE(FrameUses(device, gameShaders::ssaoCompositeFrag()));
     TEST_ASSERT_TRUE(FrameUses(device, gameShaders::motionBlurFrag()));
 
     // Every back buffer has a normal target today, so this frame has to lose it by hand.
@@ -275,9 +276,12 @@ TEST(std3DBabylonOutputEffects, AFrameWithoutNormalsIsNoFailure)
         KeepWarnings(sink);
     }
     TEST_ASSERT_TRUE(bPresented);
+    TEST_ASSERT_FALSE(stdRenderBabylon_state.bSsaoSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bMotionBlurSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bShaftsSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bFlareSetupFailed);
+    TEST_ASSERT_FALSE(FrameUses(device, gameShaders::ssaoFrag()));
+    TEST_ASSERT_FALSE(FrameUses(device, gameShaders::ssaoCompositeFrag()));
     TEST_ASSERT_FALSE(FrameUses(device, gameShaders::motionBlurFrag()));
     TEST_ASSERT_TRUE(FrameUses(device, gameShaders::dofCompositeFrag()));
     TEST_ASSERT_FALSE(FrameUses(device, gameShaders::lightshaftMaskFrag()));
@@ -287,11 +291,84 @@ TEST(std3DBabylonOutputEffects, AFrameWithoutNormalsIsNoFailure)
 
     PresentScene(device);
     AssertShaftsAndFlare(device, true, true, "with normals again");
+    TEST_ASSERT_TRUE(FrameUses(device, gameShaders::ssaoCompositeFrag()));
     TEST_ASSERT_TRUE(FrameUses(device, gameShaders::motionBlurFrag()));
+    TEST_ASSERT_EQUAL_size_t(0u, CountErrors("ambient"));
     TEST_ASSERT_EQUAL_size_t(0u, CountErrors("motion blur"));
     TEST_ASSERT_EQUAL_size_t(0u, CountErrors("the light shafts"));
     TEST_ASSERT_EQUAL_size_t(0u, CountErrors("the lens flare"));
     TEST_ASSERT_EQUAL_size_t(0u, CountWarnings("postfx"));
+}
+
+TEST(std3DBabylonOutputEffects, AFailedAmbientOcclusionIsNotTriedAgainUntilTheOptionIsSet)
+{
+    const bool& bFailed = stdRenderBabylon_state.bSsaoSetupFailed;
+    const render::ShaderDesc& composite = gameShaders::ssaoCompositeFrag();
+
+    const render::ShaderDesc aShaders[] = { gameShaders::ssaoFrag(), gameShaders::ssaoBlurFrag(), composite };
+    for ( const render::ShaderDesc& shader : aShaders )
+    {
+        SwapchainDevice& device = OpenSceneWindow();
+        RefusePipeline(device, shader);
+        AssertSetupFailureSticks(device, bFailed, "could not create the ambient-occlusion passes", composite,
+            SetAmbientOcclusion);
+        TEST_ASSERT_EQUAL_size_t(0u, CountErrors("could not record the ambient occlusion"));
+        CloseWindow();
+    }
+
+    // Its two half-size targets, and the target the chain gives it for the result.
+    struct RefusedTarget
+    {
+        Refusal refuse;
+        size_t numErrors; // of the effect itself
+    };
+    const RefusedTarget aTargets[] = { { RefuseTextureFrom(32u, 24u, 1u), 1u },
+        { RefuseTextureFrom(32u, 24u, 2u), 1u }, { RefuseTextureFrom(kWidth, kHeight, 1u), 0u } };
+    for ( const RefusedTarget& target : aTargets )
+    {
+        SwapchainDevice& device = OpenSceneWindow();
+        const size_t numTextures = device.GetTextureCount();
+        target.refuse(device);
+        AssertSetupFailureSticks(device, bFailed, "could not record the ambient occlusion; presenting without it",
+            composite, SetAmbientOcclusion);
+        TEST_ASSERT_EQUAL_size_t(target.numErrors, CountErrors("could not create the 32x24 ambient-occlusion targets"));
+        TEST_ASSERT_EQUAL_size_t(1u, CountWarnings("the scratch texture could not be created"));
+
+        // Off, its result and its two targets are gone after an idle frame.
+        TEST_ASSERT_EQUAL_size_t(numTextures + 3u, device.GetTextureCount());
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(0));
+        PresentScene(device);
+        TEST_ASSERT_EQUAL_size_t(numTextures, device.GetTextureCount());
+        CloseWindow();
+    }
+}
+
+TEST(std3DBabylonOutputEffects, AFailedAmbientOcclusionLeavesTheEffectsAfterItOn)
+{
+    SwapchainDevice& device = OpenSceneWindow();
+    SetAmbientOcclusion();
+    SetMotionBlur();
+    SetDepthOfField();
+    SetBloom();
+    RefusePipeline(device, gameShaders::ssaoBlurFrag());
+    for ( int frame = 0; frame < 3; ++frame )
+    {
+        PresentScene(device);
+        TEST_ASSERT_FALSE(FrameUses(device, gameShaders::ssaoFrag()));
+        TEST_ASSERT_FALSE(FrameUses(device, gameShaders::ssaoCompositeFrag()));
+        TEST_ASSERT_TRUE(FrameUses(device, gameShaders::motionBlurFrag()));
+        TEST_ASSERT_TRUE(FrameUses(device, gameShaders::dofCompositeFrag()));
+        TEST_ASSERT_TRUE(FrameUses(device, gameShaders::bloomCompositeFrag()));
+    }
+    TEST_ASSERT_EQUAL_size_t(1u, CountErrors("stdRenderBabylon: "));
+}
+
+TEST(std3DBabylonOutputEffects, AmbientOcclusionIsReportedOncePerOptionChangeWhenItRuns)
+{
+    AssertReportedOncePerOptionChange(SetAmbientOcclusion, "ambient occlusion on",
+        "ambient occlusion on, level 1, 8 samples, radius 0.02; targets 32x24, composite 64x48.");
+    AssertReportedOncePerOptionChange([] { TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(3)); }, "ambient occlusion on",
+        "ambient occlusion on, level 3, 16 samples, radius 0.05; targets 32x24, composite 64x48.");
 }
 
 TEST(std3DBabylonOutputEffects, AFailedMotionBlurIsNotTriedAgainUntilTheOptionIsSet)
@@ -385,7 +462,7 @@ TEST(std3DBabylonOutputEffects, MotionBlurAndDepthOfFieldAreReportedOncePerOptio
     }, "depth of field on", "depth of field on, cutscenes, strength 1.5, focus 2.");
 }
 
-TEST(std3DBabylonOutputEffects, WithoutASampledDepthOnlyMotionBlurAndDepthOfFieldAreLeftOut)
+TEST(std3DBabylonOutputEffects, WithoutASampledDepthOnlyTheEffectsThatReadItAreLeftOut)
 {
     SwapchainDevice& device = OpenSceneWindow(false);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bDepthSampled);
@@ -395,7 +472,7 @@ TEST(std3DBabylonOutputEffects, WithoutASampledDepthOnlyMotionBlurAndDepthOfFiel
     SetLensFlare();
     SetBloom();
 
-    // On but with nothing to do yet, they say nothing.
+    // On but with nothing to do yet, the motion blur and the depth of field say nothing.
     TEST_ASSERT_TRUE(stdRenderBabylon_SetMotionBlur(1));
     TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(true, true, 1.0f));
     PresentScene(device);
@@ -403,23 +480,29 @@ TEST(std3DBabylonOutputEffects, WithoutASampledDepthOnlyMotionBlurAndDepthOfFiel
 
     for ( size_t change = 1; change <= 2u; ++change )
     {
+        SetAmbientOcclusion();
         SetMotionBlur();
         SetDepthOfField();
         for ( int frame = 0; frame < 3; ++frame )
         {
             PresentScene(device);
+            TEST_ASSERT_FALSE(FrameUses(device, gameShaders::ssaoFrag()));
+            TEST_ASSERT_FALSE(FrameUses(device, gameShaders::ssaoCompositeFrag()));
             TEST_ASSERT_FALSE(FrameUses(device, gameShaders::motionBlurFrag()));
             TEST_ASSERT_FALSE(FrameUses(device, gameShaders::dofGatherFrag()));
             TEST_ASSERT_FALSE(FrameUses(device, gameShaders::dofCompositeFrag()));
             AssertShaftsAndFlare(device, true, true, "without a sampled depth");
             TEST_ASSERT_TRUE(FrameUses(device, gameShaders::bloomCompositeFrag()));
         }
+        TEST_ASSERT_EQUAL_size_t(change, CountErrors("ambient occlusion needs the scene's depth"));
         TEST_ASSERT_EQUAL_size_t(change, CountErrors("motion blur needs the scene's depth"));
         TEST_ASSERT_EQUAL_size_t(change, CountErrors("depth of field needs the scene's depth"));
-        TEST_ASSERT_EQUAL_size_t(2u * change, CountErrors("stdRenderBabylon: "));
+        TEST_ASSERT_EQUAL_size_t(3u * change, CountErrors("stdRenderBabylon: "));
+        TEST_ASSERT_FALSE(stdRenderBabylon_state.bSsaoSetupFailed);
         TEST_ASSERT_FALSE(stdRenderBabylon_state.bMotionBlurSetupFailed);
         TEST_ASSERT_FALSE(stdRenderBabylon_state.bDofSetupFailed);
     }
+    TEST_ASSERT_EQUAL_size_t(0u, Count(outputEffectsTest_status, "ambient occlusion on"));
     TEST_ASSERT_EQUAL_size_t(0u, Count(outputEffectsTest_status, "motion blur on"));
     TEST_ASSERT_EQUAL_size_t(0u, Count(outputEffectsTest_status, "depth of field on"));
     TEST_ASSERT_EQUAL_STRING("", outputEffectsTest_warnings.c_str());

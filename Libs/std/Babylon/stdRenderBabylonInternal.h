@@ -142,8 +142,8 @@ namespace stdRenderBabylonInternal
     // shader, only while Lighting is Per-pixel. Enhanced only.
     inline constexpr const char* stdRenderBabylon_kTorchShadowsKey = "engine.renderer.torchShadows";
 
-    // Added: the built-in screen-space ambient occlusion stage (M9.17b), after the contact shadows
-    // and before depth of field. engine.renderer.ssao is 0 off, 1 Low, 2 Medium, 3 High. Each level's
+    // Added: the screen-space ambient occlusion (M9.17b), the output chain's first Hdr effect, before the
+    // motion blur. engine.renderer.ssao is 0 off, 1 Low, 2 Medium, 3 High. Each level's
     // sample count, world-space radius, self-occlusion bias and intensity live here in one table;
     // the pass runs at half the scene size, is blurred by a 4 x 4 depth-aware bilateral filter and
     // composited at the scene size. Values are presentation only.
@@ -170,8 +170,8 @@ namespace stdRenderBabylonInternal
     inline constexpr int stdRenderBabylon_kSsaoMaxLevel =
         (int)(sizeof(stdRenderBabylon_aSsaoLevels) / sizeof(stdRenderBabylon_aSsaoLevels[0])) - 1;
 
-    // Added: the camera motion blur (M9.19), the output chain's first Hdr effect, before the depth of
-    // field. engine.renderer.motionBlur is 0 off, 1 Low, 2 Medium, 3 High. Each
+    // Added: the camera motion blur (M9.19), an Hdr effect of the output chain after the ambient
+    // occlusion and before the depth of field. engine.renderer.motionBlur is 0 off, 1 Low, 2 Medium, 3 High. Each
     // level's tap count, shutter fraction (how much of the frame's motion the blur covers) and
     // maximum blur length as a fraction of the output height live here in one table, with the depth
     // falloff that downweights a much nearer tap. The previous camera is presentation state only; it
@@ -310,7 +310,7 @@ namespace stdRenderBabylonInternal
         // Added: the M11.1 contact-shadow stage after the water ripples and before ambient
         // occlusion. Its one scene-sized target holds the result in the scene color format and is
         // recreated when the scene size or render scale changes. bContactShadows is the option;
-        // bContactShadowsRan tells the ambient-occlusion stage to read the result. The fixed
+        // bContactShadowsRan tells the later stages to read the result. The fixed
         // overhead light and the receiver classes are constants in the stage file.
         bool bContactShadows              = false;
         bool bContactShadowsSetupFailed   = false;
@@ -371,23 +371,12 @@ namespace stdRenderBabylonInternal
         uint32_t levelShadowWidth  = 0;
         uint32_t levelShadowHeight = 0;
 
-        // Added: the built-in screen-space ambient occlusion stage after the contact shadows and
-        // before depth of field. The raw and blurred occlusion terms are half the scene size, the
-        // composite is scene sized. The stage reads the depth and normal targets; it needs a
-        // sampled depth target. ssao is 0 off, 1 Low, 2 Medium, 3 High.
+        // Added: the option of the ambient occlusion, an Hdr effect of the output chain
+        // (stdRenderBabylonSsao.h). ssao is 0 off, 1 Low, 2 Medium, 3 High. A failure keeps it off as it
+        // does bloom.
         int ssao = 0;
         bool bSsaoSetupFailed = false;
-        bool bSsaoRan         = false;
-        bool bSsaoLogged      = false;
-        render::TextureHandle ssaoRawTarget;
-        render::TextureHandle ssaoBlurTarget;
-        render::TextureHandle ssaoColorTarget;
-        render::TextureFormat ssaoFormat = render::TextureFormat::Rgba16F;
-        uint32_t ssaoWidth  = 0; // the scene size the targets were made for
-        uint32_t ssaoHeight = 0;
-        render::PipelineHandle ssaoPipeline;
-        render::PipelineHandle ssaoBlurPipeline;
-        render::PipelineHandle ssaoCompositePipeline;
+        bool bSsaoLogged      = false; // as bDofLogged
 
         // Added: the option and the camera history of the motion blur, an Hdr effect of the output chain
         // (stdRenderBabylonMotionBlur.h). motionBlur is 0 off, 1 Low, 2 Medium, 3 High. A failure keeps it
@@ -403,7 +392,7 @@ namespace stdRenderBabylonInternal
         float aMotionBlurCurrent[12] = {};
         float aMotionBlurPrevious[12] = {};
 
-        // Added: the frame's projection for the ambient-occlusion reconstruction, set by
+        // Added: the frame's projection for the reconstruction of positions from the depth, set by
         // stdRenderBabylon_SetProjection from std3D_SetProjection. The fov is in degrees and is the
         // horizontal fov at the 4:3 reference aspect, as the rdCamera's is.
         float projectionFovDegrees = 90.0f;
@@ -488,7 +477,6 @@ namespace stdRenderBabylonInternal
     void stdRenderBabylon_FreeWaterTargets();
     void stdRenderBabylon_FreeContactShadowTargets();
     void stdRenderBabylon_FreeShadowTargets();
-    void stdRenderBabylon_FreeSsaoTargets();
     void stdRenderBabylon_FreePostTargets();
 
     // The Babylon postfx objects and the effects of the stages before the final pass, made when the frame
@@ -525,15 +513,18 @@ namespace stdRenderBabylonInternal
     // Added: M11.4. Destroys the point-light shadow maps, grid and selection state. Called when the
     // option changes and from stdRenderBabylon_Close.
     void stdRenderBabylon_CloseLightShadows();
-    bool stdRenderBabylon_RecordSsao(render::CommandList& list);
     void stdRenderBabylon_RecordPostChain(render::CommandList& list);
     bool stdRenderBabylon_RecordHudComposite(render::CommandList& list, render::TextureHandle target,
         render::TextureFormat format);
     bool stdRenderBabylon_DrawsHudLayer(const render::CommandList& list);
 
-    // The source helpers and the SSAO projection the stages share.
+    // The source helpers the stages share.
     render::TextureHandle stdRenderBabylon_ChainSource();
     render::TextureHandle stdRenderBabylon_SceneSource();
+    // The tangent scales that every stage and effect reconstructing positions from the depth uses, for a
+    // scene of width x height. rdCamera's fov is the horizontal fov at the 4:3 reference aspect, so the
+    // vertical tangent is derived from it and the horizontal one follows the real aspect (Hor+). At 90
+    // degrees and 4:3 they are 1 and 0.75. Either pointer may be null.
     void stdRenderBabylon_SsaoProjection(uint32_t width, uint32_t height, float* pTanHalfX,
         float* pTanHalfY);
     bool stdRenderBabylon_EnsureColorGradingLut();

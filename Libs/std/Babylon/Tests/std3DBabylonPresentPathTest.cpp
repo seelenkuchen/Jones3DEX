@@ -521,6 +521,40 @@ namespace
             }
         }
     }
+
+    // Two frames of a turning camera for every level of the ambient occlusion, alone and before all the other
+    // Hdr effects.
+    void CheckAmbientOcclusion(float renderScale, const char* pScaleName)
+    {
+        SwapchainDevice& device = OpenWindowPath(renderScale);
+        SetOutputEffects(0u);
+        TEST_ASSERT_EQUAL_INT(0, std3D_SetProjection(80.0f, 0.2f, 60.0f));
+        for ( const bool bRest : { false, true } )
+        {
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetMotionBlur(bRest ? 2 : 0));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(bRest, bRest, 1.5f));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(bRest ? 2 : 0));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(bRest));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(bRest ? 0.3f : 0.0f));
+            for ( int level = 0; level <= 3; ++level )
+            {
+                TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(level));
+                const std::string name = pScaleName + ("-occlusion" + std::to_string(level)) + (bRest ? "-rest" : "");
+                for ( uint32_t frame = 0; frame < 2u; ++frame )
+                {
+                    const float yaw = 0.05f * (float)frame;
+                    const float aCamera[12] = { std::cos(yaw), std::sin(yaw), 0.0f, -std::sin(yaw), std::cos(yaw),
+                        0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f };
+                    std3D_SetFrameTime(0.016f);
+                    std3D_SetFocus(0.5f + (float)frame, false, 0.016f);
+                    std3D_SetCameraTransform(aCamera, false);
+                    const std::vector<PresentPass> aPasses = PresentScene(device);
+                    DumpText(name + "-frame" + std::to_string(frame + 1u), DescribeFrame(device, aPasses));
+                    AssertPresentPath(device, aPasses, name.c_str());
+                }
+            }
+        }
+    }
 }
 
 TEST(std3DBabylonPresentPath, EveryOutputCombinationReachesTheWindowOnceAtScaleOne)
@@ -552,6 +586,15 @@ TEST(std3DBabylonPresentPath, MotionBlurAndDepthOfFieldReachTheWindowOnceAtBothS
     CheckMotionBlurAndDepthOfField(0.5f, "scale050");
 }
 
+TEST(std3DBabylonPresentPath, EveryLevelOfTheOcclusionReachesTheWindowOnceAtBothScales)
+{
+    CheckAmbientOcclusion(1.0f, "scale100");
+    CloseStd3D();
+    stdRenderBabylon_Close();
+    DropDevice();
+    CheckAmbientOcclusion(0.5f, "scale050");
+}
+
 TEST_GROUP_RUNNER(std3DBabylonPresentPath)
 {
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryOutputCombinationReachesTheWindowOnceAtScaleOne);
@@ -559,4 +602,5 @@ TEST_GROUP_RUNNER(std3DBabylonPresentPath)
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryHdrCombinationReachesTheWindowOnceAtScaleOne);
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryHdrCombinationReachesTheWindowOnceAtScaleHalf);
     RUN_TEST_CASE(std3DBabylonPresentPath, MotionBlurAndDepthOfFieldReachTheWindowOnceAtBothScales);
+    RUN_TEST_CASE(std3DBabylonPresentPath, EveryLevelOfTheOcclusionReachesTheWindowOnceAtBothScales);
 }

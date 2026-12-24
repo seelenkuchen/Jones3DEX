@@ -574,9 +574,6 @@ void stdRenderBabylon_Close()
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.hudPipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.hudCapturePipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.waterRipplesPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.ssaoPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.ssaoBlurPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.ssaoCompositePipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shadowMaskPipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shadowMaskLitPipeline);
     stdRenderBabylon_state.pDevice->destroyTexture(stdRenderBabylon_state.colorGradingLut);
@@ -607,7 +604,6 @@ void stdRenderBabylon_FreeBackBuffer()
     stdRenderBabylon_FreeWaterTargets();
     stdRenderBabylon_FreeContactShadowTargets();
     stdRenderBabylon_FreeShadowTargets();
-    stdRenderBabylon_FreeSsaoTargets();
     stdRenderBabylon_RestartOutputHistory();
     stdRenderBabylon_state.colorTarget     = {};
     stdRenderBabylon_state.depthTarget     = {};

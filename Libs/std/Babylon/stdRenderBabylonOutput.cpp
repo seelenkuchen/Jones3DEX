@@ -97,6 +97,15 @@ namespace
         return stdRenderBabylon_PrepareHdrEffect(effect, bWanted, bFailed);
     }
 
+    void stdRenderBabylon_SetSsaoSettings(StdRenderBabylonOutput& output, bool bPresent)
+    {
+        StdRenderBabylonState& state = stdRenderBabylon_state;
+
+        const bool bSsao = stdRenderBabylon_PrepareDepthEffect(output.ssao, bPresent && state.ssao > 0,
+            state.bSsaoSetupFailed, state.bSsaoLogged);
+        output.ssao.setLevel(bSsao ? state.ssao : 0);
+    }
+
     // Off in a frame without motion: after a cut, a jump or a pause, and until a second camera arrived.
     void stdRenderBabylon_SetMotionBlurSettings(StdRenderBabylonOutput& output, bool bPresent)
     {
@@ -145,6 +154,7 @@ namespace
     {
         StdRenderBabylonState& state = stdRenderBabylon_state;
 
+        stdRenderBabylon_SetSsaoSettings(output, bPresent);
         stdRenderBabylon_SetMotionBlurSettings(output, bPresent);
         stdRenderBabylon_SetDepthOfFieldSettings(output, bPresent);
 
@@ -191,6 +201,11 @@ namespace
     {
         StdRenderBabylonState& state = stdRenderBabylon_state;
 
+        if ( stdRenderBabylon_CheckHdrEffect(output.ssao, "ambient occlusion; presenting without it",
+            state.bSsaoSetupFailed, state.bSsaoLogged) )
+        {
+            stdRenderBabylon_LogSsao(state.ssao, state.width, state.height);
+        }
         if ( stdRenderBabylon_CheckHdrEffect(output.motionBlur, "motion blur; presenting without it",
             state.bMotionBlurSetupFailed, state.bMotionBlurLogged) )
         {
@@ -317,9 +332,10 @@ namespace stdRenderBabylonInternal
             stdRenderBabylon_state.colorFormat);
 
         // The legacy presentation has no tone map: the chain's plain copy takes its place.
-        if ( !pOutput->chain.open() || !pOutput->chain.add(pOutput->motionBlur)
-            || !pOutput->chain.add(pOutput->depthOfField) || !pOutput->chain.add(pOutput->lightShafts)
-            || !pOutput->chain.add(pOutput->lensFlare) || !pOutput->chain.add(pOutput->bloom)
+        if ( !pOutput->chain.open() || !pOutput->chain.add(pOutput->ssao)
+            || !pOutput->chain.add(pOutput->motionBlur) || !pOutput->chain.add(pOutput->depthOfField)
+            || !pOutput->chain.add(pOutput->lightShafts) || !pOutput->chain.add(pOutput->lensFlare)
+            || !pOutput->chain.add(pOutput->bloom)
             || (stdRenderBabylon_state.bToneMap && !pOutput->chain.add(pOutput->toneMap))
             || !pOutput->chain.add(pOutput->smaa) || !pOutput->chain.add(pOutput->sharpening)
             || !pOutput->chain.add(pOutput->vignette) || !pOutput->chain.add(pOutput->filmGrain) )

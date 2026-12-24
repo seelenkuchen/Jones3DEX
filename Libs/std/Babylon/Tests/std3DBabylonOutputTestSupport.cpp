@@ -83,6 +83,7 @@ namespace std3DBabylonOutputTest
             };
         }
         OpenStd3D(kWidth, kHeight);
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(0));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetMotionBlur(0));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(false, false, 1.0f));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(0));
@@ -196,6 +197,11 @@ namespace std3DBabylonOutputTest
         PresentScene(device);
         TEST_ASSERT_FALSE_MESSAGE(bFailed, pMessage);
         TEST_ASSERT_TRUE_MESSAGE(FrameUses(device, shader), pMessage);
+    }
+
+    void SetAmbientOcclusion()
+    {
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(1));
     }
 
     void SetMotionBlur()

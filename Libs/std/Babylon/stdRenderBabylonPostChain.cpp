@@ -86,16 +86,10 @@ namespace stdRenderBabylonInternal
         return stdRenderBabylon_state.aPostTargets[(numPasses - 1) % 2];
     }
 
-    // Added: the scene after the post chain, the water-ripple stage, the contact-shadow stage, the
-    // character-shadow stage and the ambient-occlusion stage, which the output chain then reads.
+    // Added: the scene after the post chain, the water-ripple stage, the contact-shadow stage and the
+    // character-shadow stage, which the output chain then reads.
     render::TextureHandle stdRenderBabylon_SceneSource()
     {
-        if ( stdRenderBabylon_state.bSsaoRan
-            && !stdRenderBabylon_state.ssaoColorTarget.isNull() )
-        {
-            return stdRenderBabylon_state.ssaoColorTarget;
-        }
-
         if ( stdRenderBabylon_state.bShadowsRan
             && !stdRenderBabylon_state.shadowColorTarget.isNull() )
         {

@@ -290,19 +290,19 @@ bool stdRenderBabylon_GetFilmGrain();
 bool stdRenderBabylon_SetWaterRipples(bool bEnabled);
 bool stdRenderBabylon_GetWaterRipples();
 
-// Added: the built-in screen-space ambient occlusion stage over the HDR scene, after the contact
-// shadows and before depth of field. level is 0 (Off), 1 (Low), 2 (Medium) or 3 (High); the sample
-// count, world-space radius, bias and intensity of each level live with the stage's other constants
-// in stdRenderBabylon.cpp. On: view-space positions and normals are reconstructed from the depth
-// target (the classic draws write a constant normal), an 8, 12 or 16 sample normal-oriented
-// hemisphere kernel is gathered at half the scene size in a fixed 4 x 4 interleaved rotation
-// pattern, a depth-aware 4 x 4 blur removes the pattern, and a scene-sized composite multiplies the
-// HDR colour by the result. Pixels tagged sky or water, and pixels with nothing drawn, are left
-// unchanged. Off, or a failure, skips every pass and the image is byte-identical to the path
-// without the option. The HUD layer, menus and prompts come after and are untouched. A level
-// outside 0..3 is clamped. Opening reads engine.renderer.ssao (default 1 Low in Enhanced builds, 0
-// in Retail/QOL-off ones); this setter changes it until the next open. Closing frees the stage's
-// targets and pipelines.
+// Added: the screen-space ambient occlusion over the HDR scene, the output chain's first Hdr effect,
+// after the character shadows and before the motion blur. level is 0 (Off), 1 (Low), 2 (Medium) or 3
+// (High); the sample count, world-space radius, bias and intensity of each level live with the
+// adapter's other constants in stdRenderBabylonInternal.h. On: view-space positions and normals are
+// reconstructed from the depth target (the classic draws write a constant normal), an 8, 12 or 16
+// sample normal-oriented hemisphere kernel is gathered at half the scene size in a fixed 4 x 4
+// interleaved rotation pattern, a depth-aware 4 x 4 blur removes the pattern, and a scene-sized
+// composite multiplies the HDR colour by the result. Pixels tagged sky or water, and pixels with
+// nothing drawn, are left unchanged. Off, a device that can't sample the depth, or a failure skips every pass and the image
+// is byte-identical to the path without the option. The HUD layer, menus and prompts come after and
+// are untouched. A level outside 0..3 is clamped. Opening reads engine.renderer.ssao (default 1 Low
+// in Enhanced builds, 0 in Retail/QOL-off ones); this setter changes it until the next open. Closing
+// frees the effect's pipelines.
 bool stdRenderBabylon_SetSsao(int level);
 int stdRenderBabylon_GetSsao();
 
@@ -362,8 +362,8 @@ bool stdRenderBabylon_GetLightShadows();
 bool stdRenderBabylon_SetTorchShadows(bool bEnabled);
 bool stdRenderBabylon_GetTorchShadows();
 
-// Added: the camera motion blur over the HDR scene, the output chain's first Hdr effect, after the
-// ambient-occlusion stage and before depth of field. level is 0 (Off), 1 (Low), 2 (Medium) or 3
+// Added: the camera motion blur over the HDR scene, an Hdr effect of the output chain after the
+// ambient occlusion and before depth of field. level is 0 (Off), 1 (Low), 2 (Medium) or 3
 // (High); each level's tap count, shutter fraction and maximum blur length (a fraction of the
 // output height) live with the adapter's other constants in stdRenderBabylonInternal.h. The game
 // feeds the camera each frame through std3D_SetCameraTransform; the pass reconstructs each pixel's
@@ -602,8 +602,8 @@ bool stdRenderBabylon_GetLightShaftCentroidForTest(float* pU, float* pV, float* 
 // sample the composite uses) and writes it in red. Returns false without a presented shaft frame.
 bool stdRenderBabylon_GetLightShaftValueForTest(std::uint32_t x, std::uint32_t y, float* pValue);
 
-// Added: test-only. Writes the ambient-occlusion reconstruction's horizontal and vertical tangent
-// scales for the current scene size and projection. Returns false when not open.
+// Added: test-only. Writes the depth reconstruction's horizontal and vertical tangent scales
+// for the current scene size and projection. Returns false when not open.
 bool stdRenderBabylon_GetSsaoProjectionForTest(float* pTanHalfX, float* pTanHalfY);
 
 // Added: test-only. Converts the fixed overhead contact-shadow light from the shader camera basis

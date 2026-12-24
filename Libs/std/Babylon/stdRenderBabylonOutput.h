@@ -1,7 +1,7 @@
-// The end of a presented frame in the Babylon render adapter: one postfx chain. The motion
-// blur, the depth of field, the light shafts, the lens flare and the bloom work on the scene, once per
-// present; the tone map, SMAA, sharpening, the vignette and the film grain follow in every output, for the
-// window and for captures.
+// The end of a presented frame in the Babylon render adapter: one postfx chain. The ambient
+// occlusion, the motion blur, the depth of field, the light shafts, the lens flare and the bloom work on the
+// scene, once per present; the tone map, SMAA, sharpening, the vignette and the film grain follow in every
+// output, for the window and for captures.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
 #pragma once
 
@@ -21,6 +21,7 @@
 #include "stdRenderBabylonSharpening.h"
 #include "stdRenderBabylonSkyLight.h"
 #include "stdRenderBabylonSmaa.h"
+#include "stdRenderBabylonSsao.h"
 #include "stdRenderBabylonToneMap.h"
 
 namespace babylon::render
@@ -36,6 +37,7 @@ namespace stdRenderBabylonInternal
     {
         StdRenderBabylonOutput(babylon::render::Device& device, babylon::render::TextureFormat sceneFormat)
             : skyLight(device, sceneFormat)
+            , ssao(sceneFormat)
             , motionBlur(sceneFormat)
             , depthOfField(sceneFormat)
             , lightShafts(skyLight, sceneFormat)
@@ -48,6 +50,7 @@ namespace stdRenderBabylonInternal
         StdRenderBabylonSkyLight skyLight; // what the shafts and the flare share; before them, they borrow it
 
         // Hdr, on the scene, in this order. Only a present records them, once; a capture never does.
+        StdRenderBabylonSsaoEffect ssao;
         StdRenderBabylonMotionBlurEffect motionBlur;
         StdRenderBabylonDepthOfFieldEffect depthOfField;
         StdRenderBabylonLightShaftsEffect lightShafts;

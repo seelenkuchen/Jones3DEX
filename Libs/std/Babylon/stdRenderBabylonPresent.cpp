@@ -156,21 +156,9 @@ namespace
                     static_cast<void>(stdRenderBabylon_RecordShadowReceive(list));
                 }
 
-                // Added: the screen-space ambient-occlusion stage after the character shadows and
-                // before depth of field. Off, or a failure, skips every pass so the image is
-                // byte-identical to the path without it.
-                stdRenderBabylon_state.bSsaoRan = false;
-                if ( stdRenderBabylon_state.ssao > 0
-                    && !stdRenderBabylon_state.bSsaoSetupFailed
-                    && !stdRenderBabylon_RecordSsao(list) )
-                {
-                    STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not record the ambient-occlusion stage; presenting without it.\n");
-                    stdRenderBabylon_state.bSsaoSetupFailed = true;
-                }
-
-                // The stages are done. The output chain adds the motion blur, the depth of field, the
-                // light shafts, the lens flare and bloom, and keeps the scene for the window below and
-                // for later captures.
+                // The stages are done. The output chain adds the ambient occlusion, the motion blur, the
+                // depth of field, the light shafts, the lens flare and bloom, and keeps the scene for the
+                // window below and for later captures.
                 const bool bScene = stdRenderBabylon_RecordOutputScene(list);
                 if ( stdRenderBabylon_state.pDevice->info().hasSwapchain )
                 {

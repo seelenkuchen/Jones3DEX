@@ -370,6 +370,7 @@ TEST(std3DBabylonOutputEffects, ClosingFreesEverythingAndOpeningAgainMakesTheSam
     for ( int round = 0; round < 2; ++round )
     {
         SwapchainDevice& device = OpenWindow();
+        SetAmbientOcclusion();
         SetMotionBlur();
         SetDepthOfField();
         SetLightShafts();
@@ -382,6 +383,7 @@ TEST(std3DBabylonOutputEffects, ClosingFreesEverythingAndOpeningAgainMakesTheSam
         PresentScene(device);
         TEST_ASSERT_TRUE(Capture(device));
         PresentScene(device);
+        TEST_ASSERT_TRUE(FrameUses(device, gameShaders::ssaoCompositeFrag()));
         TEST_ASSERT_TRUE(FrameUses(device, gameShaders::motionBlurFrag()));
         TEST_ASSERT_TRUE(FrameUses(device, gameShaders::dofCompositeFrag()));
         TEST_ASSERT_TRUE(FrameUses(device, gameShaders::lightshaftCompositeFrag()));
@@ -486,11 +488,14 @@ TEST_GROUP_RUNNER(std3DBabylonOutputEffects)
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedSkyLightTurnsOffTheShaftsAndTheFlare);
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedSkyLightTurnsOffOnlyWhatIsOn);
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFrameWithoutNormalsIsNoFailure);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedAmbientOcclusionIsNotTriedAgainUntilTheOptionIsSet);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedAmbientOcclusionLeavesTheEffectsAfterItOn);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, AmbientOcclusionIsReportedOncePerOptionChangeWhenItRuns);
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedMotionBlurIsNotTriedAgainUntilTheOptionIsSet);
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedDepthOfFieldIsNotTriedAgainUntilTheOptionIsSet);
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFailureOfOneOfMotionBlurAndDepthOfFieldLeavesTheOtherOn);
     RUN_TEST_CASE(std3DBabylonOutputEffects, MotionBlurAndDepthOfFieldAreReportedOncePerOptionChangeWhenTheyRun);
-    RUN_TEST_CASE(std3DBabylonOutputEffects, WithoutASampledDepthOnlyMotionBlurAndDepthOfFieldAreLeftOut);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, WithoutASampledDepthOnlyTheEffectsThatReadItAreLeftOut);
     RUN_TEST_CASE(std3DBabylonOutputEffects, ARefusedSmaaBlendPipelineOrTargetIsTriedAgainEachFrame);
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedSharpeningOrCameraEffectSetupIsNotTriedAgainUntilTheOptionIsSet);
     RUN_TEST_CASE(std3DBabylonOutputEffects, ARefusedSharpeningPipelineIsTriedAgainEachFrame);

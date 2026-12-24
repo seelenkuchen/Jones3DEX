@@ -201,8 +201,8 @@ TEST(std3DBabylonGpu, AllEffectPipelinesStopGrowingAfterTheSecondFrame)
     }
 
     // Every enabled stage ran in the last round, the effects of the output chain in this order.
-    const char* const apEffects[] = { "motion blur", "depth of field", "light shafts", "lens flare", "bloom",
-        "tone map", "SMAA", "sharpening", "vignette", "film grain" };
+    const char* const apEffects[] = { "ambient occlusion", "motion blur", "depth of field", "light shafts",
+        "lens flare", "bloom", "tone map", "SMAA", "sharpening", "vignette", "film grain" };
     const std::vector<std::string_view>& aRun = stdRenderBabylon_state.pOutput->chain.lastRun();
     TEST_ASSERT_EQUAL_size_t(std::size(apEffects), aRun.size());
     for ( size_t i = 0; i < aRun.size(); ++i )
@@ -216,7 +216,6 @@ TEST(std3DBabylonGpu, AllEffectPipelinesStopGrowingAfterTheSecondFrame)
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bShadowMaskRan);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bLevelMapRecorded);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bLevelShadowsRan);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bSsaoRan);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bSmaaSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bCasSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bFxSetupFailed);

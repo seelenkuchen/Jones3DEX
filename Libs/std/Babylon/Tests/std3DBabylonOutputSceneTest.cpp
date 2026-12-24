@@ -84,7 +84,7 @@ namespace
         { "character shadows", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(bOn)); },
             [] { return stdRenderBabylon_state.shadowColorTarget; } },
         { "SSAO", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(bOn ? 1 : 0)); },
-            [] { return stdRenderBabylon_state.ssaoColorTarget; } },
+            ChainScene, TargetLife::Pooled },
         { "motion blur", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetMotionBlur(bOn ? 1 : 0)); },
             ChainScene, TargetLife::Pooled },
         { "depth of field",
@@ -324,6 +324,27 @@ TEST(std3DBabylonOutputScene, OnlyAPresentRunsBloom)
     TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, composite));
 }
 
+TEST(std3DBabylonOutputScene, OnlyAPresentRunsAmbientOcclusion)
+{
+    const render::ShaderDesc& composite = gameShaders::ssaoCompositeFrag();
+    SwapchainDevice& device = OpenWindow();
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(2));
+
+    // Neither a capture without a kept scene nor a flush. Not even its pipelines are made.
+    device.aFrames.clear();
+    const size_t numPipelinesAsked = device.numPipelinesAsked;
+    AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), "without a kept scene");
+    TEST_ASSERT_EQUAL_size_t(numPipelinesAsked, device.numPipelinesAsked);
+    TEST_ASSERT_TRUE(stdRenderBabylon_ClearBackBuffer(render::ClearColor{ 0.0f, 0.0f, 0.0f, 1.0f }));
+    TEST_ASSERT_TRUE(stdRenderBabylon_FlushFrame());
+    TEST_ASSERT_EQUAL_size_t(0u, CountDraws(device, composite));
+
+    PresentScene(); // two frames
+    TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, composite));
+    AssertCaptureReads(device, ChainScene(), "presented");
+    TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, composite));
+}
+
 TEST(std3DBabylonOutputScene, OnlyAPresentRunsMotionBlurAndDepthOfField)
 {
     const render::ShaderDesc& motionBlur = gameShaders::motionBlurFrag();
@@ -503,6 +524,7 @@ TEST_GROUP_RUNNER(std3DBabylonOutputScene)
     RUN_TEST_CASE(std3DBabylonOutputScene, AStageSetOffStaysInCapturesUntilTheNextPresent);
     RUN_TEST_CASE(std3DBabylonOutputScene, AStageSetOnIsNotInCapturesUntilTheNextPresent);
     RUN_TEST_CASE(std3DBabylonOutputScene, OnlyAPresentRunsBloom);
+    RUN_TEST_CASE(std3DBabylonOutputScene, OnlyAPresentRunsAmbientOcclusion);
     RUN_TEST_CASE(std3DBabylonOutputScene, OnlyAPresentRunsMotionBlurAndDepthOfField);
     RUN_TEST_CASE(std3DBabylonOutputScene, ACaptureWithoutAKeptSceneRunsNoBloomAndTheNextPresentDoes);
     RUN_TEST_CASE(std3DBabylonOutputScene, ACaptureAfterAnOptionChangeShowsThePresentedImage);
