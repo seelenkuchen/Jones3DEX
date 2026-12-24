@@ -4,7 +4,8 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 babylon_add_module(render
-    SOURCES src/CommandList.cpp src/Device.cpp src/NullDevice.cpp
+    SOURCES src/CommandList.cpp src/Device.cpp src/DeviceChecks.cpp
+        src/DeviceSubmit.cpp src/NullDevice.cpp
         backends/sdl/SdlGpuConvert.cpp backends/sdl/SdlGpuDevice.cpp
         backends/sdl/SdlGpuSubmit.cpp
     DEPS log platform
