@@ -78,15 +78,17 @@ namespace
         return (int)image[((size_t)y * size.width + x) * 4u + 1u];
     }
 
-    // The documented waves: two sine layers over the image, whose summed slope times 0.0025 of the height
-    // is the shift in pixels, the same in x and y.
+    // The documented waves: two sine layers over the image, whose summed slope times 0.0015 of the height
+    // is the shift in pixels, the same in x and y. The largest expected shift, at the 480-high image, is
+    // 1.7 * 0.0015 * 480 = 1.224 pixels; with amplitude 0 the measured shifts are 0 and the tolerance
+    // check below fails.
     std::array<float, 2> ExpectedShift(const Size& size, float x, float y, float time)
     {
         const float u = 7.0f * x / (float)size.width;
         const float v = 7.0f * y / (float)size.height;
         const float first  = std::cos(u * 1.0f + v * 0.6f + time * 0.9f);
         const float second = std::cos(u * -0.7f + v * 1.0f - time * 1.3f);
-        const float pixels = 0.0025f * (float)size.height;
+        const float pixels = 0.0015f * (float)size.height;
         return { pixels * (first * 1.0f - second * 0.7f), pixels * (first * 0.6f + second * 1.0f) };
     }
 }
@@ -99,8 +101,9 @@ TEST(std3DBabylonGpu, WaterRipplesMoveADarkEdgeOverBrightWater)
         TEST_IGNORE_MESSAGE("no SDL GPU device");
     }
 
-    constexpr Size kSize{ 640u, 480u };
-    constexpr uint32_t kEdge = 320u;
+    // Larger than the other images so the shift still crosses the edge by more than the highlight.
+    constexpr Size kSize{ 960u, 720u };
+    constexpr uint32_t kEdge = 480u;
     OpenWater(kSize, 1.0f);
     const Image on = PresentWater(kSize, (float)kEdge, 0.0f);
     TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(false));
