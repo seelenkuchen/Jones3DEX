@@ -142,6 +142,19 @@ the same moment with every shadow option off and with the Enhanced defaults
 | ![The canyon gap, shadows off](Docs/References/shadows/canyon-off.png) | ![The canyon gap, the cliff shades Indy](Docs/References/shadows/canyon-on.png) |
 | ![Indy holding the lighter, light shadows off](Docs/References/M11.4/lighter-indy-off.png) | ![Indy holding the lighter, his body shadows the floor away from the flame](Docs/References/M11.4/lighter-indy-on.png) |
 
+### In motion
+
+Snow falls as single drifting flakes, breaking glass flies apart in turning shards, and flames flicker like flames:
+Indy's lighter, wall torches and open fires. With the options off each burst is one flat clump and
+the lighter burns with a steady light. Each pair is the same moment with the two options off and on; the glass is a staged test shot
+([details](Docs/References/effects/README.md)).
+
+| Off | On |
+|---|---|
+| ![Shambala, original snow](Docs/References/effects/snow-off.webp) | ![Shambala, drifting snowflakes](Docs/References/effects/snow-on.webp) |
+| ![Breaking glass as one clump](Docs/References/effects/glass-off.webp) | ![Breaking glass as single shards](Docs/References/effects/glass-on.webp) |
+| ![Lighter with steady light](Docs/References/effects/lighter-off.webp) | ![Lighter with flickering light](Docs/References/effects/lighter-on.webp) |
+
 The redesigned menus (M7.6), captured from the windowed Babylon build; the [full set](Docs/References/M7.6/README.md)
 has ten screens, and the [M7 set](Docs/References/M7/README.md) shows the first version.
 

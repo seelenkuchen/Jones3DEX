@@ -1,0 +1,16 @@
+# Particles and firelight (README clips)
+
+Short looping clips (animated WebP) from a test build of the combined effects work, recorded headless with Mesa
+lavapipe on 2026-12-24. In each pair both clips show the same moments of the same run. "On" uses the Enhanced
+defaults; "off" sets `engine.renderer.particles.enhanced` and `engine.renderer.firelight.flicker` to false and leaves
+everything else alone. The game state at the end of each pair is identical. Lavapipe renders on the CPU, so these show
+the picture, not performance.
+
+| Clip | Scene | Notes |
+| --- | --- | --- |
+| `snow-off/on.webp` | Opening cutscene of the Shambala level | Unstaged: the level's own snow |
+| `lighter-off/on.webp` | report-009, a dark temple room, no input | Unstaged: the lighter is already lit in the save |
+| `glass-off/on.webp` | Start of the river level | **Staged:** the test build breaks the stained-glass effect next to Indy, where the game has no window; cropped |
+
+The clips are 560 pixels wide, rendered at 1280x720 (the glass is a 560 x 400 native crop). The staging code and the raw frames are
+not committed.
