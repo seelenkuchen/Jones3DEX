@@ -519,8 +519,10 @@ the windowed build. The options need `--render gpu`; with the default Null devic
 
 #### 🧪 Babylon Render Contract Tests
 
-`Babylon/render/tests/RenderContractTest.cpp` runs the same `Device` contract against the Null device
-(also one without B4G4R4A4 support) and the headless SDL GPU device. `NullDeviceTest.cpp` covers the Null
+Four files in `Babylon/render/tests/` run the same `Device` contract against the Null device (also one
+without B4G4R4A4 support) and the headless SDL GPU device: `RenderContractTest.cpp` (device, present modes,
+command lists and submit), `TextureContractTest.cpp`, `BufferContractTest.cpp` (buffers and samplers) and
+`PassContractTest.cpp`. `RenderContractHelpers.h` lists the backends. `NullDeviceTest.cpp` covers the Null
 backend's record and `SdlGpuDeviceTest.cpp` the SDL GPU device's driver, formats and swapchain; CTest runs
 them as `babylon.render`. The SDL GPU cases need a Vulkan device: on Linux CI that is Mesa's lavapipe from
 the `mesa-vulkan-drivers` package, and `SDL_VIDEO_DRIVER=offscreen` (set by the test properties) lets SDL
@@ -535,9 +537,12 @@ pushed tint, and two overlapping quads with a `LESS` depth test. On the SDL GPU 
 Rgba8 target back and compares pixels: exact where the quad edges fall on pixel boundaries, with a small
 tolerance where rounding is possible, and only pixels well inside or outside the triangle. The Null device
 does not rasterize, so the same scenes check that it accepts the same pipelines and records exactly the
-same command stream, and that the target keeps its clear color. A draw whose shader declares a texture or
-uniform slot that was not filled earlier in the pass is dropped with one warning on every device. The SDL
-image checks skip on a host without a GPU device, as above; the Null cases always run.
+same command stream, and that the target keeps its clear color. `ShadowDrawTest.cpp` draws depth-only shadow
+casters on the SDL GPU device: a comparison sampler on a layered depth texture, depth bias and depth clip.
+`UnfilledSlotTest.cpp` checks that a draw whose shader declares a texture, uniform or storage buffer slot that
+was not filled earlier in the pass is dropped with one warning on every device. `ShaderDescTest.cpp` checks the
+resource counts and formats `babylon_add_shaders()` generates. The SDL image checks skip on a host without a
+GPU device, as above; the Null cases always run.
 
 `Babylon/uirender/tests/RenderPainterTest.cpp` covers the `uirender` module (ADR-0033). Against the Null
 device it checks that quads sharing a texture and clip become one `Draw`, that the clip stack sets the
@@ -687,7 +692,8 @@ SDL's offscreen video driver, so it needs no display.
   its `NullPainter` records draw calls for the screen tests.
 
 The audio tests cover the interface and both backends. `babylon.audio` runs the same `Device` contract in
-`AudioContractTest.cpp` on the `NullDevice` and on the miniaudio backend with its null output
+`AudioContractTest.cpp` (the output), `SoundContractTest.cpp`, `VoiceContractTest.cpp` and
+`StreamContractTest.cpp` on the `NullDevice` and on the miniaudio backend with its null output
 (`MiniaudioOptions::useNullBackend`, `ma_backend_null`), so the suite needs no sound card. The Null backend
 advances playback through `advanceFrames()`; miniaudio has no controllable clock, so the clock-stepping cases
 report a skip there, and `MiniaudioDeviceTest.cpp` covers play-to-end and stream underrun on the host clock

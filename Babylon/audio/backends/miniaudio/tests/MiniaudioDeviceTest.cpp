@@ -5,9 +5,11 @@
 
 // Tests only for the miniaudio backend, run on miniaudio's null device so
 // they work without a sound card. The shared Device contract is checked in
-// tests/AudioContractTest.cpp, which runs the miniaudio backend there too;
-// these cases cover the parts only a real, clock-driven output exercises:
-// opening by an enumerated id and playback reaching its end by itself.
+// AudioContractTest.cpp, SoundContractTest.cpp, VoiceContractTest.cpp and
+// StreamContractTest.cpp in the module's tests/, which run the miniaudio
+// backend too; these cases cover the parts only a real, clock-driven output
+// exercises: opening by an enumerated id and playback reaching its end by
+// itself.
 
 #include <babylon/audio/Handle.h>
 #include <babylon/audio/MiniaudioDevice.h>
