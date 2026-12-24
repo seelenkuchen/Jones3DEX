@@ -1,7 +1,7 @@
 // The std3DBabylonOutputScene suite: the scene a present keeps for later captures, which show it
-// whatever option was set since and never run an Hdr effect of the output chain. The chain borrows a
-// texture of the back buffer or of a scene stage, so it must have let go of it before that texture is
-// destroyed. The device warns about a destroyed texture, and any warning fails the test.
+// whatever option was set since and never run an Hdr effect. Without one the chain borrows the back buffer's
+// color target, so it must have let go of it before that is destroyed. The device warns about a destroyed
+// texture, and any warning fails the test.
 // Part of the std3D Babylon adapter tests; see std3DBabylonTest.cpp for the fixture overview.
 #include "std3DBabylonTestSupport.h"
 #include "std3DBabylonSwapchainDevice.h"
@@ -42,60 +42,31 @@ namespace
 {
     constexpr uint32_t kSize = 64u;
 
-    // What happens to a stage's target when the stage is set off, and when the back buffer is freed.
-    enum class TargetLife
-    {
-        Back,   // stays, and goes with the back buffer
-        Option, // goes in both cases
-        Pooled, // stays, a scratch target of the chain that it frees by itself
-    };
-
-    // A stage that can leave the scene the chain keeps: how to set it on and off, and its target.
-    struct SceneStage
+    // An Hdr effect that can leave the scene the chain keeps.
+    struct SceneEffect
     {
         const char* pName;
         void (*pfSet)(bool bOn);
-        render::TextureHandle (*pfTarget)();
-        TargetLife life = TargetLife::Back;
     };
 
-    void SetPostPass(bool bOn)
-    {
-        stdRenderBabylon_ClearPostPasses();
-        if ( bOn )
-        {
-            TEST_ASSERT_TRUE(stdRenderBabylon_AddPostPass(std3DBabylonTest::shaders::postInvertFrag()));
-        }
-    }
-
-    // Where an Hdr effect of the output chain leaves its image, when it is the last one that ran.
+    // Where an Hdr effect leaves its image, when it is the last one that ran: a scratch target of the chain,
+    // which the chain frees by itself.
     render::TextureHandle ChainScene()
     {
         return stdRenderBabylon_state.pOutput->chain.sceneResult();
     }
 
-    const SceneStage aSceneStages[] = {
-        { "post pass", SetPostPass, [] { return stdRenderBabylon_state.aPostTargets[0]; },
-            TargetLife::Option },
-        { "water ripples", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(bOn)); },
-            [] { return stdRenderBabylon_state.waterColorTarget; } },
-        { "contact shadows", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetContactShadows(bOn)); },
-            ChainScene, TargetLife::Pooled },
-        { "character shadows", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(bOn)); },
-            ChainScene, TargetLife::Pooled },
-        { "SSAO", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(bOn ? 1 : 0)); },
-            ChainScene, TargetLife::Pooled },
-        { "motion blur", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetMotionBlur(bOn ? 1 : 0)); },
-            ChainScene, TargetLife::Pooled },
+    const SceneEffect aSceneEffects[] = {
+        { "water ripples", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(bOn)); } },
+        { "contact shadows", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetContactShadows(bOn)); } },
+        { "character shadows", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(bOn)); } },
+        { "SSAO", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(bOn ? 1 : 0)); } },
+        { "motion blur", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetMotionBlur(bOn ? 1 : 0)); } },
         { "depth of field",
-            [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(bOn, bOn, 1.0f)); },
-            ChainScene, TargetLife::Pooled },
-        { "light shafts", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(bOn ? 1 : 0)); },
-            ChainScene, TargetLife::Pooled },
-        { "lens flare", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(bOn)); },
-            ChainScene, TargetLife::Pooled },
-        { "bloom", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(bOn ? 0.3f : 0.0f)); },
-            ChainScene, TargetLife::Pooled },
+            [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(bOn, bOn, 1.0f)); } },
+        { "light shafts", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(bOn ? 1 : 0)); } },
+        { "lens flare", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(bOn)); } },
+        { "bloom", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(bOn ? 0.3f : 0.0f)); } },
     };
 
     // std3D on a new device with a swapchain and every effect off.
@@ -105,9 +76,9 @@ namespace
         SwapchainDevice* const pDevice = pOwned.get();
         UseDevice(std::move(pOwned));
         OpenStd3D(kSize, kSize);
-        for ( const SceneStage& stage : aSceneStages )
+        for ( const SceneEffect& effect : aSceneEffects )
         {
-            stage.pfSet(false);
+            effect.pfSet(false);
         }
         TEST_ASSERT_TRUE(stdRenderBabylon_SetAntiAliasing(false));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetSharpening(0.0f));
@@ -124,7 +95,7 @@ namespace
         DropDevice();
     }
 
-    // Presents two frames in which every stage that is on finds work: sky, water, a caster in front of
+    // Presents two frames in which every effect that is on finds work: sky, water, a caster in front of
     // a wall, a focus and a turning camera.
     void PresentScene()
     {
@@ -217,88 +188,86 @@ namespace
         return std::find(aRun.begin(), aRun.end(), name) != aRun.end();
     }
 
-    // Presents with stage alone on a new device and returns its target, which the chain then keeps.
-    render::TextureHandle PresentStage(const SceneStage& stage)
+    // Presents with effect alone on a new device and returns its output, which the chain then keeps.
+    render::TextureHandle PresentEffect(const SceneEffect& effect)
     {
-        stage.pfSet(true);
+        effect.pfSet(true);
         PresentScene();
-        const render::TextureHandle target = stage.pfTarget();
-        TEST_ASSERT_FALSE_MESSAGE(target.isNull(), stage.pName);
-        TEST_ASSERT_TRUE_MESSAGE(stdRenderBabylon_GetPresentSource() == target, stage.pName);
-        TEST_ASSERT_TRUE_MESSAGE(stdRenderBabylon_state.pOutput->chain.sceneResult() == target, stage.pName);
-        return target;
+        const render::TextureHandle scene = ChainScene();
+        TEST_ASSERT_FALSE_MESSAGE(scene.isNull(), effect.pName);
+        TEST_ASSERT_FALSE_MESSAGE(scene == stdRenderBabylon_GetColorTarget(), effect.pName);
+        TEST_ASSERT_TRUE_MESSAGE(stdRenderBabylon_GetPresentSource() == scene, effect.pName);
+        return scene;
     }
 }
 
 TEST(std3DBabylonOutputScene, CapturesReadWhatTheLastPresentKeptAndRunNoStageAgain)
 {
-    for ( const SceneStage& stage : aSceneStages )
+    for ( const SceneEffect& effect : aSceneEffects )
     {
         SwapchainDevice& device = OpenWindow();
-        const render::TextureHandle target = PresentStage(stage);
-        AssertCaptureReads(device, target, stage.pName);
-        AssertCaptureReads(device, target, stage.pName);
+        const render::TextureHandle target = PresentEffect(effect);
+        AssertCaptureReads(device, target, effect.pName);
+        AssertCaptureReads(device, target, effect.pName);
         CloseWindow();
     }
 }
 
 TEST(std3DBabylonOutputScene, ANewBackBufferEndsTheKeptSceneOfEveryStage)
 {
-    for ( const SceneStage& stage : aSceneStages )
+    for ( const SceneEffect& effect : aSceneEffects )
     {
         SwapchainDevice& device = OpenWindow();
-        const render::TextureHandle target = PresentStage(stage);
+        const render::TextureHandle target = PresentEffect(effect);
 
         TEST_ASSERT_TRUE(stdRenderBabylon_SetBackBufferSize(32u, 32u, nullptr));
-        TEST_ASSERT_EQUAL_INT_MESSAGE(stage.life == TargetLife::Pooled, IsLive(target), stage.pName);
-        TEST_ASSERT_TRUE_MESSAGE(stdRenderBabylon_state.pOutput->chain.sceneResult().isNull(), stage.pName);
-        AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), stage.pName);
+        TEST_ASSERT_TRUE_MESSAGE(IsLive(target), effect.pName); // back in the pool
+        TEST_ASSERT_TRUE_MESSAGE(ChainScene().isNull(), effect.pName);
+        AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), effect.pName);
 
-        // The next present makes the stage's target anew, and captures read that one.
+        // The next present makes the effect's target anew, and captures read that one.
         PresentScene();
-        AssertCaptureReads(device, stage.pfTarget(), stage.pName);
+        AssertCaptureReads(device, ChainScene(), effect.pName);
         CloseWindow();
     }
 }
 
 TEST(std3DBabylonOutputScene, AStageSetOffStaysInCapturesUntilTheNextPresent)
 {
-    for ( const SceneStage& stage : aSceneStages )
+    for ( const SceneEffect& effect : aSceneEffects )
     {
         SwapchainDevice& device = OpenWindow();
-        const render::TextureHandle target = PresentStage(stage);
-        stage.pfSet(false);
+        const render::TextureHandle target = PresentEffect(effect);
+        effect.pfSet(false);
 
-        // Without the texture it was presented from, only the scene before the stage is left to show.
-        const bool bKept = stage.life != TargetLife::Option;
-        TEST_ASSERT_EQUAL_INT_MESSAGE(bKept, IsLive(target), stage.pName);
-        AssertCaptureReads(device, bKept ? target : stdRenderBabylon_GetColorTarget(), stage.pName);
-        AssertCaptureReads(device, bKept ? target : stdRenderBabylon_GetColorTarget(), stage.pName);
+        TEST_ASSERT_TRUE_MESSAGE(IsLive(target), effect.pName);
+        AssertCaptureReads(device, target, effect.pName);
+        AssertCaptureReads(device, target, effect.pName);
 
         PresentScene();
-        TEST_ASSERT_TRUE_MESSAGE(stdRenderBabylon_GetPresentSource() == stdRenderBabylon_GetColorTarget(), stage.pName);
-        AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), stage.pName);
+        TEST_ASSERT_TRUE_MESSAGE(stdRenderBabylon_GetPresentSource() == stdRenderBabylon_GetColorTarget(),
+            effect.pName);
+        AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), effect.pName);
 
-        // Resizing afterwards frees the targets that stayed.
         TEST_ASSERT_TRUE(stdRenderBabylon_SetBackBufferSize(32u, 32u, nullptr));
-        AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), stage.pName);
+        AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), effect.pName);
         CloseWindow();
     }
 }
 
 TEST(std3DBabylonOutputScene, AStageSetOnIsNotInCapturesUntilTheNextPresent)
 {
-    for ( const SceneStage& stage : aSceneStages )
+    for ( const SceneEffect& effect : aSceneEffects )
     {
         SwapchainDevice& device = OpenWindow();
         PresentScene();
-        stage.pfSet(true);
-        AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), stage.pName);
+        effect.pfSet(true);
+        AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), effect.pName);
 
         PresentScene();
-        const render::TextureHandle target = stage.pfTarget();
-        TEST_ASSERT_FALSE_MESSAGE(target == stdRenderBabylon_GetColorTarget(), stage.pName);
-        AssertCaptureReads(device, target, stage.pName);
+        const render::TextureHandle target = ChainScene();
+        TEST_ASSERT_FALSE_MESSAGE(target == stdRenderBabylon_GetColorTarget(), effect.pName);
+        AssertCaptureReads(device, target, effect.pName);
         CloseWindow();
     }
 }
@@ -322,6 +291,31 @@ TEST(std3DBabylonOutputScene, OnlyAPresentRunsBloom)
     AssertCaptureReads(device, scene, "off");
     TEST_ASSERT_TRUE(LastRunHas("bloom")); // still that of the present
     TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, composite));
+}
+
+TEST(std3DBabylonOutputScene, OnlyAPresentRunsTheWaterRipples)
+{
+    const render::ShaderDesc& ripples = gameShaders::waterRipplesFrag();
+    SwapchainDevice& device = OpenWindow();
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(true));
+
+    // Neither a capture without a kept scene nor a flush. Not even its pipeline is made.
+    device.aFrames.clear();
+    const size_t numPipelinesAsked = device.numPipelinesAsked;
+    AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), "without a kept scene");
+    TEST_ASSERT_EQUAL_size_t(numPipelinesAsked, device.numPipelinesAsked);
+    TEST_ASSERT_TRUE(stdRenderBabylon_ClearBackBuffer(render::ClearColor{ 0.0f, 0.0f, 0.0f, 1.0f }));
+    TEST_ASSERT_TRUE(stdRenderBabylon_FlushFrame());
+    TEST_ASSERT_EQUAL_size_t(0u, CountDraws(device, ripples));
+
+    // The game time moves the phase, not the present or the capture.
+    const float time = stdRenderBabylon_state.waterTime;
+    PresentScene(); // two frames
+    TEST_ASSERT_EQUAL_FLOAT(time + 0.032f, stdRenderBabylon_state.waterTime);
+    TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, ripples));
+    AssertCaptureReads(device, ChainScene(), "presented");
+    TEST_ASSERT_EQUAL_FLOAT(time + 0.032f, stdRenderBabylon_state.waterTime);
+    TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, ripples));
 }
 
 TEST(std3DBabylonOutputScene, OnlyAPresentRunsAmbientOcclusion)
@@ -382,7 +376,6 @@ TEST(std3DBabylonOutputScene, ACaptureWithoutAKeptSceneRunsNoBloomAndTheNextPres
     const render::ShaderDesc& composite = gameShaders::bloomCompositeFrag();
     SwapchainDevice& device = OpenWindow();
     TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.3f));
-    SetPostPass(true);
 
     // Nothing was presented from this back buffer yet. Not even bloom's pipelines are made.
     TEST_ASSERT_TRUE(stdRenderBabylon_SetBackBufferSize(32u, 32u, nullptr));
@@ -399,12 +392,12 @@ TEST(std3DBabylonOutputScene, ACaptureWithoutAKeptSceneRunsNoBloomAndTheNextPres
     TEST_ASSERT_TRUE(LastRunHas("bloom"));
     TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, composite));
 
-    // Bloom's result is the chain's own, but the post pass's target it was made from goes.
-    const render::TextureHandle scene = stdRenderBabylon_GetPresentSource();
-    TEST_ASSERT_FALSE(scene == stdRenderBabylon_state.aPostTargets[0]);
-    SetPostPass(false);
+    // Bloom's result is the chain's own, but the back buffer it was made from goes.
+    const render::TextureHandle scene = ChainScene();
+    TEST_ASSERT_FALSE(scene == stdRenderBabylon_GetColorTarget());
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetBackBufferSize(48u, 48u, nullptr));
     TEST_ASSERT_TRUE(IsLive(scene));
-    AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), "without the borrowed texture");
+    AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), "without its back buffer");
     TEST_ASSERT_FALSE(LastRunHas("bloom"));
     TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, composite));
 
@@ -524,6 +517,7 @@ TEST_GROUP_RUNNER(std3DBabylonOutputScene)
     RUN_TEST_CASE(std3DBabylonOutputScene, AStageSetOffStaysInCapturesUntilTheNextPresent);
     RUN_TEST_CASE(std3DBabylonOutputScene, AStageSetOnIsNotInCapturesUntilTheNextPresent);
     RUN_TEST_CASE(std3DBabylonOutputScene, OnlyAPresentRunsBloom);
+    RUN_TEST_CASE(std3DBabylonOutputScene, OnlyAPresentRunsTheWaterRipples);
     RUN_TEST_CASE(std3DBabylonOutputScene, OnlyAPresentRunsAmbientOcclusion);
     RUN_TEST_CASE(std3DBabylonOutputScene, OnlyAPresentRunsMotionBlurAndDepthOfField);
     RUN_TEST_CASE(std3DBabylonOutputScene, ACaptureWithoutAKeptSceneRunsNoBloomAndTheNextPresentDoes);

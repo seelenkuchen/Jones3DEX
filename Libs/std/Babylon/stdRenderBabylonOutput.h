@@ -1,7 +1,7 @@
-// The end of a presented frame in the Babylon render adapter: one postfx chain. The contact, level
-// and character shadows, the ambient occlusion, the motion blur, the depth of field, the light shafts, the lens
-// flare and the bloom work on the scene, once per present; the tone map, SMAA, sharpening, the vignette and the film grain follow in every
-// output, for the window and for captures.
+// The end of a presented frame in the Babylon render adapter: one postfx chain. The water ripples, the
+// contact, level and character shadows, the ambient occlusion, the motion blur, the depth of field, the light
+// shafts, the lens flare and the bloom work on the scene, once per present. The tone map, SMAA, sharpening, the
+// vignette and the film grain follow in every output, for the window and for captures.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
 #pragma once
 
@@ -25,6 +25,7 @@
 #include "stdRenderBabylonSmaa.h"
 #include "stdRenderBabylonSsao.h"
 #include "stdRenderBabylonToneMap.h"
+#include "stdRenderBabylonWaterRipples.h"
 
 namespace babylon::render
 {
@@ -39,6 +40,7 @@ namespace stdRenderBabylonInternal
     {
         StdRenderBabylonOutput(babylon::render::Device& device, babylon::render::TextureFormat sceneFormat)
             : skyLight(device, sceneFormat)
+            , waterRipples(sceneFormat)
             , ssao(sceneFormat)
             , motionBlur(sceneFormat)
             , depthOfField(sceneFormat)
@@ -52,6 +54,7 @@ namespace stdRenderBabylonInternal
         StdRenderBabylonSkyLight skyLight; // what the shafts and the flare share; before them, they borrow it
 
         // Hdr, on the scene, in this order. Only a present records them, once; a capture never does.
+        StdRenderBabylonWaterRipplesEffect waterRipples;
         babylon::postfx::ContactShadowEffect contactShadows;
         babylon::postfx::ShadowReceiveEffect levelShadows;     // the level's, on the characters
         babylon::postfx::ShadowReceiveEffect characterShadows; // the characters', on everything else
@@ -69,8 +72,7 @@ namespace stdRenderBabylonInternal
         babylon::postfx::VignetteEffect vignette;
         babylon::postfx::FilmGrainEffect filmGrain;
 
-        babylon::render::TextureHandle scene; // what the kept scene was recorded from; null without one
-        babylon::postfx::Chain chain;         // last, so it lets go of the effects before they go
+        babylon::postfx::Chain chain; // last, so it lets go of the effects before they go
     };
 
     // Makes the chain with its effects and, on a device with a swapchain, the final pass's pipeline
@@ -79,17 +81,17 @@ namespace stdRenderBabylonInternal
     bool stdRenderBabylon_OpenOutput();
     void stdRenderBabylon_CloseOutput();
 
-    // For a present: runs the Hdr effects that are on over the scene as the stages left it
-    // (stdRenderBabylon_SceneSource) and keeps the result for the outputs of this present and the
-    // captures after it. An effect that fails is logged once, left out, and stays off until its option is
-    // set. Without an effect the result is the stages' texture itself, borrowed, not copied: later draws
-    // into it show up in later outputs. False without a back buffer; no scene is kept then.
+    // For a present: runs the Hdr effects that are on over the back buffer's scene and keeps the result for
+    // the outputs of this present and the captures after it. An effect that fails is logged once, left out, and
+    // stays off until its option is set. Without an effect the result is the back buffer's color target itself,
+    // borrowed, not copied: later draws into it show up in later outputs. False without a back buffer; no scene
+    // is kept then.
     bool stdRenderBabylon_RecordOutputScene(babylon::render::CommandList& list);
 
-    // For a capture, which shows the scene of the last present, also when an option was set since. Only
-    // when none is kept, because nothing was presented since the back buffer was made or a texture the
-    // chain borrowed was destroyed, it keeps the stages' scene without any Hdr effect. A capture must not
-    // run one: an effect may carry state from frame to frame, which only a present may advance.
+    // For a capture, which shows the scene of the last present, also when an option was set since. Only when
+    // nothing was presented since the back buffer was made does it keep the back buffer's scene, without any Hdr
+    // effect. A capture must not run one: an effect may carry state from frame to frame, which only a present
+    // may advance.
     bool stdRenderBabylon_EnsureOutputScene(babylon::render::CommandList& list);
 
     // Records the final pass and the output effects that are on from the kept scene over the whole
@@ -103,10 +105,7 @@ namespace stdRenderBabylonInternal
     // effect is told by its name, which the level and the character shadows share.
     bool stdRenderBabylon_RanInOutputScene(const babylon::postfx::Effect& effect);
 
-    // For a new back buffer: what the Hdr effects carry from frame to frame starts anew. Safe when closed.
-    void stdRenderBabylon_RestartOutputHistory();
-
-    // Forgets the kept scene when it was recorded from texture, which is about to be destroyed.
-    // stdRenderBabylon_DestroyTexture calls it, so everything a stage frees through that is covered.
-    void stdRenderBabylon_ForgetOutputScene(babylon::render::TextureHandle texture);
+    // For a back buffer that is about to be destroyed: forgets the kept scene, which was recorded from it, and
+    // starts anew what the Hdr effects carry from frame to frame. Safe when closed.
+    void stdRenderBabylon_RestartOutput();
 }

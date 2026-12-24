@@ -83,6 +83,9 @@ namespace std3DBabylonOutputTest
             };
         }
         OpenStd3D(kWidth, kHeight);
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(false));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetContactShadows(false));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(false));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(0));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetMotionBlur(0));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(false, false, 1.0f));
@@ -197,6 +200,11 @@ namespace std3DBabylonOutputTest
         PresentScene(device);
         TEST_ASSERT_FALSE_MESSAGE(bFailed, pMessage);
         TEST_ASSERT_TRUE_MESSAGE(FrameUses(device, shader), pMessage);
+    }
+
+    void SetWaterRipples()
+    {
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(true));
     }
 
     void SetAmbientOcclusion()

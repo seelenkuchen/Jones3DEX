@@ -250,7 +250,6 @@ if (J3D_PLATFORM_BABYLON)
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonLightShafts.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonMotionBlur.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonOutput.cpp"
-        "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonPostChain.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonPresent.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonProjection.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonResample.cpp"
@@ -290,6 +289,8 @@ if (J3D_PLATFORM_BABYLON)
         stdGeneralTest.c
         stdRenderReplayTest.c
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonTestEffect.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonTestEffect.h"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonTestSupport.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonTestSupport.h"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonDrawTest.cpp"
@@ -315,6 +316,7 @@ if (J3D_PLATFORM_BABYLON)
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuOcclusionTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuParityTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuShadowStagesTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuWaterTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonHdrEffectsTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonOutputEffectsTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonOutputPipelinesTest.cpp"

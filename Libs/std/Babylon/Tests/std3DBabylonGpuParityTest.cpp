@@ -545,4 +545,6 @@ TEST_GROUP_RUNNER(std3DBabylonGpuParity)
     RUN_TEST_CASE(std3DBabylonGpuParity, CharacterAndLevelShadowsFollowCastersThatComeAndGo);
     RUN_TEST_CASE(std3DBabylonGpuParity, EveryCombinationOfTheShadowsWithAndWithoutOcclusion);
     RUN_TEST_CASE(std3DBabylonGpuParity, TheCasterMaskKeepsContactShadowsOffCharactersOnlyInFramesThatRecordedIt);
+    RUN_TEST_CASE(std3DBabylonGpuParity, WaterRipplesAloneAndWithEachOtherEffect);
+    RUN_TEST_CASE(std3DBabylonGpuParity, EveryEffectRunsInItsOrderInTheWindowAndInACapture);
 }

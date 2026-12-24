@@ -1,4 +1,4 @@
-// Private declarations shared by the Babylon render adapter's stage files.
+// Private declarations shared by the Babylon render adapter's files.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
 #pragma once
 
@@ -79,7 +79,7 @@ namespace stdRenderBabylonInternal
         (uint32_t)(sizeof(stdRenderBabylon_aGradingPresets)
             / sizeof(stdRenderBabylon_aGradingPresets[0])) - 1;
 
-    // Added: the built-in bloom stage. engine.renderer.bloom is 0 off, 1 low, 2 medium, 3 high; the
+    // Added: the bloom, the last Hdr effect of the output chain. engine.renderer.bloom is 0 off, 1 low, 2 medium, 3 high; the
     // strengths live here in one place. The scene is display referred, so the soft-knee prefilter
     // starts just below white and lets bright values below 1.0 glow as well.
     inline constexpr const char* stdRenderBabylon_kBloomKey = "engine.renderer.bloom";
@@ -113,7 +113,7 @@ namespace stdRenderBabylonInternal
     inline constexpr int stdRenderBabylon_kLightShaftsMaxLevel =
         (int)(sizeof(stdRenderBabylon_aLightShaftStrength) / sizeof(stdRenderBabylon_aLightShaftStrength[0])) - 1;
 
-    // Added: the M11.1 contact shadows, the output chain's first Hdr effect
+    // Added: the M11.1 contact shadows, an Hdr effect of the output chain after the water ripples
     // (engine.renderer.contactShadows). One fixed overhead light, 35 degrees from vertical and 30
     // degrees in azimuth in the Z-up world, converted to the shader camera's view space. Babylon's
     // postfx ContactShadowEffect draws it; receiverClasses 0x8 means only ordinary surfaces receive,
@@ -193,14 +193,10 @@ namespace stdRenderBabylonInternal
     inline constexpr float stdRenderBabylon_kMotionBlurTeleportDistance = 16.0f; // world units in one frame
     inline constexpr float stdRenderBabylon_kMotionBlurMaxRotation      = 45.0f; // degrees in one frame
 
-    // Added: the built-in water-ripple stage (M9.17), after the post chain and before depth of field.
-    // engine.renderer.water.ripples is a toggle. On water-tagged pixels the scene is sampled at a small
-    // animated offset (a two-layer scrolling sine slope, phase from accumulated game time) and a faint
-    // view-dependent highlight is added. The offset is a fraction of the output height, so its pixel
-    // size follows the resolution; a sample that lands on a non-water pixel falls back to the
-    // unoffset sample, so edges never smear geometry. The wave shape, speed, highlight and amplitude
-    // all live here. Values are presentation only.
-    inline constexpr const char* stdRenderBabylon_kWaterRipplesKey       = "engine.renderer.water.ripples";
+    // Added: the water ripples (M9.17), the first Hdr effect of the output chain. engine.renderer.water.ripples
+    // is a toggle. Their wave shape, speed, highlight and amplitude live in stdRenderBabylonWaterRipples.cpp.
+    // Values are presentation only.
+    inline constexpr const char* stdRenderBabylon_kWaterRipplesKey = "engine.renderer.water.ripples";
 
     // Added: the M9.18 camera effects. Lens flare is a toggle; it shares the light shafts' sky
     // centroid and smoothed strength (stdRenderBabylonSkyLight.h). The ghosts lie along
@@ -231,7 +227,7 @@ namespace stdRenderBabylonInternal
         render::TextureFormat colorFormat  = render::TextureFormat::Bgra8;
         render::TextureFormat depthFormat  = render::TextureFormat::D24S8;
         render::TextureFormat normalFormat = render::TextureFormat::R10G10B10A2;
-        bool bDepthSampled = false; // the depth target is also Sampled, so post passes can read it
+        bool bDepthSampled = false; // the depth target is also Sampled, so the effects can read it
         uint32_t modeWidth  = 0;    // the display/video-mode size the game sees
         uint32_t modeHeight = 0;
         uint32_t width      = 0;    // the scene targets' size: mode size * render scale
@@ -299,7 +295,7 @@ namespace stdRenderBabylonInternal
         bool bContactShadowsLogged      = false; // the line that the depth can't be sampled; there is no status line
 
         // Added: M11.2. The option of the character shadows and their map. The map is recorded before the
-        // post chain from the casters rdModel3 passed through std3D_AddShadowCasterPolygon; an Hdr effect
+        // output chain from the casters rdModel3 passed through std3D_AddShadowCasterPolygon; an Hdr effect
         // of the output chain applies it in the frames where bShadowMapRecorded says that it is valid.
         // The direction toward the light is the M11.1 overhead light converted to view space.
         // bShadowsSetupFailed: the map couldn't be made, and isn't tried again until the option is set. A
@@ -333,7 +329,7 @@ namespace stdRenderBabylonInternal
 
         // Added: M11.3. The level's own static casters cast onto the characters through a second map.
         // The world-space caster list lives in the std3D backend; the set here uploads it lazily while
-        // dirty and is freed with the stage. The map is fitted around the characters (a fit-only batch)
+        // dirty and is freed with the maps. The map is fitted around the characters (a fit-only batch)
         // and draws only the static set; its Hdr effect uses the caster mask in include mode, so only
         // characters receive it.
         bool bLevelShadowsSetupFailed = false;
@@ -369,19 +365,13 @@ namespace stdRenderBabylonInternal
         float projectionNearPlane  = 1.0f / 64.0f;
         float projectionFarPlane   = 64.0f;
 
-        // Added: the built-in water-ripple stage after the post chain and before depth of field. Its
-        // one scene-sized target holds the offset result; waterTime is the accumulated game time the
-        // wave phase follows, set by stdRenderBabylon_SetFrameTime. bWaterRan tells the depth-of-field
-        // stage and the later scene stages to read the rippled image.
-        bool bWaterRipples   = false; // set from engine.renderer.water.ripples when the config has started
+        // Added: the option of the water ripples, an Hdr effect of the output chain
+        // (stdRenderBabylonWaterRipples.h). A failure keeps them off as it does bloom. waterTime is the
+        // accumulated game time that the phase of the waves follows, set by stdRenderBabylon_SetFrameTime.
+        bool bWaterRipples     = false; // set from engine.renderer.water.ripples when the config has started
         bool bWaterSetupFailed = false;
-        bool bWaterRan       = false;
-        bool bWaterLogged    = false;
-        float waterTime      = 0.0f;
-        render::TextureHandle waterColorTarget;
-        uint32_t waterWidth  = 0; // the scene size the target was made for
-        uint32_t waterHeight = 0;
-        render::PipelineHandle waterRipplesPipeline;
+        bool bWaterLogged      = false; // as bBloomLogged
+        float waterTime        = 0.0f;
 
         // The final pass's tone map, and whether it runs the tone-map shader (false only when a test
         // forced the pre-M9.3 path). Opening reads the operator and exposure from the config.
@@ -399,8 +389,8 @@ namespace stdRenderBabylonInternal
 
         render::PipelineHandle hudPipeline;     // Added: HUD composite to the swapchain
         render::PipelineHandle hudCapturePipeline; // Added: HUD composite to a Bgra8 capture target
-        render::SamplerHandle presentSampler; // also the post passes' sampler; nearest, clamping
-        render::SamplerHandle finalSampler;   // linear, clamping: post passes, and the HUD at a render scale != 1
+        render::SamplerHandle presentSampler; // nearest, clamping: the HUD composite at render scale 1
+        render::SamplerHandle finalSampler;   // linear, clamping: the HUD composite at another render scale
 
         // The pass a caller records on top of the presented frame, and the
         // offscreen target of stdRenderBabylon_RenderPresentToTexture.
@@ -415,24 +405,13 @@ namespace stdRenderBabylonInternal
         StdRenderBabylonPresentOverlay hudOverlay = nullptr;
         void* hudOverlayUser = nullptr;
 
-        // The post-processing chain: one pipeline per pass, in order, with the number of inputs its
-        // shader reads, and the two targets the passes write in turn (made at the first presenting
-        // submit that needs them, freed with the back buffer).
-        struct PostPass
-        {
-            render::PipelineHandle pipeline;
-            uint32_t numInputs = 0;
-        };
-        std::vector<PostPass> aPostPasses;
-        render::TextureHandle aPostTargets[2];
-
         std::vector<render::TextureHandle> aDeferredTextures;
         std::vector<render::BufferHandle> aDeferredBuffers;
     };
 
     extern StdRenderBabylonState stdRenderBabylon_state;
 
-    // The frame owner and the shared conversion, sampler and scene-source helpers.
+    // The frame owner and the shared conversion and sampler helpers.
     float stdRenderBabylon_HalfToFloat(uint16_t half);
     uint16_t stdRenderBabylon_FloatToHalf(float value);
     uint8_t stdRenderBabylon_ToUnorm8(float value);
@@ -443,10 +422,8 @@ namespace stdRenderBabylonInternal
     void stdRenderBabylon_ResampleBgra(const uint8_t* pSrc, uint32_t srcWidth, uint32_t srcHeight,
         uint8_t* pDst, uint32_t dstWidth, uint32_t dstHeight);
 
-    // The stage targets' free functions, called when the back buffer is freed.
-    void stdRenderBabylon_FreeWaterTargets();
+    // Frees the caster mask's target; called when the back buffer is freed.
     void stdRenderBabylon_FreeShadowMaskTarget();
-    void stdRenderBabylon_FreePostTargets();
 
     // For an open: makes the character shadow map when the option is on, or logs why it can't; the blob shadow
     // stays then. CloseShadowMaps frees it, the level's map and the level's casters on the device, before the
@@ -454,12 +431,11 @@ namespace stdRenderBabylonInternal
     void stdRenderBabylon_OpenShadowMaps();
     void stdRenderBabylon_CloseShadowMaps();
 
-    // The stage record functions the presenting submit calls, and the HUD composite for the capture too.
     // Added: makes the character-shadow map on first use (or when the option turns on), so a build
-    // or test with the stage off records no extra commands at open. False when the device can't make
+    // or test with the shadows off records no extra commands at open. False when the device can't make
     // it; one warning and bShadowsSetupFailed are set then.
     bool stdRenderBabylon_EnsureShadowMap();
-    bool stdRenderBabylon_RecordWaterRipples(render::CommandList& list);
+    // What a presenting submit records before the output chain, for its shadow effects.
     bool stdRenderBabylon_RecordShadowMap(render::CommandList& list);
     bool stdRenderBabylon_RecordShadowMask(render::CommandList& list);
     // Added: M11.3. The level's static geometry casts onto the characters through a second map.
@@ -482,15 +458,12 @@ namespace stdRenderBabylonInternal
     // Added: M11.4. Destroys the point-light shadow maps, grid and selection state. Called when the
     // option changes and from stdRenderBabylon_Close.
     void stdRenderBabylon_CloseLightShadows();
-    void stdRenderBabylon_RecordPostChain(render::CommandList& list);
+    // The HUD layer over target, null for the window; for the presenting submit and for a capture.
     bool stdRenderBabylon_RecordHudComposite(render::CommandList& list, render::TextureHandle target,
         render::TextureFormat format);
     bool stdRenderBabylon_DrawsHudLayer(const render::CommandList& list);
 
-    // The source helpers the stages share.
-    render::TextureHandle stdRenderBabylon_ChainSource();
-    render::TextureHandle stdRenderBabylon_SceneSource();
-    // The tangent scales that every stage and effect reconstructing positions from the depth uses, for a
+    // The tangent scales that every effect reconstructing positions from the depth uses, for a
     // scene of width x height. rdCamera's fov is the horizontal fov at the 4:3 reference aspect, so the
     // vertical tangent is derived from it and the horizontal one follows the real aspect (Hor+). At 90
     // degrees and 4:3 they are 1 and 0.75. Either pointer may be null.

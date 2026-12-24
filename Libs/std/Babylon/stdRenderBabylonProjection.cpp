@@ -1,5 +1,5 @@
-// The scene's projection as the stages and effects of the Babylon render adapter that reconstruct positions
-// from the depth share it.
+// The scene's projection as the effects of the Babylon render adapter that reconstruct positions from the
+// depth share it.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
 #include <algorithm>
 #include <cmath>

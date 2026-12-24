@@ -483,6 +483,9 @@ TEST_GROUP_RUNNER(std3DBabylonOutputEffects)
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedSkyLightTurnsOffTheShaftsAndTheFlare);
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedSkyLightTurnsOffOnlyWhatIsOn);
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFrameWithoutNormalsIsNoFailure);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedWaterRippleIsNotTriedAgainUntilTheOptionIsSet);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedWaterRippleLeavesTheEffectsAfterItOn);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, WaterRipplesAreReportedOncePerOptionChangeWhenTheyRun);
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedAmbientOcclusionIsNotTriedAgainUntilTheOptionIsSet);
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedAmbientOcclusionLeavesTheEffectsAfterItOn);
     RUN_TEST_CASE(std3DBabylonOutputEffects, AmbientOcclusionIsReportedOncePerOptionChangeWhenItRuns);

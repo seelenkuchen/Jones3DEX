@@ -83,17 +83,6 @@ namespace
         CloseWindow();
     }
 
-    // OpenWindow() with the stages before the output chain off too: they would start to work with the camera
-    // and the focus, and make or miss resources of their own.
-    SwapchainDevice& OpenSceneWindow(bool bSampledDepth = true)
-    {
-        SwapchainDevice& device = OpenWindow(bSampledDepth);
-        TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(false));
-        TEST_ASSERT_TRUE(stdRenderBabylon_SetContactShadows(false));
-        TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(false));
-        return device;
-    }
-
     // Everything the sky light makes, with what it logs when it can't.
     struct SkyLightRefusal
     {
@@ -253,6 +242,7 @@ TEST(std3DBabylonOutputEffects, AFailedSkyLightTurnsOffOnlyWhatIsOn)
 TEST(std3DBabylonOutputEffects, AFrameWithoutNormalsIsNoFailure)
 {
     SwapchainDevice& device = OpenWindow();
+    SetWaterRipples();
     SetAmbientOcclusion();
     SetMotionBlur();
     SetDepthOfField();
@@ -261,6 +251,7 @@ TEST(std3DBabylonOutputEffects, AFrameWithoutNormalsIsNoFailure)
     SetBloom();
     PresentScene(device);
     AssertShaftsAndFlare(device, true, true, "with normals");
+    TEST_ASSERT_TRUE(FrameUses(device, gameShaders::waterRipplesFrag()));
     TEST_ASSERT_TRUE(FrameUses(device, gameShaders::ssaoCompositeFrag()));
     TEST_ASSERT_TRUE(FrameUses(device, gameShaders::motionBlurFrag()));
 
@@ -276,10 +267,12 @@ TEST(std3DBabylonOutputEffects, AFrameWithoutNormalsIsNoFailure)
         KeepWarnings(sink);
     }
     TEST_ASSERT_TRUE(bPresented);
+    TEST_ASSERT_FALSE(stdRenderBabylon_state.bWaterSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bSsaoSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bMotionBlurSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bShaftsSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bFlareSetupFailed);
+    TEST_ASSERT_FALSE(FrameUses(device, gameShaders::waterRipplesFrag()));
     TEST_ASSERT_FALSE(FrameUses(device, gameShaders::ssaoFrag()));
     TEST_ASSERT_FALSE(FrameUses(device, gameShaders::ssaoCompositeFrag()));
     TEST_ASSERT_FALSE(FrameUses(device, gameShaders::motionBlurFrag()));
@@ -291,13 +284,64 @@ TEST(std3DBabylonOutputEffects, AFrameWithoutNormalsIsNoFailure)
 
     PresentScene(device);
     AssertShaftsAndFlare(device, true, true, "with normals again");
+    TEST_ASSERT_TRUE(FrameUses(device, gameShaders::waterRipplesFrag()));
     TEST_ASSERT_TRUE(FrameUses(device, gameShaders::ssaoCompositeFrag()));
     TEST_ASSERT_TRUE(FrameUses(device, gameShaders::motionBlurFrag()));
+    TEST_ASSERT_EQUAL_size_t(0u, CountErrors("water"));
     TEST_ASSERT_EQUAL_size_t(0u, CountErrors("ambient"));
     TEST_ASSERT_EQUAL_size_t(0u, CountErrors("motion blur"));
     TEST_ASSERT_EQUAL_size_t(0u, CountErrors("the light shafts"));
     TEST_ASSERT_EQUAL_size_t(0u, CountErrors("the lens flare"));
     TEST_ASSERT_EQUAL_size_t(0u, CountWarnings("postfx"));
+}
+
+TEST(std3DBabylonOutputEffects, AFailedWaterRippleIsNotTriedAgainUntilTheOptionIsSet)
+{
+    const bool& bFailed = stdRenderBabylon_state.bWaterSetupFailed;
+    const render::ShaderDesc& shader = gameShaders::waterRipplesFrag();
+
+    SwapchainDevice* pDevice = &OpenWindow();
+    RefusePipeline(*pDevice, shader);
+    AssertSetupFailureSticks(*pDevice, bFailed, "could not create the water-ripple pass", shader, SetWaterRipples);
+    TEST_ASSERT_EQUAL_size_t(0u, CountErrors("could not record the water-ripple stage"));
+    CloseWindow();
+
+    // Its only target is the one the chain gives it for the result.
+    pDevice = &OpenWindow();
+    const size_t numTextures = pDevice->GetTextureCount();
+    RefuseTexture(*pDevice, kWidth, kHeight, stdRenderBabylon_GetColorFormat());
+    AssertSetupFailureSticks(*pDevice, bFailed, "could not record the water-ripple stage; presenting without it",
+        shader, SetWaterRipples);
+    TEST_ASSERT_EQUAL_size_t(1u, CountWarnings("the scratch texture could not be created"));
+
+    // Off, that is gone after an idle frame.
+    TEST_ASSERT_EQUAL_size_t(numTextures + 1u, pDevice->GetTextureCount());
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(false));
+    PresentScene(*pDevice);
+    TEST_ASSERT_EQUAL_size_t(numTextures, pDevice->GetTextureCount());
+}
+
+TEST(std3DBabylonOutputEffects, AFailedWaterRippleLeavesTheEffectsAfterItOn)
+{
+    SwapchainDevice& device = OpenWindow();
+    SetWaterRipples();
+    SetAmbientOcclusion();
+    SetBloom();
+    RefusePipeline(device, gameShaders::waterRipplesFrag());
+    for ( int frame = 0; frame < 3; ++frame )
+    {
+        PresentScene(device);
+        TEST_ASSERT_FALSE(FrameUses(device, gameShaders::waterRipplesFrag()));
+        TEST_ASSERT_TRUE(FrameUses(device, gameShaders::ssaoCompositeFrag()));
+        TEST_ASSERT_TRUE(FrameUses(device, gameShaders::bloomCompositeFrag()));
+    }
+    TEST_ASSERT_EQUAL_size_t(1u, CountErrors("stdRenderBabylon: "));
+}
+
+TEST(std3DBabylonOutputEffects, WaterRipplesAreReportedOncePerOptionChangeWhenTheyRun)
+{
+    AssertReportedOncePerOptionChange(SetWaterRipples, "water ripples on",
+        "water ripples on, amplitude 0.0025 of the height, scale 7, target 64x48.");
 }
 
 TEST(std3DBabylonOutputEffects, AFailedAmbientOcclusionIsNotTriedAgainUntilTheOptionIsSet)
@@ -308,7 +352,7 @@ TEST(std3DBabylonOutputEffects, AFailedAmbientOcclusionIsNotTriedAgainUntilTheOp
     const render::ShaderDesc aShaders[] = { gameShaders::ssaoFrag(), gameShaders::ssaoBlurFrag(), composite };
     for ( const render::ShaderDesc& shader : aShaders )
     {
-        SwapchainDevice& device = OpenSceneWindow();
+        SwapchainDevice& device = OpenWindow();
         RefusePipeline(device, shader);
         AssertSetupFailureSticks(device, bFailed, "could not create the ambient-occlusion passes", composite,
             SetAmbientOcclusion);
@@ -326,7 +370,7 @@ TEST(std3DBabylonOutputEffects, AFailedAmbientOcclusionIsNotTriedAgainUntilTheOp
         { RefuseTextureFrom(32u, 24u, 2u), 1u }, { RefuseTextureFrom(kWidth, kHeight, 1u), 0u } };
     for ( const RefusedTarget& target : aTargets )
     {
-        SwapchainDevice& device = OpenSceneWindow();
+        SwapchainDevice& device = OpenWindow();
         const size_t numTextures = device.GetTextureCount();
         target.refuse(device);
         AssertSetupFailureSticks(device, bFailed, "could not record the ambient occlusion; presenting without it",
@@ -345,7 +389,7 @@ TEST(std3DBabylonOutputEffects, AFailedAmbientOcclusionIsNotTriedAgainUntilTheOp
 
 TEST(std3DBabylonOutputEffects, AFailedAmbientOcclusionLeavesTheEffectsAfterItOn)
 {
-    SwapchainDevice& device = OpenSceneWindow();
+    SwapchainDevice& device = OpenWindow();
     SetAmbientOcclusion();
     SetMotionBlur();
     SetDepthOfField();
@@ -376,14 +420,14 @@ TEST(std3DBabylonOutputEffects, AFailedMotionBlurIsNotTriedAgainUntilTheOptionIs
     const bool& bFailed = stdRenderBabylon_state.bMotionBlurSetupFailed;
     const render::ShaderDesc& shader = gameShaders::motionBlurFrag();
 
-    SwapchainDevice* pDevice = &OpenSceneWindow();
+    SwapchainDevice* pDevice = &OpenWindow();
     RefusePipeline(*pDevice, shader);
     AssertSetupFailureSticks(*pDevice, bFailed, "could not create the motion-blur pass", shader, SetMotionBlur);
     TEST_ASSERT_EQUAL_size_t(0u, CountErrors("could not record the motion blur"));
     CloseWindow();
 
     // Its only target is the one the chain gives it for the result.
-    pDevice = &OpenSceneWindow();
+    pDevice = &OpenWindow();
     RefuseTexture(*pDevice, kWidth, kHeight, stdRenderBabylon_GetColorFormat());
     AssertSetupFailureSticks(*pDevice, bFailed, "could not record the motion blur; presenting without it", shader,
         SetMotionBlur);
@@ -398,7 +442,7 @@ TEST(std3DBabylonOutputEffects, AFailedDepthOfFieldIsNotTriedAgainUntilTheOption
     const render::ShaderDesc aShaders[] = { gameShaders::dofGatherFrag(), composite };
     for ( const render::ShaderDesc& shader : aShaders )
     {
-        SwapchainDevice& device = OpenSceneWindow();
+        SwapchainDevice& device = OpenWindow();
         RefusePipeline(device, shader);
         AssertSetupFailureSticks(device, bFailed, "could not create the depth-of-field passes", composite,
             SetDepthOfField);
@@ -409,7 +453,7 @@ TEST(std3DBabylonOutputEffects, AFailedDepthOfFieldIsNotTriedAgainUntilTheOption
     // Its blur, and the target the chain gives it for the result.
     for ( const bool bBlur : { true, false } )
     {
-        SwapchainDevice& device = OpenSceneWindow();
+        SwapchainDevice& device = OpenWindow();
         const size_t numTextures = device.GetTextureCount();
         RefuseTexture(device, bBlur ? 32u : kWidth, bBlur ? 24u : kHeight, stdRenderBabylon_GetColorFormat());
         AssertSetupFailureSticks(device, bFailed, "could not record the depth of field; presenting without it",
@@ -432,7 +476,7 @@ TEST(std3DBabylonOutputEffects, AFailureOfOneOfMotionBlurAndDepthOfFieldLeavesTh
     const render::ShaderDesc& depthOfField = gameShaders::dofCompositeFrag();
     for ( const bool bMotionBlurFails : { true, false } )
     {
-        SwapchainDevice& device = OpenSceneWindow();
+        SwapchainDevice& device = OpenWindow();
         SetMotionBlur();
         SetDepthOfField();
         SetBloom();
@@ -464,10 +508,11 @@ TEST(std3DBabylonOutputEffects, MotionBlurAndDepthOfFieldAreReportedOncePerOptio
 
 TEST(std3DBabylonOutputEffects, WithoutASampledDepthOnlyTheEffectsThatReadItAreLeftOut)
 {
-    SwapchainDevice& device = OpenSceneWindow(false);
+    SwapchainDevice& device = OpenWindow(false);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bDepthSampled);
     StdGeneralTest_GetHostServices()->pStatusPrint = CaptureStatus;
     outputEffectsTest_status.clear();
+    SetWaterRipples();
     SetLightShafts();
     SetLensFlare();
     SetBloom();
@@ -491,6 +536,7 @@ TEST(std3DBabylonOutputEffects, WithoutASampledDepthOnlyTheEffectsThatReadItAreL
             TEST_ASSERT_FALSE(FrameUses(device, gameShaders::motionBlurFrag()));
             TEST_ASSERT_FALSE(FrameUses(device, gameShaders::dofGatherFrag()));
             TEST_ASSERT_FALSE(FrameUses(device, gameShaders::dofCompositeFrag()));
+            TEST_ASSERT_TRUE(FrameUses(device, gameShaders::waterRipplesFrag()));
             AssertShaftsAndFlare(device, true, true, "without a sampled depth");
             TEST_ASSERT_TRUE(FrameUses(device, gameShaders::bloomCompositeFrag()));
         }

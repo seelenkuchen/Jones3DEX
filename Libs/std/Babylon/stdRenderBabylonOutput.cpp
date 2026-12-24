@@ -179,6 +179,10 @@ namespace
     {
         StdRenderBabylonState& state = stdRenderBabylon_state;
 
+        output.waterRipples.setEnabled(stdRenderBabylon_PrepareHdrEffect(output.waterRipples,
+            bPresent && state.bWaterRipples, state.bWaterSetupFailed));
+        output.waterRipples.setTime(state.waterTime);
+
         stdRenderBabylon_SetShadowSettings(output, bPresent);
         stdRenderBabylon_SetSsaoSettings(output, bPresent);
         stdRenderBabylon_SetMotionBlurSettings(output, bPresent);
@@ -227,6 +231,11 @@ namespace
     {
         StdRenderBabylonState& state = stdRenderBabylon_state;
 
+        if ( stdRenderBabylon_CheckHdrEffect(output.waterRipples, "water-ripple stage; presenting without it",
+            state.bWaterSetupFailed, state.bWaterLogged) )
+        {
+            stdRenderBabylon_LogWaterRipples(state.width, state.height);
+        }
         // The contact shadows have no status line.
         static_cast<void>(stdRenderBabylon_CheckHdrEffect(output.contactShadows,
             "contact-shadow stage; presenting without it", state.bContactShadowsSetupFailed,
@@ -279,19 +288,17 @@ namespace
         return projection;
     }
 
-    // Records the scene the stages left with the Hdr effects as they are set, and keeps it. False without
-    // a back buffer; no scene is kept then.
+    // Records the back buffer's scene with the Hdr effects as they are set, and keeps it. False without a back
+    // buffer; none is kept then, since it was let go of with the last one.
     bool stdRenderBabylon_KeepScene(StdRenderBabylonOutput& output, render::CommandList& list)
     {
-        output.scene = {};
         if ( stdRenderBabylon_state.colorTarget.isNull() )
         {
-            output.chain.dropScene();
             return false;
         }
 
         postfx::FrameInputs frame;
-        frame.color        = stdRenderBabylon_SceneSource();
+        frame.color        = stdRenderBabylon_state.colorTarget;
         frame.depth        = stdRenderBabylon_state.bDepthSampled ? stdRenderBabylon_state.depthTarget
             : render::TextureHandle{};
         frame.normals      = stdRenderBabylon_state.normalTarget;
@@ -301,13 +308,7 @@ namespace
         frame.height       = stdRenderBabylon_state.height;
         frame.frameIndex   = stdRenderBabylon_state.grainFrame;
         frame.deltaSeconds = stdRenderBabylon_state.frameDeltaTime;
-        if ( !output.chain.recordScene(list, frame) )
-        {
-            return false;
-        }
-
-        output.scene = frame.color;
-        return true;
+        return output.chain.recordScene(list, frame);
     }
 
     // Gives every Resolve and Ldr effect its settings before an output is recorded. An effect whose setup
@@ -362,9 +363,9 @@ namespace stdRenderBabylonInternal
             stdRenderBabylon_state.colorFormat);
 
         // The legacy presentation has no tone map: the chain's plain copy takes its place.
-        if ( !pOutput->chain.open() || !pOutput->chain.add(pOutput->contactShadows)
-            || !pOutput->chain.add(pOutput->levelShadows) || !pOutput->chain.add(pOutput->characterShadows)
-            || !pOutput->chain.add(pOutput->ssao)
+        if ( !pOutput->chain.open() || !pOutput->chain.add(pOutput->waterRipples)
+            || !pOutput->chain.add(pOutput->contactShadows) || !pOutput->chain.add(pOutput->levelShadows)
+            || !pOutput->chain.add(pOutput->characterShadows) || !pOutput->chain.add(pOutput->ssao)
             || !pOutput->chain.add(pOutput->motionBlur) || !pOutput->chain.add(pOutput->depthOfField)
             || !pOutput->chain.add(pOutput->lightShafts) || !pOutput->chain.add(pOutput->lensFlare)
             || !pOutput->chain.add(pOutput->bloom)
@@ -410,7 +411,7 @@ namespace stdRenderBabylonInternal
     bool stdRenderBabylon_EnsureOutputScene(render::CommandList& list)
     {
         StdRenderBabylonOutput& output = *stdRenderBabylon_state.pOutput;
-        if ( !output.scene.isNull() )
+        if ( !output.chain.sceneResult().isNull() )
         {
             return true;
         }
@@ -439,22 +440,13 @@ namespace stdRenderBabylonInternal
         return std::find(aRun.begin(), aRun.end(), effect.name()) != aRun.end();
     }
 
-    void stdRenderBabylon_RestartOutputHistory()
+    void stdRenderBabylon_RestartOutput()
     {
         if ( stdRenderBabylon_state.pOutput )
         {
+            stdRenderBabylon_state.pOutput->chain.dropScene();
             stdRenderBabylon_state.pOutput->contactShadows.resetHistory();
             stdRenderBabylon_state.pOutput->skyLight.restart();
-        }
-    }
-
-    void stdRenderBabylon_ForgetOutputScene(render::TextureHandle texture)
-    {
-        StdRenderBabylonOutput* const pOutput = stdRenderBabylon_state.pOutput.get();
-        if ( pOutput && !texture.isNull() && pOutput->scene == texture )
-        {
-            pOutput->chain.dropScene();
-            pOutput->scene = {};
         }
     }
 }

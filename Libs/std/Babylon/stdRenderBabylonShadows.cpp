@@ -113,7 +113,7 @@ namespace stdRenderBabylonInternal
     }
 
     // Added: records this frame's shadow map from the casters the std3D draw path collected, before
-    // the post chain. False, having logged nothing, when the stage is off, no camera transform has
+    // the output chain. False, having logged nothing, when the option is off, no camera transform has
     // arrived, no caster was collected, or the map refuses the casters; bShadowMapRecorded stays
     // false so the receive effect stays off.
     bool stdRenderBabylon_RecordShadowMap(render::CommandList& list)
@@ -189,7 +189,7 @@ namespace stdRenderBabylonInternal
         shadowMap.towardLight[1] = stdRenderBabylon_state.aShadowLightDirection[1];
         shadowMap.towardLight[2] = stdRenderBabylon_state.aShadowLightDirection[2];
         // Added: M11.2g. The caster mask keeps a character's own surface out of the shadow; a frame
-        // whose mask stage did not run passes none.
+        // without a mask passes none.
         if ( stdRenderBabylon_state.bShadowMaskRan )
         {
             shadowMap.excludeMask = stdRenderBabylon_state.shadowMaskTarget;

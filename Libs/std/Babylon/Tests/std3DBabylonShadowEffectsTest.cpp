@@ -89,16 +89,6 @@ namespace
         return aShaders[0];
     }
 
-    // OpenWindow() with the three options and the water off.
-    SwapchainDevice& OpenSceneWindow(bool bSampledDepth = true)
-    {
-        SwapchainDevice& device = OpenWindow(bSampledDepth);
-        TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(false));
-        TEST_ASSERT_TRUE(stdRenderBabylon_SetContactShadows(false));
-        TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(false));
-        return device;
-    }
-
     void SetCamera(float yaw)
     {
         const float aCamera[12] = { std::cos(yaw), std::sin(yaw), 0.0f, -std::sin(yaw), std::cos(yaw), 0.0f,
@@ -194,7 +184,7 @@ TEST(std3DBabylonOutputEffects, AFailedContactShadowIsNotTriedAgainUntilTheOptio
         "the temporal pipeline could not be created", "the composite pipeline could not be created" };
     for ( size_t i = 0; i < aShaders.size(); ++i )
     {
-        SwapchainDevice& device = OpenSceneWindow();
+        SwapchainDevice& device = OpenWindow();
         RefusePipeline(device, aShaders[i]);
         AssertSetupFailureSticks(device, bFailed, kContactFailure, aShaders[3], SetContactShadows);
         TEST_ASSERT_EQUAL_size_t(1u, CountErrors("stdRenderBabylon: "));
@@ -220,7 +210,7 @@ TEST(std3DBabylonOutputEffects, AFailedContactShadowIsNotTriedAgainUntilTheOptio
     };
     for ( const RefusedTarget& target : aTargets )
     {
-        SwapchainDevice& device = OpenSceneWindow();
+        SwapchainDevice& device = OpenWindow();
         const size_t numTextures = device.GetTextureCount();
         RefuseSceneTextureFrom(device, target.format, target.number);
         AssertSetupFailureSticks(device, bFailed, kContactFailure, aShaders[3], SetContactShadows);
@@ -242,7 +232,7 @@ TEST(std3DBabylonOutputEffects, AFailedReceivePassIsLeftOutOfItsFrameAndTriedAga
     const render::ShaderDesc receive = ReceiveShader();
     for ( const bool bPipeline : { true, false } )
     {
-        SwapchainDevice& device = OpenSceneWindow();
+        SwapchainDevice& device = OpenWindow();
         SetShadows();
         if ( bPipeline )
         {
@@ -283,7 +273,7 @@ TEST(std3DBabylonOutputEffects, AFailedShadowEffectLeavesTheOthersOn)
     const render::ShaderDesc receive = ReceiveShader();
     for ( const bool bContactFails : { true, false } )
     {
-        SwapchainDevice& device = OpenSceneWindow();
+        SwapchainDevice& device = OpenWindow();
         SetContactShadows();
         SetShadows();
         SetAmbientOcclusion();
@@ -305,7 +295,7 @@ TEST(std3DBabylonOutputEffects, AFailedShadowEffectLeavesTheOthersOn)
 TEST(std3DBabylonOutputEffects, NothingReceivesInAFrameWithoutACasterOrWithAFailedMap)
 {
     const std::vector<render::ShaderDesc> aContact = ContactShaders();
-    SwapchainDevice& device = OpenSceneWindow();
+    SwapchainDevice& device = OpenWindow();
     SetContactShadows();
     SetShadows();
     const Caster aCasters[] = { Caster::Good, Caster::None, Caster::Good, Caster::Broken, Caster::Broken,
@@ -336,7 +326,7 @@ TEST(std3DBabylonOutputEffects, NothingReceivesInAFrameWithoutACasterOrWithAFail
 TEST(std3DBabylonOutputEffects, OnlyAPresentRunsTheShadows)
 {
     const std::vector<render::ShaderDesc> aContact = ContactShaders();
-    SwapchainDevice& device = OpenSceneWindow();
+    SwapchainDevice& device = OpenWindow();
     SetContactShadows();
     SetShadows();
     PresentCharacter(device);
@@ -345,7 +335,6 @@ TEST(std3DBabylonOutputEffects, OnlyAPresentRunsTheShadows)
 
     // A capture without a kept scene follows a present that recorded maps, and still runs none of them.
     stdRenderBabylon_state.pOutput->chain.dropScene();
-    stdRenderBabylon_state.pOutput->scene = {};
     TEST_ASSERT_TRUE(Capture(device));
     TEST_ASSERT_FALSE(FrameUses(device, aContact[0]));
     AssertReceives(device, false, false, "capture");
@@ -363,7 +352,7 @@ TEST(std3DBabylonOutputEffects, OnlyAPresentRunsTheShadows)
 TEST(std3DBabylonOutputEffects, AFrameWithoutNormalsLeavesTheShadowsOutWithoutAFailure)
 {
     const std::vector<render::ShaderDesc> aContact = ContactShaders();
-    SwapchainDevice& device = OpenSceneWindow();
+    SwapchainDevice& device = OpenWindow();
     SetContactShadows();
     PresentCharacter(device);
     TEST_ASSERT_TRUE(FrameUses(device, aContact[3]));
@@ -386,7 +375,7 @@ TEST(std3DBabylonOutputEffects, AFrameWithoutNormalsLeavesTheShadowsOutWithoutAF
 TEST(std3DBabylonOutputEffects, WithoutASampledDepthTheContactShadowsSaySoOncePerOptionChange)
 {
     const std::vector<render::ShaderDesc> aContact = ContactShaders();
-    SwapchainDevice& device = OpenSceneWindow(false);
+    SwapchainDevice& device = OpenWindow(false);
     for ( size_t change = 1; change <= 2u; ++change )
     {
         SetContactShadows();
@@ -406,7 +395,7 @@ TEST(std3DBabylonOutputEffects, WithoutASampledDepthTheContactShadowsSaySoOncePe
 
 TEST(std3DBabylonOutputEffects, ClosingFreesEverythingTheShadowsMade)
 {
-    SwapchainDevice& device = OpenSceneWindow();
+    SwapchainDevice& device = OpenWindow();
     SetContactShadows();
     SetShadows();
     PresentCharacter(device);

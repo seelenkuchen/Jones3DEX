@@ -66,7 +66,8 @@ namespace std3DBabylonOutputTest
         const render::ShaderDesc& shader, void (*pfSetOption)());
 
     // Each sets its option and gives the effect something to do until the option is set again: a camera
-    // that turned, a focus. The ambient occlusion needs neither.
+    // that turned, a focus. The water ripples and the ambient occlusion need neither.
+    void SetWaterRipples();
     void SetAmbientOcclusion();
     void SetMotionBlur();
     void SetDepthOfField();

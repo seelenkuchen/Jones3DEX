@@ -1,7 +1,7 @@
 // The std3DBabylonPresentPath suite: the passes a presented frame records for the window, for every
-// combination of the output effects and of the chain's Hdr effects. The pixel tests capture through RenderPresentToTexture and never
-// see this half. With J3D_TEST_PIXEL_DUMP_DIR set, each frame is also written there as text, so the
-// recordings of two builds can be compared.
+// combination of the output effects and for combinations of the chain's Hdr effects. The pixel tests capture
+// through RenderPresentToTexture and never see this half. With J3D_TEST_PIXEL_DUMP_DIR set, each frame is
+// also written there as text, so the recordings of two builds can be compared.
 // Part of the std3D Babylon adapter tests; see std3DBabylonTest.cpp for the fixture overview.
 #include "std3DBabylonTestSupport.h"
 #include "std3DBabylonSwapchainDevice.h"
@@ -387,6 +387,52 @@ namespace
         return ReadPasses(device.aFrames[0]);
     }
 
+    // The shadow maps and the caster mask come before the water ripples, the chain's first effect, and neither
+    // they nor the scene's passes sample or load a texture that the ripples or a later pass writes.
+    void AssertNothingBeforeTheWaterReadsWhatFollows(const SwapchainDevice& device,
+        const std::vector<PresentPass>& aPasses, bool bShadows, const char* pName)
+    {
+        const render::ShaderDesc& ripples = stdBabylon::shaders::waterRipplesFrag();
+        const auto itWater = std::find_if(aPasses.begin(), aPasses.end(), [&](const PresentPass& pass)
+        {
+            const render::PipelineDesc* pPipeline = device.GetPipelineDesc(pass.pipeline);
+            return pPipeline && pPipeline->fragmentShader == ripples;
+        });
+        TEST_ASSERT_TRUE_MESSAGE(itWater != aPasses.end(), pName);
+
+        // The scene and the HUD, then the character map, the mask and the level map.
+        const size_t numDepthPasses = (size_t)std::count_if(aPasses.begin(), itWater,
+            [](const PresentPass& pass) { return pass.desc.depthTarget.has_value(); });
+        TEST_ASSERT_EQUAL_size_t_MESSAGE(bShadows ? 5u : 2u, numDepthPasses, pName);
+        for ( auto itLater = itWater; itLater != aPasses.end(); ++itLater )
+        {
+            TEST_ASSERT_FALSE_MESSAGE(itLater->desc.depthTarget.has_value(), pName);
+            for ( auto itEarlier = aPasses.begin(); itEarlier != itWater; ++itEarlier )
+            {
+                for ( const render::BindTexture& binding : itEarlier->aTextures )
+                {
+                    TEST_ASSERT_FALSE_MESSAGE(WritesTexture(*itLater, binding.texture), pName);
+                }
+                for ( const render::ColorAttachment& target : itEarlier->desc.colorTargets )
+                {
+                    TEST_ASSERT_FALSE_MESSAGE(WritesTexture(*itLater, target.target), pName);
+                }
+                TEST_ASSERT_FALSE_MESSAGE(itEarlier->desc.depthTarget
+                    && WritesTexture(*itLater, itEarlier->desc.depthTarget->target), pName);
+            }
+        }
+    }
+
+    // Captures the presented frame and returns the capture's passes.
+    std::vector<PresentPass> CaptureScene(SwapchainDevice& device)
+    {
+        const render::TextureHandle target = device.createTexture(render::TextureDesc{ kWidth, kHeight, 1,
+            render::TextureFormat::Bgra8, render::TextureUsage::ColorTarget });
+        TEST_ASSERT_TRUE(stdRenderBabylon_RenderPresentToTexture(target, kWidth, kHeight));
+        device.destroyTexture(target);
+        return ReadPasses(device.aFrames.back());
+    }
+
     // What holds however the effects are recorded: one pass puts the scene into the window, after
     // every other scene pass; the HUD follows on top of it; no pass samples a missing texture or its
     // own target, or draws nothing.
@@ -597,6 +643,51 @@ namespace
         }
         std3D_SetStaticShadowCasters(nullptr, 0u);
     }
+
+    // Three frames of a turning camera for the water ripples alone, with the effects after them and with
+    // everything, which is captured too. The second frame has no game time.
+    void CheckWaterRipples(float renderScale, const char* pScaleName)
+    {
+        SwapchainDevice& device = OpenWindowPath(renderScale);
+        TEST_ASSERT_EQUAL_INT(0, std3D_SetProjection(80.0f, 0.2f, 60.0f));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(true));
+        const float aLedge[9] = { 0.7f, 2.3f, 1.0f, 1.1f, 2.3f, 1.0f, 1.1f, 2.8f, 1.0f };
+        std3D_SetStaticShadowCasters(aLedge, 3u);
+        for ( const char* const pWith : { "", "-contact", "-shadows", "-everything" } )
+        {
+            const std::string with(pWith);
+            const bool bAll = with == "-everything";
+            SetOutputEffects(bAll ? kNumCombinations - 1u : 0u);
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetContactShadows(bAll || with == "-contact"));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(bAll || with == "-shadows"));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(bAll ? 2 : 0));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetMotionBlur(bAll ? 2 : 0));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(bAll, bAll, 1.5f));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(bAll ? 2 : 0));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(bAll));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(bAll ? 0.3f : 0.0f));
+
+            for ( uint32_t frame = 0; frame < 3u; ++frame )
+            {
+                const float yaw = 0.05f * (float)frame;
+                const float aCamera[12] = { std::cos(yaw), std::sin(yaw), 0.0f, -std::sin(yaw), std::cos(yaw), 0.0f,
+                    0.0f, 0.0f, 1.0f, 0.1f * (float)frame, 0.2f, 0.3f };
+                std3D_SetFrameTime(frame == 1u ? 0.0f : 0.016f);
+                std3D_SetFocus(0.5f + (float)frame, false, 0.016f);
+                std3D_SetCameraTransform(aCamera, false);
+                const std::string name = pScaleName + ("-water" + with) + "-frame" + std::to_string(frame + 1u);
+                const std::vector<PresentPass> aPasses = PresentScene(device, true);
+                DumpText(name, DescribeFrame(device, aPasses));
+                AssertPresentPath(device, aPasses, name.c_str());
+                AssertNothingBeforeTheWaterReadsWhatFollows(device, aPasses, bAll || with == "-shadows", name.c_str());
+                if ( bAll )
+                {
+                    DumpText(name + "-capture", DescribeFrame(device, CaptureScene(device)));
+                }
+            }
+        }
+        std3D_SetStaticShadowCasters(nullptr, 0u);
+    }
 }
 
 TEST(std3DBabylonPresentPath, EveryOutputCombinationReachesTheWindowOnceAtScaleOne)
@@ -646,6 +737,15 @@ TEST(std3DBabylonPresentPath, EveryCombinationOfTheShadowsReachesTheWindowOnceAt
     CheckShadows(0.5f, "scale050");
 }
 
+TEST(std3DBabylonPresentPath, WaterRipplesReachTheWindowOnceAtBothScales)
+{
+    CheckWaterRipples(1.0f, "scale100");
+    CloseStd3D();
+    stdRenderBabylon_Close();
+    DropDevice();
+    CheckWaterRipples(0.5f, "scale050");
+}
+
 TEST_GROUP_RUNNER(std3DBabylonPresentPath)
 {
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryOutputCombinationReachesTheWindowOnceAtScaleOne);
@@ -655,4 +755,5 @@ TEST_GROUP_RUNNER(std3DBabylonPresentPath)
     RUN_TEST_CASE(std3DBabylonPresentPath, MotionBlurAndDepthOfFieldReachTheWindowOnceAtBothScales);
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryLevelOfTheOcclusionReachesTheWindowOnceAtBothScales);
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryCombinationOfTheShadowsReachesTheWindowOnceAtBothScales);
+    RUN_TEST_CASE(std3DBabylonPresentPath, WaterRipplesReachTheWindowOnceAtBothScales);
 }

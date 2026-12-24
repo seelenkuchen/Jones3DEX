@@ -36,7 +36,7 @@ namespace
         return count;
     }
 
-    // Everything but the water-ripple stage off.
+    // Everything but the water ripples off.
     void UseWaterRipplesOnly()
     {
         TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
@@ -52,7 +52,7 @@ namespace
         TEST_ASSERT_TRUE(stdRenderBabylon_SetFilmGrain(false));
     }
 
-    // Everything but the lens-flare stage off.
+    // Everything but the lens flare off.
     void UseLensFlareOnly()
     {
         TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
@@ -82,14 +82,14 @@ TEST(std3DBabylonGpu, WaterRipplePipelineIsCreatedOnceAcrossFrames)
     };
 
     RenderScene(drawWater);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bWaterRan);
+    TEST_ASSERT_TRUE(stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->waterRipples));
     const size_t pipelinesAfterFirst = PipelineCreateCount();
     TEST_ASSERT_TRUE(pipelinesAfterFirst > 0u);
 
     for ( int frame = 0; frame < 3; ++frame )
     {
         RenderScene(drawWater);
-        TEST_ASSERT_TRUE(stdRenderBabylon_state.bWaterRan);
+        TEST_ASSERT_TRUE(stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->waterRipples));
         TEST_ASSERT_EQUAL_size_t(pipelinesAfterFirst, PipelineCreateCount());
     }
 }
@@ -200,8 +200,8 @@ TEST(std3DBabylonGpu, AllEffectPipelinesStopGrowingAfterTheSecondFrame)
         TEST_ASSERT_EQUAL_size_t(pipelinesAfterSecond, PipelineCreateCount());
     }
 
-    // Every enabled stage ran in the last round, the effects of the output chain in this order.
-    const char* const apEffects[] = { "contact shadows", "shadow receive", "shadow receive",
+    // Every effect ran in the last round, in this order, and the maps and the mask before them.
+    const char* const apEffects[] = { "water ripples", "contact shadows", "shadow receive", "shadow receive",
         "ambient occlusion", "motion blur", "depth of field", "light shafts", "lens flare", "bloom", "tone map",
         "SMAA", "sharpening", "vignette", "film grain" };
     const std::vector<std::string_view>& aRun = stdRenderBabylon_state.pOutput->chain.lastRun();
@@ -210,7 +210,6 @@ TEST(std3DBabylonGpu, AllEffectPipelinesStopGrowingAfterTheSecondFrame)
     {
         TEST_ASSERT_EQUAL_STRING(apEffects[i], std::string(aRun[i]).c_str());
     }
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bWaterRan);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bShadowMapRecorded);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bShadowMaskRan);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bLevelMapRecorded);

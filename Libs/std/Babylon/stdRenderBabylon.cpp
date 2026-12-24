@@ -6,17 +6,14 @@
 // swapchain (its null handle means the swapchain only as a pass attachment), so a pass is the only
 // way the render interface offers to put an offscreen target on the screen.
 //
-// A presenting submit runs the post-processing chain first: each pass draws the same full-screen
-// triangle with its own fragment shader into one of two targets the chain owns, in the scene color
-// format, so an Rgba16F scene keeps HDR values through the passes, reading the output of the pass
-// before (the back buffer color for the first) and, as its shader declares, the normal and depth
-// targets. The output chain (stdRenderBabylonOutput.h) then samples the last output instead of the
-// back buffer, adds light shafts, lens flare and bloom, and writes the frame (the swapchain, or the
-// target of RenderPresentToTexture): the final tone-map pass, then SMAA, sharpening, the vignette and
-// the film grain. The tone map and present.vert are the plain present pass plus exposure and the
-// operator (0 clamp, 1 PBR Neutral, 2 ACES fitted); at exposure 1 and operator 0 it clamps to 0..1 and
-// presents the same image as the pre-M9.3 present. The back buffer itself is never written by the
-// chain or the final pass.
+// A presenting submit records the shadow maps first and then runs the output chain
+// (stdRenderBabylonOutput.h): each effect draws the same full-screen triangle with its own fragment
+// shader. The Hdr effects read the back buffer color and write targets in the scene color format, so an
+// Rgba16F scene keeps HDR values through them. The final tone-map pass, SMAA, sharpening, the vignette
+// and the film grain then write the frame: the swapchain, or the target of RenderPresentToTexture. The
+// tone map and present.vert are the plain present pass plus exposure and the operator (0 clamp, 1 PBR
+// Neutral, 2 ACES fitted); at exposure 1 and operator 0 it clamps to 0..1 and presents the same image as
+// the pre-M9.3 present. The chain never writes the back buffer itself.
 //
 // The scene color target is Rgba16F on a device that can render and sample it, else Bgra8, so
 // shaders may write values outside 0..1 for a later tone map. ReadBackBuffer and WriteBackBuffer
@@ -236,7 +233,7 @@ namespace stdRenderBabylonInternal
         stdRenderBabylon_state.aDeferredBuffers.clear();
     }
 
-    // The nearest-filtering, clamping sampler of the HUD composite and post passes, made on first use.
+    // The nearest-filtering, clamping sampler of the HUD composite at render scale 1, made on first use.
     bool stdRenderBabylon_EnsurePresentSampler()
     {
         if ( !stdRenderBabylon_state.presentSampler.isNull() )
@@ -253,8 +250,8 @@ namespace stdRenderBabylonInternal
         return !stdRenderBabylon_state.presentSampler.isNull();
     }
 
-    // The linear, clamping sampler of the post passes and of the HUD composite at a render scale other
-    // than 1, made on first use. The final pass samples with the same settings from the postfx objects.
+    // The linear, clamping sampler of the HUD composite at a render scale other than 1, made on first
+    // use. The final pass samples with the same settings from the postfx objects.
     bool stdRenderBabylon_EnsureFinalSampler()
     {
         if ( !stdRenderBabylon_state.finalSampler.isNull() )
@@ -568,13 +565,11 @@ void stdRenderBabylon_Close()
     stdRenderBabylon_CloseLightShadows();
 
     stdRenderBabylon_state.frame.reset();
-    stdRenderBabylon_ClearPostPasses();
     stdRenderBabylon_FreeBackBuffer();
     stdRenderBabylon_DestroyDeferred();
 
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.hudPipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.hudCapturePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.waterRipplesPipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shadowMaskPipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shadowMaskLitPipeline);
     stdRenderBabylon_state.pDevice->destroyTexture(stdRenderBabylon_state.colorGradingLut);
@@ -595,16 +590,14 @@ render::Device* stdRenderBabylon_GetDevice()
 
 void stdRenderBabylon_FreeBackBuffer()
 {
+    stdRenderBabylon_RestartOutput(); // it still reads the targets
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.colorTarget);
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.depthTarget);
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.normalTarget);
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.hudColorTarget);
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.hudNormalTarget);
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.hudDepthTarget);
-    stdRenderBabylon_FreePostTargets();
-    stdRenderBabylon_FreeWaterTargets();
     stdRenderBabylon_FreeShadowMaskTarget();
-    stdRenderBabylon_RestartOutputHistory();
     stdRenderBabylon_state.colorTarget     = {};
     stdRenderBabylon_state.depthTarget     = {};
     stdRenderBabylon_state.normalTarget    = {};
@@ -1168,7 +1161,6 @@ void stdRenderBabylon_DestroyTexture(render::TextureHandle texture)
         return;
     }
 
-    stdRenderBabylon_ForgetOutputScene(texture);
     if ( stdRenderBabylon_state.frame )
     {
         stdRenderBabylon_state.aDeferredTextures.push_back(texture);

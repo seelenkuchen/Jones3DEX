@@ -353,7 +353,7 @@ TEST(std3DBabylonGpu, ShadowMapRunsBeforeThePostChainAndReceiveBetweenContactAnd
     TEST_ASSERT_TRUE(stdRenderBabylon_SetContactShadows(true));
     TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao(1));
     TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(true));
-    TEST_ASSERT_TRUE(stdRenderBabylon_AddPostPass(std3DBabylonTest::shaders::postInvertFrag()));
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(true)); // the chain's first effect
     SetShadowCamera();
 
     Null().clearRecorded();
@@ -368,7 +368,7 @@ TEST(std3DBabylonGpu, ShadowMapRunsBeforeThePostChainAndReceiveBetweenContactAnd
     const render::TextureHandle normalTarget = stdRenderBabylon_GetNormalTarget();
     const render::TextureHandle sceneTarget  = stdRenderBabylon_GetColorTarget();
 
-    // The shadow-map pass is the depth-only pass, and it comes before the post chain.
+    // The shadow-map pass is the depth-only pass, and it comes before the output chain.
     size_t mapIndex = aPasses.size();
     for ( size_t i = 0; i < aPasses.size(); ++i )
     {

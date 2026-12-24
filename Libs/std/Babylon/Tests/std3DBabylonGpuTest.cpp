@@ -1,5 +1,6 @@
 // The std3DBabylonGpu device, draw and present tests.
 // Part of the std3D Babylon adapter tests; see std3DBabylonTest.cpp for the fixture overview.
+#include "std3DBabylonTestEffect.h"
 #include "std3DBabylonTestSupport.h"
 
 using namespace std3DBabylonTest;
@@ -73,6 +74,7 @@ TEST_TEAR_DOWN(std3DBabylonGpu)
 {
     stdDisplayCapture_Close();
     stdRenderCapture_ResetGlobals();
+    RemoveTestEffects();
     CloseStd3D();
     stdRenderBabylon_Close();
     DropDevice();
@@ -740,7 +742,7 @@ TEST(std3DBabylonGpu, APostPassChangesThePresentedImageNotTheBackBuffer)
     {
         TEST_IGNORE_MESSAGE("no SDL GPU device");
     }
-    TEST_ASSERT_TRUE(stdRenderBabylon_AddPostPass(std3DBabylonTest::shaders::postInvertFrag()));
+    TEST_ASSERT_TRUE(AddTestEffect(std3DBabylonTest::shaders::postInvertFrag()));
 
     RenderScene([]
     {
@@ -754,7 +756,7 @@ TEST(std3DBabylonGpu, APostPassChangesThePresentedImageNotTheBackBuffer)
     TEST_ASSERT_TRUE(stdRenderBabylon_ReadBackBuffer(aBackBuffer.data(), nullptr, nullptr));
     AssertBytes(std3DBabylonGpuTest_pixels, aBackBuffer);
 
-    // The presented image is inverted, alpha kept. The chain's intermediate is the scene's
+    // The presented image is inverted, alpha kept. The effect's output is in the scene's
     // Rgba16F format, so the check goes through the tone map's Bgra8 presented image.
     TEST_ASSERT_FALSE(stdRenderBabylon_GetPresentSource() == stdRenderBabylon_GetColorTarget());
     std3DBabylonGpuTest_pixels = CapturePresented(64u, 64u);
@@ -763,7 +765,7 @@ TEST(std3DBabylonGpu, APostPassChangesThePresentedImageNotTheBackBuffer)
     AssertPixel(40u, 40u, 255, 255, 255, 0, 0);
 
     // Inverted twice, the presented image is the back buffer again.
-    TEST_ASSERT_TRUE(stdRenderBabylon_AddPostPass(std3DBabylonTest::shaders::postInvertFrag()));
+    TEST_ASSERT_TRUE(AddTestEffect(std3DBabylonTest::shaders::postInvertFrag()));
     RenderScene([]
     {
         DrawQuad(nullptr, (Std3DRenderState)0, 0.0f, 0.0f, 16.0f, 16.0f, 0.5f, 0xFFFF4020u);
@@ -782,7 +784,7 @@ TEST(std3DBabylonGpu, APostPassReadsTheNormalTarget)
     {
         TEST_IGNORE_MESSAGE("no SDL GPU device");
     }
-    TEST_ASSERT_TRUE(stdRenderBabylon_AddPostPass(std3DBabylonTest::shaders::postNormalFrag()));
+    TEST_ASSERT_TRUE(AddTestEffect(std3DBabylonTest::shaders::postNormalFrag()));
 
     RenderScene([]
     {
