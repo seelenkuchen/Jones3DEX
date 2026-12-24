@@ -37,7 +37,6 @@ typedef struct sSithExplosionRingTestCall
 } SithExplosionRingTestCall;
 
 static SithThing sithExplosionRingTest_template;
-static rdParticle sithExplosionRingTest_particle;
 static rdMaterial sithExplosionRingTest_material;
 static bool sithExplosionRingTest_bTemplateFound;
 static size_t sithExplosionRingTest_numLookups;
@@ -182,13 +181,11 @@ TEST_SETUP(sithExplosionRing)
     sithExplosionRing_Clear();
 
     memset(&sithExplosionRingTest_template, 0, sizeof(sithExplosionRingTest_template));
-    memset(&sithExplosionRingTest_particle, 0, sizeof(sithExplosionRingTest_particle));
     memset(&sithExplosionRingTest_material, 0, sizeof(sithExplosionRingTest_material));
     sithExplosionRingTest_material.numCels = 4;
-    sithExplosionRingTest_particle.pMaterial = &sithExplosionRingTest_material;
+    // A real particle template has no renderData cloud; its material is in particleInfo.
     sithExplosionRingTest_template.type = SITH_THING_PARTICLE;
-    sithExplosionRingTest_template.renderData.type = RD_THING_PARTICLE;
-    sithExplosionRingTest_template.renderData.data.pParticle = &sithExplosionRingTest_particle;
+    sithExplosionRingTest_template.thingInfo.particleInfo.pMaterial = &sithExplosionRingTest_material;
     sithExplosionRingTest_bTemplateFound = true;
     sithExplosionRingTest_numLookups     = 0;
     sithExplosionRingTest_pLastLookupName = NULL;
@@ -362,20 +359,15 @@ TEST(sithExplosionRing, AddRejectsInvalidExplosionsAndReadsTheThingOnly)
     TEST_ASSERT_EQUAL_size_t(0u, sithExplosionRing_GetCount());
     sithExplosionRingTest_bTemplateFound = true;
 
-    sithExplosionRingTest_template.renderData.type = RD_THING_MODEL3;
+    sithExplosionRingTest_template.type = SITH_THING_ACTOR;
     sithExplosionRing_Add(&explosion);
     TEST_ASSERT_EQUAL_size_t(0u, sithExplosionRing_GetCount());
-    sithExplosionRingTest_template.renderData.type = RD_THING_PARTICLE;
+    sithExplosionRingTest_template.type = SITH_THING_PARTICLE;
 
-    sithExplosionRingTest_template.renderData.data.pParticle = NULL;
+    sithExplosionRingTest_template.thingInfo.particleInfo.pMaterial = NULL;
     sithExplosionRing_Add(&explosion);
     TEST_ASSERT_EQUAL_size_t(0u, sithExplosionRing_GetCount());
-    sithExplosionRingTest_template.renderData.data.pParticle = &sithExplosionRingTest_particle;
-
-    sithExplosionRingTest_particle.pMaterial = NULL;
-    sithExplosionRing_Add(&explosion);
-    TEST_ASSERT_EQUAL_size_t(0u, sithExplosionRing_GetCount());
-    sithExplosionRingTest_particle.pMaterial = &sithExplosionRingTest_material;
+    sithExplosionRingTest_template.thingInfo.particleInfo.pMaterial = &sithExplosionRingTest_material;
 }
 
 TEST(sithExplosionRing, PoolHoldsEightAndReplacesTheOldest)
