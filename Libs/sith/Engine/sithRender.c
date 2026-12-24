@@ -21,6 +21,7 @@
 #include <sith/Devices/sithConsole.h>
 #include <sith/Engine/sithCamera.h>
 #include <sith/Engine/sithExplosionRing.h>
+#include <sith/Engine/sithParticleClouds.h>
 #include <sith/Engine/sithPuppet.h>
 #include <sith/Engine/sithRenderFadePlate.h>
 #include <sith/Engine/sithRenderSky.h>
@@ -229,6 +230,24 @@ void sithRender_ResetGlobals(void)
     sithRender_pMotionBlurCamera   = NULL;
     sithRender_bMotionBlurCutscene = false;
     sithExplosionRing_Clear(); // Added: clear presentation rings with the renderer globals.
+}
+
+// Added: query for presentation code that draws clouds from sectors outside the visible thing list.
+bool J3DAPI sithRender_IsThingSectorVisible(const SithSector* pSector)
+{
+    if ( !pSector )
+    {
+        return false;
+    }
+
+    for ( size_t i = 0; i < sithRender_numVisibleThingSectors; ++i )
+    {
+        if ( sithRender_aVisibleThingSectors[i] == pSector )
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 int sithRender_Startup(void)
@@ -1625,6 +1644,7 @@ void sithRender_RenderThings(void)
     if ( !sithRender_bMarkSimulationOnly )
     {
         rdModel3_EnableFogRendering(0);
+        sithParticleClouds_DrawUnseen(); // Added: draw near-field clouds outside the visible thing sectors.
         sithExplosionRing_Draw(); // Added: draw the live explosion ember rings before the flush.
         rdCache_Flush();
     }

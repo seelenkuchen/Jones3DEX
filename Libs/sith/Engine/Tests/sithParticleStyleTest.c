@@ -39,7 +39,7 @@ static const char* const sithParticleStyleTest_aNames[] = {
     "lbossFntn", "quetzFntn", "rbossFntnLg", "rbossFntnMd",
 };
 
-static void sithParticleStyleTest_AssertSnowStyle(const rdParticleStyle* pStyle, float maxRadius)
+static void sithParticleStyleTest_AssertSnowStyle(const rdParticleStyle* pStyle, float maxRadius, float nearBox)
 {
     TEST_ASSERT_EQUAL_INT(RDPARTICLE_MOTION_DRIFT, pStyle->motion);
     TEST_ASSERT_FLOAT_WITHIN(1e-6f, 16.0f, pStyle->countScale);
@@ -56,6 +56,7 @@ static void sithParticleStyleTest_AssertSnowStyle(const rdParticleStyle* pStyle,
     TEST_ASSERT_FLOAT_WITHIN(1e-6f, 1.2f, pStyle->minSize);
     TEST_ASSERT_FLOAT_WITHIN(1e-6f, 3.0f, pStyle->maxSize);
     TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.0f, pStyle->maxSpin);
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, nearBox, pStyle->nearBox);
     for ( size_t i = 0; i < 4u; ++i )
     {
         TEST_ASSERT_FLOAT_WITHIN(1e-6f, 1.0f, pStyle->aSizeCurve[i]);
@@ -83,7 +84,7 @@ TEST(sithParticleStyle, BuildsTheThreeSnowNamesInAnyCase)
         rdParticleStyle style;
         memset(&style, 0xA5, sizeof(style));
         TEST_ASSERT_TRUE(sithParticleStyle_Build(aNames[i], &info, &style));
-        sithParticleStyleTest_AssertSnowStyle(&style, 12.5f);
+        sithParticleStyleTest_AssertSnowStyle(&style, 12.5f, 2.0f);
     }
 }
 
@@ -135,6 +136,44 @@ TEST(sithParticleStyle, EveryNameResolvesAndTheTableHasNoDuplicates)
         TEST_ASSERT_TRUE(sithParticleStyle_Build(pName, &info, &style));
         TEST_ASSERT_TRUE(sithParticleStyle_Build(aUpper, &info, &style));
         TEST_ASSERT_TRUE(sithParticleStyle_Build(aLower, &info, &style));
+    }
+}
+
+TEST(sithParticleStyle, NearBoxIsEnabledOnlyForSnowWithLargeRadius)
+{
+    SithParticleInfo info = { 0 };
+    info.growthSpeed = 1.0f;
+    rdParticleStyle style;
+
+    info.maxRadius = 2.0f;
+    TEST_ASSERT_TRUE(sithParticleStyle_Build("skitoSnow", &info, &style));
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 2.0f, style.nearBox);
+
+    info.maxRadius = nextafterf(1.0f, 2.0f);
+    TEST_ASSERT_TRUE(sithParticleStyle_Build("timSnow", &info, &style));
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 2.0f, style.nearBox);
+
+    info.maxRadius = 1.0f;
+    TEST_ASSERT_TRUE(sithParticleStyle_Build("skitoSnow", &info, &style));
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.0f, style.nearBox);
+
+    info.maxRadius = 0.75f;
+    TEST_ASSERT_TRUE(sithParticleStyle_Build("snow", &info, &style));
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.0f, style.nearBox);
+
+    info.maxRadius = 5.0f;
+    TEST_ASSERT_TRUE(sithParticleStyle_Build("redSparks", &info, &style));
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.0f, style.nearBox);
+
+    for ( size_t i = 0; i < STD_ARRAYLEN(sithParticleStyleTest_aNames); ++i )
+    {
+        const char* pName = sithParticleStyleTest_aNames[i];
+        info.maxRadius = 2.0f;
+        TEST_ASSERT_TRUE(sithParticleStyle_Build(pName, &info, &style));
+        const bool bSnow = strcmpi(pName, "snow") == 0
+            || strcmpi(pName, "skitoSnow") == 0
+            || strcmpi(pName, "timSnow") == 0;
+        TEST_ASSERT_FLOAT_WITHIN(1e-6f, bSnow ? 2.0f : 0.0f, style.nearBox);
     }
 }
 
@@ -199,6 +238,7 @@ TEST(sithParticleStyle, EveryRowEvaluatesFiniteWithinColourAndLifeLimits)
         rdParticleStyle style;
         TEST_ASSERT_TRUE(sithParticleStyle_Build(pName, &info, &style));
 
+        TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.0f, style.nearBox);
         TEST_ASSERT_TRUE(style.minLife >= 0.0f && style.minLife <= 1.0f);
         TEST_ASSERT_TRUE(style.maxLife >= 0.0f && style.maxLife <= 1.0f);
         TEST_ASSERT_TRUE(style.minLife <= style.maxLife);
@@ -237,6 +277,7 @@ TEST_GROUP_RUNNER(sithParticleStyle)
 {
     RUN_TEST_CASE(sithParticleStyle, BuildsTheThreeSnowNamesInAnyCase);
     RUN_TEST_CASE(sithParticleStyle, EveryNameResolvesAndTheTableHasNoDuplicates);
+    RUN_TEST_CASE(sithParticleStyle, NearBoxIsEnabledOnlyForSnowWithLargeRadius);
     RUN_TEST_CASE(sithParticleStyle, ScalesSpeedsByMaxRadiusTimesGrowthSpeed);
     RUN_TEST_CASE(sithParticleStyle, RejectsNamesWithoutAStyleAndUnknownNames);
     RUN_TEST_CASE(sithParticleStyle, EveryRowEvaluatesFiniteWithinColourAndLifeLimits);

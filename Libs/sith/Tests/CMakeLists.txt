@@ -14,6 +14,7 @@ set(SITH_TEST_SOURCES
     ../Engine/Tests/sithParticleStyleTest.c
     ../Engine/Tests/sithParticleTest.c
     ../Engine/Tests/sithExplosionRingTest.c
+    ../Engine/Tests/sithParticleCloudsTest.c
     ../World/Tests/sithModelTest.c
     ../World/Tests/sithTemplateTest.c
     ../World/Tests/sithThingTest.c
@@ -27,6 +28,7 @@ set(SITH_TESTED_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRenderShadowEmitters.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRenderFadePlate.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithExplosionRing.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithParticleClouds.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../rdroid/Primitives/rdParticleEffectDraw.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithTemplate.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithThing.c"
@@ -42,6 +44,11 @@ set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithExplosionRing.c" 
     sithTemplate_CacheFind=sithExplosionRingTest_CacheFind
     sithTemplate_GetTemplate=sithExplosionRingTest_ForbiddenGetTemplate
     rdParticleEffect_Draw=sithExplosionRingTest_Draw
+)
+
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithParticleClouds.c" PROPERTY COMPILE_DEFINITIONS
+    sithRender_IsThingSectorVisible=sithParticleCloudsTest_IsThingSectorVisible
+    sithThing_Draw=sithParticleCloudsTest_DrawThing
 )
 
 set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../../rdroid/Primitives/rdParticleEffectDraw.c" PROPERTY COMPILE_DEFINITIONS

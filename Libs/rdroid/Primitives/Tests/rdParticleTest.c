@@ -519,6 +519,162 @@ TEST(rdParticle, EffectDrawsCountMinusDeadWithCurveColorAndAlpha)
     rdParticle_FreeEntry(&cloud);
 }
 
+TEST(rdParticle, NearBoxWrapsFlakesAroundCameraKeepsEveryFourthAndAppliesAlpha)
+{
+    rdParticle cloud;
+    rdParticleTest_InitCloud(&cloud, 1u, RD_LIGHTING_NONE);
+
+    rdParticleStyle style = { 0 };
+    style.motion       = RDPARTICLE_MOTION_DRIFT;
+    style.countScale   = 32.0f;
+    style.minRadius    = 0.0f;
+    style.maxRadius    = 9.5f;
+    style.swayRadius   = 0.0f;
+    style.swayRate     = 0.0f;
+    style.minLife      = 1.0f;
+    style.maxLife      = 1.0f;
+    style.minSize      = 1.0f;
+    style.maxSize      = 1.0f;
+    style.nearBox      = 2.0f;
+    for ( size_t i = 0; i < 4u; ++i )
+    {
+        style.aSizeCurve[i] = 1.0f;
+        style.aColorCurve[i] = (rdVector4){ 1.0f, 1.0f, 1.0f, 1.0f };
+    }
+
+    cloud.bEffect       = true;
+    cloud.effectStyle   = style;
+    cloud.effectSeed    = 1234u;
+    cloud.secEffectAge  = 0.5f;
+    cloud.secEffectLife = 1.0f;
+    cloud.size          = 1.0f;
+
+    rdThing thing;
+    memset(&thing, 0, sizeof(thing));
+    thing.type           = RD_THING_PARTICLE;
+    thing.data.pParticle = &cloud;
+    thing.frustumCull    = RDFRUSTUMCULL_INSIDE;
+
+    rdMatrix34 orient = {
+        { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 0.0f, 0.0f }
+    };
+
+    // Camera at world (10, 0, 0): its view translation is the negative of that.
+    const rdVector3 cameraPos = { 10.0f, 0.0f, 0.0f };
+    rdParticleTest_camera.viewMatrix = (rdMatrix34){
+        { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { -10.0f, 0.0f, 0.0f }
+    };
+    rdParticleTest_cameraMatrix = rdParticleTest_camera.viewMatrix;
+
+    rdParticle_SetEffectEnabled(true);
+    rdParticleTest_ResetFaces();
+    TEST_ASSERT_EQUAL_INT(1, rdParticle_Draw(&thing, &orient));
+
+    const size_t count = rdParticleEffect_GetCount(&style, cloud.numVertices);
+    TEST_ASSERT_EQUAL_size_t(32u, count);
+
+    size_t faceNum = 0;
+    bool bSawWrappedMove = false;
+    bool bSawSkipped = false;
+    bool bSawKept = false;
+    for ( size_t index = 0; index < count; ++index )
+    {
+        rdParticleState state;
+        if ( !rdParticleEffect_Evaluate(&style, cloud.effectSeed, index, cloud.size,
+            cloud.secEffectAge, cloud.secEffectLife, &state) )
+        {
+            continue;
+        }
+
+        rdVector3 drawnPos = state.pos;
+        float nearAlpha = 1.0f;
+        if ( index % 4u != 0u )
+        {
+            const float boxSize = style.nearBox;
+            float relX = state.pos.x - cameraPos.x;
+            float relY = state.pos.y - cameraPos.y;
+            float relZ = state.pos.z - cameraPos.z;
+            relX -= boxSize * floorf(relX / boxSize + 0.5f);
+            relY -= boxSize * floorf(relY / boxSize + 0.5f);
+            relZ -= boxSize * floorf(relZ / boxSize + 0.5f);
+            drawnPos.x = cameraPos.x + relX;
+            drawnPos.y = cameraPos.y + relY;
+            drawnPos.z = cameraPos.z + relZ;
+            if ( fabsf(drawnPos.x - state.pos.x) > 1e-4f
+                || fabsf(drawnPos.y - state.pos.y) > 1e-4f
+                || fabsf(drawnPos.z - state.pos.z) > 1e-4f )
+            {
+                bSawWrappedMove = true;
+            }
+
+            const float distX = drawnPos.x;
+            const float distY = drawnPos.y;
+            const float distZ = drawnPos.z;
+            if ( sqrtf(distX * distX + distY * distY + distZ * distZ) > style.maxRadius )
+            {
+                bSawSkipped = true;
+                continue;
+            }
+
+            const float halfBox = boxSize * 0.5f;
+            float edge = fmaxf(fabsf(relX) / halfBox, fmaxf(fabsf(relY) / halfBox, fabsf(relZ) / halfBox));
+            if ( edge > 1.0f )
+            {
+                edge = 1.0f;
+            }
+            nearAlpha = (1.0f - edge) * 4.0f;
+            if ( nearAlpha > 1.0f )
+            {
+                nearAlpha = 1.0f;
+            }
+            else if ( nearAlpha < 0.0f )
+            {
+                nearAlpha = 0.0f;
+            }
+            if ( nearAlpha <= 0.0f )
+            {
+                bSawSkipped = true;
+                continue;
+            }
+        }
+        else
+        {
+            bSawKept = true;
+        }
+
+        TEST_ASSERT_TRUE(faceNum < rdParticleTest_numAlphaFaces);
+        const RdParticleTestFace* pFace = &rdParticleTest_aAlphaFaces[faceNum++];
+        const float half = state.size * 0.5f;
+        // The face vertices are in view space; this test's view matrix only translates x by -10.
+        const float viewX = drawnPos.x - cameraPos.x;
+        const rdVector3 aExpected[4] = {
+            { viewX - half, drawnPos.y, drawnPos.z - half },
+            { viewX + half, drawnPos.y, drawnPos.z - half },
+            { viewX + half, drawnPos.y, drawnPos.z + half },
+            { viewX - half, drawnPos.y, drawnPos.z + half },
+        };
+        for ( size_t vertexNum = 0; vertexNum < 4u; ++vertexNum )
+        {
+            TEST_ASSERT_FLOAT_WITHIN(1e-4f, aExpected[vertexNum].x, pFace->aVertices[vertexNum].sx);
+            TEST_ASSERT_FLOAT_WITHIN(1e-4f, aExpected[vertexNum].y, pFace->aVertices[vertexNum].sy);
+            TEST_ASSERT_FLOAT_WITHIN(1e-4f, aExpected[vertexNum].z, pFace->aVertices[vertexNum].sz);
+            TEST_ASSERT_FLOAT_WITHIN(1e-5f, state.color.alpha * nearAlpha,
+                pFace->aVertIntensities[vertexNum].alpha);
+        }
+        TEST_ASSERT_FLOAT_WITHIN(1e-5f, state.color.red, pFace->extraLight.red);
+        TEST_ASSERT_FLOAT_WITHIN(1e-5f, state.color.green, pFace->extraLight.green);
+        TEST_ASSERT_FLOAT_WITHIN(1e-5f, state.color.blue, pFace->extraLight.blue);
+    }
+
+    TEST_ASSERT_EQUAL_size_t(faceNum, rdParticleTest_numAlphaFaces);
+    TEST_ASSERT_EQUAL_size_t(0u, rdParticleTest_numProcFaces);
+    TEST_ASSERT_TRUE(bSawWrappedMove);
+    TEST_ASSERT_TRUE(bSawSkipped);
+    TEST_ASSERT_TRUE(bSawKept);
+
+    rdParticle_FreeEntry(&cloud);
+}
+
 TEST_GROUP_RUNNER(rdParticle)
 {
     RUN_TEST_CASE(rdParticle, EffectEnabledDefaultsOffAndRoundTrips);
@@ -527,6 +683,7 @@ TEST_GROUP_RUNNER(rdParticle)
     RUN_TEST_CASE(rdParticle, NewEntryAndDuplicateKeepEffectFields);
     RUN_TEST_CASE(rdParticle, OptionOffDrawsTheClassicFacesUnchanged);
     RUN_TEST_CASE(rdParticle, EffectDrawsCountMinusDeadWithCurveColorAndAlpha);
+    RUN_TEST_CASE(rdParticle, NearBoxWrapsFlakesAroundCameraKeepsEveryFourthAndAppliesAlpha);
 }
 
 static void rdParticleTest_RunAll(void)
