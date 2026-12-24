@@ -19,3 +19,13 @@ set_target_properties(rdModel3Tests PROPERTIES FOLDER "Tests/Libs/rdroid")
 
 add_test(NAME rdroid.Model3 COMMAND rdModel3Tests)
 set_tests_properties(rdroid.Model3 PROPERTIES LABELS "unit;rdroid;primitives" TIMEOUT 60)
+
+add_executable(rdParticleEffectTests
+    rdParticleEffectTest.c
+    ../rdParticleEffect.c
+)
+target_link_libraries(rdParticleEffectTests PRIVATE rdroid unity)
+set_target_properties(rdParticleEffectTests PROPERTIES FOLDER "Tests/Libs/rdroid")
+
+add_test(NAME rdroid.ParticleEffect COMMAND rdParticleEffectTests)
+set_tests_properties(rdroid.ParticleEffect PROPERTIES LABELS "unit;rdroid;primitives" TIMEOUT 60)
