@@ -11,7 +11,7 @@ the picture, not performance.
 | `snow-off/on.webp` | Opening cutscene of the Shambala level | Unstaged: the level's own snow |
 | `lighter-off/on.webp` | report-009, a dark temple room, no input | Unstaged: the lighter is already lit in the save |
 | `glass-off/on.webp` | Start of the river level | **Staged:** the test build breaks the stained-glass effect next to Indy, where the game has no window; cropped |
-| `explosion-off/on.webp` | Start of the last Peru level (`17_pru`) | **Staged:** the test build sets off a bazooka blast next to Indy; cropped |
+| `explosion-off/on.webp` | Start of the Return to Peru level (`17_pru`) | **Staged:** the test build sets off a bazooka blast next to Indy; cropped |
 
-The clips are 560 pixels wide, rendered at 1280x720 (the glass is a 560 x 400 native crop). The staging code and the raw frames are
+The clips are 560 pixels wide, rendered at 1280x720 (the glass is a 560 x 400 crop, the explosion a scaled 700 x 500 crop). The staging code and the raw frames are
 not committed.

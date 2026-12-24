@@ -146,9 +146,9 @@ the same moment with every shadow option off and with the Enhanced defaults
 ### In motion
 
 Snow falls as single drifting flakes, breaking glass flies apart in turning shards, big explosions throw out a ring of
-embers, and flames flicker like flames: Indy's lighter, wall torches and open fires. With the options off each burst is one flat clump and
-the lighter burns with a steady light. Each pair is the same moment with the two options off and on; the glass and the explosion are staged test shots
-([details](Docs/References/effects/README.md)).
+embers, and flames flicker like flames: Indy's lighter, wall torches and open fires. With the options off each burst
+is one flat clump and the lighter burns with a steady light. Each pair is the same moment with the two options off and
+on; the glass and the explosion are staged test shots ([details](Docs/References/effects/README.md)).
 
 | Off | On |
 |---|---|
