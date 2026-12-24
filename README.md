@@ -155,7 +155,7 @@ on; the glass and the explosion are staged test shots ([details](Docs/References
 | ![Shambala, original snow](Docs/References/effects/snow-off.webp) | ![Shambala, drifting snowflakes](Docs/References/effects/snow-on.webp) |
 | ![Breaking glass as one clump](Docs/References/effects/glass-off.webp) | ![Breaking glass as single shards](Docs/References/effects/glass-on.webp) |
 | ![Explosion, original](Docs/References/effects/explosion-off.webp) | ![Explosion with a ring of embers](Docs/References/effects/explosion-on.webp) |
-| ![Lighter with steady light](Docs/References/effects/lighter-off.webp) | ![Lighter with flickering light](Docs/References/effects/lighter-on.webp) |
+| ![Lighter with a steady flame and light](Docs/References/effects/lighter-off.webp) | ![Lighter with a flickering flame and light](Docs/References/effects/lighter-on.webp) |
 
 The redesigned menus (M7.6), captured from the windowed Babylon build; the [full set](Docs/References/M7.6/README.md)
 has ten screens, and the [M7 set](Docs/References/M7/README.md) shows the first version.
