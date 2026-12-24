@@ -12,8 +12,10 @@ babylon_add_module(render
     LIBS ${BABYLON_SDL3_TARGET})
 babylon_add_module_tests(render
     DEPS log platform
-    SOURCES tests/RenderContractTest.cpp tests/NullDeviceTest.cpp
-        tests/PipelineDescTest.cpp backends/sdl/tests/SdlGpuDeviceTest.cpp)
+    SOURCES tests/RenderContractTest.cpp tests/TextureContractTest.cpp
+        tests/BufferContractTest.cpp tests/PassContractTest.cpp
+        tests/NullDeviceTest.cpp tests/PipelineDescTest.cpp
+        backends/sdl/tests/SdlGpuDeviceTest.cpp)
 if (TARGET babylon_render_tests)
     # SDL GPU starts SDL's video subsystem; the offscreen driver needs no
     # display and still offers Vulkan surfaces (VK_EXT_headless_surface), so
@@ -33,6 +35,8 @@ if (TARGET babylon_render_tests)
                 tests/shaders/twotargets.frag.hlsl tests/shaders/storage.frag.hlsl
                 tests/shaders/shadowcast.vert.hlsl tests/shaders/shadowcast.frag.hlsl
                 tests/shaders/shadowreceive.frag.hlsl)
-        target_sources(babylon_render_tests PRIVATE tests/ShaderDrawTest.cpp)
+        target_sources(babylon_render_tests PRIVATE tests/ShaderDescTest.cpp
+            tests/ShaderDrawTest.cpp tests/ShadowDrawTest.cpp
+            tests/UnfilledSlotTest.cpp)
     endif()
 endif()

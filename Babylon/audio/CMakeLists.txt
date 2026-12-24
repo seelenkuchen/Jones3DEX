@@ -10,5 +10,7 @@ babylon_add_module(audio
     LIBS miniaudio)
 babylon_add_module_tests(audio
     DEPS log
-    SOURCES tests/AudioContractTest.cpp tests/NullDeviceTest.cpp
+    SOURCES tests/AudioContractTest.cpp tests/SoundContractTest.cpp
+        tests/VoiceContractTest.cpp tests/StreamContractTest.cpp
+        tests/NullDeviceTest.cpp
         backends/miniaudio/tests/MiniaudioDeviceTest.cpp)
