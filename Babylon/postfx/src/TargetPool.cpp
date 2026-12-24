@@ -46,9 +46,11 @@ namespace babylon::postfx
             render::TextureUsage::Sampled | render::TextureUsage::ColorTarget };
         for ( Entry& entry : m_entries )
         {
-            if ( !entry.held && entry.desc == desc )
+            if ( !entry.held && !entry.kept && entry.desc == desc )
             {
-                entry.held = true;
+                entry.acquired = ++m_acquires;
+                entry.held     = true;
+                entry.used     = true;
                 return entry.texture;
             }
         }
@@ -60,7 +62,13 @@ namespace babylon::postfx
             return {};
         }
 
-        m_entries.push_back(Entry{ desc, texture, true });
+        Entry entry;
+        entry.desc     = desc;
+        entry.texture  = texture;
+        entry.acquired = ++m_acquires;
+        entry.held     = true;
+        entry.used     = true;
+        m_entries.push_back(entry);
         return texture;
     }
 
@@ -68,7 +76,7 @@ namespace babylon::postfx
     {
         for ( auto it = m_entries.begin(); it != m_entries.end(); )
         {
-            if ( !it->held )
+            if ( !it->used && !it->kept )
             {
                 m_device.destroyTexture(it->texture);
                 it = m_entries.erase(it);
@@ -76,6 +84,7 @@ namespace babylon::postfx
             else
             {
                 it->held = false;
+                it->used = false;
                 ++it;
             }
         }
@@ -86,6 +95,7 @@ namespace babylon::postfx
         for ( Entry& entry : m_entries )
         {
             entry.held = false;
+            entry.used = false;
         }
     }
 
@@ -98,9 +108,65 @@ namespace babylon::postfx
         m_entries.clear();
     }
 
+    bool TargetPool::keep(render::TextureHandle texture)
+    {
+        Entry* pEntry = find(texture);
+        if ( pEntry == nullptr )
+        {
+            log::warning("postfx: target pool: only a target of the pool can be kept");
+            return false;
+        }
+        pEntry->kept = true;
+        return true;
+    }
+
+    void TargetPool::unkeep(render::TextureHandle texture)
+    {
+        if ( Entry* pEntry = find(texture) )
+        {
+            pEntry->kept = false;
+        }
+    }
+
+    void TargetPool::touch(render::TextureHandle texture)
+    {
+        if ( Entry* pEntry = find(texture) )
+        {
+            pEntry->used = true;
+        }
+    }
+
+    TargetPool::Checkpoint TargetPool::checkpoint() const
+    {
+        return m_acquires;
+    }
+
+    void TargetPool::releaseAfter(Checkpoint point)
+    {
+        for ( Entry& entry : m_entries )
+        {
+            if ( entry.acquired > point )
+            {
+                entry.held = false;
+            }
+        }
+    }
+
     std::size_t TargetPool::textureCount() const
     {
         return m_entries.size();
+    }
+
+    TargetPool::Entry* TargetPool::find(render::TextureHandle texture)
+    {
+        for ( Entry& entry : m_entries )
+        {
+            if ( entry.texture == texture )
+            {
+                return &entry;
+            }
+        }
+        return nullptr;
     }
 
 }

@@ -24,6 +24,10 @@ namespace babylon::postfx
     class Resources;
     class TargetPool;
 
+    // Where an effect runs. A chain records the Hdr effects once per frame, so they may carry state
+    // from one frame to the next. It may record the Resolve and Ldr effects several times for the
+    // same frame, or not at all (Chain::recordOutput()), so they must depend on their settings and
+    // the PassContext alone.
     enum class Stage : std::uint8_t
     {
         Hdr,      // before the tone map, on the scene's HDR color, at scene size
