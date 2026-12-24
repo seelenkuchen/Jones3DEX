@@ -1,61 +1,98 @@
-// The contrast-adaptive sharpening (CAS) stage of the Babylon render adapter.
+// The contrast-adaptive sharpening (CAS) stage of the Babylon render adapter: its effect, its source
+// image and its option.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
-#include <babylon/render/CommandList.h>
+#include "stdRenderBabylonSharpening.h"
+
+#include <babylon/postfx/Resources.h>
 #include <babylon/render/Device.h>
 #include <babylon/render/Handle.h>
 #include <babylon/render/Pipeline.h>
-#include <babylon/render/Sampler.h>
 #include <babylon/render/Texture.h>
 #include <babylon/shaders/stdBabylonShaders.h>
-#include <babylon/platform/Window.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
-#include <cstring>
-#include <optional>
 #include <span>
-#include <variant>
-#include <vector>
 
 #include <std/General/std.h>
-#include <std/General/stdConfig.h>
 
-#include "stdBabylon.h"
 #include "stdRenderBabylon.h"
 #include "stdRenderBabylonInternal.h"
 
 namespace render = babylon::render;
+namespace postfx = babylon::postfx;
 using namespace stdRenderBabylonInternal;
-
-namespace
-{
-    // Added: the sharpening pass's pipeline for target (the swapchain or a Bgra8 capture), made on
-    // first use.
-    bool stdRenderBabylon_EnsureCasPipeline(bool bSwapchain, render::TextureFormat format)
-    {
-        render::PipelineHandle* pPipeline = bSwapchain
-            ? &stdRenderBabylon_state.casPipeline
-            : &stdRenderBabylon_state.casCapturePipeline;
-        if ( !pPipeline->isNull() )
-        {
-            return true;
-        }
-
-        render::PipelineDesc desc;
-        desc.vertexShader   = stdBabylon::shaders::presentVert();
-        desc.fragmentShader = stdBabylon::shaders::casFrag();
-        desc.primitive      = render::PrimitiveType::TriangleList;
-        desc.colorTargets   = { render::ColorTargetDesc{ format, {} } };
-
-        *pPipeline = stdRenderBabylon_state.pDevice->createPipeline(desc);
-        return !pPipeline->isNull();
-    }
-
-}
 
 namespace stdRenderBabylonInternal
 {
+    void StdRenderBabylonSharpeningEffect::setStrength(float strength)
+    {
+        m_strength = strength;
+    }
+
+    std::string_view StdRenderBabylonSharpeningEffect::name() const
+    {
+        return "sharpening";
+    }
+
+    postfx::Stage StdRenderBabylonSharpeningEffect::stage() const
+    {
+        return postfx::Stage::Ldr;
+    }
+
+    bool StdRenderBabylonSharpeningEffect::active() const
+    {
+        return m_strength > 0.0f;
+    }
+
+    void StdRenderBabylonSharpeningEffect::releaseResources()
+    {
+        for ( const auto& entry : m_aPipelines )
+        {
+            m_pDevice->destroyPipeline(entry.second);
+        }
+        m_aPipelines.clear();
+        m_pDevice = nullptr;
+    }
+
+    bool StdRenderBabylonSharpeningEffect::doRecord(postfx::PassContext& ctx)
+    {
+        render::PipelineHandle pipeline;
+        for ( const auto& entry : m_aPipelines )
+        {
+            if ( entry.first == ctx.outputFormat )
+            {
+                pipeline = entry.second;
+                break;
+            }
+        }
+
+        if ( pipeline.isNull() )
+        {
+            render::PipelineDesc desc;
+            desc.vertexShader   = stdBabylon::shaders::presentVert();
+            desc.fragmentShader = stdBabylon::shaders::casFrag();
+            desc.primitive      = render::PrimitiveType::TriangleList;
+            desc.colorTargets   = { render::ColorTargetDesc{ ctx.outputFormat, {} } };
+
+            m_pDevice = &ctx.resources.device();
+            pipeline  = m_pDevice->createPipeline(desc);
+            if ( pipeline.isNull() )
+            {
+                return false;
+            }
+            m_aPipelines.emplace_back(ctx.outputFormat, pipeline);
+        }
+
+        const float aParams[4] = { 1.0f / (float)ctx.outputWidth, 1.0f / (float)ctx.outputHeight,
+            m_strength, 0.0f };
+        const render::TextureHandle aInputs[1] = { ctx.input };
+        return postfx::Resources::recordFullscreenPass(ctx.list, ctx.output, pipeline, aInputs,
+            ctx.resources.nearestClamp(), std::as_bytes(std::span<const float>(aParams)));
+    }
+
     // Added: frees the sharpening stage's presented-size source image. Recreated by the next
     // present that sharpens after a display or window size change.
     void stdRenderBabylon_FreeCasTarget()
@@ -105,56 +142,22 @@ namespace stdRenderBabylonInternal
         return true;
     }
 
-    // Added: the tone-map pass into the sharpening source (which anti-aliasing off and sharpening
-    // on share), made on first use.
-    bool stdRenderBabylon_EnsureCasToneMapPipeline()
-    {
-        if ( !stdRenderBabylon_state.casToneMapPipeline.isNull() )
-        {
-            return true;
-        }
-
-        render::PipelineDesc desc;
-        desc.vertexShader   = stdBabylon::shaders::presentVert();
-        desc.fragmentShader = stdRenderBabylon_FinalFrag();
-        desc.primitive      = render::PrimitiveType::TriangleList;
-        desc.colorTargets   = { render::ColorTargetDesc{ render::TextureFormat::Rgba8, {} } };
-
-        stdRenderBabylon_state.casToneMapPipeline =
-            stdRenderBabylon_state.pDevice->createPipeline(desc);
-        return !stdRenderBabylon_state.casToneMapPipeline.isNull();
-    }
-
-    // Added: the sharpening pass from source (the presented-size LDR image) into target (the
-    // swapchain for a null handle). False, having logged nothing, when a resource can't be made or
-    // a pass can't be started or ended; the caller then presents without sharpening.
+    // Added: the sharpening pass from source (the presented-size Rgba8 image) into target (the
+    // swapchain for a null handle), in format. False, having logged nothing, when a resource can't be
+    // made or a pass can't be started or ended; the caller then presents without sharpening.
     bool stdRenderBabylon_RecordSharpening(render::CommandList& list, render::TextureHandle source,
         render::TextureHandle target, render::TextureFormat format, uint32_t width, uint32_t height)
     {
-        if ( source.isNull() || width == 0 || height == 0
-            || !stdRenderBabylon_EnsureCasPipeline(target.isNull(), format)
-            || !stdRenderBabylon_EnsurePresentSampler() )
+        if ( source.isNull() || width == 0 || height == 0 )
         {
             return false;
         }
 
-        render::PassDesc pass;
-        pass.colorTargets.push_back(render::ColorAttachment{ target, 0,
-            render::LoadOp::DontCare, render::StoreOp::Store, {} });
-        if ( !list.beginPass(pass) )
-        {
-            return false;
-        }
-
-        const float aParams[4] = { 1.0f / (float)width, 1.0f / (float)height,
-            stdRenderBabylon_state.sharpening, 0.0f };
-        list.setPipeline(target.isNull() ? stdRenderBabylon_state.casPipeline
-                                         : stdRenderBabylon_state.casCapturePipeline);
-        list.bindTexture(render::ShaderStage::Fragment, 0, source,
-            stdRenderBabylon_state.presentSampler);
-        list.pushUniforms(render::ShaderStage::Fragment, 0, std::as_bytes(std::span<const float>(aParams)));
-        list.draw(3);
-        return list.endPass();
+        StdRenderBabylonSharpeningEffect& effect = *stdRenderBabylon_state.pSharpening;
+        effect.setStrength(stdRenderBabylon_state.sharpening);
+        return stdRenderBabylon_RecordEffect(list, effect,
+            StdRenderBabylonImage{ source, render::TextureFormat::Rgba8, width, height },
+            StdRenderBabylonImage{ target, format, width, height });
     }
 
 }

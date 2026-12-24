@@ -78,26 +78,6 @@ namespace stdRenderBabylonInternal
         stdRenderBabylon_state.fxHeight       = height;
         return true;
     }
-
-    // Added: the tone-map pass into the Bgra8 camera-effect source, made on first use.
-    bool stdRenderBabylon_EnsureFxToneMapPipeline()
-    {
-        if ( !stdRenderBabylon_state.fxToneMapPipeline.isNull() )
-        {
-            return true;
-        }
-
-        render::PipelineDesc desc;
-        desc.vertexShader   = stdBabylon::shaders::presentVert();
-        desc.fragmentShader = stdRenderBabylon_FinalFrag();
-        desc.primitive      = render::PrimitiveType::TriangleList;
-        desc.colorTargets   = { render::ColorTargetDesc{ render::TextureFormat::Bgra8, {} } };
-
-        stdRenderBabylon_state.fxToneMapPipeline =
-            stdRenderBabylon_state.pDevice->createPipeline(desc);
-        return !stdRenderBabylon_state.fxToneMapPipeline.isNull();
-    }
-
 }
 
 bool stdRenderBabylon_SetVignette(bool bEnabled)

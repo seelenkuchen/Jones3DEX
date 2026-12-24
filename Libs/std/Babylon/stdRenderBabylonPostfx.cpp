@@ -1,4 +1,4 @@
-// The Babylon postfx objects behind the adapter's M9.18 vignette and film grain.
+// The Babylon postfx objects the adapter's effects draw with, and its M9.18 vignette and film grain.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
 #include <babylon/postfx/ContactShadowEffect.h>
 #include <babylon/postfx/Effect.h>
@@ -37,8 +37,8 @@ namespace
 
 namespace stdRenderBabylonInternal
 {
-    // Added: the Babylon postfx objects the M9.18 camera effects draw with. A failure leaves them
-    // unavailable, so the frame is presented without the effects, not failed.
+    // Added: the Babylon postfx objects and the effects that draw with them. The final pass is one of
+    // them, so nothing can be presented without: a failure, logged here, fails the open.
     bool stdRenderBabylon_OpenPostfx()
     {
         if ( !stdRenderBabylon_state.pDevice )
@@ -50,14 +50,16 @@ namespace stdRenderBabylonInternal
             std::make_unique<postfx::Resources>(*stdRenderBabylon_state.pDevice);
         if ( !pResources->open() )
         {
-            STDLOG_ERROR("stdRenderBabylon_OpenPostfx: could not open the postfx resources; presenting without the camera effects.\n");
-            stdRenderBabylon_state.bFxSetupFailed = true;
+            STDLOG_ERROR("stdRenderBabylon_OpenPostfx: could not open the postfx resources.\n");
             return false;
         }
 
         stdRenderBabylon_state.pPostfxResources = std::move(pResources);
         stdRenderBabylon_state.pPostfxTargets =
             std::make_unique<postfx::TargetPool>(*stdRenderBabylon_state.pDevice);
+        stdRenderBabylon_state.pToneMap        = std::make_unique<StdRenderBabylonToneMapEffect>();
+        stdRenderBabylon_state.pSmaa           = std::make_unique<StdRenderBabylonSmaaEffect>();
+        stdRenderBabylon_state.pSharpening     = std::make_unique<StdRenderBabylonSharpeningEffect>();
         stdRenderBabylon_state.pPostfxVignette = std::make_unique<postfx::VignetteEffect>();
         stdRenderBabylon_state.pPostfxGrain    = std::make_unique<postfx::FilmGrainEffect>();
         stdRenderBabylon_state.pPostfxContactShadows =
@@ -83,6 +85,18 @@ namespace stdRenderBabylonInternal
     // nothing was made.
     void stdRenderBabylon_ClosePostfx()
     {
+        if ( stdRenderBabylon_state.pToneMap )
+        {
+            stdRenderBabylon_state.pToneMap->releaseResources();
+        }
+        if ( stdRenderBabylon_state.pSmaa )
+        {
+            stdRenderBabylon_state.pSmaa->releaseResources();
+        }
+        if ( stdRenderBabylon_state.pSharpening )
+        {
+            stdRenderBabylon_state.pSharpening->releaseResources();
+        }
         if ( stdRenderBabylon_state.pPostfxVignette )
         {
             stdRenderBabylon_state.pPostfxVignette->releaseResources();
@@ -122,6 +136,9 @@ namespace stdRenderBabylonInternal
             stdRenderBabylon_state.pPostfxResources->close();
         }
 
+        stdRenderBabylon_state.pToneMap.reset();
+        stdRenderBabylon_state.pSmaa.reset();
+        stdRenderBabylon_state.pSharpening.reset();
         stdRenderBabylon_state.pPostfxVignette.reset();
         stdRenderBabylon_state.pPostfxGrain.reset();
         stdRenderBabylon_state.pPostfxContactShadows.reset();
@@ -131,6 +148,21 @@ namespace stdRenderBabylonInternal
         stdRenderBabylon_state.pLevelShadowMap.reset();
         stdRenderBabylon_state.pPostfxTargets.reset();
         stdRenderBabylon_state.pPostfxResources.reset();
+    }
+
+    bool stdRenderBabylon_RecordEffect(render::CommandList& list, postfx::Effect& effect,
+        const StdRenderBabylonImage& source, const StdRenderBabylonImage& target)
+    {
+        postfx::FrameInputs frame;
+        frame.color       = source.texture;
+        frame.colorFormat = source.format;
+        frame.width       = source.width;
+        frame.height      = source.height;
+
+        postfx::PassContext pass{ list, *stdRenderBabylon_state.pPostfxResources,
+            *stdRenderBabylon_state.pPostfxTargets, frame, source.texture, source.format, source.width,
+            source.height, target.texture, target.format, target.width, target.height };
+        return effect.record(pass);
     }
 
     // Added: records the M9.18 vignette and film grain with the Babylon postfx effects, from the

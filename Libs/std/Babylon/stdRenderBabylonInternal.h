@@ -26,6 +26,9 @@
 #include <std/types.h>
 
 #include "stdRenderBabylon.h"
+#include "stdRenderBabylonSharpening.h"
+#include "stdRenderBabylonSmaa.h"
+#include "stdRenderBabylonToneMap.h"
 
 namespace stdRenderBabylonInternal
 {
@@ -243,37 +246,26 @@ namespace stdRenderBabylonInternal
         float renderScale   = 1.0f;
         bool bScaleClampLogged = false; // one line per requested scale when the device limit clamps it
 
-        // Added: SMAA 1x on the tone-mapped LDR image, before the HUD composite. Its three targets
-        // are at the presented size (the window's drawable size, or the display size without one)
-        // and are recreated when that size changes. bSmaaSetupFailed stops repeated log lines when
-        // a pipeline or the precomputed textures can't be made.
+        // Added: SMAA 1x on the tone-mapped LDR image, before the HUD composite. smaaColorTarget is
+        // that Rgba8 image at the presented size (the window's drawable size, or the display size
+        // without one), recreated when that size changes; pSmaa reads it. bSmaaSetupFailed keeps a
+        // failed setup from being tried and logged again until the option is set.
         bool bAntiAliasing = false;
         bool bSmaaSetupFailed = false;
         render::TextureHandle smaaColorTarget;
-        render::TextureHandle smaaEdgesTarget;
-        render::TextureHandle smaaWeightsTarget;
         uint32_t smaaWidth  = 0;
         uint32_t smaaHeight = 0;
-        render::PipelineHandle smaaToneMapPipeline;
-        render::PipelineHandle smaaEdgePipeline;
-        render::PipelineHandle smaaWeightsPipeline;
-        render::PipelineHandle smaaBlendPipeline;        // to the swapchain
-        render::PipelineHandle smaaBlendCapturePipeline; // to a Bgra8 capture target
-        render::TextureHandle smaaAreaTexture;
-        render::TextureHandle smaaSearchTexture;
+        std::unique_ptr<StdRenderBabylonSmaaEffect> pSmaa;
 
         // Added: contrast-adaptive sharpening on the presented-size LDR image, after SMAA or the
-        // tone map and before the HUD composite. casSourceTarget is that Rgba8 image; the CAS pass
+        // tone map and before the HUD composite. casSourceTarget is that Rgba8 image; pSharpening
         // reads it and writes the presented frame. bCasSetupFailed stops repeated log lines.
         float sharpening = 0.0f;
         bool bCasSetupFailed = false;
         render::TextureHandle casSourceTarget;
         uint32_t casWidth  = 0;
         uint32_t casHeight = 0;
-        render::PipelineHandle casToneMapPipeline;    // the tone map into casSourceTarget
-        render::PipelineHandle smaaBlendCasPipeline;  // SMAA's blend into casSourceTarget
-        render::PipelineHandle casPipeline;           // to the swapchain
-        render::PipelineHandle casCapturePipeline;    // to a Bgra8 capture target
+        std::unique_ptr<StdRenderBabylonSharpeningEffect> pSharpening;
 
         // Added: the M9.18 vignette and film grain on the presented-size LDR image, after SMAA and
         // sharpening and before the HUD composite. fxSourceTarget is the image the existing chain
@@ -287,9 +279,9 @@ namespace stdRenderBabylonInternal
         render::TextureHandle fxSourceTarget;
         uint32_t fxWidth  = 0;
         uint32_t fxHeight = 0;
-        render::PipelineHandle fxToneMapPipeline; // the tone map into fxSourceTarget (Bgra8)
-        // Added: the postfx objects that draw the vignette and film grain. Made by OpenPostfx when
-        // the device is set and freed by ClosePostfx before it goes; null when they could not be made.
+        // Added: the postfx objects every effect draws with, then the vignette and film grain. Like
+        // all effects here they are made by OpenPostfx when the frame owner opens and freed by
+        // ClosePostfx before the device goes; without them the frame owner doesn't open.
         std::unique_ptr<postfx::Resources> pPostfxResources;
         std::unique_ptr<postfx::TargetPool> pPostfxTargets;
         std::unique_ptr<postfx::VignetteEffect> pPostfxVignette;
@@ -510,6 +502,7 @@ namespace stdRenderBabylonInternal
         // forced the pre-M9.3 path). Opening reads the operator and exposure from the config.
         StdRenderBabylonToneMap toneMap;
         bool bToneMap = true;
+        std::unique_ptr<StdRenderBabylonToneMapEffect> pToneMap; // the final pass, for every target
 
         // Added: the 1024 x 32 Rgba8 color-grading strip the tone-map pass samples at texture slot 1,
         // and the preset it was generated for. Re-uploaded when the preset changes.
@@ -520,12 +513,10 @@ namespace stdRenderBabylonInternal
         // Changes whenever the back buffer's contents may change (stdRenderBabylon_GetBackBufferVersion).
         uint64_t backBufferVersion = 0;
 
-        render::PipelineHandle presentPipeline;
-        render::PipelineHandle capturePipeline; // Bgra8, for RenderPresentToTexture
         render::PipelineHandle hudPipeline;     // Added: HUD composite to the swapchain
         render::PipelineHandle hudCapturePipeline; // Added: HUD composite to a Bgra8 capture target
         render::SamplerHandle presentSampler; // also the post passes' sampler; nearest, clamping
-        render::SamplerHandle finalSampler;   // linear, clamping: the final pass at a render scale != 1
+        render::SamplerHandle finalSampler;   // linear, clamping: post passes, and the HUD at a render scale != 1
 
         // The pass a caller records on top of the presented frame, and the
         // offscreen target of stdRenderBabylon_RenderPresentToTexture.
@@ -561,7 +552,6 @@ namespace stdRenderBabylonInternal
     float stdRenderBabylon_HalfToFloat(uint16_t half);
     uint16_t stdRenderBabylon_FloatToHalf(float value);
     uint8_t stdRenderBabylon_ToUnorm8(float value);
-    const render::ShaderDesc& stdRenderBabylon_FinalFrag();
     void stdRenderBabylon_DestroyDeferred();
     bool stdRenderBabylon_EnsurePresentSampler();
     bool stdRenderBabylon_EnsureFinalSampler();
@@ -570,7 +560,7 @@ namespace stdRenderBabylonInternal
         uint8_t* pDst, uint32_t dstWidth, uint32_t dstHeight);
 
     // The stage targets' free functions, called when the back buffer is freed.
-    void stdRenderBabylon_FreeSmaaTargets();
+    void stdRenderBabylon_FreeSmaaTarget();
     void stdRenderBabylon_FreeCasTarget();
     void stdRenderBabylon_FreeFxTarget();
     void stdRenderBabylon_FreeBloomTargets();
@@ -586,13 +576,26 @@ namespace stdRenderBabylonInternal
 
     // The sharpening and camera-effect resources the presenting submit makes.
     bool stdRenderBabylon_EnsureCasTarget(uint32_t width, uint32_t height);
-    bool stdRenderBabylon_EnsureCasToneMapPipeline();
     bool stdRenderBabylon_EnsureFxTarget(uint32_t width, uint32_t height);
-    bool stdRenderBabylon_EnsureFxToneMapPipeline();
-    // The Babylon postfx objects the camera effects draw with, made when the frame owner opens and
-    // freed before the device goes. OpenPostfx logs and leaves the effects unavailable on failure.
+    // The Babylon postfx objects and the effects, made when the frame owner opens and freed before the
+    // device goes. The final pass draws with them, so when OpenPostfx fails, logging why, so does the
+    // open.
     bool stdRenderBabylon_OpenPostfx();
     void stdRenderBabylon_ClosePostfx();
+
+    // An image an effect reads or writes; a null texture is the swapchain, in format.
+    struct StdRenderBabylonImage
+    {
+        render::TextureHandle texture;
+        render::TextureFormat format = render::TextureFormat::Bgra8;
+        uint32_t width  = 0;
+        uint32_t height = 0;
+    };
+    // Records one effect from source into target with the shared postfx objects. Its scratch targets
+    // stay held until the caller ends the frame or releases them. False when the effect can't be
+    // recorded.
+    bool stdRenderBabylon_RecordEffect(render::CommandList& list, postfx::Effect& effect,
+        const StdRenderBabylonImage& source, const StdRenderBabylonImage& target);
 
     // The stage record functions the presenting submit and the capture call.
     // Added: makes the character-shadow map on first use (or when the option turns on), so a build
@@ -602,7 +605,7 @@ namespace stdRenderBabylonInternal
     // Added: M11.2g. The character-shadow stage's scene-sized target, shared by the caster mask.
     bool stdRenderBabylon_EnsureShadowTargets(uint32_t width, uint32_t height);
     bool stdRenderBabylon_RecordSmaa(render::CommandList& list, render::TextureHandle target,
-        render::TextureFormat format, uint32_t width, uint32_t height, bool bCasSource);
+        render::TextureFormat format, uint32_t width, uint32_t height);
     bool stdRenderBabylon_RecordSharpening(render::CommandList& list, render::TextureHandle source,
         render::TextureHandle target, render::TextureFormat format, uint32_t width, uint32_t height);
     bool stdRenderBabylon_RecordCameraFx(render::CommandList& list, render::TextureHandle source,
@@ -637,8 +640,9 @@ namespace stdRenderBabylonInternal
     bool stdRenderBabylon_RecordShaftComposite(render::CommandList& list);
     bool stdRenderBabylon_RecordLensFlare(render::CommandList& list);
     void stdRenderBabylon_RecordPostChain(render::CommandList& list);
-    bool stdRenderBabylon_RecordFinalPass(render::CommandList& list, render::PipelineHandle pipeline,
-        render::TextureHandle target);
+    bool stdRenderBabylon_PrepareFinalPass(render::TextureFormat format);
+    bool stdRenderBabylon_RecordFinalPass(render::CommandList& list, render::TextureHandle target,
+        render::TextureFormat format, uint32_t width, uint32_t height);
     bool stdRenderBabylon_RecordHudComposite(render::CommandList& list, render::TextureHandle target,
         render::TextureFormat format);
     bool stdRenderBabylon_DrawsHudLayer(const render::CommandList& list);

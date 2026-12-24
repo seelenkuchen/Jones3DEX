@@ -84,12 +84,13 @@ enum class StdRenderBabylonDeviceType
 bool stdRenderBabylon_TakeRenderOption(int* pArgc, char** argv, StdRenderBabylonDeviceType* pType);
 
 // Starts using pDevice, which must stay alive until stdRenderBabylon_Close. On a device with a
-// swapchain it creates the present pipeline and sampler. Returns false, logging why, for a null
-// pDevice, when already open, or when the present pipeline can't be created.
+// swapchain it creates the pipelines that write the window and their samplers. Returns false, logging
+// why and holding nothing, for a null pDevice, when already open, when the shared objects of the
+// output effects can't be created (with or without a swapchain), or when those pipelines can't.
 bool stdRenderBabylon_Open(babylon::render::Device* pDevice);
 
-// Abandons a frame that wasn't submitted, then destroys the back buffer, the present pipeline and
-// sampler and every texture and buffer whose destruction was deferred. A no-op when not open.
+// Abandons a frame that wasn't submitted, then destroys the back buffer, the effects, the
+// pipelines and samplers and every texture and buffer whose destruction was deferred. A no-op when not open.
 void stdRenderBabylon_Close();
 
 bool stdRenderBabylon_IsOpen();
@@ -622,8 +623,8 @@ bool stdRenderBabylon_GetLensFlareStateForTest(float* pU, float* pV, float* pStr
 // compile it.
 bool stdRenderBabylon_GetLensFlareVisibilityForTest(float* pVisibility);
 
-// Added: test-only. The number of textures the camera effects' scratch pool holds, idle or in use.
-// Returns 0 when the postfx objects are unavailable. Production builds don't compile it.
+// Added: test-only. The number of textures the effects' scratch pool holds, idle or in use.
+// Returns 0 when not open. Production builds don't compile it.
 std::size_t stdRenderBabylon_GetPostfxTargetCountForTest();
 #endif
 

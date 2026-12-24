@@ -60,6 +60,22 @@ namespace
         *pHeight = height;
     }
 
+    // Added: gives the postfx scratch targets of a present recorded after the frame's own endFrame()
+    // back on every way out of the scope. It doesn't end a frame: the targets of the stages that
+    // aren't part of that present, and its own, stay alive for the next one.
+    class StdRenderBabylonHeldTargets
+    {
+    public:
+        StdRenderBabylonHeldTargets() = default;
+        StdRenderBabylonHeldTargets(const StdRenderBabylonHeldTargets&) = delete;
+        StdRenderBabylonHeldTargets& operator=(const StdRenderBabylonHeldTargets&) = delete;
+
+        ~StdRenderBabylonHeldTargets()
+        {
+            stdRenderBabylon_state.pPostfxTargets->releaseHeld();
+        }
+    };
+
     // The submit of SubmitFrame and FlushFrame; bPresent records the present pass first.
     bool stdRenderBabylon_Submit(bool bPresent)
     {
@@ -270,7 +286,7 @@ namespace
                         && !stdRenderBabylon_state.bCasSetupFailed;
                     if ( bSharpen
                         && ( !stdRenderBabylon_EnsureCasTarget(width, height)
-                            || !stdRenderBabylon_EnsureCasToneMapPipeline() ) )
+                            || !stdRenderBabylon_PrepareFinalPass(render::TextureFormat::Rgba8) ) )
                     {
                         STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not set up sharpening; presenting without it.\n");
                         stdRenderBabylon_state.bCasSetupFailed = true;
@@ -285,8 +301,7 @@ namespace
                         && !stdRenderBabylon_state.bFxSetupFailed;
                     if ( bFx
                         && ( !stdRenderBabylon_EnsureFxTarget(width, height)
-                            || !stdRenderBabylon_EnsureFxToneMapPipeline()
-                            || !stdRenderBabylon_EnsurePresentSampler() ) )
+                            || !stdRenderBabylon_PrepareFinalPass(render::TextureFormat::Bgra8) ) )
                     {
                         STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not set up the camera effects; presenting without them.\n");
                         stdRenderBabylon_state.bFxSetupFailed = true;
@@ -304,7 +319,7 @@ namespace
                         bPresented = stdRenderBabylon_RecordSmaa(list,
                             bSharpen ? stdRenderBabylon_state.casSourceTarget : chainTarget,
                             bSharpen ? render::TextureFormat::Rgba8 : chainFormat,
-                            width, height, bSharpen);
+                            width, height);
                         if ( !bPresented )
                         {
                             STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not record the anti-aliasing passes; presenting without it.\n");
@@ -317,8 +332,8 @@ namespace
                         if ( bSharpen )
                         {
                             bChainWritten = stdRenderBabylon_RecordFinalPass(list,
-                                stdRenderBabylon_state.casToneMapPipeline,
-                                stdRenderBabylon_state.casSourceTarget)
+                                stdRenderBabylon_state.casSourceTarget,
+                                render::TextureFormat::Rgba8, width, height)
                                 && stdRenderBabylon_RecordSharpening(list,
                                     stdRenderBabylon_state.casSourceTarget, chainTarget,
                                     chainFormat, width, height);
@@ -331,10 +346,8 @@ namespace
                         if ( !bChainWritten && bSharpen )
                         {
                             // Sharpening failed, so present the scene without it.
-                            bChainWritten = stdRenderBabylon_RecordFinalPass(list,
-                                bFx ? stdRenderBabylon_state.fxToneMapPipeline
-                                    : stdRenderBabylon_state.presentPipeline,
-                                chainTarget);
+                            bChainWritten = stdRenderBabylon_RecordFinalPass(list, chainTarget,
+                                chainFormat, width, height);
                             if ( !bChainWritten )
                             {
                                 STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not record the final pass.\n");
@@ -342,10 +355,8 @@ namespace
                         }
                         else if ( !bChainWritten && !bSharpen )
                         {
-                            bChainWritten = stdRenderBabylon_RecordFinalPass(list,
-                                bFx ? stdRenderBabylon_state.fxToneMapPipeline
-                                    : stdRenderBabylon_state.presentPipeline,
-                                chainTarget);
+                            bChainWritten = stdRenderBabylon_RecordFinalPass(list, chainTarget,
+                                chainFormat, width, height);
                             if ( !bChainWritten )
                             {
                                 STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not record the final pass.\n");
@@ -358,10 +369,8 @@ namespace
                             chainFormat, width, height) )
                     {
                         STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not record the sharpening pass; presenting without it.\n");
-                        bChainWritten = stdRenderBabylon_RecordFinalPass(list,
-                            bFx ? stdRenderBabylon_state.fxToneMapPipeline
-                                : stdRenderBabylon_state.presentPipeline,
-                            chainTarget);
+                        bChainWritten = stdRenderBabylon_RecordFinalPass(list, chainTarget,
+                            chainFormat, width, height);
                         if ( !bChainWritten )
                         {
                             STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not record the final pass.\n");
@@ -461,51 +470,43 @@ namespace
 
 namespace stdRenderBabylonInternal
 {
-    // The final pass: the presented source drawn over the whole target (the null handle, for the
-    // swapchain), with the tone map when it runs. The vertex shader makes the triangle itself, so
-    // nothing is bound but the result and the input. Returns false, having logged nothing, when the
-    // pass can't be started or ended; the caller decides what that means.
-    bool stdRenderBabylon_RecordFinalPass(render::CommandList& list, render::PipelineHandle pipeline,
-        render::TextureHandle target)
+    // Gives the tone-map effect its settings of this frame and makes its pipeline that writes format,
+    // so a caller can find out before recording that there is no final pass. It doesn't make the
+    // grading strip, which only recording needs. False when the pipeline can't be made.
+    bool stdRenderBabylon_PrepareFinalPass(render::TextureFormat format)
     {
-        if ( pipeline.isNull() || stdRenderBabylon_state.colorTarget.isNull() )
-        {
-            return false;
-        }
-        if ( stdRenderBabylon_state.bToneMap && !stdRenderBabylon_EnsureColorGradingLut() )
-        {
-            return false;
-        }
-
-        render::PassDesc pass;
-        pass.colorTargets.push_back(render::ColorAttachment{ target, 0,
-            render::LoadOp::DontCare, render::StoreOp::Store, {} });
-        if ( !list.beginPass(pass) )
-        {
-            return false;
-        }
-
+        StdRenderBabylonToneMapSettings settings;
+        settings.exposure            = stdRenderBabylon_state.toneMap.exposure;
+        settings.oper                = stdRenderBabylon_state.toneMap.oper;
+        settings.brightness          = stdRenderBabylon_state.toneMap.brightness;
+        settings.colorGrading        = stdRenderBabylon_state.toneMap.colorGrading;
+        settings.gradingLut          = stdRenderBabylon_state.colorGradingLut;
         // At render scale 1 the present is the pre-M9.4 1:1 nearest sample; at any other scale the
         // final pass resolves the scaled scene into the presented size with linear filtering.
-        const render::SamplerHandle sampler = stdRenderBabylon_state.renderScale == 1.0f
-            ? stdRenderBabylon_state.presentSampler
-            : stdRenderBabylon_state.finalSampler;
-        list.setPipeline(pipeline);
-        list.bindTexture(render::ShaderStage::Fragment, 0, stdRenderBabylon_PresentSource(), sampler);
-        if ( stdRenderBabylon_state.bToneMap )
+        settings.bLinearScene        = stdRenderBabylon_state.renderScale != 1.0f;
+        settings.bLegacyPresentation = !stdRenderBabylon_state.bToneMap;
+        stdRenderBabylon_state.pToneMap->setSettings(settings);
+        return stdRenderBabylon_state.pToneMap->prepare(*stdRenderBabylon_state.pDevice, format);
+    }
+
+    // The final pass: the presented source drawn over the whole width x height target (the null
+    // handle, for the swapchain) in format, with the tone map when it runs. Returns false, having
+    // logged nothing but a failed grading strip, when the pass can't be made, started or ended; the
+    // caller decides what that means.
+    bool stdRenderBabylon_RecordFinalPass(render::CommandList& list, render::TextureHandle target,
+        render::TextureFormat format, uint32_t width, uint32_t height)
+    {
+        if ( stdRenderBabylon_state.colorTarget.isNull()
+            || (stdRenderBabylon_state.bToneMap && !stdRenderBabylon_EnsureColorGradingLut())
+            || !stdRenderBabylon_PrepareFinalPass(format) )
         {
-            const float aParams[4] = { stdRenderBabylon_state.toneMap.exposure,
-                (float)stdRenderBabylon_state.toneMap.oper,
-                stdRenderBabylon_state.toneMap.brightness,
-                (float)stdRenderBabylon_state.toneMap.colorGrading };
-            list.pushUniforms(render::ShaderStage::Fragment, 0,
-                std::as_bytes(std::span<const float>(aParams)));
-            // The grading lookup is a linear-sampled strip; preset 0 skips it in the shader.
-            list.bindTexture(render::ShaderStage::Fragment, 1,
-                stdRenderBabylon_state.colorGradingLut, stdRenderBabylon_state.finalSampler);
+            return false;
         }
-        list.draw(3);
-        return list.endPass();
+
+        return stdRenderBabylon_RecordEffect(list, *stdRenderBabylon_state.pToneMap,
+            StdRenderBabylonImage{ stdRenderBabylon_PresentSource(), stdRenderBabylon_state.colorFormat,
+                stdRenderBabylon_state.width, stdRenderBabylon_state.height },
+            StdRenderBabylonImage{ target, format, width, height });
     }
 
 }
@@ -570,24 +571,14 @@ bool stdRenderBabylon_RenderPresentToTexture(render::TextureHandle target,
             width, height);
         return false;
     }
-    if ( stdRenderBabylon_state.capturePipeline.isNull() )
-    {
-        render::PipelineDesc desc;
-        desc.vertexShader   = stdBabylon::shaders::presentVert();
-        desc.fragmentShader = stdRenderBabylon_FinalFrag();
-        desc.primitive      = render::PrimitiveType::TriangleList;
-        desc.colorTargets   = { render::ColorTargetDesc{ render::TextureFormat::Bgra8, {} } };
-        stdRenderBabylon_state.capturePipeline =
-            stdRenderBabylon_state.pDevice->createPipeline(desc);
-    }
-    if ( stdRenderBabylon_state.capturePipeline.isNull()
-        || !stdRenderBabylon_EnsurePresentSampler() || !stdRenderBabylon_EnsureFinalSampler() )
+    if ( !stdRenderBabylon_PrepareFinalPass(render::TextureFormat::Bgra8) )
     {
         STDLOG_ERROR("stdRenderBabylon_RenderPresentToTexture: no final pass pipeline.\n");
         return false;
     }
 
     render::CommandList list = stdRenderBabylon_state.pDevice->beginFrame();
+    const StdRenderBabylonHeldTargets heldTargets;
 
     // Added: sharpening into the capture target through its own presented-size source, after SMAA
     // or the tone map. When its resources can't be made, capture without it.
@@ -595,7 +586,7 @@ bool stdRenderBabylon_RenderPresentToTexture(render::TextureHandle target,
         && !stdRenderBabylon_state.bCasSetupFailed;
     if ( bSharpen
         && ( !stdRenderBabylon_EnsureCasTarget(width, height)
-            || !stdRenderBabylon_EnsureCasToneMapPipeline() ) )
+            || !stdRenderBabylon_PrepareFinalPass(render::TextureFormat::Rgba8) ) )
     {
         STDLOG_ERROR("stdRenderBabylon_RenderPresentToTexture: could not set up sharpening; capturing without it.\n");
         stdRenderBabylon_state.bCasSetupFailed = true;
@@ -609,8 +600,7 @@ bool stdRenderBabylon_RenderPresentToTexture(render::TextureHandle target,
         && !stdRenderBabylon_state.bFxSetupFailed;
     if ( bFx
         && ( !stdRenderBabylon_EnsureFxTarget(width, height)
-            || !stdRenderBabylon_EnsureFxToneMapPipeline()
-            || !stdRenderBabylon_EnsurePresentSampler() ) )
+            || !stdRenderBabylon_PrepareFinalPass(render::TextureFormat::Bgra8) ) )
     {
         STDLOG_ERROR("stdRenderBabylon_RenderPresentToTexture: could not set up the camera effects; capturing without them.\n");
         stdRenderBabylon_state.bFxSetupFailed = true;
@@ -626,7 +616,7 @@ bool stdRenderBabylon_RenderPresentToTexture(render::TextureHandle target,
         bPresented = stdRenderBabylon_RecordSmaa(list,
             bSharpen ? stdRenderBabylon_state.casSourceTarget : chainTarget,
             bSharpen ? render::TextureFormat::Rgba8 : render::TextureFormat::Bgra8,
-            width, height, bSharpen);
+            width, height);
         if ( !bPresented )
         {
             STDLOG_ERROR("stdRenderBabylon_RenderPresentToTexture: could not record the anti-aliasing passes; presenting without it.\n");
@@ -639,8 +629,7 @@ bool stdRenderBabylon_RenderPresentToTexture(render::TextureHandle target,
         if ( bSharpen )
         {
             bChainWritten = stdRenderBabylon_RecordFinalPass(list,
-                stdRenderBabylon_state.casToneMapPipeline,
-                stdRenderBabylon_state.casSourceTarget)
+                stdRenderBabylon_state.casSourceTarget, render::TextureFormat::Rgba8, width, height)
                 && stdRenderBabylon_RecordSharpening(list,
                     stdRenderBabylon_state.casSourceTarget, chainTarget,
                     render::TextureFormat::Bgra8, width, height);
@@ -652,10 +641,8 @@ bool stdRenderBabylon_RenderPresentToTexture(render::TextureHandle target,
 
         if ( !bChainWritten )
         {
-            bChainWritten = stdRenderBabylon_RecordFinalPass(list,
-                bFx ? stdRenderBabylon_state.fxToneMapPipeline
-                    : stdRenderBabylon_state.capturePipeline,
-                chainTarget);
+            bChainWritten = stdRenderBabylon_RecordFinalPass(list, chainTarget,
+                render::TextureFormat::Bgra8, width, height);
             if ( !bChainWritten )
             {
                 STDLOG_ERROR("stdRenderBabylon_RenderPresentToTexture: the target refused the final pass.\n");
@@ -668,9 +655,8 @@ bool stdRenderBabylon_RenderPresentToTexture(render::TextureHandle target,
             chainTarget, render::TextureFormat::Bgra8, width, height) )
     {
         STDLOG_ERROR("stdRenderBabylon_RenderPresentToTexture: could not record the sharpening pass; capturing without it.\n");
-        if ( !stdRenderBabylon_RecordFinalPass(list,
-            bFx ? stdRenderBabylon_state.fxToneMapPipeline
-                : stdRenderBabylon_state.capturePipeline, chainTarget) )
+        if ( !stdRenderBabylon_RecordFinalPass(list, chainTarget, render::TextureFormat::Bgra8,
+            width, height) )
         {
             STDLOG_ERROR("stdRenderBabylon_RenderPresentToTexture: the target refused the final pass.\n");
             return false;
@@ -682,19 +668,7 @@ bool stdRenderBabylon_RenderPresentToTexture(render::TextureHandle target,
             render::TextureFormat::Bgra8, width, height) )
     {
         STDLOG_ERROR("stdRenderBabylon_RenderPresentToTexture: could not record the camera effects.\n");
-        if ( stdRenderBabylon_state.pPostfxTargets )
-        {
-            stdRenderBabylon_state.pPostfxTargets->releaseHeld();
-        }
         return false;
-    }
-
-    // Added: the camera effects are this path's only postfx pool user; return their held targets
-    // after they record without ending the frame, so another stage's targets stay alive. With them
-    // off the previous frame's idle targets stay for the next present.
-    if ( bFx && stdRenderBabylon_state.pPostfxTargets )
-    {
-        stdRenderBabylon_state.pPostfxTargets->releaseHeld();
     }
 
     // Added: the captured presented frame includes the HUD layer, before the prompt and menu

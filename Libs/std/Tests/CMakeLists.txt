@@ -254,6 +254,7 @@ if (J3D_PLATFORM_BABYLON)
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonSharpening.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonSmaa.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonSsao.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonToneMap.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonShadows.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonShadowMask.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonWaterRipples.cpp"
@@ -307,6 +308,10 @@ if (J3D_PLATFORM_BABYLON)
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuSsaoMotionTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuShaftsCameraFxTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuParityTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonOutputEffectsTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonPresentPathTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonSwapchainDevice.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonSwapchainDevice.h"
         "${STD_BABYLON_SOURCE_DIR}/Tests/stdDisplayBabylonTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonFlightRecorderTest.cpp"
         ${STD3D_BABYLON_TESTED_SOURCES}
