@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-25
 - **Relates to:** [ADR-0015](ADR-0015-babylon-modules-as-cmake-targets.md), [ADR-0041](ADR-0041-shadows.md),
-  [ADR-0042](ADR-0042-babylon-second-game.md), [ADR-0046](ADR-0046-postfx-frame-in-two-parts.md)
+  [ADR-0042](ADR-0042-babylon-second-game.md), [ADR-0046](ADR-0046-hdr-once-per-frame-ldr-per-output.md)
 
 ## Context
 
