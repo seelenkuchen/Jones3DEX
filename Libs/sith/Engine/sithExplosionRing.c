@@ -56,13 +56,13 @@ void J3DAPI sithExplosionRing_Add(const SithThing* pExplosion)
     }
 
     const SithThing* pTemplate = sithTemplate_CacheFind("+imp2_dust");
-    if ( !pTemplate || pTemplate->renderData.type != RD_THING_PARTICLE )
+    if ( !pTemplate || pTemplate->type != SITH_THING_PARTICLE )
     {
         return;
     }
 
-    const rdParticle* pParticle = pTemplate->renderData.data.pParticle;
-    if ( !pParticle || !pParticle->pMaterial )
+    rdMaterial* pMaterial = pTemplate->thingInfo.particleInfo.pMaterial;
+    if ( !pMaterial )
     {
         return;
     }
@@ -86,7 +86,7 @@ void J3DAPI sithExplosionRing_Add(const SithThing* pExplosion)
     pRing->range     = range > SITHEXPLOSIONRING_MAXRANGE ? SITHEXPLOSIONRING_MAXRANGE : range;
     pRing->seed      = pExplosion->signature;
     pRing->startMsec = sithTime_g_msecGameTime;
-    pRing->pMaterial = pParticle->pMaterial;
+    pRing->pMaterial = pMaterial;
 }
 
 void sithExplosionRing_Clear(void)
