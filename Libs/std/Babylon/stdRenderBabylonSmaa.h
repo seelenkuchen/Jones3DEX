@@ -21,11 +21,13 @@ namespace stdRenderBabylonInternal
 {
     // Smooths the edges of the tone-mapped image in three Ldr passes: luma edges, blending weights
     // with SMAA's area and search textures, then neighbourhood blending into the output. The edges
-    // and weights are scratch targets of the context's pool. It has no settings and depends on the
-    // pass context only.
+    // and weights are scratch targets of the context's pool. It depends on the pass context only.
     class StdRenderBabylonSmaaEffect final : public babylon::postfx::Effect
     {
     public:
+        // Off at first. Its owner keeps it off after a failed prepare(), which would log every frame.
+        void setEnabled(bool bEnabled);
+
         // Makes the precomputed textures and the edge and weight pipelines, all that doesn't depend
         // on the output, unless they are there, so a caller can find out before it records. False,
         // logging why, when the device refuses one; the next call tries the missing ones again.
@@ -33,7 +35,7 @@ namespace stdRenderBabylonInternal
 
         std::string_view name() const override; // "SMAA"
         babylon::postfx::Stage stage() const override;
-        bool active() const override; // always: the caller decides whether to use it
+        bool active() const override; // while enabled
         void releaseResources() override;
 
     private:
@@ -43,6 +45,7 @@ namespace stdRenderBabylonInternal
         // The blending pipeline for format, made on first use; null when the device refuses it.
         babylon::render::PipelineHandle ensureBlendPipeline(babylon::render::TextureFormat format);
 
+        bool m_bEnabled = false;
         babylon::render::Device* m_pDevice = nullptr; // set by prepare(): what everything belongs to
         babylon::render::TextureHandle m_areaTexture;
         babylon::render::TextureHandle m_searchTexture;

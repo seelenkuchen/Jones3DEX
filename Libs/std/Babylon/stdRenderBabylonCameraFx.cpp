@@ -1,84 +1,12 @@
-// The vignette and film-grain stage's source target and options of the Babylon render adapter; the
-// effects themselves are drawn by the Babylon postfx objects in stdRenderBabylonPostfx.cpp.
+// The vignette and film-grain options of the Babylon render adapter. The Babylon postfx effects draw
+// them, in the output chain (stdRenderBabylonOutput.cpp).
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
-#include <babylon/render/CommandList.h>
-#include <babylon/render/Device.h>
-#include <babylon/render/Handle.h>
-#include <babylon/render/Pipeline.h>
-#include <babylon/render/Sampler.h>
-#include <babylon/render/Texture.h>
-#include <babylon/shaders/stdBabylonShaders.h>
-#include <babylon/platform/Window.h>
-
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <span>
-#include <variant>
-#include <vector>
-
 #include <std/General/std.h>
-#include <std/General/stdConfig.h>
 
-#include "stdBabylon.h"
 #include "stdRenderBabylon.h"
 #include "stdRenderBabylonInternal.h"
 
-namespace render = babylon::render;
 using namespace stdRenderBabylonInternal;
-
-namespace stdRenderBabylonInternal
-{
-    // Added: frees the M9.18 camera-effect source target.
-    void stdRenderBabylon_FreeFxTarget()
-    {
-        stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.fxSourceTarget);
-        stdRenderBabylon_state.fxSourceTarget = {};
-        stdRenderBabylon_state.fxWidth        = 0;
-        stdRenderBabylon_state.fxHeight       = 0;
-    }
-
-    // Added: the presented-size Bgra8 image the vignette and grain pass reads, made when its size
-    // changes. False, logging why, when it can't be created.
-    bool stdRenderBabylon_EnsureFxTarget(uint32_t width, uint32_t height)
-    {
-        if ( width == 0 || height == 0 )
-        {
-            return false;
-        }
-
-        if ( !stdRenderBabylon_state.fxSourceTarget.isNull()
-            && stdRenderBabylon_state.fxWidth == width
-            && stdRenderBabylon_state.fxHeight == height )
-        {
-            return true;
-        }
-
-        stdRenderBabylon_FreeFxTarget();
-
-        render::TextureDesc desc;
-        desc.width     = width;
-        desc.height    = height;
-        desc.mipLevels = 1;
-        desc.format    = render::TextureFormat::Bgra8;
-        desc.usage     = render::TextureUsage::ColorTarget | render::TextureUsage::Sampled;
-
-        const render::TextureHandle target = stdRenderBabylon_state.pDevice->createTexture(desc);
-        if ( target.isNull() )
-        {
-            STDLOG_ERROR("stdRenderBabylon: could not create the %ux%u camera-effect source.\n",
-                width, height);
-            return false;
-        }
-
-        stdRenderBabylon_state.fxSourceTarget = target;
-        stdRenderBabylon_state.fxWidth        = width;
-        stdRenderBabylon_state.fxHeight       = height;
-        return true;
-    }
-}
 
 bool stdRenderBabylon_SetVignette(bool bEnabled)
 {

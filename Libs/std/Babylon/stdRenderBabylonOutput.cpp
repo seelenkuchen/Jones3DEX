@@ -1,0 +1,191 @@
+// The postfx chain that turns the scene into the presented frame, and its effects' settings.
+// Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
+#include "stdRenderBabylonOutput.h"
+
+#include <babylon/postfx/FrameInputs.h>
+#include <babylon/render/CommandList.h>
+#include <babylon/render/Device.h>
+
+#include <memory>
+#include <utility>
+
+#include <std/General/std.h>
+
+#include "stdRenderBabylon.h"
+#include "stdRenderBabylonInternal.h"
+
+namespace render = babylon::render;
+namespace postfx = babylon::postfx;
+using namespace stdRenderBabylonInternal;
+
+namespace
+{
+    constexpr float stdRenderBabylon_kVignetteStrength = 0.35f;
+    constexpr float stdRenderBabylon_kVignetteInner    = 0.45f;
+    constexpr float stdRenderBabylon_kVignetteOuter    = 1.00f;
+
+    constexpr float stdRenderBabylon_kFilmGrainAmplitude = 0.035f;
+
+    void stdRenderBabylon_SetToneMapSettings(StdRenderBabylonOutput& output, render::TextureHandle gradingLut)
+    {
+        StdRenderBabylonToneMapSettings settings;
+        settings.exposure     = stdRenderBabylon_state.toneMap.exposure;
+        settings.oper         = stdRenderBabylon_state.toneMap.oper;
+        settings.brightness   = stdRenderBabylon_state.toneMap.brightness;
+        settings.colorGrading = stdRenderBabylon_state.toneMap.colorGrading;
+        settings.gradingLut   = gradingLut;
+        // At render scale 1 the present is the pre-M9.4 1:1 nearest sample; at any other scale the
+        // final pass resolves the scaled scene into the presented size with linear filtering.
+        settings.bLinearScene = stdRenderBabylon_state.renderScale != 1.0f;
+        output.toneMap.setSettings(settings);
+    }
+
+    // The effects after the tone map read its image from an Rgba8 target of the chain, so the pipeline
+    // that writes it is part of their setup. False when the device refuses it.
+    bool stdRenderBabylon_PrepareEffectSource(StdRenderBabylonOutput& output)
+    {
+        return !stdRenderBabylon_state.bToneMap
+            || output.toneMap.prepare(*stdRenderBabylon_state.pDevice, render::TextureFormat::Rgba8);
+    }
+
+    bool stdRenderBabylon_PrepareSmaa(StdRenderBabylonOutput& output)
+    {
+        if ( !output.smaa.prepare(*stdRenderBabylon_state.pDevice) )
+        {
+            return false; // logged there
+        }
+        if ( !stdRenderBabylon_PrepareEffectSource(output) )
+        {
+            STDLOG_ERROR("stdRenderBabylon: could not create the anti-aliasing passes.\n");
+            return false;
+        }
+        return true;
+    }
+
+    // Gives every effect its settings of this frame. An effect whose setup failed is logged once and
+    // stays off until its option is set.
+    void stdRenderBabylon_SetOutputSettings(StdRenderBabylonOutput& output)
+    {
+        StdRenderBabylonState& state = stdRenderBabylon_state;
+
+        // Without the strip, which logs why, the tone map fails and the chain copies the scene.
+        const bool bGradingLut = state.bToneMap && stdRenderBabylon_EnsureColorGradingLut();
+        stdRenderBabylon_SetToneMapSettings(output, bGradingLut ? state.colorGradingLut : render::TextureHandle{});
+
+        if ( state.bAntiAliasing && !state.bSmaaSetupFailed )
+        {
+            state.bSmaaSetupFailed = !stdRenderBabylon_PrepareSmaa(output);
+        }
+        output.smaa.setEnabled(state.bAntiAliasing && !state.bSmaaSetupFailed);
+
+        if ( state.sharpening > 0.0f && !state.bCasSetupFailed
+            && !stdRenderBabylon_PrepareEffectSource(output) )
+        {
+            STDLOG_ERROR("stdRenderBabylon: could not set up sharpening; presenting without it.\n");
+            state.bCasSetupFailed = true;
+        }
+        output.sharpening.setStrength(state.bCasSetupFailed ? 0.0f : state.sharpening);
+
+        if ( (state.bVignette || state.bFilmGrain) && !state.bFxSetupFailed
+            && !stdRenderBabylon_PrepareEffectSource(output) )
+        {
+            STDLOG_ERROR("stdRenderBabylon: could not set up the camera effects; presenting without them.\n");
+            state.bFxSetupFailed = true;
+        }
+
+        postfx::VignetteSettings vignette;
+        vignette.strength = state.bVignette && !state.bFxSetupFailed ? stdRenderBabylon_kVignetteStrength : 0.0f;
+        vignette.inner    = stdRenderBabylon_kVignetteInner;
+        vignette.outer    = stdRenderBabylon_kVignetteOuter;
+        output.vignette.setSettings(vignette);
+
+        postfx::FilmGrainSettings grain;
+        grain.amplitude = state.bFilmGrain && !state.bFxSetupFailed ? stdRenderBabylon_kFilmGrainAmplitude : 0.0f;
+        output.filmGrain.setSettings(grain);
+    }
+}
+
+namespace stdRenderBabylonInternal
+{
+    bool stdRenderBabylon_OpenOutput()
+    {
+        render::Device& device = *stdRenderBabylon_state.pDevice;
+        std::unique_ptr<StdRenderBabylonOutput> pOutput = std::make_unique<StdRenderBabylonOutput>(device);
+
+        // The legacy presentation has no tone map: the chain's plain copy takes its place.
+        if ( !pOutput->chain.open()
+            || (stdRenderBabylon_state.bToneMap && !pOutput->chain.add(pOutput->toneMap))
+            || !pOutput->chain.add(pOutput->smaa) || !pOutput->chain.add(pOutput->sharpening)
+            || !pOutput->chain.add(pOutput->vignette) || !pOutput->chain.add(pOutput->filmGrain) )
+        {
+            STDLOG_ERROR("stdRenderBabylon_OpenOutput: could not open the output chain.\n");
+            return false;
+        }
+
+        // The window has to get a tone-mapped image, so this fails now instead of in every frame.
+        if ( device.info().hasSwapchain && stdRenderBabylon_state.bToneMap
+            && !pOutput->toneMap.prepare(device, device.info().swapchainFormat) )
+        {
+            STDLOG_ERROR("stdRenderBabylon_OpenOutput: could not create the final pass pipeline.\n");
+            return false;
+        }
+
+        stdRenderBabylon_state.pOutput = std::move(pOutput);
+        return true;
+    }
+
+    void stdRenderBabylon_CloseOutput()
+    {
+        stdRenderBabylon_state.pOutput.reset();
+    }
+
+    bool stdRenderBabylon_RecordOutputScene(render::CommandList& list)
+    {
+        StdRenderBabylonOutput& output = *stdRenderBabylon_state.pOutput;
+        output.scene = {};
+        if ( stdRenderBabylon_state.colorTarget.isNull() )
+        {
+            output.chain.dropScene();
+            return false;
+        }
+
+        postfx::FrameInputs frame;
+        frame.color       = stdRenderBabylon_PresentSource();
+        frame.colorFormat = stdRenderBabylon_state.colorFormat;
+        frame.width       = stdRenderBabylon_state.width;
+        frame.height      = stdRenderBabylon_state.height;
+        frame.frameIndex  = stdRenderBabylon_state.grainFrame;
+        if ( !output.chain.recordScene(list, frame) )
+        {
+            return false;
+        }
+
+        output.scene = frame.color;
+        return true;
+    }
+
+    bool stdRenderBabylon_EnsureOutputScene(render::CommandList& list)
+    {
+        const render::TextureHandle scene = stdRenderBabylon_state.pOutput->scene;
+        return (!scene.isNull() && scene == stdRenderBabylon_PresentSource())
+            || stdRenderBabylon_RecordOutputScene(list);
+    }
+
+    bool stdRenderBabylon_RecordOutput(render::CommandList& list, render::TextureHandle target,
+        render::TextureFormat format, uint32_t width, uint32_t height)
+    {
+        StdRenderBabylonOutput& output = *stdRenderBabylon_state.pOutput;
+        stdRenderBabylon_SetOutputSettings(output);
+        return output.chain.recordOutput(list, postfx::OutputTarget{ target, format, width, height });
+    }
+
+    void stdRenderBabylon_ForgetOutputScene(render::TextureHandle texture)
+    {
+        StdRenderBabylonOutput* const pOutput = stdRenderBabylon_state.pOutput.get();
+        if ( pOutput && !texture.isNull() && pOutput->scene == texture )
+        {
+            pOutput->chain.dropScene();
+            pOutput->scene = {};
+        }
+    }
+}

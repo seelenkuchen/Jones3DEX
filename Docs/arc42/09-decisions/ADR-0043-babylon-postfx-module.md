@@ -48,4 +48,6 @@ of it (`babylon_add_shaders`).
 - An effect's look may differ slightly from the adapter's version; the switch happens only after the
   screenshot comparison of ADR-0042 item 4.
 - Until all generic effects have moved, the adapter keeps its own pass order and calls Babylon effects one by
-  one (item 4); adopting the whole chain in the adapter is a later step.
+  one (item 4); adopting the whole chain in the adapter is a later step. Since 2026-12-24 the Resolve and Ldr
+  stages (tone map, SMAA, sharpening, vignette, film grain) run through one chain, for the window and for
+  captures; the Hdr stages still follow the adapter's order.

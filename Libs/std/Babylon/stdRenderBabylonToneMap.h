@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace babylon::render
@@ -28,14 +29,11 @@ namespace stdRenderBabylonInternal
         uint32_t colorGrading = 0;
 
         // The 1024 x 32 grading strip made for colorGrading, borrowed from the caller. Required at
-        // every preset but in the legacy presentation: the shader always declares the slot.
+        // every preset: the shader always declares the slot.
         babylon::render::TextureHandle gradingLut;
 
         // Sample the scene linearly (a render scale other than 1) instead of texel by texel.
         bool bLinearScene = false;
-
-        // Copy the scene without a tone map or grading: the pre-M9.3 presentation, for tests.
-        bool bLegacyPresentation = false;
     };
 
     // The Resolve stage: maps the HDR scene to the LDR image at the output size in one pass, with
@@ -46,8 +44,8 @@ namespace stdRenderBabylonInternal
     public:
         void setSettings(const StdRenderBabylonToneMapSettings& settings);
 
-        // Makes the pipeline that writes format with the current settings, unless there is one, so a
-        // caller can find out before it records. False when the device refuses it; the next call
+        // Makes the pipeline that writes format, unless there is one, so a caller can find out before
+        // it records. False when the device refuses it; the next call
         // tries again.
         [[nodiscard]] bool prepare(babylon::render::Device& device, babylon::render::TextureFormat format);
 
@@ -57,22 +55,15 @@ namespace stdRenderBabylonInternal
         void releaseResources() override;
 
     private:
-        struct Pipeline
-        {
-            babylon::render::TextureFormat format;
-            bool bLegacyPresentation;
-            babylon::render::PipelineHandle handle;
-        };
-
-        // False without a pipeline for ctx.outputFormat or, but in the legacy presentation, without a
-        // grading strip.
+        // False without a pipeline for ctx.outputFormat or a grading strip.
         bool doRecord(babylon::postfx::PassContext& ctx) override;
 
-        // The pipeline for format and the current presentation; null when prepare() has made none.
+        // The pipeline for format; null when prepare() has made none.
         babylon::render::PipelineHandle findPipeline(babylon::render::TextureFormat format) const;
 
         StdRenderBabylonToneMapSettings m_settings;
         babylon::render::Device* m_pDevice = nullptr; // the one the pipelines belong to
-        std::vector<Pipeline> m_aPipelines;           // one per output format
+        std::vector<std::pair<babylon::render::TextureFormat, babylon::render::PipelineHandle>>
+            m_aPipelines; // one per output format
     };
 }

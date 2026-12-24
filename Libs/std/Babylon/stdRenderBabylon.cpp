@@ -10,8 +10,9 @@
 // triangle with its own fragment shader into one of two targets the chain owns, in the scene color
 // format, so an Rgba16F scene keeps HDR values through the passes, reading the output of the pass
 // before (the back buffer color for the first) and, as its shader declares, the normal and depth
-// targets. The final tone-map pass then samples the last output instead of the back buffer and
-// writes the frame (the swapchain, or the target of RenderPresentToTexture). Its shader and
+// targets. The output chain (stdRenderBabylonOutput.h) then samples the last output instead of the
+// back buffer and writes the frame (the swapchain, or the target of RenderPresentToTexture): the
+// final tone-map pass, then SMAA, sharpening, the vignette and the film grain. The tone map and
 // present.vert are the plain present pass plus exposure and the operator (0 clamp, 1 PBR Neutral,
 // 2 ACES fitted); at exposure 1 and operator 0 it clamps to 0..1 and presents the same image as the
 // pre-M9.3 present. The back buffer itself is never written by the chain or the final pass.
@@ -527,9 +528,9 @@ bool stdRenderBabylon_Open(render::Device* pDevice)
         ? render::TextureFormat::R10G10B10A2
         : render::TextureFormat::Rgba8;
 
-    // Added: the Babylon postfx objects and the effects. The final pass draws with them, so without
-    // them, which OpenPostfx logs, nothing could be presented.
-    if ( !stdRenderBabylon_OpenPostfx() )
+    // Added: the postfx objects and effects of the stages, and the chain that presents. Without them,
+    // which is logged there, nothing could be presented.
+    if ( !stdRenderBabylon_OpenPostfx() || !stdRenderBabylon_OpenOutput() )
     {
         stdRenderBabylon_Close();
         return false;
@@ -538,11 +539,7 @@ bool stdRenderBabylon_Open(render::Device* pDevice)
     const render::DeviceInfo& info = pDevice->info();
     if ( info.hasSwapchain )
     {
-        if ( stdRenderBabylon_PrepareFinalPass(info.swapchainFormat) )
-        {
-            stdRenderBabylon_state.hudPipeline =
-                stdRenderBabylon_CreateHudPipeline(info.swapchainFormat);
-        }
+        stdRenderBabylon_state.hudPipeline = stdRenderBabylon_CreateHudPipeline(info.swapchainFormat);
         if ( stdRenderBabylon_state.hudPipeline.isNull()
             || !stdRenderBabylon_EnsurePresentSampler() || !stdRenderBabylon_EnsureFinalSampler() )
         {
@@ -563,6 +560,7 @@ void stdRenderBabylon_Close()
     }
 
     // Added: release the effects and their postfx objects before the device goes.
+    stdRenderBabylon_CloseOutput();
     stdRenderBabylon_ClosePostfx();
     // Added: M11.4. The point-light shadow maps and their grid go with the device.
     stdRenderBabylon_CloseLightShadows();
@@ -618,8 +616,6 @@ void stdRenderBabylon_FreeBackBuffer()
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.hudNormalTarget);
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.hudDepthTarget);
     stdRenderBabylon_FreePostTargets();
-    stdRenderBabylon_FreeSmaaTarget();
-    stdRenderBabylon_FreeCasTarget();
     stdRenderBabylon_FreeBloomTargets();
     stdRenderBabylon_FreeDoFTargets();
     stdRenderBabylon_FreeWaterTargets();
@@ -629,7 +625,6 @@ void stdRenderBabylon_FreeBackBuffer()
     stdRenderBabylon_FreeMotionBlurTarget();
     stdRenderBabylon_FreeShaftTargets();
     stdRenderBabylon_FreeFlareTargets();
-    stdRenderBabylon_FreeFxTarget();
     stdRenderBabylon_state.colorTarget     = {};
     stdRenderBabylon_state.depthTarget     = {};
     stdRenderBabylon_state.normalTarget    = {};
@@ -1193,6 +1188,7 @@ void stdRenderBabylon_DestroyTexture(render::TextureHandle texture)
         return;
     }
 
+    stdRenderBabylon_ForgetOutputScene(texture);
     if ( stdRenderBabylon_state.frame )
     {
         stdRenderBabylon_state.aDeferredTextures.push_back(texture);

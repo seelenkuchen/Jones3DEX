@@ -70,6 +70,16 @@ namespace std3DBabylonTest
         return CountLive(m_aTextures);
     }
 
+    size_t SwapchainDevice::GetTextureCount(uint32_t width, uint32_t height, render::TextureFormat format) const
+    {
+        return (size_t)std::count_if(m_aTextures.begin(), m_aTextures.end(),
+            [width, height, format](const auto& entry)
+            {
+                return entry.bLive && entry.desc.width == width && entry.desc.height == height
+                    && entry.desc.format == format;
+            });
+    }
+
     size_t SwapchainDevice::GetSamplerCount() const
     {
         return CountLive(m_aSamplers);

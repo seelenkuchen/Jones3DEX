@@ -1,5 +1,4 @@
-// The contrast-adaptive sharpening (CAS) stage of the Babylon render adapter: its effect, its source
-// image and its option.
+// The contrast-adaptive sharpening (CAS) of the Babylon render adapter: its effect and its option.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
 #include "stdRenderBabylonSharpening.h"
 
@@ -92,74 +91,6 @@ namespace stdRenderBabylonInternal
         return postfx::Resources::recordFullscreenPass(ctx.list, ctx.output, pipeline, aInputs,
             ctx.resources.nearestClamp(), std::as_bytes(std::span<const float>(aParams)));
     }
-
-    // Added: frees the sharpening stage's presented-size source image. Recreated by the next
-    // present that sharpens after a display or window size change.
-    void stdRenderBabylon_FreeCasTarget()
-    {
-        stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.casSourceTarget);
-        stdRenderBabylon_state.casSourceTarget = {};
-        stdRenderBabylon_state.casWidth        = 0;
-        stdRenderBabylon_state.casHeight       = 0;
-    }
-
-    // Added: the presented-size Rgba8 image the sharpening stage reads, made when its size
-    // changes. False, logging why, when it can't be created; there is none then.
-    bool stdRenderBabylon_EnsureCasTarget(uint32_t width, uint32_t height)
-    {
-        if ( width == 0 || height == 0 )
-        {
-            return false;
-        }
-
-        if ( !stdRenderBabylon_state.casSourceTarget.isNull()
-            && stdRenderBabylon_state.casWidth == width
-            && stdRenderBabylon_state.casHeight == height )
-        {
-            return true;
-        }
-
-        stdRenderBabylon_FreeCasTarget();
-
-        render::TextureDesc desc;
-        desc.width     = width;
-        desc.height    = height;
-        desc.mipLevels = 1;
-        desc.format    = render::TextureFormat::Rgba8;
-        desc.usage     = render::TextureUsage::ColorTarget | render::TextureUsage::Sampled;
-
-        const render::TextureHandle target = stdRenderBabylon_state.pDevice->createTexture(desc);
-        if ( target.isNull() )
-        {
-            STDLOG_ERROR("stdRenderBabylon: could not create the %ux%u sharpening source.\n",
-                width, height);
-            return false;
-        }
-
-        stdRenderBabylon_state.casSourceTarget = target;
-        stdRenderBabylon_state.casWidth        = width;
-        stdRenderBabylon_state.casHeight       = height;
-        return true;
-    }
-
-    // Added: the sharpening pass from source (the presented-size Rgba8 image) into target (the
-    // swapchain for a null handle), in format. False, having logged nothing, when a resource can't be
-    // made or a pass can't be started or ended; the caller then presents without sharpening.
-    bool stdRenderBabylon_RecordSharpening(render::CommandList& list, render::TextureHandle source,
-        render::TextureHandle target, render::TextureFormat format, uint32_t width, uint32_t height)
-    {
-        if ( source.isNull() || width == 0 || height == 0 )
-        {
-            return false;
-        }
-
-        StdRenderBabylonSharpeningEffect& effect = *stdRenderBabylon_state.pSharpening;
-        effect.setStrength(stdRenderBabylon_state.sharpening);
-        return stdRenderBabylon_RecordEffect(list, effect,
-            StdRenderBabylonImage{ source, render::TextureFormat::Rgba8, width, height },
-            StdRenderBabylonImage{ target, format, width, height });
-    }
-
 }
 
 bool stdRenderBabylon_SetSharpening(float strength)

@@ -1,5 +1,4 @@
-// The anti-aliasing (SMAA 1x) stage of the Babylon render adapter: its effect, the image it reads and
-// its option.
+// The anti-aliasing (SMAA 1x) of the Babylon render adapter: its effect and its option.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
 #include "stdRenderBabylonSmaa.h"
 
@@ -77,40 +76,6 @@ namespace
         desc.colorTargets   = { render::ColorTargetDesc{ format, {} } };
         return device.createPipeline(desc);
     }
-
-    // Added: the presented-size Rgba8 image the tone map writes for the anti-aliasing stage, made when
-    // its size changes. False, logging why, when it can't be created; there is none then.
-    bool stdRenderBabylon_EnsureSmaaTarget(uint32_t width, uint32_t height)
-    {
-        if ( !stdRenderBabylon_state.smaaColorTarget.isNull()
-            && stdRenderBabylon_state.smaaWidth == width
-            && stdRenderBabylon_state.smaaHeight == height )
-        {
-            return true;
-        }
-
-        stdRenderBabylon_FreeSmaaTarget();
-
-        render::TextureDesc desc;
-        desc.width     = width;
-        desc.height    = height;
-        desc.mipLevels = 1;
-        desc.format    = render::TextureFormat::Rgba8;
-        desc.usage     = render::TextureUsage::ColorTarget | render::TextureUsage::Sampled;
-
-        const render::TextureHandle target = stdRenderBabylon_state.pDevice->createTexture(desc);
-        if ( target.isNull() )
-        {
-            STDLOG_ERROR("stdRenderBabylon: could not create the %ux%u anti-aliasing targets.\n",
-                width, height);
-            return false;
-        }
-
-        stdRenderBabylon_state.smaaColorTarget = target;
-        stdRenderBabylon_state.smaaWidth       = width;
-        stdRenderBabylon_state.smaaHeight      = height;
-        return true;
-    }
 }
 
 namespace stdRenderBabylonInternal
@@ -160,6 +125,11 @@ namespace stdRenderBabylonInternal
         return true;
     }
 
+    void StdRenderBabylonSmaaEffect::setEnabled(bool bEnabled)
+    {
+        m_bEnabled = bEnabled;
+    }
+
     std::string_view StdRenderBabylonSmaaEffect::name() const
     {
         return "SMAA";
@@ -172,7 +142,7 @@ namespace stdRenderBabylonInternal
 
     bool StdRenderBabylonSmaaEffect::active() const
     {
-        return true;
+        return m_bEnabled;
     }
 
     void StdRenderBabylonSmaaEffect::releaseResources()
@@ -269,53 +239,6 @@ namespace stdRenderBabylonInternal
         }
         return pipeline;
     }
-
-    // Added: frees the image the anti-aliasing stage reads. Recreated by the next present that
-    // anti-aliases after a display or window size change.
-    void stdRenderBabylon_FreeSmaaTarget()
-    {
-        stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.smaaColorTarget);
-        stdRenderBabylon_state.smaaColorTarget = {};
-        stdRenderBabylon_state.smaaWidth       = 0;
-        stdRenderBabylon_state.smaaHeight      = 0;
-    }
-
-    // Added: the anti-aliased scene before the HUD composite: the tone map into the stage's LDR image
-    // (presented size), then SMAA 1x into target (the swapchain for a null handle), in format. False
-    // when a resource can't be made or a pass can't be started or ended; the caller then presents
-    // without anti-aliasing. Why a setup failed is logged once, and it is not tried again until the
-    // option is set.
-    bool stdRenderBabylon_RecordSmaa(render::CommandList& list, render::TextureHandle target,
-        render::TextureFormat format, uint32_t width, uint32_t height)
-    {
-        if ( width == 0 || height == 0 || stdRenderBabylon_state.bSmaaSetupFailed )
-        {
-            return false;
-        }
-
-        StdRenderBabylonSmaaEffect& effect = *stdRenderBabylon_state.pSmaa;
-        if ( !effect.prepare(*stdRenderBabylon_state.pDevice) )
-        {
-            stdRenderBabylon_state.bSmaaSetupFailed = true;
-            return false;
-        }
-        if ( !stdRenderBabylon_PrepareFinalPass(render::TextureFormat::Rgba8) )
-        {
-            STDLOG_ERROR("stdRenderBabylon: could not create the anti-aliasing passes.\n");
-            stdRenderBabylon_state.bSmaaSetupFailed = true;
-            return false;
-        }
-
-        // The final pass's tone map into the LDR image, with the same source and sampling rules.
-        return stdRenderBabylon_EnsureSmaaTarget(width, height)
-            && stdRenderBabylon_RecordFinalPass(list, stdRenderBabylon_state.smaaColorTarget,
-                render::TextureFormat::Rgba8, width, height)
-            && stdRenderBabylon_RecordEffect(list, effect,
-                StdRenderBabylonImage{ stdRenderBabylon_state.smaaColorTarget,
-                    render::TextureFormat::Rgba8, width, height },
-                StdRenderBabylonImage{ target, format, width, height });
-    }
-
 }
 
 bool stdRenderBabylon_SetAntiAliasing(bool bEnabled)

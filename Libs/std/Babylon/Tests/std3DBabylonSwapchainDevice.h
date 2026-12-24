@@ -44,6 +44,9 @@ namespace std3DBabylonTest
         size_t GetSamplerCount() const;
         size_t GetPipelineCount() const;
 
+        // Of the live textures, those of that size and format.
+        size_t GetTextureCount(uint32_t width, uint32_t height, babylon::render::TextureFormat format) const;
+
         // The desc of a resource, also after it was destroyed; NULL for a handle never handed out.
         const babylon::render::TextureDesc* GetTextureDesc(babylon::render::TextureHandle texture) const;
         const babylon::render::SamplerDesc* GetSamplerDesc(babylon::render::SamplerHandle sampler) const;

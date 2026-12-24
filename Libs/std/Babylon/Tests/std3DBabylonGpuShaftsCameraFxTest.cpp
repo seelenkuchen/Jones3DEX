@@ -1,6 +1,7 @@
 // The std3DBabylonGpu light shaft and camera effect tests.
 // Part of the std3D Babylon adapter tests; see std3DBabylonTest.cpp for the fixture overview.
 #include "std3DBabylonTestSupport.h"
+#include "std3DBabylonSwapchainDevice.h"
 
 using namespace std3DBabylonTest;
 
@@ -764,12 +765,37 @@ TEST(std3DBabylonGpu, CameraEffectsRecordScratchThenTargetAndSurviveReopen)
         DrawQuad(nullptr, (Std3DRenderState)0, 0.0f, 0.0f, 64.0f, 64.0f, 0.5f, 0xFF808080u);
     };
 
+    const auto setOtherEffectsOff = []
+    {
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetAntiAliasing(false));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetSharpening(0.0f));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(false, false, 1.0f));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(0));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(false));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(false));
+    };
+
+    // Without a swapchain, so only the captures record the effects.
+    SwapchainDevice* pDevice = nullptr;
+    const auto openWithBothEffects = [&pDevice, &setOtherEffectsOff]
+    {
+        std::unique_ptr<SwapchainDevice> pOwned = std::make_unique<SwapchainDevice>(
+            render::TextureFormat::Bgra8, false);
+        pDevice = pOwned.get();
+        UseDevice(std::move(pOwned));
+        OpenStd3D(64u, 64u);
+        setOtherEffectsOff();
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetVignette(true));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetFilmGrain(true));
+    };
+
     // Checks that the frame's last two passes are the two camera effects: the vignette into a
     // pooled scratch target, then the grain into the requested target.
-    const auto checkTwoCameraEffectPasses = [](render::TextureHandle target)
+    const auto checkTwoCameraEffectPasses = [&pDevice](render::TextureHandle target)
     {
         std::vector<render::PassDesc> aPasses;
-        for ( const render::RecordedCommand& command : Null().recorded() )
+        for ( const render::Command& command : pDevice->aFrames.back() )
         {
             if ( const render::BeginPass* pBegin = std::get_if<render::BeginPass>(&command) )
             {
@@ -794,34 +820,26 @@ TEST(std3DBabylonGpu, CameraEffectsRecordScratchThenTargetAndSurviveReopen)
             render::TextureDesc{ width, height, 1, render::TextureFormat::Bgra8,
                 render::TextureUsage::ColorTarget });
         TEST_ASSERT_FALSE(target.isNull());
-        Null().clearRecorded();
         TEST_ASSERT_TRUE(stdRenderBabylon_RenderPresentToTexture(target, width, height));
         checkTwoCameraEffectPasses(target);
         std3DBabylonTest_pDevice->destroyTexture(target);
     };
 
-    // Both effects on a Null device record the two passes into scratch and target.
-    UseNullDevice();
-    OpenStd3D(64u, 64u);
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetAntiAliasing(false));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetSharpening(0.0f));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(false, false, 1.0f));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(0));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(false));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(false));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetVignette(true));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetFilmGrain(true));
+    // Both effects record the two passes into scratch and target.
+    openWithBothEffects();
     renderAndCheck(64u, 64u);
-    TEST_ASSERT_EQUAL_size_t(1u, stdRenderBabylon_GetPostfxTargetCountForTest());
+    // The tone map's target and the vignette's.
+    TEST_ASSERT_EQUAL_size_t(2u, pDevice->GetTextureCount(64u, 64u, render::TextureFormat::Rgba8));
 
-    // Switching to the vignette alone returns its scratch target after an idle frame, not at close.
+    // With the vignette alone its scratch target is freed after an idle frame, not at close. The first
+    // present ends the frame that used it, the second one the idle frame; the tone map's target stays.
     TEST_ASSERT_TRUE(stdRenderBabylon_SetFilmGrain(false));
     for ( int frame = 0; frame < 2; ++frame )
     {
         RenderScene(drawFlat);
         static_cast<void>(CapturePresented(64u, 64u));
-        TEST_ASSERT_EQUAL_size_t(0u, stdRenderBabylon_GetPostfxTargetCountForTest());
+        TEST_ASSERT_EQUAL_size_t(frame == 0 ? 2u : 1u,
+            pDevice->GetTextureCount(64u, 64u, render::TextureFormat::Rgba8));
     }
 
     // Closing frees the effects and opening again makes them again: the same two passes run.
@@ -829,17 +847,7 @@ TEST(std3DBabylonGpu, CameraEffectsRecordScratchThenTargetAndSurviveReopen)
     stdRenderBabylon_Close();
     DropDevice();
 
-    UseNullDevice();
-    OpenStd3D(64u, 64u);
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetAntiAliasing(false));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetSharpening(0.0f));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(false, false, 1.0f));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(0));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(false));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(false));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetVignette(true));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetFilmGrain(true));
+    openWithBothEffects();
     renderAndCheck(64u, 64u);
 
     CloseStd3D();
@@ -851,13 +859,7 @@ TEST(std3DBabylonGpu, CameraEffectsRecordScratchThenTargetAndSurviveReopen)
     {
         TEST_IGNORE_MESSAGE("no SDL GPU device");
     }
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetAntiAliasing(false));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetSharpening(0.0f));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetDepthOfField(false, false, 1.0f));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetLightShafts(0));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(false));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(false));
+    setOtherEffectsOff();
     TEST_ASSERT_TRUE(stdRenderBabylon_SetVignette(true));
     TEST_ASSERT_TRUE(stdRenderBabylon_SetFilmGrain(false));
 

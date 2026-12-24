@@ -487,9 +487,9 @@ bool stdRenderBabylon_HasHudOverlay();
 // device refuses the frame.
 //
 // Added: width and height must be the size the real present uses (the window's drawable size, or
-// the back buffer without a window). The capture sizes the shared SMAA, sharpening and camera-effect
-// targets to them, so a different size destroys and recreates those targets; that is safe for a
-// one-off screenshot or a test with no present in flight, never for a per-frame caller. The flight
+// the back buffer without a window). The capture shares the output chain's scratch targets with the
+// present, so a different size makes extra targets, which are freed after an idle frame; that is fine
+// for a one-off screenshot or a test, never for a per-frame caller. The flight
 // recorder renders at the present size and scales the result down into its own ring afterwards.
 bool stdRenderBabylon_RenderPresentToTexture(babylon::render::TextureHandle target,
     std::uint32_t width, std::uint32_t height);
@@ -578,8 +578,8 @@ bool stdRenderBabylon_GetShadowMapViewToShadowForTest(
     babylon::shadow::Matrix4* pViewToShadowTexture);
 
 // Test-only: makes the next stdRenderBabylon_Open use the pre-M9.3 presentation so a test can
-// compare both paths in one run: a Bgra8 scene color target and the plain present pass, without the
-// tone map. It resets after that Open, and production builds don't compile the declaration.
+// compare both paths in one run: a Bgra8 scene color target and the output chain's plain copy, without
+// the tone map. It resets after that Open, and production builds don't compile the declaration.
 void stdRenderBabylon_ForceLegacyPresentationForTest(bool bLegacy);
 
 // Added: test-only. Reads the 1 x 1 light-shaft centroid after a presenting submit and writes its
@@ -623,8 +623,8 @@ bool stdRenderBabylon_GetLensFlareStateForTest(float* pU, float* pV, float* pStr
 // compile it.
 bool stdRenderBabylon_GetLensFlareVisibilityForTest(float* pVisibility);
 
-// Added: test-only. The number of textures the effects' scratch pool holds, idle or in use.
-// Returns 0 when not open. Production builds don't compile it.
+// Added: test-only. The number of textures the scratch pool of the contact-shadow and shadow-receive
+// effects holds, idle or in use; the output chain has its own pool. Returns 0 when not open. Production builds don't compile it.
 std::size_t stdRenderBabylon_GetPostfxTargetCountForTest();
 #endif
 
