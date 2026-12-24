@@ -341,7 +341,7 @@ TEST(std3DBabylonOutputEffects, AFailedWaterRippleLeavesTheEffectsAfterItOn)
 TEST(std3DBabylonOutputEffects, WaterRipplesAreReportedOncePerOptionChangeWhenTheyRun)
 {
     AssertReportedOncePerOptionChange(SetWaterRipples, "water ripples on",
-        "water ripples on, amplitude 0.0025 of the height, scale 7, target 64x48.");
+        "water ripples on, amplitude 0.0015 of the height, scale 7, target 64x48.");
 }
 
 TEST(std3DBabylonOutputEffects, AFailedAmbientOcclusionIsNotTriedAgainUntilTheOptionIsSet)

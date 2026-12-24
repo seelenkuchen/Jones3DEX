@@ -20,7 +20,7 @@ using namespace stdRenderBabylonInternal;
 
 namespace
 {
-    constexpr float stdRenderBabylon_kWaterRippleAmplitude        = 0.0025f; // fraction of the height of the scene it runs on
+    constexpr float stdRenderBabylon_kWaterRippleAmplitude        = 0.0015f; // fraction of the height of the scene it runs on
     constexpr float stdRenderBabylon_kWaterRippleScale            = 7.0f;    // radians of the waves across the screen
     constexpr float stdRenderBabylon_kWaterRippleSpeed1           = 0.9f;    // radians per second
     constexpr float stdRenderBabylon_kWaterRippleSpeed2           = 1.3f;
