@@ -91,7 +91,7 @@ namespace
         return babylon::font::Font::load(readFont());
     }
 
-    // Mirrors the punctuation candidate list in RenderPainter.cpp; the test
+    // Mirrors the punctuation candidate list in GlyphBaker.cpp; the test
     // font maps all of it, so the painter bakes the full set.
     const char32_t kPunctuationCodepoints[] = {
         0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E,
