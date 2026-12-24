@@ -390,7 +390,7 @@ namespace
         screen.help[layout.torchShadows] = JonesUiText_Get(
             "Wall torches and lamps cast character shadows. Needs Per-pixel lighting.");
         screen.help[layout.firelightFlicker] =
-            JonesUiText_Get("The lighter's flame flickers like a real one.");
+            JonesUiText_Get("The lighter and torches flicker like real flames.");
         screen.help[layout.motionBlur] = JonesUiText_Get(
             "Blur when the camera moves fast. Higher is stronger. Takes effect after a restart.");
         screen.help[layout.lensFlare] = JonesUiText_Get(

@@ -135,6 +135,52 @@ TEST(sithRenderShadowEmitters, FindModelMatchesListedNamesInAnyCase)
     TEST_ASSERT_FALSE(sithRenderShadowEmitters_FindModel(NULL, NULL, NULL));
 }
 
+TEST(sithRenderShadowEmitters, IsOpenFlameMatchesEveryTableRow)
+{
+    static const struct
+    {
+        const char* pName;
+        bool bOpenFlame;
+    } aModels[] = {
+        { "gen_torch_flame.3do",   true  },
+        { "teo_bowl_flame.3do",    true  },
+        { "pru_torch_fire.3do",    true  },
+        { "pyr_torch.3do",         true  },
+        { "vol_statue_fire.3do",   true  },
+        { "pyr_kndlng_fire.3do",   true  },
+        { "pyr_firebx_wall.3do",   true  },
+        { "gen_lantern_lit.3do",   false },
+        { "gen_sfx_lilflame.3do",  true  },
+        { "shs_lamp_chain_lit.3do", false },
+        { "shs_lamp_hang_lit.3do", false },
+        { "shs_crnr_lamp.3do",     false },
+        { "sol_lamp_hang.3do",     false },
+        { "bab_lamp_hang.3do",     false },
+        { "sea_lamp_desk.3do",     false },
+    };
+
+    for ( size_t i = 0; i < STD_ARRAYLEN(aModels); ++i )
+    {
+        TEST_ASSERT_EQUAL(aModels[i].bOpenFlame,
+            sithRenderShadowEmitters_IsOpenFlame(aModels[i].pName));
+
+        char aUpper[64];
+        STD_STRCPY(aUpper, aModels[i].pName);
+        for ( char* pCur = aUpper; *pCur; ++pCur )
+        {
+            if ( *pCur >= 'a' && *pCur <= 'z' )
+            {
+                *pCur = (char)(*pCur - 'a' + 'A');
+            }
+        }
+        TEST_ASSERT_EQUAL(aModels[i].bOpenFlame, sithRenderShadowEmitters_IsOpenFlame(aUpper));
+    }
+
+    TEST_ASSERT_FALSE(sithRenderShadowEmitters_IsOpenFlame(NULL));
+    TEST_ASSERT_FALSE(sithRenderShadowEmitters_IsOpenFlame("rock.3do"));
+    TEST_ASSERT_FALSE(sithRenderShadowEmitters_IsOpenFlame("gen_torch_flame.3do.bak"));
+}
+
 TEST(sithRenderShadowEmitters, AddThingAddsAFlameAtItsUpOffset)
 {
     SithThing thing;
@@ -327,6 +373,7 @@ TEST(sithRenderShadowEmitters, ANearFlameReplacesTheFarthestWhenTheListIsFull)
 TEST_GROUP_RUNNER(sithRenderShadowEmitters)
 {
     RUN_TEST_CASE(sithRenderShadowEmitters, FindModelMatchesListedNamesInAnyCase);
+    RUN_TEST_CASE(sithRenderShadowEmitters, IsOpenFlameMatchesEveryTableRow);
     RUN_TEST_CASE(sithRenderShadowEmitters, AddThingAddsAFlameAtItsUpOffset);
     RUN_TEST_CASE(sithRenderShadowEmitters, AddThingUsesTheTallTorchOffsetAndStrengthScale);
     RUN_TEST_CASE(sithRenderShadowEmitters, DisabledUnlistedAndDynamicLightThingsAddNothing);

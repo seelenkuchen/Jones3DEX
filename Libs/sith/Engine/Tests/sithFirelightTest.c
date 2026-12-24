@@ -4,6 +4,7 @@
 #include <unity_fixture.h>
 
 #include <rdroid/Math/rdVector.h>
+#include <rdroid/Primitives/rdModel3.h>
 #include <sith/Engine/sithFirelight.h>
 #include <sith/Gameplay/sithTime.h>
 #include <sith/World/sithThing.h>
@@ -19,6 +20,18 @@ static float sithFirelightTest_OffsetLength(const rdVector3* pOffset)
 {
     return sqrtf(pOffset->x * pOffset->x + pOffset->y * pOffset->y
         + pOffset->z * pOffset->z);
+}
+
+static void sithFirelightTest_SetupModelThing(SithThing* pThing, rdModel3* pModel,
+    const char* pModelName, uint32_t signature)
+{
+    memset(pThing, 0, sizeof(*pThing));
+    memset(pModel, 0, sizeof(*pModel));
+    snprintf(pModel->aName, sizeof(pModel->aName), "%s", pModelName);
+    pThing->signature = signature;
+    pThing->renderData.type = RD_THING_MODEL3;
+    pThing->renderData.data.pModel3 = pModel;
+    snprintf(pThing->aName, sizeof(pThing->aName), "%s", "flame_thing");
 }
 
 static void sithFirelightTest_AssertSmooth(uint32_t seed, float startTime, int numSteps)
@@ -314,6 +327,242 @@ TEST(sithFirelight, ApplyOnlyChangesTheLightAndPositionCopies)
     sithFirelight_SetEnabled(false);
 }
 
+TEST(sithFirelight, IsFlameMatchesOpenFlameModelsAndTheLighter)
+{
+    SithThing thing;
+    SithThing templ;
+    rdModel3 model;
+    memset(&templ, 0, sizeof(templ));
+
+    sithFirelightTest_SetupModelThing(&thing, &model, "gen_torch_flame.3do", 1u);
+    TEST_ASSERT_TRUE(sithFirelight_IsFlame(&thing));
+
+    sithFirelightTest_SetupModelThing(&thing, &model, "pyr_torch.3do", 1u);
+    TEST_ASSERT_TRUE(sithFirelight_IsFlame(&thing));
+
+    sithFirelightTest_SetupModelThing(&thing, &model, "gen_lantern_lit.3do", 1u);
+    TEST_ASSERT_FALSE(sithFirelight_IsFlame(&thing));
+
+    sithFirelightTest_SetupModelThing(&thing, &model, "sea_lamp_desk.3do", 1u);
+    TEST_ASSERT_FALSE(sithFirelight_IsFlame(&thing));
+
+    // No model pointer: the model name cannot make it a flame.
+    sithFirelightTest_SetupModelThing(&thing, &model, "gen_torch_flame.3do", 1u);
+    thing.renderData.data.pModel3 = NULL;
+    TEST_ASSERT_FALSE(sithFirelight_IsFlame(&thing));
+
+    // Another render type is not checked by model name.
+    sithFirelightTest_SetupModelThing(&thing, &model, "gen_torch_flame.3do", 1u);
+    thing.renderData.type = RD_THING_SPRITE3;
+    TEST_ASSERT_FALSE(sithFirelight_IsFlame(&thing));
+
+    // The lighter still matches by template name or by its own name.
+    memset(&thing, 0, sizeof(thing));
+    snprintf(thing.aName, sizeof(thing.aName), "%s", "zippo_glow");
+    TEST_ASSERT_TRUE(sithFirelight_IsFlame(&thing));
+    snprintf(templ.aName, sizeof(templ.aName), "%s", "Zippo_Glow");
+    thing.pTemplate = &templ;
+    snprintf(thing.aName, sizeof(thing.aName), "%s", "other");
+    TEST_ASSERT_TRUE(sithFirelight_IsFlame(&thing));
+}
+
+TEST(sithFirelight, ApplyOnATorchChangesOnlyTheLightAndPositionCopies)
+{
+    SithThing thing;
+    rdModel3 model;
+    sithFirelightTest_SetupModelThing(&thing, &model, "gen_torch_flame.3do", 0x2468ACE0u);
+
+    rdLight light;
+    memset(&light, 0, sizeof(light));
+    light.num = 3;
+    light.type = 2;
+    light.bEnabled = 1;
+    light.direction.x = 0.4f;
+    light.direction.y = 0.5f;
+    light.direction.z = 0.6f;
+    light.color.red = 0.9f;
+    light.color.green = 0.7f;
+    light.color.blue = 0.5f;
+    light.color.alpha = 0.4f;
+    light.minRadius = 0.5f;
+    light.maxRadius = 0.9f;
+
+    rdVector3 pos = { 2.0f, 3.0f, 4.0f };
+
+    const bool savedFixedStep = sithTime_g_bFixedStep != 0;
+    const float savedRenderTime = sithTime_g_secRenderGameTime;
+    sithTime_g_bFixedStep = 1;
+    sithTime_g_secRenderGameTime = 2.5f;
+
+    SithThing savedThing;
+    memcpy(&savedThing, &thing, sizeof(savedThing));
+    const rdLight savedLight = light;
+    const rdVector3 savedPos = pos;
+
+    sithFirelight_SetEnabled(true);
+    sithFirelight_Apply(&thing, &light, &pos);
+
+    TEST_ASSERT_EQUAL_MEMORY(&savedThing, &thing, sizeof(thing));
+    TEST_ASSERT_TRUE(memcmp(&savedLight, &light, sizeof(light)) != 0);
+    TEST_ASSERT_TRUE(memcmp(&savedPos, &pos, sizeof(pos)) != 0);
+    TEST_ASSERT_EQUAL_INT(savedLight.num, light.num);
+    TEST_ASSERT_EQUAL_INT(savedLight.type, light.type);
+    TEST_ASSERT_EQUAL_INT(savedLight.bEnabled, light.bEnabled);
+    TEST_ASSERT_EQUAL_FLOAT(savedLight.direction.x, light.direction.x);
+    TEST_ASSERT_EQUAL_FLOAT(savedLight.direction.y, light.direction.y);
+    TEST_ASSERT_EQUAL_FLOAT(savedLight.direction.z, light.direction.z);
+    TEST_ASSERT_EQUAL_FLOAT(savedLight.color.alpha, light.color.alpha);
+
+    SithFirelightFlicker expected;
+    sithFirelight_Evaluate(thing.signature, sithTime_g_secRenderGameTime, &expected);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f,
+        savedLight.color.red * expected.brightness * expected.tint.x, light.color.red);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, savedPos.x + expected.offset.x, pos.x);
+
+    sithTime_g_bFixedStep = savedFixedStep ? 1 : 0;
+    sithTime_g_secRenderGameTime = savedRenderTime;
+    sithFirelight_SetEnabled(false);
+}
+
+TEST(sithFirelight, ApplyEmitterOffAndNonFlamesAreBitIdentical)
+{
+    SithThing torch;
+    SithThing lamp;
+    rdModel3 torchModel;
+    rdModel3 lampModel;
+    sithFirelightTest_SetupModelThing(&torch, &torchModel, "gen_torch_flame.3do", 1u);
+    sithFirelightTest_SetupModelThing(&lamp, &lampModel, "gen_lantern_lit.3do", 1u);
+
+    const StdShadowEmitter baseline = { 1.0f, 2.0f, 3.0f, 1.0f, 0.5f };
+
+    const bool savedFixedStep = sithTime_g_bFixedStep != 0;
+    const float savedRenderTime = sithTime_g_secRenderGameTime;
+    sithTime_g_bFixedStep = 1;
+    sithTime_g_secRenderGameTime = 1.25f;
+
+    StdShadowEmitter emitter = baseline;
+    sithFirelight_SetEnabled(false);
+    sithFirelight_ApplyEmitter(&torch, &emitter);
+    TEST_ASSERT_EQUAL_MEMORY(&baseline, &emitter, sizeof(emitter));
+
+    sithFirelight_SetEnabled(true);
+    emitter = baseline;
+    sithFirelight_ApplyEmitter(&lamp, &emitter);
+    TEST_ASSERT_EQUAL_MEMORY(&baseline, &emitter, sizeof(emitter));
+
+    emitter = baseline;
+    sithFirelight_ApplyEmitter(NULL, &emitter);
+    TEST_ASSERT_EQUAL_MEMORY(&baseline, &emitter, sizeof(emitter));
+
+    sithFirelight_ApplyEmitter(&torch, NULL); // must not crash
+
+    sithTime_g_bFixedStep = savedFixedStep ? 1 : 0;
+    sithTime_g_secRenderGameTime = savedRenderTime;
+    sithFirelight_SetEnabled(false);
+}
+
+TEST(sithFirelight, ApplyEmitterFlickersWithinLimitsOverSixtySeconds)
+{
+    SithThing torch;
+    rdModel3 model;
+    sithFirelightTest_SetupModelThing(&torch, &model, "pyr_torch.3do", 0x13579BDFu);
+
+    const bool savedFixedStep = sithTime_g_bFixedStep != 0;
+    const float savedRenderTime = sithTime_g_secRenderGameTime;
+    sithTime_g_bFixedStep = 1;
+
+    sithFirelight_SetEnabled(true);
+    for ( uint32_t seed = 1u; seed <= 4u; ++seed )
+    {
+        torch.signature = seed;
+
+        bool bSawPositionChange = false;
+        bool bSawStrengthChange = false;
+        const StdShadowEmitter baseline = { 1.0f, 2.0f, 3.0f, 1.0f, 0.5f };
+        const StdShadowEmitter fullBaseline = { 1.0f, 2.0f, 3.0f, 1.0f, 1.0f };
+
+        for ( int i = 0; i < 60 * SITHFIRELIGHTTEST_STEPS_PER_SECOND; ++i )
+        {
+            const float t = (float)i / (float)SITHFIRELIGHTTEST_STEPS_PER_SECOND;
+            sithTime_g_secRenderGameTime = t;
+
+            SithFirelightFlicker flicker;
+            sithFirelight_Evaluate(torch.signature, t, &flicker);
+
+            StdShadowEmitter emitter = baseline;
+            sithFirelight_ApplyEmitter(&torch, &emitter);
+            TEST_ASSERT_EQUAL_FLOAT(baseline.reach, emitter.reach);
+            TEST_ASSERT_FLOAT_WITHIN(1e-5f, baseline.x + 2.0f * flicker.offset.x, emitter.x);
+            TEST_ASSERT_FLOAT_WITHIN(1e-5f, baseline.y + 2.0f * flicker.offset.y, emitter.y);
+            TEST_ASSERT_FLOAT_WITHIN(1e-5f, baseline.z + 2.0f * flicker.offset.z, emitter.z);
+            TEST_ASSERT_TRUE(emitter.strength >= 0.0f && emitter.strength <= 1.0f);
+            TEST_ASSERT_TRUE(emitter.strength <= baseline.strength * 1.12f + 1e-5f);
+            TEST_ASSERT_FLOAT_WITHIN(1e-5f, baseline.strength * flicker.brightness,
+                emitter.strength);
+            if ( emitter.x != baseline.x || emitter.y != baseline.y
+                || emitter.z != baseline.z )
+            {
+                bSawPositionChange = true;
+            }
+            if ( fabsf(emitter.strength - baseline.strength) > 1e-5f )
+            {
+                bSawStrengthChange = true;
+            }
+
+            // A stronger emitter still stays within 0..1 and never above its 1.12 ceiling.
+            StdShadowEmitter fullEmitter = fullBaseline;
+            sithFirelight_ApplyEmitter(&torch, &fullEmitter);
+            TEST_ASSERT_TRUE(fullEmitter.strength >= 0.0f && fullEmitter.strength <= 1.0f);
+            TEST_ASSERT_TRUE(fullEmitter.strength <= fullBaseline.strength * 1.12f + 1e-5f);
+            TEST_ASSERT_FLOAT_WITHIN(1e-5f,
+                J3DMIN(fullBaseline.strength * flicker.brightness, 1.0f),
+                fullEmitter.strength);
+        }
+
+        TEST_ASSERT_TRUE(bSawPositionChange);
+        TEST_ASSERT_TRUE(bSawStrengthChange);
+    }
+
+    sithTime_g_bFixedStep = savedFixedStep ? 1 : 0;
+    sithTime_g_secRenderGameTime = savedRenderTime;
+    sithFirelight_SetEnabled(false);
+}
+
+TEST(sithFirelight, ApplyEmitterDiffersForTwoTorchSignatures)
+{
+    SithThing first;
+    SithThing second;
+    rdModel3 firstModel;
+    rdModel3 secondModel;
+    sithFirelightTest_SetupModelThing(&first, &firstModel, "gen_torch_flame.3do", 1u);
+    sithFirelightTest_SetupModelThing(&second, &secondModel, "gen_torch_flame.3do", 2u);
+
+    const bool savedFixedStep = sithTime_g_bFixedStep != 0;
+    const float savedRenderTime = sithTime_g_secRenderGameTime;
+    sithTime_g_bFixedStep = 1;
+    sithFirelight_SetEnabled(true);
+
+    bool bAnyDifference = false;
+    for ( int i = 0; i < 64; ++i )
+    {
+        sithTime_g_secRenderGameTime = 0.37f * (float)i;
+        const StdShadowEmitter baseline = { 1.0f, 2.0f, 3.0f, 1.0f, 0.5f };
+        StdShadowEmitter a = baseline;
+        StdShadowEmitter b = baseline;
+        sithFirelight_ApplyEmitter(&first, &a);
+        sithFirelight_ApplyEmitter(&second, &b);
+        if ( memcmp(&a, &b, sizeof(a)) != 0 )
+        {
+            bAnyDifference = true;
+        }
+    }
+    TEST_ASSERT_TRUE(bAnyDifference);
+
+    sithTime_g_bFixedStep = savedFixedStep ? 1 : 0;
+    sithTime_g_secRenderGameTime = savedRenderTime;
+    sithFirelight_SetEnabled(false);
+}
+
 TEST_GROUP_RUNNER(sithFirelight)
 {
     RUN_TEST_CASE(sithFirelight, SameInputGivesSameBytesAndSeedsDiffer);
@@ -324,4 +573,9 @@ TEST_GROUP_RUNNER(sithFirelight)
     RUN_TEST_CASE(sithFirelight, ValuesStaySmoothAfterTenHours);
     RUN_TEST_CASE(sithFirelight, IsFlameMatchesTheTemplateElseTheOwnName);
     RUN_TEST_CASE(sithFirelight, ApplyOnlyChangesTheLightAndPositionCopies);
+    RUN_TEST_CASE(sithFirelight, IsFlameMatchesOpenFlameModelsAndTheLighter);
+    RUN_TEST_CASE(sithFirelight, ApplyOnATorchChangesOnlyTheLightAndPositionCopies);
+    RUN_TEST_CASE(sithFirelight, ApplyEmitterOffAndNonFlamesAreBitIdentical);
+    RUN_TEST_CASE(sithFirelight, ApplyEmitterFlickersWithinLimitsOverSixtySeconds);
+    RUN_TEST_CASE(sithFirelight, ApplyEmitterDiffersForTwoTorchSignatures);
 }
