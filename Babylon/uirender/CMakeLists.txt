@@ -4,7 +4,8 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 babylon_add_module(uirender
-    SOURCES src/RenderPainter.cpp
+    SOURCES src/GlyphBaker.cpp src/PainterGeometry.cpp src/RenderPainter.cpp
+        src/RenderPainterDraw.cpp
     DEPS log
     PUBLIC_DEPS ui render font image)
 
