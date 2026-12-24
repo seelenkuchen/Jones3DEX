@@ -5,7 +5,8 @@
 
 babylon_add_module(render
     SOURCES src/CommandList.cpp src/Device.cpp src/NullDevice.cpp
-        backends/sdl/SdlGpuDevice.cpp
+        backends/sdl/SdlGpuConvert.cpp backends/sdl/SdlGpuDevice.cpp
+        backends/sdl/SdlGpuSubmit.cpp
     DEPS log platform
     LIBS ${BABYLON_SDL3_TARGET})
 babylon_add_module_tests(render
