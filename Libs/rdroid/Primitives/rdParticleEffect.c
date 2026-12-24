@@ -14,6 +14,8 @@ enum
     RDPARTICLEEFFECT_CHANNEL_SIZE,
     RDPARTICLEEFFECT_CHANNEL_SWAY_PHASE,
     RDPARTICLEEFFECT_CHANNEL_SWAY_RATE,
+    RDPARTICLEEFFECT_CHANNEL_SPIN_START,
+    RDPARTICLEEFFECT_CHANNEL_SPIN_RATE,
 };
 
 static uint32_t rdParticleEffect_Mix(uint32_t value)
@@ -270,10 +272,22 @@ bool J3DAPI rdParticleEffect_Evaluate(const rdParticleStyle* pStyle, uint32_t se
     size *= rdParticleEffect_EvaluateCurve(pStyle->aSizeCurve, lifeFraction);
     rdVector4 color = rdParticleEffect_EvaluateColorCurve(pStyle->aColorCurve, lifeFraction);
 
+    float spinAngle = 0.0f;
+    if ( pStyle->maxSpin > 0.0f )
+    {
+        float startWeight = rdParticleEffect_Random(seed, index, RDPARTICLEEFFECT_CHANNEL_SPIN_START);
+        float rateWeight  = rdParticleEffect_Random(seed, index, RDPARTICLEEFFECT_CHANNEL_SPIN_RATE);
+        float startAngle  = RDPARTICLEEFFECT_TWOPI * startWeight;
+        float spinRate    = rdParticleEffect_Lerp(-pStyle->maxSpin, pStyle->maxSpin, rateWeight);
+        spinAngle = fmodf(startAngle + spinRate * RDPARTICLEEFFECT_TWOPI * secAge,
+            RDPARTICLEEFFECT_TWOPI);
+    }
+
     pOut->pos.x = posX;
     pOut->pos.y = posY;
     pOut->pos.z = posZ;
     pOut->size  = size;
     pOut->color = color;
+    pOut->angle = spinAngle;
     return true;
 }

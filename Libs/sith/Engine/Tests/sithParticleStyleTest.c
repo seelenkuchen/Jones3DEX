@@ -42,7 +42,7 @@ static const char* const sithParticleStyleTest_aNames[] = {
 static void sithParticleStyleTest_AssertSnowStyle(const rdParticleStyle* pStyle, float maxRadius)
 {
     TEST_ASSERT_EQUAL_INT(RDPARTICLE_MOTION_DRIFT, pStyle->motion);
-    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 4.0f, pStyle->countScale);
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 16.0f, pStyle->countScale);
     TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.0f, pStyle->minRadius);
     TEST_ASSERT_FLOAT_WITHIN(1e-6f, maxRadius, pStyle->maxRadius);
     TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.0f, pStyle->minSpeed);
@@ -53,8 +53,9 @@ static void sithParticleStyleTest_AssertSnowStyle(const rdParticleStyle* pStyle,
     TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.2f, pStyle->swayRate);
     TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.7f, pStyle->minLife);
     TEST_ASSERT_FLOAT_WITHIN(1e-6f, 1.0f, pStyle->maxLife);
-    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.6f, pStyle->minSize);
-    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 1.6f, pStyle->maxSize);
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 1.2f, pStyle->minSize);
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 3.0f, pStyle->maxSize);
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.0f, pStyle->maxSpin);
     for ( size_t i = 0; i < 4u; ++i )
     {
         TEST_ASSERT_FLOAT_WITHIN(1e-6f, 1.0f, pStyle->aSizeCurve[i]);

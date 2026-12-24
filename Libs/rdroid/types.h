@@ -343,6 +343,7 @@ typedef struct sRdParticleStyle
     float maxLife;
     float minSize;             // factor on the cloud's particle size
     float maxSize;
+    float maxSpin;             // Added: maximum turn rate, turns per second; 0 = never turns
     float aSizeCurve[4];       // factor at 0, 1/3, 2/3 and 1 of the particle's life, linear between
     rdVector4 aColorCurve[4];  // same, red green blue alpha, 0..1
 } rdParticleStyle;
