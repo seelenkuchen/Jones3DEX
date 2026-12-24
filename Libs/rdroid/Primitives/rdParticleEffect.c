@@ -45,6 +45,11 @@ static float rdParticleEffect_Random(uint32_t seed, size_t index, uint32_t chann
     return (float)(h >> 8) * (1.0f / 16777216.0f);
 }
 
+static bool rdParticleEffect_FliesOutward(rdParticleMotion motion)
+{
+    return motion == RDPARTICLE_MOTION_BURST || motion == RDPARTICLE_MOTION_RING;
+}
+
 static float rdParticleEffect_MaxOf(float minVal, float maxVal)
 {
     return maxVal < minVal ? minVal : maxVal;
@@ -162,7 +167,7 @@ float J3DAPI rdParticleEffect_GetReach(const rdParticleStyle* pStyle, float secA
     }
 
     float reach;
-    if ( pStyle->motion == RDPARTICLE_MOTION_BURST )
+    if ( rdParticleEffect_FliesOutward(pStyle->motion) )
     {
         reach = radiusMax + speedMax * travel;
     }
@@ -210,13 +215,25 @@ bool J3DAPI rdParticleEffect_Evaluate(const rdParticleStyle* pStyle, uint32_t se
     float sinTheta = sqrtf(fmaxf(0.0f, 1.0f - dirZ * dirZ));
     float dirX = sinTheta * cosf(phi);
     float dirY = sinTheta * sinf(phi);
+    if ( pStyle->motion == RDPARTICLE_MOTION_RING )
+    {
+        float tilt = 0.08f * dirZ;
+        dirX = cosf(phi);
+        dirY = sinf(phi);
+        dirZ = tilt;
+        float invLen = 1.0f / sqrtf(dirX * dirX + dirY * dirY + dirZ * dirZ);
+        dirX *= invLen;
+        dirY *= invLen;
+        dirZ *= invLen;
+    }
 
     float minRadius = pStyle->minRadius;
     float maxRadius = rdParticleEffect_MaxOf(minRadius, pStyle->maxRadius);
     float radiusWeight = rdParticleEffect_Random(seed, index, RDPARTICLEEFFECT_CHANNEL_RADIUS);
 
+    const bool bFliesOutward = rdParticleEffect_FliesOutward(pStyle->motion);
     float radius;
-    if ( pStyle->motion == RDPARTICLE_MOTION_BURST )
+    if ( bFliesOutward )
     {
         radius = rdParticleEffect_Lerp(minRadius, maxRadius, radiusWeight);
     }
@@ -228,7 +245,7 @@ bool J3DAPI rdParticleEffect_Evaluate(const rdParticleStyle* pStyle, uint32_t se
     }
 
     float distance = radius;
-    if ( pStyle->motion == RDPARTICLE_MOTION_BURST )
+    if ( bFliesOutward )
     {
         float minSpeed = pStyle->minSpeed;
         float maxSpeed = rdParticleEffect_MaxOf(minSpeed, pStyle->maxSpeed);
@@ -251,7 +268,7 @@ bool J3DAPI rdParticleEffect_Evaluate(const rdParticleStyle* pStyle, uint32_t se
     float posY = dirY * distance;
     float posZ = dirZ * distance;
 
-    if ( pStyle->motion != RDPARTICLE_MOTION_BURST )
+    if ( !bFliesOutward )
     {
         float phase = rdParticleEffect_Random(seed, index, RDPARTICLEEFFECT_CHANNEL_SWAY_PHASE);
         float rateWeight = rdParticleEffect_Random(seed, index, RDPARTICLEEFFECT_CHANNEL_SWAY_RATE);

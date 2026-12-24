@@ -324,7 +324,8 @@ J3D_ASSERT_SIZE32(sizeof(rdVector2) == 8, "sizeof(rdVector2) == 8");
 typedef enum eRdParticleMotion
 {
     RDPARTICLE_MOTION_DRIFT = 0, // spread around the cloud centre, slow fall and sideways sway (snow, dust)
-    RDPARTICLE_MOTION_BURST = 1  // flies out from the centre, slowed by drag, pulled by gravity (sparks)
+    RDPARTICLE_MOTION_BURST = 1, // flies out from the centre in 3D, slowed by drag, pulled by gravity (sparks)
+    RDPARTICLE_MOTION_RING  = 2  // flies outward in a shallow flat ring, same radius/speed/drag/gravity as BURST
 } rdParticleMotion;
 
 typedef struct sRdParticleStyle
@@ -333,9 +334,9 @@ typedef struct sRdParticleStyle
     float countScale;          // drawn particles per cloud particle, >= 0
     float minRadius;           // start distance from the centre, units
     float maxRadius;
-    float minSpeed;            // units/s, outward (BURST only)
+    float minSpeed;            // units/s, outward (BURST and RING only)
     float maxSpeed;
-    float drag;                // 1/s, 0 = none (BURST only)
+    float drag;                // 1/s, 0 = none (BURST and RING only)
     float gravity;             // units/s^2, positive pulls down (-z)
     float swayRadius;          // units, sideways wander (DRIFT only)
     float swayRate;            // turns per second

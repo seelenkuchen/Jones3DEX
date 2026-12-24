@@ -545,6 +545,78 @@ TEST(rdParticleEffect, SpinTurnsOnlyWhenEnabledAndStaysLinear)
     }
 }
 
+TEST(rdParticleEffect, RingFliesOutwardFlatAcrossQuadrantsWithinReach)
+{
+    rdParticleStyle style = rdParticleEffectTest_MakeStyle(RDPARTICLE_MOTION_RING);
+    style.gravity = 0.0f;
+
+    bool aQuadrants[4] = { false, false, false, false };
+    for ( size_t index = 0; index < 256u; ++index )
+    {
+        rdParticleState state, repeat;
+        TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&style, 777u, index, 2.0f, 0.5f, 2.0f, &state));
+        TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&style, 777u, index, 2.0f, 0.5f, 2.0f, &repeat));
+        TEST_ASSERT_EQUAL_MEMORY(&state, &repeat, sizeof(state));
+
+        float distance = rdParticleEffectTest_Length(&state.pos);
+        TEST_ASSERT_TRUE(distance > 0.0f);
+        TEST_ASSERT_TRUE(fabsf(state.pos.z) <= 0.08f * distance + 1e-4f);
+        TEST_ASSERT_TRUE(distance <= rdParticleEffect_GetReach(&style, 0.5f) + 1e-4f);
+
+        size_t quadrant = (state.pos.x >= 0.0f ? 1u : 0u) | (state.pos.y >= 0.0f ? 2u : 0u);
+        aQuadrants[quadrant] = true;
+    }
+    TEST_ASSERT_TRUE(aQuadrants[0]);
+    TEST_ASSERT_TRUE(aQuadrants[1]);
+    TEST_ASSERT_TRUE(aQuadrants[2]);
+    TEST_ASSERT_TRUE(aQuadrants[3]);
+
+    const float aAges[] = { 0.0f, 0.2f, 0.4f, 0.6f, 0.8f };
+    float prevDistance = -1.0f;
+    for ( size_t i = 0; i < STD_ARRAYLEN(aAges); ++i )
+    {
+        rdParticleState state;
+        TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&style, 123u, 7u, 2.0f, aAges[i], 2.0f, &state));
+        float distance = rdParticleEffectTest_Length(&state.pos);
+        if ( i > 0u )
+        {
+            TEST_ASSERT_TRUE(distance > prevDistance);
+        }
+        TEST_ASSERT_TRUE(distance <= rdParticleEffect_GetReach(&style, aAges[i]) + 1e-4f);
+        prevDistance = distance;
+    }
+}
+
+TEST(rdParticleEffect, BurstAndDriftExactValuesBeforeRing)
+{
+    rdParticleStyle burstExact = rdParticleEffectTest_MakeExactStyle(RDPARTICLE_MOTION_BURST);
+    rdParticleState state;
+    TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&burstExact, 5u, 3u, 2.0f, 1.5f, 2.0f, &state));
+    TEST_ASSERT_EQUAL_FLOAT(0x1.0fd1p+1f, state.pos.x);
+    TEST_ASSERT_EQUAL_FLOAT(0x1.1d3a62p+2f, state.pos.y);
+    TEST_ASSERT_EQUAL_FLOAT(-0x1.92e31p+2f, state.pos.z);
+    TEST_ASSERT_EQUAL_FLOAT(2.0f, state.size);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, state.color.red);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, state.color.green);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, state.color.blue);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, state.color.alpha);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, state.angle);
+
+    rdParticleStyle drift = rdParticleEffectTest_MakeStyle(RDPARTICLE_MOTION_DRIFT);
+    TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&drift, 42u, 7u, 2.0f, 0.75f, 2.0f, &state));
+    TEST_ASSERT_EQUAL_FLOAT(0x1.b049d2p+0f, state.pos.x);
+    TEST_ASSERT_EQUAL_FLOAT(0x1.f3d7a4p-3f, state.pos.y);
+    TEST_ASSERT_EQUAL_FLOAT(0x1.58b7cp-3f, state.pos.z);
+    TEST_ASSERT_EQUAL_FLOAT(0x1.276eeep+1f, state.size);
+
+    rdParticleStyle burst = rdParticleEffectTest_MakeStyle(RDPARTICLE_MOTION_BURST);
+    TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&burst, 42u, 7u, 2.0f, 0.75f, 2.0f, &state));
+    TEST_ASSERT_EQUAL_FLOAT(-0x1.81c23cp-2f, state.pos.x);
+    TEST_ASSERT_EQUAL_FLOAT(0x1.64d47p+0f, state.pos.y);
+    TEST_ASSERT_EQUAL_FLOAT(0x1.02aceep+1f, state.pos.z);
+    TEST_ASSERT_EQUAL_FLOAT(0x1.276eeep+1f, state.size);
+}
+
 TEST_GROUP_RUNNER(rdParticleEffect)
 {
     RUN_TEST_CASE(rdParticleEffect, DeterministicAndDistinctForSeedAndIndex);
@@ -559,6 +631,8 @@ TEST_GROUP_RUNNER(rdParticleEffect)
     RUN_TEST_CASE(rdParticleEffect, DriftSwayStaysWithinLimitAndStartsMoving);
     RUN_TEST_CASE(rdParticleEffect, DriftFillsTheVolumeEvenly);
     RUN_TEST_CASE(rdParticleEffect, SpinTurnsOnlyWhenEnabledAndStaysLinear);
+    RUN_TEST_CASE(rdParticleEffect, RingFliesOutwardFlatAcrossQuadrantsWithinReach);
+    RUN_TEST_CASE(rdParticleEffect, BurstAndDriftExactValuesBeforeRing);
 }
 
 static void rdParticleEffectTest_RunAll(void)

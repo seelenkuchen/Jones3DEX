@@ -20,6 +20,7 @@
 #include <sith/Cog/sithCog.h>
 #include <sith/Devices/sithConsole.h>
 #include <sith/Engine/sithCamera.h>
+#include <sith/Engine/sithExplosionRing.h>
 #include <sith/Engine/sithFirelight.h> // Added: lighter flame flicker on the drawn light copy
 #include <sith/Engine/sithPuppet.h>
 #include <sith/Engine/sithRenderFadePlate.h>
@@ -228,6 +229,7 @@ void sithRender_ResetGlobals(void)
     sithRender_bMotionBlurCut      = true;
     sithRender_pMotionBlurCamera   = NULL;
     sithRender_bMotionBlurCutscene = false;
+    sithExplosionRing_Clear(); // Added: clear presentation rings with the renderer globals.
 }
 
 int sithRender_Startup(void)
@@ -273,6 +275,7 @@ int sithRender_Open(void)
     sithRender_bMotionBlurCut      = true;
     sithRender_pMotionBlurCamera   = NULL;
     sithRender_bMotionBlurCutscene = false;
+    sithExplosionRing_Clear(); // Added: a newly opened level or loaded save starts with no rings.
 
     sithRender_bResetCameraAspect = false;
 
@@ -290,6 +293,7 @@ void sithRender_Close(void)
     }
 
     sithRender_aAdjoinTable = NULL;
+    sithExplosionRing_Clear(); // Added: level close drops the presentation rings.
     sithRender_FreeSmoothNormals(); // Added
     // Added: M11.3. Drop the level's static shadow casters with the level.
     std3D_SetStaticShadowCasters(NULL, 0);
@@ -1630,6 +1634,7 @@ void sithRender_RenderThings(void)
     if ( !sithRender_bMarkSimulationOnly )
     {
         rdModel3_EnableFogRendering(0);
+        sithExplosionRing_Draw(); // Added: draw the live explosion ember rings before the flush.
         rdCache_Flush();
     }
 
