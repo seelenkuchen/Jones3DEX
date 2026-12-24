@@ -81,7 +81,8 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   contact shadows that ground characters and props, and screen-space ambient occlusion.
 - **Colour and tone:** an HDR scene with Neutral or Filmic tone mapping, exposure, a brightness calibration
   screen on first start, and colour grading presets.
-- **Atmosphere:** bloom, light shafts and a lens flare from the sky, and animated water ripples.
+- **Atmosphere:** bloom, light shafts and a lens flare from the sky, animated water ripples, drifting snow, sparks and
+  shards that fly apart, and firelight that flickers.
 - **Camera:** depth of field for cutscenes and the far background, motion blur, and optional vignette and film
   grain.
 - **Frame rate:** a fixed 50 Hz simulation tick with interpolated drawing, so motion stays smooth at any refresh

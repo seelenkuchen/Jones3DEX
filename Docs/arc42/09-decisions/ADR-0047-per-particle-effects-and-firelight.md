@@ -1,0 +1,46 @@
+# ADR-0047: Particles and firelight are restyled while drawing
+
+- **Status:** Accepted
+- **Date:** 2026-12-24
+- **Relates to:** [ADR-0040](ADR-0040-per-pixel-dynamic-lighting.md), Enhancements E5
+
+## Context
+
+In the PC game a particle cloud is one thing: every particle has the same age, size and colour, and the whole
+cloud grows and fades as one clump. Snow, sparks and breaking glass look flat because of it. The Nintendo 64
+version gives every particle its own speed, life and colour, throws a ring of embers out of big explosions, and
+lets firelight flicker. The owner wants those effects in the Enhanced profile (2026-12-24).
+
+The simulation must not notice. Cloud radius, orientation and vertex count come from the game's random numbers and
+are saved in savegames, so changing them would break the retail trace and old saves.
+
+## Decision
+
+1. **Only the drawing changes.** The game keeps creating, moving and ending the original clouds. When a cloud with a
+   known style is drawn, `rdParticleEffect_Evaluate` works out each particle's position, size, colour and turn from a
+   seed (the thing's signature), the particle's number and the cloud's age. It is a pure function with its own hash:
+   no stored particles, no `SITH_RAND`, nothing to save.
+2. **Styles are looked up by template name** (`sithParticleStyle`). A cloud with an unknown name draws as before,
+   so modded levels keep their look.
+3. **Firelight works the same way** (`sithFirelight`): the drawn copy of the light changes, never the thing. Only
+   the lighter and open flames flicker; lanterns and lamps stay steady.
+4. **The explosion ring** has no cloud in the PC game, so `sithExplosionRing` keeps a small list of its own (at most
+   eight rings), filled by blasts that do damage with a range of 0.4 or more above water. It isn't saved and is
+   cleared with the level. It uses a dust material the level has already loaded; it never loads one.
+5. **Two options,** on in Enhanced and off in Retail: `engine.renderer.particles.enhanced` and
+   `engine.renderer.firelight.flicker`. Off gives the drawing of the version before them.
+6. **Clean source.** The Nintendo 64 version was studied for what it does; no code or data was copied.
+
+## Alternatives considered
+
+- **A particle system in Babylon with stored particles:** needs its own state, reset and pause handling, and a second
+  game that wants it. It can come later; the maths here has no game types beyond the vector ones.
+- **Changing the clouds themselves:** simpler drawing, but it changes random numbers and savegames.
+- **A screen-space snow overlay (the first idea for E5):** snow would follow the camera and fall indoors.
+
+## Consequences
+
+- Pausing, the fixed simulation tick and loading a save need no special handling: the same age gives the same picture.
+- Snow draws 16 flakes per cloud particle. With all snow spots of a level running at once this costs about 5 ms
+  of processor time per frame on the test machine, and 1 to 2 ms is expected in play.
+- A new particle template needs a style entry to get the new look.
