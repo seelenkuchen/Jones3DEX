@@ -22,6 +22,7 @@
 #include <sith/Engine/sithCamera.h>
 #include <sith/Engine/sithExplosionRing.h>
 #include <sith/Engine/sithFirelight.h> // Added: lighter flame flicker on the drawn light copy
+#include <sith/Engine/sithFirelightFlame.h> // Added: flame pose and glow scale for the drawn thing
 #include <sith/Engine/sithPuppet.h>
 #include <sith/Engine/sithRenderFadePlate.h>
 #include <sith/Engine/sithRenderSky.h>
@@ -1697,7 +1698,9 @@ int J3DAPI sithRender_RenderThing(SithThing* pThing)
     // Added: widescreen: fade plates sized for 4:3 left the sides and nearer objects uncovered.
     rdMatrix34 savedFadePlateOrient;
     bool bFittedFadePlate = sithRenderFadePlate_FitThingToView(pThing, sithCamera_g_pCurCamera, &savedFadePlateOrient);
+    sithFirelightFlame_BeginDraw(pThing); // Added: flame pose or glow scale for this thing's draw
     int drawResult = sithThing_Draw(pThing);
+    sithFirelightFlame_EndDraw(); // Added: clear the flame pose and reset the glow scale
     if ( bFittedFadePlate )
     {
         rdMatrix_Copy34(&pThing->orient, &savedFadePlateOrient);

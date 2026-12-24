@@ -2,6 +2,8 @@ add_executable(rdModel3Tests
     rdModel3Test.c
     rdModel3TestHost.h
     ../rdModel3.c
+    ../rdModel3Flame.c
+    ../rdSprite.c
     ../../Math/rdMatrix.c
     ../../Math/rdVector.c
 )

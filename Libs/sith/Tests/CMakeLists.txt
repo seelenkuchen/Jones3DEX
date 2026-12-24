@@ -15,6 +15,7 @@ set(SITH_TEST_SOURCES
     ../Engine/Tests/sithParticleStyleTest.c
     ../Engine/Tests/sithParticleTest.c
     ../Engine/Tests/sithExplosionRingTest.c
+    ../Engine/Tests/sithFirelightFlameTest.c
     ../World/Tests/sithModelTest.c
     ../World/Tests/sithTemplateTest.c
     ../World/Tests/sithThingTest.c
@@ -29,6 +30,7 @@ set(SITH_TESTED_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRenderFadePlate.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithExplosionRing.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../rdroid/Primitives/rdParticleEffectDraw.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithFirelightFlame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithTemplate.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithThing.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithVoice.c"
@@ -80,6 +82,18 @@ if (MSVC)
 else()
     set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRenderShadowEmitters.c" APPEND PROPERTY COMPILE_OPTIONS
         "-include" "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/Tests/sithRenderTestSeams.h"
+    )
+endif()
+
+# Added: the flame pose and glow pulse test records the final pose and sprite scale through a seam
+# that renames the draw-only setters in its test copy of sithFirelightFlame.c.
+if (MSVC)
+    set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithFirelightFlame.c" APPEND PROPERTY COMPILE_OPTIONS
+        "/FI${CMAKE_CURRENT_SOURCE_DIR}/../Engine/Tests/sithFirelightFlameTestSeams.h"
+    )
+else()
+    set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithFirelightFlame.c" APPEND PROPERTY COMPILE_OPTIONS
+        "-include" "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/Tests/sithFirelightFlameTestSeams.h"
     )
 endif()
 

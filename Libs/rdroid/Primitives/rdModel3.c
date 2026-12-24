@@ -9,6 +9,7 @@
 #include <rdroid/Engine/rdMaterial.h>
 #include <rdroid/Engine/rdLight.h>
 #include <rdroid/Engine/rdPuppet.h>
+#include <rdroid/Primitives/rdModel3Flame.h> // Added: flame pose applied to the mesh's view vertices
 #include <rdroid/Primitives/rdPrimit3.h>
 #include <rdroid/Raster/rdCache.h>
 #include <rdroid/Raster/rdFace.h>
@@ -1847,6 +1848,7 @@ void J3DAPI rdModel3_DrawMesh(const rdModel3Mesh* pMesh, const rdMatrix34* orien
         rdMatrix34 tmat;
         rdMatrix_Multiply34(&tmat, &rdCamera_g_pCurCamera->viewMatrix, orient); // Combine model-view matrices
         rdMatrix_TransformPointList34(&tmat, pCurMesh->apVertices, aView, pCurMesh->numVertices); // Transform vertices to view space (i.e. rotate to orinet and convert to view space)
+        rdModel3Flame_Apply(pCurMesh, &tmat, aView); // Added: stretch, duck and lean the lighter's flame quads for this draw
 
         // Added: M11.2e. A shadow-casting thing sends all of its model's faces to the frame's shadow
         // map now, from camera space and before any back-face culling or clipping.

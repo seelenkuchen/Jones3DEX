@@ -6,10 +6,16 @@
 #include <rdroid/Math/rdMatrix.h>
 #include <rdroid/Math/rdVector.h>
 #include <rdroid/Primitives/rdModel3.h>
+#include <rdroid/Primitives/rdModel3Flame.h>
+#include <rdroid/Primitives/rdSprite.h>
 #include <rdroid/Raster/rdCache.h>
 #include <rdroid/Engine/rdClip.h>
 
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+extern rdMatrix34 rdSprite_aView;
 
 // Added: rdroid's sprites, particles and polylines read sith's current world; this executable does
 // not link sith, and the model draws here never reach them.
@@ -164,6 +170,8 @@ TEST_SETUP(rdModel3)
     rdModel3Test_bProcEntryNull = 0;
     rdModel3_EnableFogRendering(0);
     rdModel3_SetNextDrawFaceFlags(0);
+    rdModel3Flame_SetPose(NULL);
+    rdSprite_SetDrawScale(1.0f);
     rdModel3Test_pfPreviousDraw = rdModel3_RegisterFaceDraw(rdModel3_DrawFace);
     rdModel3Test_bSavedPerPixelLighting = rdGetPerPixelLighting();
     rdModel3_SetSectorLightNum(-1);
@@ -174,6 +182,8 @@ TEST_TEAR_DOWN(rdModel3)
     rdModel3_RegisterFaceDraw(rdModel3Test_pfPreviousDraw);
     rdModel3_EnableFogRendering(0);
     rdModel3_SetNextDrawFaceFlags(0);
+    rdModel3Flame_SetPose(NULL);
+    rdSprite_SetDrawScale(1.0f);
     rdSetPerPixelLighting(rdModel3Test_bSavedPerPixelLighting);
     rdModel3_SetSectorLightNum(-1);
     TEST_ASSERT_EQUAL_INT(0, J3DTest_GetAssertCount());
@@ -451,6 +461,327 @@ TEST(rdModel3, PerPixelDiffuseKeepsOnlyTheSectorLightInTheFaceColor)
     rdModel3_SetSectorLightNum(-1);
 }
 
+static void rdModel3Test_SetMaterialName(rdMaterial* pMaterial, const char* pName)
+{
+    memset(pMaterial, 0, sizeof(*pMaterial));
+    snprintf(pMaterial->aName, sizeof(pMaterial->aName), "%s", pName);
+}
+
+TEST(rdModel3, FlameApplyDoesNothingWithoutAPose)
+{
+    rdMaterial material;
+    rdModel3Test_SetMaterialName(&material, "ziflame4_01.mat");
+
+    rdVector3 aVertices[4] = {
+        { 0.4f, 0.0f, -0.5f }, { 0.6f, 0.0f, -0.5f },
+        { 0.6f, 0.4f, -0.5f }, { 0.4f, 0.4f, -0.5f },
+    };
+    int aIndices[4] = { 0, 1, 2, 3 };
+    rdFace face = { 0 };
+    face.pMaterial = &material;
+    face.aVertices = aIndices;
+    face.numVertices = 4;
+
+    rdModel3Mesh mesh = { 0 };
+    mesh.apVertices = aVertices;
+    mesh.numVertices = STD_ARRAYLEN(aVertices);
+    mesh.aFaces = &face;
+    mesh.numFaces = 1;
+
+    rdVector3 aViewBefore[4];
+    for ( size_t i = 0; i < STD_ARRAYLEN(aViewBefore); ++i )
+    {
+        aViewBefore[i] = (rdVector3){ 10.0f + (float)i, 20.0f, 30.0f };
+    }
+    rdVector3 aView[4];
+    memcpy(aView, aViewBefore, sizeof(aView));
+
+    rdModel3Flame_SetPose(NULL);
+    rdModel3Flame_Apply(&mesh, &rdModel3Test_identity, aView);
+    TEST_ASSERT_EQUAL_MEMORY(aViewBefore, aView, sizeof(aView));
+}
+
+TEST(rdModel3, FlameApplyMovesOnlyFlameFacesAndLeavesTheMeshIdentical)
+{
+    rdMaterial flameMaterial;
+    rdMaterial otherMaterial;
+    rdModel3Test_SetMaterialName(&flameMaterial, "ZIFLAME4_01.MAT");
+    rdModel3Test_SetMaterialName(&otherMaterial, "other.mat");
+
+    rdVector3 aVertices[12] = {
+        // A non-flame face that must not move.
+        { 10.0f, 0.0f, 10.0f }, { 11.0f, 0.0f, 10.0f },
+        { 11.0f, 1.0f, 11.0f }, { 10.0f, 1.0f, 11.0f },
+        // First crossed quad.
+        { 0.4f, 0.0f, -0.5f }, { 0.6f, 0.0f, -0.5f },
+        { 0.6f, 0.4f, -0.5f }, { 0.4f, 0.4f, -0.5f },
+        // Second crossed quad.
+        { 0.5f, 0.0f, -0.4f }, { 0.5f, 0.0f, -0.6f },
+        { 0.5f, 0.4f, -0.6f }, { 0.5f, 0.4f, -0.4f },
+    };
+    int aOtherIndices[4] = { 0, 1, 2, 3 };
+    int aFlameIndicesA[4] = { 4, 5, 6, 7 };
+    int aFlameIndicesB[4] = { 8, 9, 10, 11 };
+
+    rdFace aFaces[3] = { 0 };
+    aFaces[0].pMaterial = &otherMaterial;
+    aFaces[0].aVertices = aOtherIndices;
+    aFaces[0].numVertices = 4;
+    aFaces[1].pMaterial = &flameMaterial;
+    aFaces[1].aVertices = aFlameIndicesA;
+    aFaces[1].numVertices = 4;
+    aFaces[2].pMaterial = &flameMaterial;
+    aFaces[2].aVertices = aFlameIndicesB;
+    aFaces[2].numVertices = 4;
+
+    rdModel3Mesh mesh = { 0 };
+    mesh.apVertices = aVertices;
+    mesh.numVertices = STD_ARRAYLEN(aVertices);
+    mesh.aFaces = aFaces;
+    mesh.numFaces = STD_ARRAYLEN(aFaces);
+
+    rdVector3 aView[12];
+    for ( size_t i = 0; i < STD_ARRAYLEN(aView); ++i )
+    {
+        aView[i] = aVertices[i];
+    }
+
+    rdVector3 aVerticesBefore[12];
+    memcpy(aVerticesBefore, aVertices, sizeof(aVertices));
+    rdFace aFacesBefore[3];
+    memcpy(aFacesBefore, aFaces, sizeof(aFaces));
+    rdMaterial aFlameMaterialBefore;
+    memcpy(&aFlameMaterialBefore, &flameMaterial, sizeof(aFlameMaterialBefore));
+    rdMaterial aOtherMaterialBefore;
+    memcpy(&aOtherMaterialBefore, &otherMaterial, sizeof(aOtherMaterialBefore));
+    const rdModel3Mesh meshBefore = mesh;
+
+    rdModel3FlamePose pose = { "ziflame4_01.mat", 1.5f, 0.8f, 0.1f, 0.2f };
+    rdModel3Flame_SetPose(&pose);
+    rdModel3Flame_Apply(&mesh, &rdModel3Test_identity, aView);
+
+    // Non-flame vertices and the base ends (u = 0) stay exactly in place.
+    TEST_ASSERT_EQUAL_MEMORY(&aVertices[0], &aView[0], 4u * sizeof(rdVector3));
+    TEST_ASSERT_EQUAL_MEMORY(&aVertices[4], &aView[4], 2u * sizeof(rdVector3));
+    TEST_ASSERT_EQUAL_MEMORY(&aVertices[8], &aView[8], 2u * sizeof(rdVector3));
+
+    // First quad tips: y' = 0.6, x' = 0.5 + (x - 0.5) * 0.8 + 0.1, z' = -0.5 + 0.2.
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.68f, aView[6].x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.6f, aView[6].y);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, -0.3f, aView[6].z);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.52f, aView[7].x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.6f, aView[7].y);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, -0.3f, aView[7].z);
+
+    // Second quad tips: x' = 0.5 + 0 + 0.1, z' = -0.5 + (z + 0.5) * 0.8 + 0.2.
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.6f, aView[10].x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.6f, aView[10].y);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, -0.38f, aView[10].z);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.6f, aView[11].x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.6f, aView[11].y);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, -0.22f, aView[11].z);
+
+    // The mesh itself is untouched.
+    TEST_ASSERT_EQUAL_MEMORY(&meshBefore, &mesh, sizeof(mesh));
+    TEST_ASSERT_EQUAL_MEMORY(aVerticesBefore, aVertices, sizeof(aVertices));
+    TEST_ASSERT_EQUAL_MEMORY(aFacesBefore, aFaces, sizeof(aFaces));
+    TEST_ASSERT_EQUAL_MEMORY(&aFlameMaterialBefore, &flameMaterial, sizeof(flameMaterial));
+    TEST_ASSERT_EQUAL_MEMORY(&aOtherMaterialBefore, &otherMaterial, sizeof(otherMaterial));
+}
+
+TEST(rdModel3, FlameApplyGivesExactTipsUnderARotatedShiftedModelView)
+{
+    rdMaterial material;
+    rdModel3Test_SetMaterialName(&material, "ziflame4_01.mat");
+
+    rdVector3 aVertices[4] = {
+        { 0.4f, 0.0f, -0.5f }, { 0.6f, 0.0f, -0.5f },
+        { 0.6f, 0.4f, -0.5f }, { 0.4f, 0.4f, -0.5f },
+    };
+    int aIndices[4] = { 0, 1, 2, 3 };
+    rdFace face = { 0 };
+    face.pMaterial = &material;
+    face.aVertices = aIndices;
+    face.numVertices = 4;
+
+    rdModel3Mesh mesh = { 0 };
+    mesh.apVertices = aVertices;
+    mesh.numVertices = STD_ARRAYLEN(aVertices);
+    mesh.aFaces = &face;
+    mesh.numFaces = 1;
+
+    rdMatrix34 modelView = { 0 };
+    modelView.rvec = (rdVector3){ 0.0f, 1.0f, 0.0f };
+    modelView.lvec = (rdVector3){ -1.0f, 0.0f, 0.0f };
+    modelView.uvec = (rdVector3){ 0.0f, 0.0f, 1.0f };
+    modelView.dvec = (rdVector3){ 10.0f, 20.0f, 30.0f };
+
+    rdVector3 aView[4] = { 0 };
+    rdModel3FlamePose pose = { "ziflame4_01.mat", 1.5f, 0.8f, 0.1f, 0.2f };
+    rdModel3Flame_SetPose(&pose);
+    rdModel3Flame_Apply(&mesh, &modelView, aView);
+
+    // View x = 10 - local y, view y = 20 + local x, view z = 30 + local z.
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 10.0f, aView[0].x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 20.4f, aView[0].y);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 29.5f, aView[0].z);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 10.0f, aView[1].x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 20.6f, aView[1].y);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 29.5f, aView[1].z);
+
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 9.4f, aView[2].x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 20.68f, aView[2].y);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 29.7f, aView[2].z);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 9.4f, aView[3].x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 20.52f, aView[3].y);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 29.7f, aView[3].z);
+}
+
+TEST(rdModel3, FlameApplySkipsFlatEmptyAndOutOfRangeFaces)
+{
+    rdMaterial material;
+    rdModel3Test_SetMaterialName(&material, "ziflame4_01.mat");
+
+    rdVector3 aVertices[4] = {
+        { 0.0f, 0.0f, 0.0f }, { 1.0f, 0.0f, 0.0f },
+        { 1.0f, 0.0f, 1.0f }, { 0.0f, 0.0f, 1.0f },
+    };
+    int aIndices[4] = { 0, 1, 2, 3 };
+    int aBadIndex[1] = { 99 };
+    int aNegativeIndex[1] = { -1 };
+
+    rdFace aFaces[5] = { 0 };
+    aFaces[0].pMaterial = &material; // flat y range
+    aFaces[0].aVertices = aIndices;
+    aFaces[0].numVertices = 4;
+    aFaces[1].pMaterial = &material; // no vertices
+    aFaces[1].aVertices = aIndices;
+    aFaces[1].numVertices = 0;
+    aFaces[2].pMaterial = &material; // no vertex array
+    aFaces[2].aVertices = NULL;
+    aFaces[2].numVertices = 2;
+    aFaces[3].pMaterial = &material; // index past the mesh
+    aFaces[3].aVertices = aBadIndex;
+    aFaces[3].numVertices = 1;
+    aFaces[4].pMaterial = &material; // negative index
+    aFaces[4].aVertices = aNegativeIndex;
+    aFaces[4].numVertices = 1;
+
+    rdModel3Mesh mesh = { 0 };
+    mesh.apVertices = aVertices;
+    mesh.numVertices = STD_ARRAYLEN(aVertices);
+    mesh.aFaces = aFaces;
+    mesh.numFaces = STD_ARRAYLEN(aFaces);
+
+    rdVector3 aViewBefore[4];
+    for ( size_t i = 0; i < STD_ARRAYLEN(aViewBefore); ++i )
+    {
+        aViewBefore[i] = (rdVector3){ 5.0f + (float)i, 6.0f, 7.0f };
+    }
+    rdVector3 aView[4];
+    memcpy(aView, aViewBefore, sizeof(aView));
+
+    rdModel3FlamePose pose = { "ziflame4_01.mat", 1.5f, 0.8f, 0.1f, 0.2f };
+    rdModel3Flame_SetPose(&pose);
+    rdModel3Flame_Apply(&mesh, &rdModel3Test_identity, aView);
+    TEST_ASSERT_EQUAL_MEMORY(aViewBefore, aView, sizeof(aView));
+}
+
+TEST(rdModel3, SpriteDrawScaleOneIsBitIdentical)
+{
+    rdModel3Test_camera.viewMatrix = rdModel3Test_identity;
+    rdModel3Test_bClipFace = 0;
+
+    rdSprite3 sprite = { 0 };
+    sprite.type = 0;
+    sprite.widthHalf = 2.0f;
+    sprite.heightHalf = 4.0f;
+    sprite.offset = (rdVector3){ 0.25f, -0.5f, 0.75f };
+
+    rdThing thing = { 0 };
+    thing.data.pSprite3 = &sprite;
+    thing.frustumCull = RDFRUSTUMCULL_INSIDE;
+    rdMatrix34 orient = rdModel3Test_identity;
+    orient.dvec = (rdVector3){ 1.0f, 2.0f, 3.0f };
+
+    rdSprite_SetDrawScale(1.0f);
+    TEST_ASSERT_EQUAL_INT(0, rdSprite_Draw(&thing, &orient));
+    rdMatrix34 first = rdSprite_aView;
+
+    rdMatrix34 expected = { 0 };
+    const rdVector3 tpos = orient.dvec;
+    expected.rvec.x = sprite.offset.x - sprite.widthHalf + tpos.x;
+    expected.rvec.y = sprite.offset.y + tpos.y;
+    expected.rvec.z = sprite.heightHalf + sprite.offset.z + tpos.z;
+    expected.lvec.x = sprite.widthHalf + sprite.offset.x + tpos.x;
+    expected.lvec.y = sprite.offset.y + tpos.y;
+    expected.lvec.z = sprite.heightHalf + sprite.offset.z + tpos.z;
+    expected.uvec.x = sprite.widthHalf + sprite.offset.x + tpos.x;
+    expected.uvec.y = sprite.offset.y + tpos.y;
+    expected.uvec.z = sprite.offset.z - sprite.heightHalf + tpos.z;
+    expected.dvec.x = sprite.offset.x - sprite.widthHalf + tpos.x;
+    expected.dvec.y = sprite.offset.y + tpos.y;
+    expected.dvec.z = sprite.offset.z - sprite.heightHalf + tpos.z;
+    TEST_ASSERT_EQUAL_MEMORY(&expected, &first, sizeof(first));
+
+    rdSprite_SetDrawScale(1.0f);
+    TEST_ASSERT_EQUAL_INT(0, rdSprite_Draw(&thing, &orient));
+    TEST_ASSERT_EQUAL_MEMORY(&first, &rdSprite_aView, sizeof(first));
+
+    rdModel3Test_bClipFace = 1;
+    rdSprite_SetDrawScale(1.0f);
+}
+
+TEST(rdModel3, SpriteDrawScaleScalesSizesButNotOffsets)
+{
+    rdModel3Test_camera.viewMatrix = rdModel3Test_identity;
+    rdModel3Test_bClipFace = 0;
+
+    rdSprite3 sprite = { 0 };
+    sprite.type = 0;
+    sprite.widthHalf = 2.0f;
+    sprite.heightHalf = 4.0f;
+    sprite.offset = (rdVector3){ 0.25f, -0.5f, 0.75f };
+
+    rdThing thing = { 0 };
+    thing.data.pSprite3 = &sprite;
+    thing.frustumCull = RDFRUSTUMCULL_INSIDE;
+    rdMatrix34 orient = rdModel3Test_identity;
+    orient.dvec = (rdVector3){ 1.0f, 2.0f, 3.0f };
+
+    rdSprite_SetDrawScale(1.1f);
+    TEST_ASSERT_EQUAL_INT(0, rdSprite_Draw(&thing, &orient));
+
+    const float tposX = orient.dvec.x;
+    const float tposY = orient.dvec.y;
+    const float tposZ = orient.dvec.z;
+    const float scaledWidth = sprite.widthHalf * 1.1f;
+    const float scaledHeight = sprite.heightHalf * 1.1f;
+
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, sprite.offset.x - scaledWidth + tposX,
+        rdSprite_aView.rvec.x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, sprite.offset.x + scaledWidth + tposX,
+        rdSprite_aView.lvec.x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, sprite.offset.z + scaledHeight + tposZ,
+        rdSprite_aView.rvec.z);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, sprite.offset.z - scaledHeight + tposZ,
+        rdSprite_aView.dvec.z);
+
+    // The offsets stay unscaled: the quad centres sit on offset + tpos.
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, sprite.offset.x + tposX,
+        (rdSprite_aView.rvec.x + rdSprite_aView.lvec.x) * 0.5f);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, sprite.offset.y + tposY, rdSprite_aView.rvec.y);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, sprite.offset.z + tposZ,
+        (rdSprite_aView.rvec.z + rdSprite_aView.dvec.z) * 0.5f);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 2.0f * scaledWidth,
+        rdSprite_aView.lvec.x - rdSprite_aView.rvec.x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 2.0f * scaledHeight,
+        rdSprite_aView.rvec.z - rdSprite_aView.dvec.z);
+
+    rdModel3Test_bClipFace = 1;
+    rdSprite_SetDrawScale(1.0f);
+}
+
 TEST_GROUP_RUNNER(rdModel3)
 {
     RUN_TEST_CASE(rdModel3, TestDrawFlagsPersistInDeferredFacesWithoutChangingAssets);
@@ -462,6 +793,12 @@ TEST_GROUP_RUNNER(rdModel3)
     RUN_TEST_CASE(rdModel3, TestNestedOrdinaryDrawClearsAndRestoresOuterFlags);
     RUN_TEST_CASE(rdModel3, PerPixelGouraudKeepsOnlyTheSectorLightInTheBaseColor);
     RUN_TEST_CASE(rdModel3, PerPixelDiffuseKeepsOnlyTheSectorLightInTheFaceColor);
+    RUN_TEST_CASE(rdModel3, FlameApplyDoesNothingWithoutAPose);
+    RUN_TEST_CASE(rdModel3, FlameApplyMovesOnlyFlameFacesAndLeavesTheMeshIdentical);
+    RUN_TEST_CASE(rdModel3, FlameApplyGivesExactTipsUnderARotatedShiftedModelView);
+    RUN_TEST_CASE(rdModel3, FlameApplySkipsFlatEmptyAndOutOfRangeFaces);
+    RUN_TEST_CASE(rdModel3, SpriteDrawScaleOneIsBitIdentical);
+    RUN_TEST_CASE(rdModel3, SpriteDrawScaleScalesSizesButNotOffsets);
 }
 
 static void rdModel3Test_RunAll(void)

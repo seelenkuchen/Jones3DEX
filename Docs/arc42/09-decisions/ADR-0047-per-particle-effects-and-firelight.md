@@ -23,7 +23,8 @@ are saved in savegames, so changing them would break the retail trace and old sa
 2. **Styles are looked up by template name** (`sithParticleStyle`). A cloud with an unknown name draws as before,
    so modded levels keep their look.
 3. **Firelight works the same way** (`sithFirelight`): the drawn copy of the light changes, never the thing. Only
-   the lighter and open flames flicker; lanterns and lamps stay steady.
+   the lighter and open flames flicker; lanterns and lamps stay steady. The lighter's flame (two crossed quads on the
+   hand model) and its glow are stretched and leaned while they are drawn, from the same flicker.
 4. **The explosion ring** has no cloud in the PC game, so `sithExplosionRing` keeps a small list of its own (at most
    eight rings), filled by blasts that do damage with a range of 0.4 or more above water. It isn't saved and is
    cleared with the level. It uses a dust material the level has already loaded; it never loads one.

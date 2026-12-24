@@ -28,6 +28,9 @@ bool J3DAPI sithFirelight_IsEnabled(void);
 // null. Does not touch any global state.
 void J3DAPI sithFirelight_Evaluate(uint32_t seed, float secTime, SithFirelightFlicker* pOut);
 
+// Smooth value noise in -1..1 for one layer at a rate in Hz, also used by sithFirelightFlame.
+double J3DAPI sithFirelight_ValueNoise(uint32_t seed, uint32_t layer, double secTime, double rate);
+
 // True when pThing is the lighter (its template's name is "zippo_glow" ignoring case, else its own
 // name) or a RD_THING_MODEL3 thing whose model is a listed open flame (see
 // sithRenderShadowEmitters_IsOpenFlame). NULL is false.
