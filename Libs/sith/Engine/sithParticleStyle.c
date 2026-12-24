@@ -10,7 +10,7 @@ typedef struct sSithParticleStyleEntry
 
 static const rdParticleStyle sithParticleStyle_Snow = {
     .motion     = RDPARTICLE_MOTION_DRIFT,
-    .countScale = 4.0f,
+    .countScale = 16.0f,
     .minRadius  = 0.0f,
     .maxRadius  = 1.0f,
     .minSpeed   = 0.0f,
@@ -21,8 +21,9 @@ static const rdParticleStyle sithParticleStyle_Snow = {
     .swayRate   = 0.2f,
     .minLife    = 0.7f,
     .maxLife    = 1.0f,
-    .minSize    = 0.6f,
-    .maxSize    = 1.6f,
+    .minSize    = 1.2f,
+    .maxSize    = 3.0f,
+    .maxSpin    = 0.0f,
     .aSizeCurve = { 1.0f, 1.0f, 1.0f, 1.0f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 0.0f },
@@ -47,6 +48,7 @@ static const rdParticleStyle sithParticleStyle_SparkHot = {
     .maxLife    = 1.0f,
     .minSize    = 0.5f,
     .maxSize    = 1.2f,
+    .maxSpin    = 0.0f,
     .aSizeCurve = { 1.0f, 0.9f, 0.6f, 0.2f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -71,6 +73,7 @@ static const rdParticleStyle sithParticleStyle_SparkCold = {
     .maxLife    = 1.0f,
     .minSize    = 0.5f,
     .maxSize    = 1.2f,
+    .maxSpin    = 0.0f,
     .aSizeCurve = { 1.0f, 0.9f, 0.6f, 0.2f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -95,6 +98,7 @@ static const rdParticleStyle sithParticleStyle_Ember = {
     .maxLife    = 1.0f,
     .minSize    = 0.8f,
     .maxSize    = 1.2f,
+    .maxSpin    = 0.0f,
     .aSizeCurve = { 1.0f, 1.0f, 0.8f, 0.4f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -119,6 +123,7 @@ static const rdParticleStyle sithParticleStyle_Plume = {
     .maxLife    = 1.0f,
     .minSize    = 0.6f,
     .maxSize    = 1.4f,
+    .maxSpin    = 0.0f,
     .aSizeCurve = { 1.0f, 1.0f, 0.8f, 0.4f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 0.0f },
@@ -143,6 +148,7 @@ static const rdParticleStyle sithParticleStyle_Spray = {
     .maxLife    = 1.0f,
     .minSize    = 0.6f,
     .maxSize    = 1.5f,
+    .maxSpin    = 0.0f,
     .aSizeCurve = { 0.7f, 1.0f, 1.2f, 1.3f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 0.8f },
@@ -167,6 +173,7 @@ static const rdParticleStyle sithParticleStyle_SprayFine = {
     .maxLife    = 1.0f,
     .minSize    = 0.6f,
     .maxSize    = 1.5f,
+    .maxSpin    = 0.0f,
     .aSizeCurve = { 0.7f, 1.0f, 1.2f, 1.3f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 0.8f },
@@ -189,8 +196,9 @@ static const rdParticleStyle sithParticleStyle_Mist = {
     .swayRate   = 0.0f,
     .minLife    = 0.6f,
     .maxLife    = 1.0f,
-    .minSize    = 1.0f,
-    .maxSize    = 2.2f,
+    .minSize    = 2.0f,
+    .maxSize    = 4.5f,
+    .maxSpin    = 0.0f,
     .aSizeCurve = { 0.6f, 1.0f, 1.5f, 2.0f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 0.4f },
@@ -215,6 +223,7 @@ static const rdParticleStyle sithParticleStyle_Bubble = {
     .maxLife    = 1.0f,
     .minSize    = 0.6f,
     .maxSize    = 1.3f,
+    .maxSpin    = 0.0f,
     .aSizeCurve = { 0.6f, 1.0f, 1.0f, 1.0f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 0.0f },
@@ -237,13 +246,14 @@ static const rdParticleStyle sithParticleStyle_Dust = {
     .swayRate   = 0.3f,
     .minLife    = 0.5f,
     .maxLife    = 1.0f,
-    .minSize    = 0.8f,
-    .maxSize    = 2.0f,
+    .minSize    = 2.0f,
+    .maxSize    = 5.0f,
+    .maxSpin    = 0.0f,
     .aSizeCurve = { 0.6f, 1.0f, 1.5f, 2.0f },
     .aColorCurve = {
-        { 1.0f, 1.0f, 1.0f, 0.8f },
-        { 1.0f, 1.0f, 1.0f, 0.6f },
-        { 1.0f, 1.0f, 1.0f, 0.3f },
+        { 1.0f, 1.0f, 1.0f, 0.5f },
+        { 1.0f, 1.0f, 1.0f, 0.45f },
+        { 1.0f, 1.0f, 1.0f, 0.25f },
         { 1.0f, 1.0f, 1.0f, 0.0f },
     },
 };
@@ -263,6 +273,7 @@ static const rdParticleStyle sithParticleStyle_Shards = {
     .maxLife    = 1.0f,
     .minSize    = 0.7f,
     .maxSize    = 1.2f,
+    .maxSpin    = 2.0f,
     .aSizeCurve = { 1.0f, 1.0f, 1.0f, 1.0f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -287,6 +298,7 @@ static const rdParticleStyle sithParticleStyle_Leaves = {
     .maxLife    = 1.0f,
     .minSize    = 0.7f,
     .maxSize    = 1.2f,
+    .maxSpin    = 0.8f,
     .aSizeCurve = { 1.0f, 1.0f, 1.0f, 1.0f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -311,6 +323,7 @@ static const rdParticleStyle sithParticleStyle_Magic = {
     .maxLife    = 1.0f,
     .minSize    = 0.5f,
     .maxSize    = 1.3f,
+    .maxSpin    = 0.0f,
     .aSizeCurve = { 0.5f, 1.0f, 0.7f, 0.1f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -335,6 +348,7 @@ static const rdParticleStyle sithParticleStyle_MagicBurst = {
     .maxLife    = 1.0f,
     .minSize    = 0.6f,
     .maxSize    = 1.2f,
+    .maxSpin    = 0.0f,
     .aSizeCurve = { 1.0f, 0.8f, 0.5f, 0.1f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -359,6 +373,7 @@ static const rdParticleStyle sithParticleStyle_Fountain = {
     .maxLife    = 1.0f,
     .minSize    = 0.6f,
     .maxSize    = 1.2f,
+    .maxSpin    = 0.0f,
     .aSizeCurve = { 1.0f, 1.0f, 0.7f, 0.3f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },

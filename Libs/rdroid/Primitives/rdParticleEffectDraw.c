@@ -96,21 +96,40 @@ int J3DAPI rdParticleEffect_Draw(const rdThing* pParticle, const rdMatrix34* pOr
 
         const float half = state.size * 0.5f;
         rdVector3 aFaceVerts[4];
-        aFaceVerts[0].x = viewPos.x - half;
-        aFaceVerts[0].y = viewPos.y;
-        aFaceVerts[0].z = viewPos.z - half;
+        if ( state.angle == 0.0f )
+        {
+            aFaceVerts[0].x = viewPos.x - half;
+            aFaceVerts[0].y = viewPos.y;
+            aFaceVerts[0].z = viewPos.z - half;
 
-        aFaceVerts[1].x = viewPos.x + half;
-        aFaceVerts[1].y = viewPos.y;
-        aFaceVerts[1].z = viewPos.z - half;
+            aFaceVerts[1].x = viewPos.x + half;
+            aFaceVerts[1].y = viewPos.y;
+            aFaceVerts[1].z = viewPos.z - half;
 
-        aFaceVerts[2].x = viewPos.x + half;
-        aFaceVerts[2].y = viewPos.y;
-        aFaceVerts[2].z = viewPos.z + half;
+            aFaceVerts[2].x = viewPos.x + half;
+            aFaceVerts[2].y = viewPos.y;
+            aFaceVerts[2].z = viewPos.z + half;
 
-        aFaceVerts[3].x = viewPos.x - half;
-        aFaceVerts[3].y = viewPos.y;
-        aFaceVerts[3].z = viewPos.z + half;
+            aFaceVerts[3].x = viewPos.x - half;
+            aFaceVerts[3].y = viewPos.y;
+            aFaceVerts[3].z = viewPos.z + half;
+        }
+        else
+        {
+            const float cosAngle = cosf(state.angle);
+            const float sinAngle = sinf(state.angle);
+            const rdVector2 aCorners[4] = {
+                { -half, -half }, { half, -half }, { half, half }, { -half, half }
+            };
+            for ( size_t cornerNum = 0; cornerNum < STD_ARRAYLEN(aCorners); ++cornerNum )
+            {
+                float offsetX = aCorners[cornerNum].x;
+                float offsetZ = aCorners[cornerNum].y;
+                aFaceVerts[cornerNum].x = viewPos.x + offsetX * cosAngle - offsetZ * sinAngle;
+                aFaceVerts[cornerNum].y = viewPos.y;
+                aFaceVerts[cornerNum].z = viewPos.z + offsetX * sinAngle + offsetZ * cosAngle;
+            }
+        }
 
         size_t numVertsInFrustum = rdQClip_VerticesInFrustrum(rdCamera_g_pCurCamera->pFrustum,
             aFaceVerts, STD_ARRAYLEN(aFaceVerts));

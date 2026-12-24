@@ -454,6 +454,97 @@ TEST(rdParticleEffect, DriftFillsTheVolumeEvenly)
     TEST_ASSERT_TRUE(fraction >= 0.45 && fraction <= 0.55);
 }
 
+TEST(rdParticleEffect, SpinTurnsOnlyWhenEnabledAndStaysLinear)
+{
+    const float twoPi = 6.28318530717958647692f;
+    const float pi    = 3.14159265358979323846f;
+
+    rdParticleStyle stillStyle = rdParticleEffectTest_MakeStyle(RDPARTICLE_MOTION_BURST);
+    stillStyle.maxSpin = 0.0f;
+    for ( size_t index = 0; index < 256u; ++index )
+    {
+        rdParticleState state;
+        TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&stillStyle, 99u, index, 2.0f, 0.4f, 2.0f, &state));
+        TEST_ASSERT_EQUAL_FLOAT(0.0f, state.angle);
+    }
+
+    rdParticleStyle negativeStyle = stillStyle;
+    negativeStyle.maxSpin = -1.0f;
+    rdParticleState negativeState;
+    TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&negativeStyle, 99u, 5u, 2.0f, 0.4f, 2.0f, &negativeState));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, negativeState.angle);
+
+    rdParticleStyle spinStyle = stillStyle;
+    spinStyle.maxSpin = 0.25f;
+
+    float aAngles[16];
+    for ( size_t index = 0; index < STD_ARRAYLEN(aAngles); ++index )
+    {
+        rdParticleState state;
+        TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&spinStyle, 99u, index, 2.0f, 0.4f, 2.0f, &state));
+        TEST_ASSERT_TRUE(fabsf(state.angle) < twoPi);
+        aAngles[index] = state.angle;
+    }
+    for ( size_t i = 0; i < STD_ARRAYLEN(aAngles); ++i )
+    {
+        for ( size_t j = i + 1u; j < STD_ARRAYLEN(aAngles); ++j )
+        {
+            TEST_ASSERT_TRUE(aAngles[i] != aAngles[j]);
+        }
+    }
+
+    // Deterministic for the same seed and index.
+    rdParticleState first, second;
+    TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&spinStyle, 99u, 3u, 2.0f, 0.4f, 2.0f, &first));
+    TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&spinStyle, 99u, 3u, 2.0f, 0.4f, 2.0f, &second));
+    TEST_ASSERT_EQUAL_FLOAT(first.angle, second.angle);
+
+    // Linear in age with the per-particle rate within [-maxSpin, maxSpin] turns/s.
+    const float age0    = 0.0f;
+    const float ageDt   = 0.2f;
+    const float ageLate = 0.7f;
+    rdParticleState at0, atDt, atLate;
+    TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&spinStyle, 99u, 3u, 2.0f, age0, 2.0f, &at0));
+    TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&spinStyle, 99u, 3u, 2.0f, ageDt, 2.0f, &atDt));
+    TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&spinStyle, 99u, 3u, 2.0f, ageLate, 2.0f, &atLate));
+
+    float delta = atDt.angle - at0.angle;
+    delta = fmodf(delta, twoPi);
+    if ( delta > pi )
+    {
+        delta -= twoPi;
+    }
+    else if ( delta < -pi )
+    {
+        delta += twoPi;
+    }
+    TEST_ASSERT_TRUE(fabsf(delta) <= spinStyle.maxSpin * twoPi * ageDt + 1e-4f);
+
+    const float expectedLate = fmodf(at0.angle + delta * (ageLate / ageDt), twoPi);
+    float lateDiff = atLate.angle - expectedLate;
+    lateDiff = fmodf(lateDiff, twoPi);
+    if ( lateDiff > pi )
+    {
+        lateDiff -= twoPi;
+    }
+    else if ( lateDiff < -pi )
+    {
+        lateDiff += twoPi;
+    }
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.0f, lateDiff);
+
+    // Position, size and colour are unchanged from the same style without spin.
+    for ( size_t index = 0; index < 8u; ++index )
+    {
+        rdParticleState still, spun;
+        TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&stillStyle, 123u, index, 2.0f, 0.3f, 2.0f, &still));
+        TEST_ASSERT_TRUE(rdParticleEffect_Evaluate(&spinStyle, 123u, index, 2.0f, 0.3f, 2.0f, &spun));
+        TEST_ASSERT_EQUAL_MEMORY(&still.pos, &spun.pos, sizeof(still.pos));
+        TEST_ASSERT_EQUAL_MEMORY(&still.size, &spun.size, sizeof(still.size));
+        TEST_ASSERT_EQUAL_MEMORY(&still.color, &spun.color, sizeof(still.color));
+    }
+}
+
 TEST_GROUP_RUNNER(rdParticleEffect)
 {
     RUN_TEST_CASE(rdParticleEffect, DeterministicAndDistinctForSeedAndIndex);
@@ -467,6 +558,7 @@ TEST_GROUP_RUNNER(rdParticleEffect)
     RUN_TEST_CASE(rdParticleEffect, DriftStartsAtStartRadiusAndFallsByGravity);
     RUN_TEST_CASE(rdParticleEffect, DriftSwayStaysWithinLimitAndStartsMoving);
     RUN_TEST_CASE(rdParticleEffect, DriftFillsTheVolumeEvenly);
+    RUN_TEST_CASE(rdParticleEffect, SpinTurnsOnlyWhenEnabledAndStaysLinear);
 }
 
 static void rdParticleEffectTest_RunAll(void)
