@@ -207,7 +207,7 @@ namespace
                 uniforms.viewToFaceTexture[slot * babylon::shadow::kPointShadowFaces + face] =
                     FaceMatrix((babylon::shadow::PointFace)face, lightPos, nearPlane, farPlane);
             }
-            std::memcpy(uniforms.lightPositionFar[slot], lightPos, sizeof(uniforms.lightPositionFar[slot]));
+            std::memcpy(uniforms.lightPositionFar[slot], lightPos, 3u * sizeof(float));
             uniforms.lightPositionFar[slot][3] = farPlane;
         }
         uniforms.viewToFaceAxes = babylon::shadow::identity();
