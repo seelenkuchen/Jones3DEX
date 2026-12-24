@@ -1,16 +1,19 @@
-// The std3DBabylonOutputScene suite: the scene a present keeps for later captures. The output chain
-// borrows a texture of the back buffer or of a scene stage, so it must have let go of it before that
-// texture is destroyed. The device warns about a destroyed texture, and any warning fails the test.
+// The std3DBabylonOutputScene suite: the scene a present keeps for later captures, which show it
+// whatever option was set since and never run an Hdr effect of the output chain. The chain borrows a
+// texture of the back buffer or of a scene stage, so it must have let go of it before that texture is
+// destroyed. The device warns about a destroyed texture, and any warning fails the test.
 // Part of the std3D Babylon adapter tests; see std3DBabylonTest.cpp for the fixture overview.
 #include "std3DBabylonTestSupport.h"
 #include "std3DBabylonSwapchainDevice.h"
 
 #include "../stdRenderBabylonInternal.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -33,16 +36,27 @@ TEST_TEAR_DOWN(std3DBabylonOutputScene)
     TEST_std3DBabylonGpu_TEAR_DOWN();
 }
 
+namespace gameShaders = stdBabylon::shaders;
+
 namespace
 {
     constexpr uint32_t kSize = 64u;
 
-    // A stage that can leave the texture the chain borrows: how to set it on and off, and its target.
+    // What happens to a stage's target when the stage is set off, and when the back buffer is freed.
+    enum class TargetLife
+    {
+        Back,   // stays, and goes with the back buffer
+        Option, // goes in both cases
+        Pooled, // stays, a scratch target of the chain that it frees by itself
+    };
+
+    // A stage that can leave the scene the chain keeps: how to set it on and off, and its target.
     struct SceneStage
     {
         const char* pName;
         void (*pfSet)(bool bOn);
         render::TextureHandle (*pfTarget)();
+        TargetLife life = TargetLife::Back;
     };
 
     void SetPostPass(bool bOn)
@@ -55,7 +69,8 @@ namespace
     }
 
     const SceneStage aSceneStages[] = {
-        { "post pass", SetPostPass, [] { return stdRenderBabylon_state.aPostTargets[0]; } },
+        { "post pass", SetPostPass, [] { return stdRenderBabylon_state.aPostTargets[0]; },
+            TargetLife::Option },
         { "water ripples", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetWaterRipples(bOn)); },
             [] { return stdRenderBabylon_state.waterColorTarget; } },
         { "contact shadows", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetContactShadows(bOn)); },
@@ -74,7 +89,7 @@ namespace
         { "lens flare", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetLensFlare(bOn)); },
             [] { return stdRenderBabylon_state.flareColorTarget; } },
         { "bloom", [](bool bOn) { TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(bOn ? 0.3f : 0.0f)); },
-            [] { return stdRenderBabylon_state.bloomCompositeTarget; } },
+            [] { return stdRenderBabylon_state.pOutput->chain.sceneResult(); }, TargetLife::Pooled },
     };
 
     // std3D on a new device with a swapchain and every effect off.
@@ -174,7 +189,29 @@ namespace
         return !ReadTexture(texture, 0).empty();
     }
 
-    // Presents with stage alone on a new device and returns its target, which the chain then borrows.
+    // How often the submitted frames drew with fragment shader shader.
+    size_t CountDraws(const SwapchainDevice& device, const render::ShaderDesc& shader)
+    {
+        size_t count = 0;
+        for ( const std::vector<render::Command>& aCommands : device.aFrames )
+        {
+            for ( const render::Command& command : aCommands )
+            {
+                const render::SetPipeline* pSet = std::get_if<render::SetPipeline>(&command);
+                const render::PipelineDesc* pDesc = pSet ? device.GetPipelineDesc(pSet->pipeline) : nullptr;
+                count += pDesc && pDesc->fragmentShader == shader ? 1u : 0u;
+            }
+        }
+        return count;
+    }
+
+    bool LastRunHas(std::string_view name)
+    {
+        const std::vector<std::string_view>& aRun = stdRenderBabylon_state.pOutput->chain.lastRun();
+        return std::find(aRun.begin(), aRun.end(), name) != aRun.end();
+    }
+
+    // Presents with stage alone on a new device and returns its target, which the chain then keeps.
     render::TextureHandle PresentStage(const SceneStage& stage)
     {
         stage.pfSet(true);
@@ -207,7 +244,7 @@ TEST(std3DBabylonOutputScene, ANewBackBufferEndsTheKeptSceneOfEveryStage)
         const render::TextureHandle target = PresentStage(stage);
 
         TEST_ASSERT_TRUE(stdRenderBabylon_SetBackBufferSize(32u, 32u, nullptr));
-        TEST_ASSERT_FALSE_MESSAGE(IsLive(target), stage.pName);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(stage.life == TargetLife::Pooled, IsLive(target), stage.pName);
         TEST_ASSERT_TRUE_MESSAGE(stdRenderBabylon_state.pOutput->chain.sceneResult().isNull(), stage.pName);
         AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), stage.pName);
 
@@ -218,13 +255,22 @@ TEST(std3DBabylonOutputScene, ANewBackBufferEndsTheKeptSceneOfEveryStage)
     }
 }
 
-TEST(std3DBabylonOutputScene, AStageSetOffIsGoneFromTheNextCapture)
+TEST(std3DBabylonOutputScene, AStageSetOffStaysInCapturesUntilTheNextPresent)
 {
     for ( const SceneStage& stage : aSceneStages )
     {
         SwapchainDevice& device = OpenWindow();
-        static_cast<void>(PresentStage(stage));
+        const render::TextureHandle target = PresentStage(stage);
         stage.pfSet(false);
+
+        // Without the texture it was presented from, only the scene before the stage is left to show.
+        const bool bKept = stage.life != TargetLife::Option;
+        TEST_ASSERT_EQUAL_INT_MESSAGE(bKept, IsLive(target), stage.pName);
+        AssertCaptureReads(device, bKept ? target : stdRenderBabylon_GetColorTarget(), stage.pName);
+        AssertCaptureReads(device, bKept ? target : stdRenderBabylon_GetColorTarget(), stage.pName);
+
+        PresentScene();
+        TEST_ASSERT_TRUE_MESSAGE(stdRenderBabylon_GetPresentSource() == stdRenderBabylon_GetColorTarget(), stage.pName);
         AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), stage.pName);
 
         // Resizing afterwards frees the targets that stayed.
@@ -232,6 +278,104 @@ TEST(std3DBabylonOutputScene, AStageSetOffIsGoneFromTheNextCapture)
         AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), stage.pName);
         CloseWindow();
     }
+}
+
+TEST(std3DBabylonOutputScene, AStageSetOnIsNotInCapturesUntilTheNextPresent)
+{
+    for ( const SceneStage& stage : aSceneStages )
+    {
+        SwapchainDevice& device = OpenWindow();
+        PresentScene();
+        stage.pfSet(true);
+        AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), stage.pName);
+
+        PresentScene();
+        const render::TextureHandle target = stage.pfTarget();
+        TEST_ASSERT_FALSE_MESSAGE(target == stdRenderBabylon_GetColorTarget(), stage.pName);
+        AssertCaptureReads(device, target, stage.pName);
+        CloseWindow();
+    }
+}
+
+TEST(std3DBabylonOutputScene, OnlyAPresentRunsBloom)
+{
+    const render::ShaderDesc& composite = gameShaders::bloomCompositeFrag();
+    SwapchainDevice& device = OpenWindow();
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.3f));
+    device.aFrames.clear();
+    PresentScene(); // two frames
+    TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, composite));
+
+    // Captures of the last frame, also after the option was set to another strength and to off.
+    const render::TextureHandle scene = stdRenderBabylon_GetPresentSource();
+    AssertCaptureReads(device, scene, "presented");
+    AssertCaptureReads(device, scene, "again");
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.5f));
+    AssertCaptureReads(device, scene, "stronger");
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
+    AssertCaptureReads(device, scene, "off");
+    TEST_ASSERT_TRUE(LastRunHas("bloom")); // still that of the present
+    TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, composite));
+}
+
+TEST(std3DBabylonOutputScene, ACaptureWithoutAKeptSceneRunsNoBloomAndTheNextPresentDoes)
+{
+    const render::ShaderDesc& composite = gameShaders::bloomCompositeFrag();
+    SwapchainDevice& device = OpenWindow();
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.3f));
+    SetPostPass(true);
+
+    // Nothing was presented from this back buffer yet. Not even bloom's pipelines are made.
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetBackBufferSize(32u, 32u, nullptr));
+    TEST_ASSERT_TRUE(stdRenderBabylon_state.pOutput->chain.sceneResult().isNull());
+    device.aFrames.clear();
+    const size_t numPipelinesAsked = device.numPipelinesAsked;
+    AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), "before a present");
+    AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), "before a present, again");
+    TEST_ASSERT_FALSE(LastRunHas("bloom"));
+    TEST_ASSERT_TRUE(LastRunHas("tone map"));
+    TEST_ASSERT_EQUAL_size_t(numPipelinesAsked, device.numPipelinesAsked);
+
+    PresentScene();
+    TEST_ASSERT_TRUE(LastRunHas("bloom"));
+    TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, composite));
+
+    // Bloom's result is the chain's own, but the post pass's target it was made from goes.
+    const render::TextureHandle scene = stdRenderBabylon_GetPresentSource();
+    TEST_ASSERT_FALSE(scene == stdRenderBabylon_state.aPostTargets[0]);
+    SetPostPass(false);
+    TEST_ASSERT_TRUE(IsLive(scene));
+    AssertCaptureReads(device, stdRenderBabylon_GetColorTarget(), "without the borrowed texture");
+    TEST_ASSERT_FALSE(LastRunHas("bloom"));
+    TEST_ASSERT_EQUAL_size_t(2u, CountDraws(device, composite));
+
+    PresentScene();
+    TEST_ASSERT_TRUE(LastRunHas("bloom"));
+    TEST_ASSERT_EQUAL_size_t(4u, CountDraws(device, composite));
+}
+
+TEST(std3DBabylonOutputScene, ACaptureAfterAnOptionChangeShowsThePresentedImage)
+{
+    if ( !OpenGpuStd3D(32u, 16u) )
+    {
+        TEST_IGNORE_MESSAGE("no SDL GPU device");
+    }
+    const auto present = []
+    {
+        RenderScene([]
+        {
+            DrawQuad(nullptr, (Std3DRenderState)0, 0.0f, 0.0f, 32.0f, 16.0f, 0.9f, 0xFF203040u);
+            DrawQuad(nullptr, (Std3DRenderState)0, 12.0f, 4.0f, 20.0f, 12.0f, 0.5f, 0xFFFFFFFFu);
+        });
+    };
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.5f));
+    present();
+    const std::vector<std::byte> aPresented = CapturePresented(32u, 16u);
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
+    TEST_ASSERT_TRUE(CapturePresented(32u, 16u) == aPresented);
+
+    present();
+    TEST_ASSERT_FALSE(CapturePresented(32u, 16u) == aPresented);
 }
 
 TEST(std3DBabylonOutputScene, TheBackBufferItselfIsLetGoWhereverItIsMadeAnew)
@@ -318,7 +462,11 @@ TEST_GROUP_RUNNER(std3DBabylonOutputScene)
 {
     RUN_TEST_CASE(std3DBabylonOutputScene, CapturesReadWhatTheLastPresentKeptAndRunNoStageAgain);
     RUN_TEST_CASE(std3DBabylonOutputScene, ANewBackBufferEndsTheKeptSceneOfEveryStage);
-    RUN_TEST_CASE(std3DBabylonOutputScene, AStageSetOffIsGoneFromTheNextCapture);
+    RUN_TEST_CASE(std3DBabylonOutputScene, AStageSetOffStaysInCapturesUntilTheNextPresent);
+    RUN_TEST_CASE(std3DBabylonOutputScene, AStageSetOnIsNotInCapturesUntilTheNextPresent);
+    RUN_TEST_CASE(std3DBabylonOutputScene, OnlyAPresentRunsBloom);
+    RUN_TEST_CASE(std3DBabylonOutputScene, ACaptureWithoutAKeptSceneRunsNoBloomAndTheNextPresentDoes);
+    RUN_TEST_CASE(std3DBabylonOutputScene, ACaptureAfterAnOptionChangeShowsThePresentedImage);
     RUN_TEST_CASE(std3DBabylonOutputScene, TheBackBufferItselfIsLetGoWhereverItIsMadeAnew);
     RUN_TEST_CASE(std3DBabylonOutputScene, ACaptureHasTheGrainOfThePresentedFrame);
     RUN_TEST_CASE(std3DBabylonOutputScene, ACaptureShowsWhatWasDrawnIntoTheBackBufferSinceThePresent);

@@ -6,8 +6,11 @@
 #include <babylon/render/CommandList.h>
 #include <babylon/render/Device.h>
 
+#include <algorithm>
 #include <memory>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include <std/General/std.h>
 
@@ -62,8 +65,70 @@ namespace
         return true;
     }
 
-    // Gives every effect its settings of this frame. An effect whose setup failed is logged once and
-    // stays off until its option is set.
+    // Gives every Hdr effect its settings before a scene is recorded: those of its option for a present,
+    // off for a capture. An effect whose setup failed is logged once and stays off until its option is set.
+    void stdRenderBabylon_SetHdrSettings(StdRenderBabylonOutput& output, bool bPresent)
+    {
+        StdRenderBabylonState& state = stdRenderBabylon_state;
+
+        if ( bPresent && state.bloom > 0.0f && !state.bBloomSetupFailed )
+        {
+            state.bBloomSetupFailed = !output.bloom.prepare(*state.pDevice); // logged there
+        }
+        output.bloom.setStrength(bPresent && !state.bBloomSetupFailed ? state.bloom : 0.0f);
+    }
+
+    // After a present recorded its scene: an Hdr effect that was on but isn't in it failed. It is logged
+    // and stays off until its option is set, or it would fail, and Babylon warn, in every frame.
+    void stdRenderBabylon_CheckHdrEffects(const StdRenderBabylonOutput& output)
+    {
+        StdRenderBabylonState& state = stdRenderBabylon_state;
+        const auto failed = [&output](const postfx::Effect& effect)
+        {
+            const std::vector<std::string_view>& aRun = output.chain.lastRun();
+            return effect.active() && std::find(aRun.begin(), aRun.end(), effect.name()) == aRun.end();
+        };
+
+        if ( failed(output.bloom) )
+        {
+            STDLOG_ERROR("stdRenderBabylon: could not record the bloom; presenting without it.\n");
+            state.bBloomSetupFailed = true;
+        }
+        else if ( output.bloom.active() && !state.bBloomLogged )
+        {
+            stdRenderBabylon_LogBloom(state.bloom, state.width, state.height);
+            state.bBloomLogged = true;
+        }
+    }
+
+    // Records the scene the stages left with the Hdr effects as they are set, and keeps it. False without
+    // a back buffer; no scene is kept then.
+    bool stdRenderBabylon_KeepScene(StdRenderBabylonOutput& output, render::CommandList& list)
+    {
+        output.scene = {};
+        if ( stdRenderBabylon_state.colorTarget.isNull() )
+        {
+            output.chain.dropScene();
+            return false;
+        }
+
+        postfx::FrameInputs frame;
+        frame.color       = stdRenderBabylon_SceneSource();
+        frame.colorFormat = stdRenderBabylon_state.colorFormat;
+        frame.width       = stdRenderBabylon_state.width;
+        frame.height      = stdRenderBabylon_state.height;
+        frame.frameIndex  = stdRenderBabylon_state.grainFrame;
+        if ( !output.chain.recordScene(list, frame) )
+        {
+            return false;
+        }
+
+        output.scene = frame.color;
+        return true;
+    }
+
+    // Gives every Resolve and Ldr effect its settings before an output is recorded. An effect whose setup
+    // failed is logged once and stays off until its option is set.
     void stdRenderBabylon_SetOutputSettings(StdRenderBabylonOutput& output)
     {
         StdRenderBabylonState& state = stdRenderBabylon_state;
@@ -110,10 +175,11 @@ namespace stdRenderBabylonInternal
     bool stdRenderBabylon_OpenOutput()
     {
         render::Device& device = *stdRenderBabylon_state.pDevice;
-        std::unique_ptr<StdRenderBabylonOutput> pOutput = std::make_unique<StdRenderBabylonOutput>(device);
+        std::unique_ptr<StdRenderBabylonOutput> pOutput = std::make_unique<StdRenderBabylonOutput>(device,
+            stdRenderBabylon_state.colorFormat);
 
         // The legacy presentation has no tone map: the chain's plain copy takes its place.
-        if ( !pOutput->chain.open()
+        if ( !pOutput->chain.open() || !pOutput->chain.add(pOutput->bloom)
             || (stdRenderBabylon_state.bToneMap && !pOutput->chain.add(pOutput->toneMap))
             || !pOutput->chain.add(pOutput->smaa) || !pOutput->chain.add(pOutput->sharpening)
             || !pOutput->chain.add(pOutput->vignette) || !pOutput->chain.add(pOutput->filmGrain) )
@@ -142,33 +208,26 @@ namespace stdRenderBabylonInternal
     bool stdRenderBabylon_RecordOutputScene(render::CommandList& list)
     {
         StdRenderBabylonOutput& output = *stdRenderBabylon_state.pOutput;
-        output.scene = {};
-        if ( stdRenderBabylon_state.colorTarget.isNull() )
-        {
-            output.chain.dropScene();
-            return false;
-        }
-
-        postfx::FrameInputs frame;
-        frame.color       = stdRenderBabylon_PresentSource();
-        frame.colorFormat = stdRenderBabylon_state.colorFormat;
-        frame.width       = stdRenderBabylon_state.width;
-        frame.height      = stdRenderBabylon_state.height;
-        frame.frameIndex  = stdRenderBabylon_state.grainFrame;
-        if ( !output.chain.recordScene(list, frame) )
+        stdRenderBabylon_SetHdrSettings(output, true);
+        if ( !stdRenderBabylon_KeepScene(output, list) )
         {
             return false;
         }
 
-        output.scene = frame.color;
+        stdRenderBabylon_CheckHdrEffects(output);
         return true;
     }
 
     bool stdRenderBabylon_EnsureOutputScene(render::CommandList& list)
     {
-        const render::TextureHandle scene = stdRenderBabylon_state.pOutput->scene;
-        return (!scene.isNull() && scene == stdRenderBabylon_PresentSource())
-            || stdRenderBabylon_RecordOutputScene(list);
+        StdRenderBabylonOutput& output = *stdRenderBabylon_state.pOutput;
+        if ( !output.scene.isNull() )
+        {
+            return true;
+        }
+
+        stdRenderBabylon_SetHdrSettings(output, false); // the next present sets them again
+        return stdRenderBabylon_KeepScene(output, list);
     }
 
     bool stdRenderBabylon_RecordOutput(render::CommandList& list, render::TextureHandle target,

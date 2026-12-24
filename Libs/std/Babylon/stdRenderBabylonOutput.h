@@ -1,5 +1,6 @@
-// The second half of a presented frame in the Babylon render adapter: one postfx chain with the tone
-// map, SMAA, sharpening, the vignette and the film grain, for the window and for captures.
+// The end of a presented frame in the Babylon render adapter: one postfx chain. Bloom works on the scene,
+// once per present; the tone map, SMAA, sharpening, the vignette and the film grain follow in every
+// output, for the window and for captures.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
 #pragma once
 
@@ -11,6 +12,7 @@
 
 #include <cstdint>
 
+#include "stdRenderBabylonBloom.h"
 #include "stdRenderBabylonSharpening.h"
 #include "stdRenderBabylonSmaa.h"
 #include "stdRenderBabylonToneMap.h"
@@ -26,8 +28,16 @@ namespace stdRenderBabylonInternal
     // The chain and the effects it borrows.
     struct StdRenderBabylonOutput
     {
-        explicit StdRenderBabylonOutput(babylon::render::Device& device) : chain(device) {}
+        StdRenderBabylonOutput(babylon::render::Device& device, babylon::render::TextureFormat sceneFormat)
+            : bloom(sceneFormat)
+            , chain(device)
+        {
+        }
 
+        // Hdr, on the scene. Only a present records them, once; a capture never does.
+        StdRenderBabylonBloomEffect bloom;
+
+        // Resolve and Ldr, in every output.
         StdRenderBabylonToneMapEffect toneMap;
         StdRenderBabylonSmaaEffect smaa;
         StdRenderBabylonSharpeningEffect sharpening;
@@ -44,14 +54,17 @@ namespace stdRenderBabylonInternal
     bool stdRenderBabylon_OpenOutput();
     void stdRenderBabylon_CloseOutput();
 
-    // Keeps the scene as the stages left it (stdRenderBabylon_PresentSource) for the outputs of this
-    // present and the captures after it. The texture is borrowed, not copied: later draws into it show
-    // up in later outputs. False without a back buffer; no scene is kept then.
+    // For a present: runs the Hdr effects that are on over the scene as the stages left it
+    // (stdRenderBabylon_SceneSource) and keeps the result for the outputs of this present and the
+    // captures after it. An effect that fails is logged once, left out, and stays off until its option is
+    // set. Without an effect the result is the stages' texture itself, borrowed, not copied: later draws
+    // into it show up in later outputs. False without a back buffer; no scene is kept then.
     bool stdRenderBabylon_RecordOutputScene(babylon::render::CommandList& list);
 
-    // The same for a capture, which shows the scene of the last present: records only when none is kept,
-    // before the first present of a back buffer, or when the present source has changed since, because a
-    // stage's option was set.
+    // For a capture, which shows the scene of the last present, also when an option was set since. Only
+    // when none is kept, because nothing was presented since the back buffer was made or a texture the
+    // chain borrowed was destroyed, it keeps the stages' scene without any Hdr effect. A capture must not
+    // run one: an effect may carry state from frame to frame, which only a present may advance.
     bool stdRenderBabylon_EnsureOutputScene(babylon::render::CommandList& list);
 
     // Records the final pass and the output effects that are on from the kept scene over the whole
@@ -61,7 +74,7 @@ namespace stdRenderBabylonInternal
         babylon::render::TextureHandle target, babylon::render::TextureFormat format, uint32_t width,
         uint32_t height);
 
-    // Forgets the kept scene when it is texture, which is about to be destroyed.
+    // Forgets the kept scene when it was recorded from texture, which is about to be destroyed.
     // stdRenderBabylon_DestroyTexture calls it, so everything a stage frees through that is covered.
     void stdRenderBabylon_ForgetOutputScene(babylon::render::TextureHandle texture);
 }

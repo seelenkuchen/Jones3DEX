@@ -5,8 +5,10 @@
 
 #include "../stdRenderBabylonInternal.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -198,7 +200,8 @@ TEST(std3DBabylonGpu, AllEffectPipelinesStopGrowingAfterTheSecondFrame)
     }
 
     // Every enabled stage ran in the last round.
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bBloomRan);
+    const std::vector<std::string_view>& aRun = stdRenderBabylon_state.pOutput->chain.lastRun();
+    TEST_ASSERT_TRUE(std::find(aRun.begin(), aRun.end(), "bloom") != aRun.end());
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bDofRan);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bShaftsRan);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bFlareRan);

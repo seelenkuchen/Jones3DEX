@@ -88,7 +88,6 @@ namespace stdRenderBabylonInternal
     inline constexpr float stdRenderBabylon_aBloomStrength[] = { 0.0f, 0.15f, 0.3f, 0.5f };
     inline constexpr int stdRenderBabylon_kBloomMaxLevel =
         (int)(sizeof(stdRenderBabylon_aBloomStrength) / sizeof(stdRenderBabylon_aBloomStrength[0])) - 1;
-    inline constexpr int stdRenderBabylon_kBloomLevels = 5; // half, quarter, eighth, sixteenth, 1/32
 
     // Added: the built-in depth-of-field stage (M9.14). engine.renderer.dof.cutscenes and
     // engine.renderer.dof.gameplay are read when the frame owner opens; the strength scales the
@@ -273,23 +272,11 @@ namespace stdRenderBabylonInternal
         std::unique_ptr<babylon::shadow::DirectionalShadowMap> pShadowMap;
         std::unique_ptr<postfx::ShadowReceiveEffect> pPostfxShadowReceive;
 
-        // Added: the built-in bloom stage before the tone map. The prefilter target is half the
-        // scene size; downsamples go to 1/4, 1/8, 1/16 and 1/32, then additive tent upsamples run
-        // back to 1/2, and a scene-sized composite adds the result to the scene source. All targets
-        // are in the scene format and are recreated when the scene size or render scale changes.
-        // bBloomRan tells PresentSource to read the composite after a presenting submit.
+        // Added: the option of the bloom, an Hdr effect of the output chain (stdRenderBabylonBloom.h). A
+        // failure while setting it up or recording it keeps it off until the option is set.
         float bloom = 0.0f;
         bool bBloomSetupFailed = false;
-        bool bBloomRan = false;
-        bool bBloomLogged = false; // one status line per open (or strength change) proves the stage runs
-        render::TextureHandle bloomCompositeTarget;
-        render::TextureHandle aBloomTargets[stdRenderBabylon_kBloomLevels];
-        uint32_t bloomWidth  = 0; // the scene size the targets were made for
-        uint32_t bloomHeight = 0;
-        render::PipelineHandle bloomPrefilterPipeline;
-        render::PipelineHandle bloomDownsamplePipeline;
-        render::PipelineHandle bloomUpsamplePipeline;
-        render::PipelineHandle bloomCompositePipeline;
+        bool bBloomLogged = false; // one status line per open (or strength change) proves that it runs
 
         // Added: the built-in depth-of-field stage after the post chain and before bloom. The
         // half-res target holds the gather blur, the scene-sized target the composited result.
@@ -538,7 +525,6 @@ namespace stdRenderBabylonInternal
         uint8_t* pDst, uint32_t dstWidth, uint32_t dstHeight);
 
     // The stage targets' free functions, called when the back buffer is freed.
-    void stdRenderBabylon_FreeBloomTargets();
     void stdRenderBabylon_FreeDoFTargets();
     void stdRenderBabylon_FreeWaterTargets();
     void stdRenderBabylon_FreeContactShadowTargets();
@@ -561,7 +547,6 @@ namespace stdRenderBabylonInternal
     bool stdRenderBabylon_EnsureShadowMap();
     // Added: M11.2g. The character-shadow stage's scene-sized target, shared by the caster mask.
     bool stdRenderBabylon_EnsureShadowTargets(uint32_t width, uint32_t height);
-    bool stdRenderBabylon_RecordBloom(render::CommandList& list);
     bool stdRenderBabylon_RecordDoF(render::CommandList& list);
     bool stdRenderBabylon_RecordWaterRipples(render::CommandList& list);
     bool stdRenderBabylon_RecordContactShadows(render::CommandList& list);
@@ -598,7 +583,6 @@ namespace stdRenderBabylonInternal
     // The source helpers and the SSAO projection the stages share.
     render::TextureHandle stdRenderBabylon_ChainSource();
     render::TextureHandle stdRenderBabylon_SceneSource();
-    render::TextureHandle stdRenderBabylon_PresentSource();
     void stdRenderBabylon_SsaoProjection(uint32_t width, uint32_t height, float* pTanHalfX,
         float* pTanHalfY);
     bool stdRenderBabylon_EnsureColorGradingLut();

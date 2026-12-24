@@ -216,16 +216,17 @@ float stdRenderBabylon_GetSharpening();
 
 // Added: the built-in bloom stage on the 3D scene, before the tone map. strength is 0 (off) to 0.5
 // (the High choice); the prefilter's soft-knee threshold (0.6) and knee (0.3) and the option levels'
-// strengths live in stdRenderBabylon.cpp. On: a half-size soft-knee luminance prefilter, a
+// strengths live in the adapter. On: a half-size soft-knee luminance prefilter, a
 // downsample chain to 1/32 of the scene, additive tent upsamples back to 1/2 and a scene-sized
 // composite that adds the result times the strength to the scene; its targets are in the scene
-// format, at the scene size times the render scale, and are recreated when that size changes. The
-// tone map then reads the composite. Off: no bloom pass is recorded and the image is byte-identical
-// to the path without the option. The HUD layer, menus and prompts come after and are untouched.
-// A finite value outside 0..0.5 is clamped; a non-finite one is refused, logging why and changing
-// nothing. Opening reads engine.renderer.bloom (0 off, 1 Low, 2 Medium, 3 High = strength 0, 0.15,
-// 0.3, 0.5; default 1 in Enhanced builds, 0 in Retail/QOL-off ones); this setter changes it until
-// the next open. Closing frees the stage's targets and pipelines.
+// format, at the scene size times the render scale, and belong to the output chain, which frees them
+// after a frame without them. The tone map then reads the composite. Off: no bloom pass is recorded
+// and the image is byte-identical to the path without the option. A failure is logged once, and frames
+// are presented without bloom until this is set again. The HUD layer, menus and prompts come after and
+// are untouched. A finite value outside 0..0.5 is clamped; a non-finite one is refused, logging why and
+// changing nothing. Opening reads engine.renderer.bloom (0 off, 1 Low, 2 Medium, 3 High = strength 0,
+// 0.15, 0.3, 0.5; default 1 in Enhanced builds, 0 in Retail/QOL-off ones); this setter changes it until
+// the next open. Closing frees its targets and pipelines.
 bool stdRenderBabylon_SetBloom(float strength);
 float stdRenderBabylon_GetBloom();
 
@@ -486,6 +487,10 @@ bool stdRenderBabylon_HasHudOverlay();
 // logging why, when not open, without a back buffer, while a frame is being recorded, or when the
 // device refuses the frame.
 //
+// Added: it shows the scene the last presenting submit kept, so an option of bloom or an earlier stage
+// that was set since shows only after the next one. Without a kept scene (nothing presented since the
+// back buffer was made, or its texture was destroyed) it shows the scene without bloom.
+//
 // Added: width and height must be the size the real present uses (the window's drawable size, or
 // the back buffer without a window). The capture shares the output chain's scratch targets with the
 // present, so a different size makes extra targets, which are freed after an idle frame; that is fine
@@ -549,10 +554,13 @@ void stdRenderBabylon_ClearPostPasses();
 
 size_t stdRenderBabylon_GetNumPostPasses();
 
-// What the final tone-map pass samples: the bloom composite after a presenting submit ran the bloom
-// stage, else the light-shaft composite, the depth-of-field output, the output of the chain's last
-// pass, else the back buffer color target (null without a back buffer). Its size is the scaled scene size (GetRenderWidth/Height). Its contents are those of
-// the last presenting submit; tests read it back. With the default tone map it is the presented
+// What the final tone-map pass samples: the scene the last presenting submit kept, which is the bloom
+// composite when bloom ran, else the output of the last stage or pass that ran, or the back buffer
+// color target. Setting an option doesn't change it before the next presenting submit, unless that
+// destroys the texture. Without a kept scene (nothing presented since the back buffer was made) it is
+// what the stages left, normally the back buffer color target (null without a back buffer). Its size
+// is the scaled scene size (GetRenderWidth/Height). Its contents are those of the last presenting
+// submit; tests read it back. With the default tone map it is the presented
 // image up to the 0..1 clamp and the final pass's resample to the presented size.
 babylon::render::TextureHandle stdRenderBabylon_GetPresentSource();
 

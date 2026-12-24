@@ -88,7 +88,7 @@ namespace stdRenderBabylonInternal
 
     // Added: the scene after the post chain, the water-ripple stage, the contact-shadow stage, the
     // character-shadow stage, the ambient-occlusion stage, the motion-blur stage, the depth-of-field
-    // stage and the light-shaft stage, which bloom then reads.
+    // stage, the light-shaft stage and the lens-flare stage, which the output chain then reads.
     render::TextureHandle stdRenderBabylon_SceneSource()
     {
         if ( stdRenderBabylon_state.bFlareRan
@@ -140,19 +140,6 @@ namespace stdRenderBabylonInternal
         }
 
         return stdRenderBabylon_ChainSource();
-    }
-
-    // The texture the final tone map samples: the bloom composite after a presenting submit ran the
-    // bloom stage, else the depth-of-field output, the post chain's output or the back buffer.
-    render::TextureHandle stdRenderBabylon_PresentSource()
-    {
-        if ( stdRenderBabylon_state.bBloomRan
-            && !stdRenderBabylon_state.bloomCompositeTarget.isNull() )
-        {
-            return stdRenderBabylon_state.bloomCompositeTarget;
-        }
-
-        return stdRenderBabylon_SceneSource();
     }
 
     // The post-processing chain into the frame: pass i reads the output of pass i - 1 (the back buffer

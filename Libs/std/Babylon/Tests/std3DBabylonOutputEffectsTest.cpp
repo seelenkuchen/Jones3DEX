@@ -1,7 +1,7 @@
 // The std3DBabylonOutputEffects suite: the output effects when a pipeline, texture or sampler can't be
-// made, and the resources they hold. A failed setup is not tried again until its
-// option is set; every other failure is tried again with the next frame, and the chain warns once when
-// an effect starts failing. The frame is presented either way.
+// made, and the resources they hold. A failed setup, and any failure of bloom, is not tried again until
+// its option is set; every other failure is tried again with the next frame, and the chain warns once
+// when an effect starts failing. The frame is presented either way.
 // Part of the std3D Babylon adapter tests; see std3DBabylonTest.cpp for the fixture overview.
 #include "std3DBabylonTestSupport.h"
 #include "std3DBabylonSwapchainDevice.h"
@@ -37,6 +37,7 @@ namespace
     render::ShaderDesc outputEffectsTest_filmGrainShader;
 
     std::string outputEffectsTest_errors;   // what the adapter logged as errors
+    std::string outputEffectsTest_status;   // what it logged as status, in a test that captures it
     std::string outputEffectsTest_warnings; // what Babylon warned about while presenting or capturing
 
     int J3DAPI CaptureError(const char* pFormat, ...)
@@ -47,6 +48,17 @@ namespace
         const int length = std::vsnprintf(aLine, sizeof(aLine), pFormat, args);
         va_end(args);
         outputEffectsTest_errors += aLine;
+        return length;
+    }
+
+    int J3DAPI CaptureStatus(const char* pFormat, ...)
+    {
+        char aLine[1024];
+        va_list args;
+        va_start(args, pFormat);
+        const int length = std::vsnprintf(aLine, sizeof(aLine), pFormat, args);
+        va_end(args);
+        outputEffectsTest_status += aLine;
         return length;
     }
 
@@ -92,6 +104,7 @@ namespace
     {
         SwapchainDevice& device = UseWindowDevice();
         OpenStd3D(kWidth, kHeight);
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetAntiAliasing(false));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetSharpening(0.0f));
         TEST_ASSERT_TRUE(stdRenderBabylon_SetVignette(false));
@@ -207,7 +220,7 @@ namespace
         device.refusePipeline = nullptr;
     }
 
-    // With the refusal set: the first frame fails the setup and logs pMessage once, and two more
+    // With the refusal set: the first frame fails the setup or, for bloom, the recording and logs pMessage once, and two more
     // frames, which could succeed, neither ask the device for anything nor log it again. Setting the
     // option brings the effect, which draws with shader, back.
     void AssertSetupFailureSticks(SwapchainDevice& device, const bool& bFailed, const char* pMessage,
@@ -255,6 +268,11 @@ namespace
         TEST_ASSERT_FALSE(bFailed);
         TEST_ASSERT_TRUE(FrameUses(device, shader));
         TEST_ASSERT_EQUAL_size_t(numWarnings, CountWarnings(pWarning));
+    }
+
+    void SetBloom()
+    {
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.3f));
     }
 
     void SetSmaa()
@@ -379,6 +397,71 @@ TEST(std3DBabylonOutputEffects, AFailedSmaaSetupIsNotTriedAgainUntilTheOptionIsS
         render::TextureFormat::Rgba8);
     AssertSetupFailureSticks(*pDevice, bFailed, "could not create SMAA's search texture",
         gameShaders::smaaBlendFrag(), SetSmaa);
+}
+
+TEST(std3DBabylonOutputEffects, AFailedBloomIsNotTriedAgainUntilTheOptionIsSet)
+{
+    const bool& bFailed = stdRenderBabylon_state.bBloomSetupFailed;
+    const render::ShaderDesc& composite = gameShaders::bloomCompositeFrag();
+
+    const render::ShaderDesc aShaders[] = { gameShaders::bloomPrefilterFrag(), gameShaders::bloomDownsampleFrag(),
+        gameShaders::bloomUpsampleFrag(), composite };
+    for ( const render::ShaderDesc& shader : aShaders )
+    {
+        SwapchainDevice& device = OpenWindow();
+        RefusePipeline(device, shader);
+        AssertSetupFailureSticks(device, bFailed, "could not create the bloom passes", composite, SetBloom);
+        TEST_ASSERT_EQUAL_size_t(0u, CountErrors("could not record the bloom"));
+        CloseWindow();
+    }
+
+    // Its first level, its last one, and the target the chain gives it for the result.
+    struct RefusedTarget
+    {
+        uint32_t width;
+        uint32_t height;
+        const char* pError; // of the effect itself
+    };
+    const RefusedTarget aTargets[] = { { 32u, 24u, "could not create the 32x24 bloom target" },
+        { 2u, 2u, "could not create the 2x2 bloom target" }, { kWidth, kHeight, nullptr } };
+    for ( const RefusedTarget& target : aTargets )
+    {
+        SwapchainDevice& device = OpenWindow();
+        const size_t numTextures = device.GetTextureCount();
+        RefuseTexture(device, target.width, target.height, stdRenderBabylon_GetColorFormat());
+        AssertSetupFailureSticks(device, bFailed, "could not record the bloom; presenting without it", composite,
+            SetBloom);
+        TEST_ASSERT_EQUAL_size_t(1u, CountWarnings("the scratch texture could not be created"));
+        TEST_ASSERT_EQUAL_size_t(target.pError ? 1u : 0u, CountWarnings("the effect 'bloom' failed and is skipped"));
+        if ( target.pError )
+        {
+            TEST_ASSERT_EQUAL_size_t(1u, CountErrors(target.pError));
+        }
+
+        // Off, its result and levels are gone after an idle frame.
+        TEST_ASSERT_EQUAL_size_t(numTextures + 6u, device.GetTextureCount());
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
+        PresentScene(device);
+        TEST_ASSERT_EQUAL_size_t(numTextures, device.GetTextureCount());
+        CloseWindow();
+    }
+}
+
+TEST(std3DBabylonOutputEffects, BloomIsReportedOncePerOptionChangeWhenItRuns)
+{
+    const char* const pLine = "bloom on, strength 0.3; targets 32x24, 16x12, 8x6, 4x3, 2x2, composite 64x48.";
+    SwapchainDevice& device = OpenWindow();
+    StdGeneralTest_GetHostServices()->pStatusPrint = CaptureStatus;
+    outputEffectsTest_status.clear();
+    for ( size_t change = 1; change <= 2u; ++change )
+    {
+        SetBloom();
+        TEST_ASSERT_TRUE(Capture(device)); // without bloom, which hasn't run yet
+        TEST_ASSERT_EQUAL_size_t(change - 1u, Count(outputEffectsTest_status, "bloom on"));
+        PresentScene(device);
+        PresentScene(device);
+        TEST_ASSERT_EQUAL_size_t_MESSAGE(change, Count(outputEffectsTest_status, pLine), outputEffectsTest_status.c_str());
+    }
 }
 
 TEST(std3DBabylonOutputEffects, ARefusedSmaaBlendPipelineOrTargetIsTriedAgainEachFrame)
@@ -564,6 +647,7 @@ TEST(std3DBabylonOutputEffects, ClosingFreesEverythingAndOpeningAgainMakesTheSam
     for ( int round = 0; round < 2; ++round )
     {
         SwapchainDevice& device = OpenWindow();
+        SetBloom();
         SetSmaa();
         SetSharpening();
         TEST_ASSERT_TRUE(stdRenderBabylon_SetVignette(true));
@@ -571,6 +655,7 @@ TEST(std3DBabylonOutputEffects, ClosingFreesEverythingAndOpeningAgainMakesTheSam
         PresentScene(device);
         TEST_ASSERT_TRUE(Capture(device));
         PresentScene(device);
+        TEST_ASSERT_TRUE(FrameUses(device, gameShaders::bloomCompositeFrag()));
         TEST_ASSERT_TRUE(FrameUses(device, gameShaders::smaaBlendFrag()));
         TEST_ASSERT_TRUE(FrameUses(device, gameShaders::casFrag()));
         aNumPipelines[round] = device.GetPipelineCount();
@@ -662,6 +747,8 @@ TEST(std3DBabylonOutputEffects, ACaptureGivesItsScratchTargetsBackOnEveryWayOut)
 TEST_GROUP_RUNNER(std3DBabylonOutputEffects)
 {
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedSmaaSetupIsNotTriedAgainUntilTheOptionIsSet);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedBloomIsNotTriedAgainUntilTheOptionIsSet);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, BloomIsReportedOncePerOptionChangeWhenItRuns);
     RUN_TEST_CASE(std3DBabylonOutputEffects, ARefusedSmaaBlendPipelineOrTargetIsTriedAgainEachFrame);
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedSharpeningOrCameraEffectSetupIsNotTriedAgainUntilTheOptionIsSet);
     RUN_TEST_CASE(std3DBabylonOutputEffects, ARefusedSharpeningPipelineIsTriedAgainEachFrame);

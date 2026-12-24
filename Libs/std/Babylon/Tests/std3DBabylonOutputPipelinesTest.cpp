@@ -1,5 +1,6 @@
 // The std3DBabylonOutputPipelines suite: the adapter's output effects one by one, without std3D. Each
-// keeps one pipeline per output format, frees what it made and is active only with its setting.
+// keeps one pipeline per output format, or its fixed set for the scene's format when it runs on the
+// scene, frees what it made and is active only with its setting.
 // Part of the std3D Babylon adapter tests; see std3DBabylonTest.cpp for the fixture overview.
 #include "std3DBabylonTestSupport.h"
 #include "std3DBabylonSwapchainDevice.h"
@@ -216,8 +217,45 @@ TEST(std3DBabylonOutputPipelines, SharpeningHasOnePipelinePerOutputFormatAndIsAc
     AssertOnePipelinePerFormat(bench, effect, gameShaders::casFrag(), 0u, 0u);
 }
 
+TEST(std3DBabylonOutputPipelines, BloomHasFourPipelinesAndFiveLevelsAndIsActiveAboveZero)
+{
+    EffectBench bench;
+    bench.Open();
+    const size_t numOwnTextures = bench.device.GetTextureCount();
+    StdRenderBabylonBloomEffect effect(bench.aFormats[0]);
+    TEST_ASSERT_TRUE(effect.stage() == postfx::Stage::Hdr);
+    TEST_ASSERT_FALSE(effect.active());
+    effect.setStrength(0.3f);
+    TEST_ASSERT_TRUE(effect.active());
+
+    for ( int round = 0; round < 2; ++round )
+    {
+        // Making the pipelines ahead leaves nothing to make for the recording.
+        TEST_ASSERT_TRUE(effect.prepare(bench.device));
+        for ( int repeat = 0; repeat < 2; ++repeat )
+        {
+            TEST_ASSERT_TRUE(bench.Record(effect, 0));
+            bench.AssertLastPass(0, gameShaders::bloomCompositeFrag());
+            TEST_ASSERT_EQUAL_size_t(4u, bench.device.GetPipelineCount());
+            TEST_ASSERT_EQUAL_size_t(5u, bench.targets.textureCount());
+            TEST_ASSERT_EQUAL_size_t(numOwnTextures + 5u, bench.device.GetTextureCount());
+        }
+
+        // The scene is read texel by texel, the blurred level filtered.
+        TEST_ASSERT_TRUE(bench.LastSampler(0) == bench.resources.nearestClamp());
+        TEST_ASSERT_TRUE(bench.LastSampler(1) == bench.resources.linearClamp());
+
+        effect.releaseResources();
+        effect.releaseResources();
+        bench.targets.releaseAll();
+        TEST_ASSERT_EQUAL_size_t(0u, bench.device.GetPipelineCount());
+        TEST_ASSERT_EQUAL_size_t(numOwnTextures, bench.device.GetTextureCount());
+    }
+}
+
 TEST_GROUP_RUNNER(std3DBabylonOutputPipelines)
 {
+    RUN_TEST_CASE(std3DBabylonOutputPipelines, BloomHasFourPipelinesAndFiveLevelsAndIsActiveAboveZero);
     RUN_TEST_CASE(std3DBabylonOutputPipelines, TheToneMapHasOnePipelinePerOutputFormat);
     RUN_TEST_CASE(std3DBabylonOutputPipelines, SmaaHasOneBlendPipelinePerOutputFormatAndIsActiveWhileEnabled);
     RUN_TEST_CASE(std3DBabylonOutputPipelines, SharpeningHasOnePipelinePerOutputFormatAndIsActiveAboveZero);

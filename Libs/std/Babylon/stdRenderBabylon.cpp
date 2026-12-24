@@ -11,8 +11,8 @@
 // format, so an Rgba16F scene keeps HDR values through the passes, reading the output of the pass
 // before (the back buffer color for the first) and, as its shader declares, the normal and depth
 // targets. The output chain (stdRenderBabylonOutput.h) then samples the last output instead of the
-// back buffer and writes the frame (the swapchain, or the target of RenderPresentToTexture): the
-// final tone-map pass, then SMAA, sharpening, the vignette and the film grain. The tone map and
+// back buffer, adds bloom and writes the frame (the swapchain, or the target of RenderPresentToTexture):
+// the final tone-map pass, then SMAA, sharpening, the vignette and the film grain. The tone map and
 // present.vert are the plain present pass plus exposure and the operator (0 clamp, 1 PBR Neutral,
 // 2 ACES fitted); at exposure 1 and operator 0 it clamps to 0..1 and presents the same image as the
 // pre-M9.3 present. The back buffer itself is never written by the chain or the final pass.
@@ -572,10 +572,6 @@ void stdRenderBabylon_Close()
 
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.hudPipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.hudCapturePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.bloomPrefilterPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.bloomDownsamplePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.bloomUpsamplePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.bloomCompositePipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.dofGatherPipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.dofCompositePipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shaftMaskPipeline);
@@ -616,7 +612,6 @@ void stdRenderBabylon_FreeBackBuffer()
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.hudNormalTarget);
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.hudDepthTarget);
     stdRenderBabylon_FreePostTargets();
-    stdRenderBabylon_FreeBloomTargets();
     stdRenderBabylon_FreeDoFTargets();
     stdRenderBabylon_FreeWaterTargets();
     stdRenderBabylon_FreeContactShadowTargets();

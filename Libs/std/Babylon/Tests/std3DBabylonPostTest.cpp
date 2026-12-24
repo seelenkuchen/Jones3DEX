@@ -385,6 +385,9 @@ TEST(std3DBabylon, BloomAddsAPrefilterBlurAndCompositeBeforeTheToneMap)
         TEST_ASSERT_TRUE(aPasses[2u + i].desc.colorTargets[0].load == render::LoadOp::DontCare);
     }
 
+    // The last two are both one texel here and still two targets.
+    TEST_ASSERT_FALSE(aPasses[4].desc.colorTargets[0].target == aPasses[5].desc.colorTargets[0].target);
+
     // Upsamples run from 1/32 back to 1/2, adding into the downsampled target.
     for ( size_t i = 0; i < 4u; ++i )
     {

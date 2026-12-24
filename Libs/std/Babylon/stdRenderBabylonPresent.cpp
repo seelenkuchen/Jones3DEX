@@ -243,20 +243,8 @@ namespace
                     }
                 }
 
-                // Added: the built-in bloom stage before the tone map. When its resources or passes
-                // can't be made it is skipped for this and later presents, so the scene is shown
-                // without it. Clearing the flag here also keeps a frame without bloom from reading
-                // an earlier composite.
-                stdRenderBabylon_state.bBloomRan = false;
-                if ( stdRenderBabylon_state.bloom > 0.0f
-                    && !stdRenderBabylon_state.bBloomSetupFailed
-                    && !stdRenderBabylon_RecordBloom(list) )
-                {
-                    STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not record the bloom stage; presenting without it.\n");
-                    stdRenderBabylon_state.bBloomSetupFailed = true;
-                }
-
-                // The scene is complete. It is kept for the window below and for later captures.
+                // The stages are done. The output chain adds bloom and keeps the scene for the window
+                // below and for later captures.
                 const bool bScene = stdRenderBabylon_RecordOutputScene(list);
                 if ( stdRenderBabylon_state.pDevice->info().hasSwapchain )
                 {
@@ -459,5 +447,7 @@ bool stdRenderBabylon_RenderPresentToTexture(render::TextureHandle target,
 
 render::TextureHandle stdRenderBabylon_GetPresentSource()
 {
-    return stdRenderBabylon_PresentSource();
+    const render::TextureHandle kept = stdRenderBabylon_state.pOutput
+        ? stdRenderBabylon_state.pOutput->chain.sceneResult() : render::TextureHandle{};
+    return kept.isNull() ? stdRenderBabylon_SceneSource() : kept;
 }
