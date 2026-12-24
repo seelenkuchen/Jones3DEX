@@ -78,10 +78,9 @@ namespace
         return bWanted && !bFailed;
     }
 
-    // The same for an effect that reads the depth. On a device that can't sample it the effect never runs,
-    // which is no failure: one line per open and option change says so, in place of the status line.
-    template<class HdrEffect>
-    bool stdRenderBabylon_PrepareDepthEffect(HdrEffect& effect, bool bWanted, bool& bFailed, bool& bLogged)
+    // Whether an effect that reads the depth is wanted and gets it. On a device that can't sample it the effect
+    // never runs, which is no failure: one line per open and option change says so, in place of the status line.
+    bool stdRenderBabylon_HasSceneDepth(const postfx::Effect& effect, bool bWanted, bool& bLogged)
     {
         if ( bWanted && !stdRenderBabylon_state.bDepthSampled )
         {
@@ -94,7 +93,33 @@ namespace
             }
             return false;
         }
-        return stdRenderBabylon_PrepareHdrEffect(effect, bWanted, bFailed);
+        return bWanted;
+    }
+
+    // Both for an effect that reads the depth.
+    template<class HdrEffect>
+    bool stdRenderBabylon_PrepareDepthEffect(HdrEffect& effect, bool bWanted, bool& bFailed, bool& bLogged)
+    {
+        return stdRenderBabylon_PrepareHdrEffect(effect,
+            stdRenderBabylon_HasSceneDepth(effect, bWanted, bLogged), bFailed);
+    }
+
+    // Babylon's effects make their pipelines while they record, so a refused one is found out only then. The
+    // contact shadows then stay off as the other effects do. The level and the character shadows are left out
+    // of that frame and tried again in the next one.
+    void stdRenderBabylon_SetShadowSettings(StdRenderBabylonOutput& output, bool bPresent)
+    {
+        StdRenderBabylonState& state = stdRenderBabylon_state;
+
+        // Without a camera transform the direction of the light is unknown.
+        const bool bContact = stdRenderBabylon_HasSceneDepth(output.contactShadows,
+            bPresent && state.bContactShadows && state.bHasCameraTransform, state.bContactShadowsLogged);
+        stdRenderBabylon_SetContactShadowSettings(output.contactShadows,
+            bContact && !state.bContactShadowsSetupFailed);
+
+        // Only a frame whose map was recorded, which needs a caster, has something to receive.
+        stdRenderBabylon_SetLevelShadowReceiveSettings(output.levelShadows, bPresent && state.bLevelMapRecorded);
+        stdRenderBabylon_SetShadowReceiveSettings(output.characterShadows, bPresent && state.bShadowMapRecorded);
     }
 
     void stdRenderBabylon_SetSsaoSettings(StdRenderBabylonOutput& output, bool bPresent)
@@ -154,6 +179,7 @@ namespace
     {
         StdRenderBabylonState& state = stdRenderBabylon_state;
 
+        stdRenderBabylon_SetShadowSettings(output, bPresent);
         stdRenderBabylon_SetSsaoSettings(output, bPresent);
         stdRenderBabylon_SetMotionBlurSettings(output, bPresent);
         stdRenderBabylon_SetDepthOfFieldSettings(output, bPresent);
@@ -201,6 +227,10 @@ namespace
     {
         StdRenderBabylonState& state = stdRenderBabylon_state;
 
+        // The contact shadows have no status line.
+        static_cast<void>(stdRenderBabylon_CheckHdrEffect(output.contactShadows,
+            "contact-shadow stage; presenting without it", state.bContactShadowsSetupFailed,
+            state.bContactShadowsLogged));
         if ( stdRenderBabylon_CheckHdrEffect(output.ssao, "ambient occlusion; presenting without it",
             state.bSsaoSetupFailed, state.bSsaoLogged) )
         {
@@ -234,7 +264,7 @@ namespace
         }
     }
 
-    // The projection of the scene, as the stages that reconstruct positions from the depth use it.
+    // The projection of the scene, for the effects that reconstruct positions from the depth.
     postfx::Projection stdRenderBabylon_SceneProjection()
     {
         const StdRenderBabylonState& state = stdRenderBabylon_state;
@@ -332,7 +362,9 @@ namespace stdRenderBabylonInternal
             stdRenderBabylon_state.colorFormat);
 
         // The legacy presentation has no tone map: the chain's plain copy takes its place.
-        if ( !pOutput->chain.open() || !pOutput->chain.add(pOutput->ssao)
+        if ( !pOutput->chain.open() || !pOutput->chain.add(pOutput->contactShadows)
+            || !pOutput->chain.add(pOutput->levelShadows) || !pOutput->chain.add(pOutput->characterShadows)
+            || !pOutput->chain.add(pOutput->ssao)
             || !pOutput->chain.add(pOutput->motionBlur) || !pOutput->chain.add(pOutput->depthOfField)
             || !pOutput->chain.add(pOutput->lightShafts) || !pOutput->chain.add(pOutput->lensFlare)
             || !pOutput->chain.add(pOutput->bloom)
@@ -411,6 +443,7 @@ namespace stdRenderBabylonInternal
     {
         if ( stdRenderBabylon_state.pOutput )
         {
+            stdRenderBabylon_state.pOutput->contactShadows.resetHistory();
             stdRenderBabylon_state.pOutput->skyLight.restart();
         }
     }

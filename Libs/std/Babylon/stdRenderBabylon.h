@@ -306,24 +306,23 @@ bool stdRenderBabylon_GetWaterRipples();
 bool stdRenderBabylon_SetSsao(int level);
 int stdRenderBabylon_GetSsao();
 
-// Added: the built-in screen-space contact-shadow stage over the HDR scene, after the water
-// ripples and before the ambient-occlusion stage, so ambient occlusion and every later stage read
+// Added: the screen-space contact shadows, an effect of the output chain on the HDR scene, after the water
+// ripples and before the character shadows and the ambient occlusion, so every later effect reads
 // its result. Babylon's postfx `ContactShadowEffect` (ADR-0043) draws it. One fixed overhead light,
 // 35 degrees from vertical and 30 degrees in azimuth in the Z-up game world, is converted to the
 // shader camera's view space from the transform given to std3D_SetCameraTransform; without a
-// camera transform the stage is skipped. A short ray is marched through the depth target toward
+// camera transform the effect is skipped. A short ray is marched through the depth target toward
 // the light, and only ordinary surfaces (the normal target's alpha is the ordinary surface tag,
 // class 3) are darkened; sky-tagged, water-tagged, empty and the 0..0.1 first-person overlay pixels
-// are returned unchanged, as are the HUD, 2D layer, menus and prompts. Off, or a failure, records
-// no pass and the image is byte-identical to the path without the option. A setter before the
-// frame owner is open fails, logging why; closing frees the stage's target and the effect's
-// resources. Opening reads engine.renderer.contactShadows (default on in Enhanced builds, off in
+// are returned unchanged, as are the HUD, 2D layer, menus and prompts. Off, a device that can't sample
+// the depth, or a failure leaves the image byte-identical to the path without the option. A setter before the
+// frame owner is open fails, logging why; closing frees the effect's resources. Opening reads engine.renderer.contactShadows (default on in Enhanced builds, off in
 // Retail/QOL-off ones); this setter changes it until the next open.
 bool stdRenderBabylon_SetContactShadows(bool bEnabled);
 bool stdRenderBabylon_GetContactShadows();
 
-// Added: the built-in character-shadow stage over the HDR scene, after the contact shadows and
-// before the ambient-occlusion stage, so ambient occlusion and every later stage read its result.
+// Added: the character shadows, effects of the output chain on the HDR scene, after the contact shadows and
+// before the ambient occlusion, so every later effect reads their result.
 // Casters are all faces of the models of SITH_TF_SHADOW things (including faces turned away from the
 // camera): rdModel3 passes them in camera space through std3D_AddShadowCasterPolygon, before
 // back-face culling and clipping. Babylon's shadow module renders them into a 2048 overhead shadow
@@ -332,12 +331,12 @@ bool stdRenderBabylon_GetContactShadows();
 // the same fixed overhead light is blocked. Things outside the view frustum do not cast yet. The
 // light is the M11.1 light, 35 degrees from vertical and 30 degrees in azimuth in the Z-up world,
 // converted to the shader camera's view space from the transform given to std3D_SetCameraTransform;
-// without a camera transform, without casters, or when the map fails, the stage is skipped for that
+// without a camera transform, without casters, or when the map fails, they are skipped for that
 // frame and its image is byte-identical. `std3D_DrawsThingShadows` reports it so the game can skip
 // the original blob shadow while it is on; when it is off or could not be set up the blob stays.
 // Sky-tagged, water-tagged, empty and the 0..0.1 first-person overlay pixels are returned unchanged,
 // as are the HUD, 2D layer, menus and prompts. A setter before the frame owner is open fails, logging
-// why; closing frees the stage's target, the map and the effect's resources. Opening reads
+// why; closing frees the map and the effect's resources. Opening reads
 // engine.renderer.shadows (default on in Enhanced builds, off in Retail/QOL-off ones); this setter
 // changes it until the next open.
 bool stdRenderBabylon_SetShadows(bool bEnabled);
@@ -633,10 +632,6 @@ bool stdRenderBabylon_GetLensFlareStateForTest(float* pU, float* pV, float* pStr
 // green channel. Returns false without a presented lens-flare frame. Production builds don't
 // compile it.
 bool stdRenderBabylon_GetLensFlareVisibilityForTest(float* pVisibility);
-
-// Added: test-only. The number of textures the scratch pool of the contact-shadow and shadow-receive
-// effects holds, idle or in use; the output chain has its own pool. Returns 0 when not open. Production builds don't compile it.
-std::size_t stdRenderBabylon_GetPostfxTargetCountForTest();
 #endif
 
 // Destroys texture now, or after the next submit while a frame is being recorded, since that frame

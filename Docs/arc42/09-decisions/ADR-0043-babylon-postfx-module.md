@@ -50,5 +50,6 @@ of it (`babylon_add_shaders`).
 - Until all generic effects have moved, the adapter keeps its own pass order and calls Babylon effects one by
   one (item 4); adopting the whole chain in the adapter is a later step. Since 2026-12-24 the Resolve and Ldr
   stages (tone map, SMAA, sharpening, vignette, film grain) run through one chain, for the window and for
-  captures, and the ambient occlusion, the motion blur, the depth of field, the light shafts, the lens flare
-  and bloom are its first Hdr effects; the other Hdr stages still follow the adapter's order.
+  captures, and the contact shadows, the level and character shadows, the ambient occlusion, the motion blur,
+  the depth of field, the light shafts, the lens flare and bloom are its Hdr effects; only the water ripples
+  are still a stage of the adapter's own, in front of the chain.

@@ -1,6 +1,7 @@
 // The std3DBabylonGpu contact-shadow tests.
 // Part of the std3D Babylon adapter tests; see std3DBabylonTest.cpp for the fixture overview.
 #include "std3DBabylonTestSupport.h"
+#include "std3DBabylonSwapchainDevice.h"
 
 #include "../stdRenderBabylonInternal.h"
 
@@ -625,30 +626,40 @@ TEST(std3DBabylonGpu, ContactShadowsOptionDefaultsAndSetting)
 
 TEST(std3DBabylonGpu, ContactShadowPoolTargetsSurviveCaptureInsideAFrame)
 {
-    UseNullDevice();
+    std::unique_ptr<SwapchainDevice> pOwned = std::make_unique<SwapchainDevice>(
+        render::TextureFormat::Bgra8, false);
+    SwapchainDevice& device = *pOwned;
+    UseDevice(std::move(pOwned));
     OpenStd3D(64u, 64u);
     UseContactShadowOnly();
     TEST_ASSERT_TRUE(stdRenderBabylon_SetContactShadows(true));
     TEST_ASSERT_TRUE(stdRenderBabylon_SetVignette(true));
     SetContactShadowCamera();
 
-    const render::TextureHandle capture = Null().createTexture(
+    const render::TextureHandle capture = device.createTexture(
         render::TextureDesc{ 64u, 64u, 1u, render::TextureFormat::Bgra8,
             render::TextureUsage::ColorTarget });
     TEST_ASSERT_FALSE(capture.isNull());
 
-    const auto frameAndCapture = [&capture]()
+    const auto frameAndCapture = [&capture, &device]()
     {
         RenderScene([] { DrawContactShadowScene(false); });
-        TEST_ASSERT_TRUE(stdRenderBabylonInternal::stdRenderBabylon_state.bContactShadowsRan);
+        TEST_ASSERT_TRUE(stdRenderBabylonInternal::stdRenderBabylon_RanInOutputScene(
+            stdRenderBabylonInternal::stdRenderBabylon_state.pOutput->contactShadows));
         TEST_ASSERT_TRUE(stdRenderBabylon_RenderPresentToTexture(capture, 64u, 64u));
-        TEST_ASSERT_EQUAL_size_t(2u, stdRenderBabylon_GetPostfxTargetCountForTest());
+        // The mask and its blur; the capture's tone map writes into one of them.
+        TEST_ASSERT_EQUAL_size_t(2u, device.GetTextureCount(64u, 64u, render::TextureFormat::Rgba8));
     };
 
-    const auto collectTargets = []()
+    const auto collectTargets = [&device]()
     {
+        std::vector<render::Command> aCommands;
+        for ( const std::vector<render::Command>& aFrame : device.aFrames )
+        {
+            aCommands.insert(aCommands.end(), aFrame.begin(), aFrame.end());
+        }
         std::vector<render::TextureHandle> aTargets;
-        for ( const render::RecordedCommand& command : Null().recorded() )
+        for ( const render::Command& command : aCommands )
         {
             if ( const render::BeginPass* pBegin = std::get_if<render::BeginPass>(&command) )
             {
@@ -683,7 +694,7 @@ TEST(std3DBabylonGpu, ContactShadowPoolTargetsSurviveCaptureInsideAFrame)
     std::vector<render::TextureHandle> aBaseline;
     for ( int round = 0; round < 4; ++round )
     {
-        Null().clearRecorded();
+        device.aFrames.clear();
         frameAndCapture();
         const std::vector<render::TextureHandle> aTargets = collectTargets();
         TEST_ASSERT_FALSE(aTargets.empty());
@@ -708,5 +719,5 @@ TEST(std3DBabylonGpu, ContactShadowPoolTargetsSurviveCaptureInsideAFrame)
         }
     }
 
-    Null().destroyTexture(capture);
+    device.destroyTexture(capture);
 }

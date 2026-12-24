@@ -83,8 +83,8 @@ namespace
             if ( bPresent )
             {
                 // Added: M11.2d. The character-shadow map is recorded before the post chain from the
-                // casters the scene draws collected; the receive pass runs after the contact shadows.
-                // No casters or a failed map only skips this frame's stage.
+                // casters the scene draws collected; the output chain below applies it.
+                // No casters or a failed map only leaves the shadows out of this frame.
                 stdRenderBabylon_state.bShadowMapRecorded = false;
                 if ( stdRenderBabylon_state.bShadows
                     && !stdRenderBabylon_state.bShadowsSetupFailed
@@ -106,9 +106,9 @@ namespace
                     stdRenderBabylon_state.bWaterSetupFailed = true;
                 }
 
-                // Added: M11.2g. The caster mask after the scene and before the contact shadows and
-                // the character-shadow receive pass. It only runs when this frame's map was
-                // recorded and a caster draw was collected; otherwise the receive pass gets none.
+                // Added: M11.2g. The caster mask after the scene and before the output chain, whose
+                // shadow effects read it. It only runs when this frame's map was recorded and a caster
+                // draw was collected; otherwise the effects get none.
                 stdRenderBabylon_state.bShadowMaskRan = false;
                 if ( stdRenderBabylon_state.bShadowMapRecorded )
                 {
@@ -127,38 +127,10 @@ namespace
                 }
                 std3DBabylonInternal::std3DBabylon_ResetShadowCasters();
 
-                // Added: the screen-space contact-shadow stage after the water ripples and before
-                // ambient occlusion. Off, without a camera transform, or a failure, skips the pass
-                // so the image is byte-identical to the path without it.
-                stdRenderBabylon_state.bContactShadowsRan = false;
-                if ( stdRenderBabylon_state.bContactShadows
-                    && !stdRenderBabylon_state.bContactShadowsSetupFailed
-                    && stdRenderBabylon_state.bHasCameraTransform
-                    && !stdRenderBabylon_RecordContactShadows(list) )
-                {
-                    STDLOG_ERROR("stdRenderBabylon_SubmitFrame: could not record the contact-shadow stage; presenting without it.\n");
-                    stdRenderBabylon_state.bContactShadowsSetupFailed = true;
-                }
-
-                // Added: the character-shadow receive stage after the contact shadows and before
-                // ambient occlusion. Its map was recorded above; no casters, a failed map or a
-                // failure here skips the pass so the image is byte-identical.
-                // Added: M11.3. The level receive runs first and writes its own target; the character
-                // receive then reads that target so both shadows reach every later stage unchanged.
-                stdRenderBabylon_state.bLevelShadowsRan = false;
-                if ( stdRenderBabylon_state.bLevelMapRecorded )
-                {
-                    static_cast<void>(stdRenderBabylon_RecordLevelShadowReceive(list));
-                }
-                stdRenderBabylon_state.bShadowsRan = false;
-                if ( stdRenderBabylon_state.bShadowMapRecorded )
-                {
-                    static_cast<void>(stdRenderBabylon_RecordShadowReceive(list));
-                }
-
-                // The stages are done. The output chain adds the ambient occlusion, the motion blur, the
-                // depth of field, the light shafts, the lens flare and bloom, and keeps the scene for the
-                // window below and for later captures.
+                // The maps, the mask and the water are done. The output chain adds the contact, level and
+                // character shadows, the ambient occlusion, the motion blur, the depth of field, the light
+                // shafts, the lens flare and bloom, and keeps the scene for the window below and for later
+                // captures.
                 const bool bScene = stdRenderBabylon_RecordOutputScene(list);
                 if ( stdRenderBabylon_state.pDevice->info().hasSwapchain )
                 {
@@ -222,9 +194,8 @@ namespace
                     }
                 }
 
-                // Added: end the frame of both scratch-target pools once every effect has recorded, so
-                // their targets are reused and an idle one is freed. This is the one place that does it.
-                stdRenderBabylon_state.pPostfxTargets->endFrame();
+                // Added: end the frame of the scratch-target pool once every effect has recorded, so
+                // its targets are reused and an idle one is freed. This is the one place that does it.
                 stdRenderBabylon_state.pOutput->chain.endFrame();
             }
 

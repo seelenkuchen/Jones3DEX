@@ -540,4 +540,9 @@ TEST_GROUP_RUNNER(std3DBabylonGpuParity)
     RUN_TEST_CASE(std3DBabylonGpuParity, OcclusionAtEveryLevelAndScaleOnNearAndFarGeometry);
     RUN_TEST_CASE(std3DBabylonGpuParity, OcclusionKeepsNothingFromTheFrameBefore);
     RUN_TEST_CASE(std3DBabylonGpuParity, OcclusionRunsWithMotionBlurAndDepthOfFieldWhileTheCameraMoves);
+    RUN_TEST_CASE(std3DBabylonGpuParity, ContactShadowHistoryFollowsMovingFramesAndEndsWithACut);
+    RUN_TEST_CASE(std3DBabylonGpuParity, ContactShadowHistoryEndsWithTheOptionAndTheBackBufferButNotWithACapture);
+    RUN_TEST_CASE(std3DBabylonGpuParity, CharacterAndLevelShadowsFollowCastersThatComeAndGo);
+    RUN_TEST_CASE(std3DBabylonGpuParity, EveryCombinationOfTheShadowsWithAndWithoutOcclusion);
+    RUN_TEST_CASE(std3DBabylonGpuParity, TheCasterMaskKeepsContactShadowsOffCharactersOnlyInFramesThatRecordedIt);
 }

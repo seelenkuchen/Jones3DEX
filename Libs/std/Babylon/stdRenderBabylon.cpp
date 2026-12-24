@@ -529,13 +529,14 @@ bool stdRenderBabylon_Open(render::Device* pDevice)
         ? render::TextureFormat::R10G10B10A2
         : render::TextureFormat::Rgba8;
 
-    // Added: the postfx objects and effects of the stages, and the chain that presents. Without them,
-    // which is logged there, nothing could be presented.
-    if ( !stdRenderBabylon_OpenPostfx() || !stdRenderBabylon_OpenOutput() )
+    // Added: the chain that presents, with its effects. Without it, which is logged there, nothing could
+    // be presented.
+    if ( !stdRenderBabylon_OpenOutput() )
     {
         stdRenderBabylon_Close();
         return false;
     }
+    stdRenderBabylon_OpenShadowMaps();
 
     const render::DeviceInfo& info = pDevice->info();
     if ( info.hasSwapchain )
@@ -560,9 +561,9 @@ void stdRenderBabylon_Close()
         return;
     }
 
-    // Added: release the effects and their postfx objects before the device goes.
+    // Added: release the effects and the shadow maps before the device goes.
     stdRenderBabylon_CloseOutput();
-    stdRenderBabylon_ClosePostfx();
+    stdRenderBabylon_CloseShadowMaps();
     // Added: M11.4. The point-light shadow maps and their grid go with the device.
     stdRenderBabylon_CloseLightShadows();
 
@@ -602,8 +603,7 @@ void stdRenderBabylon_FreeBackBuffer()
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.hudDepthTarget);
     stdRenderBabylon_FreePostTargets();
     stdRenderBabylon_FreeWaterTargets();
-    stdRenderBabylon_FreeContactShadowTargets();
-    stdRenderBabylon_FreeShadowTargets();
+    stdRenderBabylon_FreeShadowMaskTarget();
     stdRenderBabylon_RestartOutputHistory();
     stdRenderBabylon_state.colorTarget     = {};
     stdRenderBabylon_state.depthTarget     = {};

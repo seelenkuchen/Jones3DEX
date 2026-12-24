@@ -1,12 +1,14 @@
-// The end of a presented frame in the Babylon render adapter: one postfx chain. The ambient
-// occlusion, the motion blur, the depth of field, the light shafts, the lens flare and the bloom work on the
-// scene, once per present; the tone map, SMAA, sharpening, the vignette and the film grain follow in every
+// The end of a presented frame in the Babylon render adapter: one postfx chain. The contact, level
+// and character shadows, the ambient occlusion, the motion blur, the depth of field, the light shafts, the lens
+// flare and the bloom work on the scene, once per present; the tone map, SMAA, sharpening, the vignette and the film grain follow in every
 // output, for the window and for captures.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
 #pragma once
 
 #include <babylon/postfx/Chain.h>
+#include <babylon/postfx/ContactShadowEffect.h>
 #include <babylon/postfx/FilmGrainEffect.h>
+#include <babylon/postfx/ShadowReceiveEffect.h>
 #include <babylon/postfx/VignetteEffect.h>
 #include <babylon/render/Handle.h>
 #include <babylon/render/Texture.h>
@@ -50,6 +52,9 @@ namespace stdRenderBabylonInternal
         StdRenderBabylonSkyLight skyLight; // what the shafts and the flare share; before them, they borrow it
 
         // Hdr, on the scene, in this order. Only a present records them, once; a capture never does.
+        babylon::postfx::ContactShadowEffect contactShadows;
+        babylon::postfx::ShadowReceiveEffect levelShadows;     // the level's, on the characters
+        babylon::postfx::ShadowReceiveEffect characterShadows; // the characters', on everything else
         StdRenderBabylonSsaoEffect ssao;
         StdRenderBabylonMotionBlurEffect motionBlur;
         StdRenderBabylonDepthOfFieldEffect depthOfField;
@@ -94,7 +99,8 @@ namespace stdRenderBabylonInternal
         babylon::render::TextureHandle target, babylon::render::TextureFormat format, uint32_t width,
         uint32_t height);
 
-    // Whether effect, an Hdr one, ran in the last scene a present or a capture kept. False when closed.
+    // Whether effect, an Hdr one, ran in the last scene a present or a capture kept. False when closed. The
+    // effect is told by its name, which the level and the character shadows share.
     bool stdRenderBabylon_RanInOutputScene(const babylon::postfx::Effect& effect);
 
     // For a new back buffer: what the Hdr effects carry from frame to frame starts anew. Safe when closed.

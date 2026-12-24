@@ -3,9 +3,7 @@
 #pragma once
 
 #include <babylon/postfx/ContactShadowEffect.h>
-#include <babylon/postfx/Resources.h>
 #include <babylon/postfx/ShadowReceiveEffect.h>
-#include <babylon/postfx/TargetPool.h>
 #include <babylon/render/CommandList.h>
 #include <babylon/render/Device.h>
 #include <babylon/render/Handle.h>
@@ -115,7 +113,7 @@ namespace stdRenderBabylonInternal
     inline constexpr int stdRenderBabylon_kLightShaftsMaxLevel =
         (int)(sizeof(stdRenderBabylon_aLightShaftStrength) / sizeof(stdRenderBabylon_aLightShaftStrength[0])) - 1;
 
-    // Added: the M11.1 contact-shadow stage after the water ripples and before ambient occlusion
+    // Added: the M11.1 contact shadows, the output chain's first Hdr effect
     // (engine.renderer.contactShadows). One fixed overhead light, 35 degrees from vertical and 30
     // degrees in azimuth in the Z-up world, converted to the shader camera's view space. Babylon's
     // postfx ContactShadowEffect draws it; receiverClasses 0x8 means only ordinary surfaces receive,
@@ -123,12 +121,12 @@ namespace stdRenderBabylonInternal
     // only.
     inline constexpr const char* stdRenderBabylon_kContactShadowsKey = "engine.renderer.contactShadows";
 
-    // Added: the M11.2 character-shadow stage, after the contact shadows and before ambient
-    // occlusion (engine.renderer.shadows). rdModel3 passes all faces of the models of SITH_TF_SHADOW
-    // things in camera space through std3D_AddShadowCasterPolygon (including faces turned away from
-    // the camera; things outside the view frustum do not cast yet), a 2048 shadow map of the fixed
-    // overhead light is fitted around them and the receive pass darkens ordinary surfaces. Enhanced
-    // only; Retail/QOL-off keeps the blob.
+    // Added: the M11.2 character shadows, Hdr effects of the output chain after the contact shadows and
+    // before the ambient occlusion (engine.renderer.shadows). rdModel3 passes all faces of the models of
+    // SITH_TF_SHADOW things in camera space through std3D_AddShadowCasterPolygon (including faces turned
+    // away from the camera; things outside the view frustum do not cast yet), a 2048 shadow map of the
+    // fixed overhead light is fitted around them and the receive effect darkens ordinary surfaces.
+    // Enhanced only; Retail/QOL-off keeps the blob.
     inline constexpr const char* stdRenderBabylon_kShadowsKey = "engine.renderer.shadows";
     inline constexpr std::uint32_t stdRenderBabylon_kShadowMapSize = 2048;
 
@@ -142,8 +140,8 @@ namespace stdRenderBabylonInternal
     // shader, only while Lighting is Per-pixel. Enhanced only.
     inline constexpr const char* stdRenderBabylon_kTorchShadowsKey = "engine.renderer.torchShadows";
 
-    // Added: the screen-space ambient occlusion (M9.17b), the output chain's first Hdr effect, before the
-    // motion blur. engine.renderer.ssao is 0 off, 1 Low, 2 Medium, 3 High. Each level's
+    // Added: the screen-space ambient occlusion (M9.17b), an Hdr effect of the output chain after the
+    // shadows and before the motion blur. engine.renderer.ssao is 0 off, 1 Low, 2 Medium, 3 High. Each level's
     // sample count, world-space radius, self-occlusion bias and intensity live here in one table;
     // the pass runs at half the scene size, is blurred by a 4 x 4 depth-aware bilateral filter and
     // composited at the scene size. Values are presentation only.
@@ -259,19 +257,6 @@ namespace stdRenderBabylonInternal
         // doesn't open.
         std::unique_ptr<StdRenderBabylonOutput> pOutput;
 
-        // Added: the postfx objects the contact-shadow and shadow-receive effects below draw with. Like
-        // those effects they are made by OpenPostfx when the frame owner opens and freed by ClosePostfx
-        // before the device goes; without them the frame owner doesn't open.
-        std::unique_ptr<postfx::Resources> pPostfxResources;
-        std::unique_ptr<postfx::TargetPool> pPostfxTargets;
-        // Added: the M11.1 contact-shadow effect, made and released with the other postfx objects.
-        std::unique_ptr<postfx::ContactShadowEffect> pPostfxContactShadows;
-        // Added: M11.2d. The character-shadow map and the receive effect, made and released with the
-        // other postfx objects. The map is recorded before the post chain each presenting submit and
-        // the receive effect runs after the contact shadows.
-        std::unique_ptr<babylon::shadow::DirectionalShadowMap> pShadowMap;
-        std::unique_ptr<postfx::ShadowReceiveEffect> pPostfxShadowReceive;
-
         // Added: the option of the bloom, an Hdr effect of the output chain (stdRenderBabylonBloom.h). A
         // failure while setting it up or recording it keeps it off until the option is set.
         float bloom = 0.0f;
@@ -307,33 +292,23 @@ namespace stdRenderBabylonInternal
         // The frame's game time in seconds, set by stdRenderBabylon_SetFrameTime. Presentation only.
         float frameDeltaTime = 0.0f;
 
-        // Added: the M11.1 contact-shadow stage after the water ripples and before ambient
-        // occlusion. Its one scene-sized target holds the result in the scene color format and is
-        // recreated when the scene size or render scale changes. bContactShadows is the option;
-        // bContactShadowsRan tells the later stages to read the result. The fixed
-        // overhead light and the receiver classes are constants in the stage file.
-        bool bContactShadows              = false;
-        bool bContactShadowsSetupFailed   = false;
-        bool bContactShadowsRan           = false;
-        render::TextureHandle contactShadowColorTarget;
-        uint32_t contactShadowWidth  = 0;
-        uint32_t contactShadowHeight = 0;
+        // Added: the option of the contact shadows, an Hdr effect of the output chain. A failure keeps them off
+        // as it does bloom.
+        bool bContactShadows            = false;
+        bool bContactShadowsSetupFailed = false;
+        bool bContactShadowsLogged      = false; // the line that the depth can't be sampled; there is no status line
 
-        // Added: the M11.2 character-shadow stage, after the contact shadows and before ambient
-        // occlusion. The map is recorded before the post chain from the casters rdModel3 passed
-        // through std3D_AddShadowCasterPolygon, and the receive pass writes one scene-sized target in
-        // the scene color format.
-        // bShadowMapRecorded tells the receive pass that this frame's map is valid; bShadowsRan tells
-        // ambient occlusion and the later stages to read the result. The direction toward the light
-        // is the M11.1 overhead light converted to view space.
-        bool bShadows                    = false;
-        bool bShadowsSetupFailed         = false;
-        bool bShadowMapRecorded          = false;
-        bool bShadowsRan                 = false;
-        float aShadowLightDirection[3]   = { 0.0f, 0.0f, 0.0f };
-        render::TextureHandle shadowColorTarget;
-        uint32_t shadowWidth  = 0;
-        uint32_t shadowHeight = 0;
+        // Added: M11.2. The option of the character shadows and their map. The map is recorded before the
+        // post chain from the casters rdModel3 passed through std3D_AddShadowCasterPolygon; an Hdr effect
+        // of the output chain applies it in the frames where bShadowMapRecorded says that it is valid.
+        // The direction toward the light is the M11.1 overhead light converted to view space.
+        // bShadowsSetupFailed: the map couldn't be made, and isn't tried again until the option is set. A
+        // failure to record the map, the mask or an effect only leaves it out of that frame.
+        bool bShadows                  = false;
+        bool bShadowsSetupFailed       = false;
+        bool bShadowMapRecorded        = false;
+        float aShadowLightDirection[3] = { 0.0f, 0.0f, 0.0f };
+        std::unique_ptr<babylon::shadow::DirectionalShadowMap> pShadowMap;
 
         // Added: M11.4. Shadows of dynamic point lights (the lighter, torches) in the per-pixel lit
         // shader; only has an effect while Lighting is Per-pixel.
@@ -345,9 +320,9 @@ namespace stdRenderBabylonInternal
         bool bTorchShadows = false;
 
         // Added: M11.2g. The caster mask: a scene-sized target, cleared to 0 and marked 1 where a
-        // caster draw covers the visible scene, sampled by the receive pass to keep a character's own
-        // surface out of its shadow. Made on the first masked frame after a scene size change and
-        // freed with the other shadow targets; bShadowMaskRan tells the receive pass to pass it.
+        // caster draw covers the visible scene, sampled by the three shadow effects to keep a
+        // character's own surface out of its shadow. Made on the first masked frame after a scene size
+        // change and freed with the back buffer; bShadowMaskRan tells the effects' settings to pass it.
         bool bShadowMaskRan = false;
         render::TextureHandle shadowMaskTarget;
         render::TextureFormat shadowMaskFormat = render::TextureFormat::Bgra8;
@@ -359,17 +334,12 @@ namespace stdRenderBabylonInternal
         // Added: M11.3. The level's own static casters cast onto the characters through a second map.
         // The world-space caster list lives in the std3D backend; the set here uploads it lazily while
         // dirty and is freed with the stage. The map is fitted around the characters (a fit-only batch)
-        // and draws only the static set; the receive pass uses the caster mask in include mode, so only
-        // characters receive it. The receive target is scene sized like the character one.
+        // and draws only the static set; its Hdr effect uses the caster mask in include mode, so only
+        // characters receive it.
         bool bLevelShadowsSetupFailed = false;
         bool bLevelMapRecorded = false;
-        bool bLevelShadowsRan = false;
         std::unique_ptr<babylon::shadow::DirectionalShadowMap> pLevelShadowMap;
         std::unique_ptr<babylon::shadow::StaticCasterSet> pLevelStaticCasters;
-        std::unique_ptr<postfx::ShadowReceiveEffect> pPostfxLevelShadowReceive;
-        render::TextureHandle levelShadowColorTarget;
-        uint32_t levelShadowWidth  = 0;
-        uint32_t levelShadowHeight = 0;
 
         // Added: the option of the ambient occlusion, an Hdr effect of the output chain
         // (stdRenderBabylonSsao.h). ssao is 0 off, 1 Low, 2 Medium, 3 High. A failure keeps it off as it
@@ -475,32 +445,31 @@ namespace stdRenderBabylonInternal
 
     // The stage targets' free functions, called when the back buffer is freed.
     void stdRenderBabylon_FreeWaterTargets();
-    void stdRenderBabylon_FreeContactShadowTargets();
-    void stdRenderBabylon_FreeShadowTargets();
+    void stdRenderBabylon_FreeShadowMaskTarget();
     void stdRenderBabylon_FreePostTargets();
 
-    // The Babylon postfx objects and the effects of the stages before the final pass, made when the frame
-    // owner opens and freed before the device goes. When OpenPostfx fails, logging why, so does the open.
-    bool stdRenderBabylon_OpenPostfx();
-    void stdRenderBabylon_ClosePostfx();
+    // For an open: makes the character shadow map when the option is on, or logs why it can't; the blob shadow
+    // stays then. CloseShadowMaps frees it, the level's map and the level's casters on the device, before the
+    // device goes. Safe when nothing was made.
+    void stdRenderBabylon_OpenShadowMaps();
+    void stdRenderBabylon_CloseShadowMaps();
 
     // The stage record functions the presenting submit calls, and the HUD composite for the capture too.
     // Added: makes the character-shadow map on first use (or when the option turns on), so a build
     // or test with the stage off records no extra commands at open. False when the device can't make
     // it; one warning and bShadowsSetupFailed are set then.
     bool stdRenderBabylon_EnsureShadowMap();
-    // Added: M11.2g. The character-shadow stage's scene-sized target, shared by the caster mask.
-    bool stdRenderBabylon_EnsureShadowTargets(uint32_t width, uint32_t height);
     bool stdRenderBabylon_RecordWaterRipples(render::CommandList& list);
-    bool stdRenderBabylon_RecordContactShadows(render::CommandList& list);
     bool stdRenderBabylon_RecordShadowMap(render::CommandList& list);
     bool stdRenderBabylon_RecordShadowMask(render::CommandList& list);
-    bool stdRenderBabylon_RecordShadowReceive(render::CommandList& list);
-    // Added: M11.3. The level's static geometry casts onto the characters through a second map and a
-    // second receive pass, ordered before the character receive so it reads this pass's output.
+    // Added: M11.3. The level's static geometry casts onto the characters through a second map.
     bool stdRenderBabylon_RecordLevelShadowMap(render::CommandList& list);
-    bool stdRenderBabylon_RecordLevelShadowReceive(render::CommandList& list);
-    void stdRenderBabylon_FreeLevelShadowTargets();
+    // The settings of the shadow effects for the scene about to be recorded, from the maps and the mask of
+    // this frame. Not enabled, the effect is inactive and holds none of their textures. Enabled, the contact
+    // shadows need a camera transform, the other two their recorded map, and the level's also the mask.
+    void stdRenderBabylon_SetContactShadowSettings(postfx::ContactShadowEffect& effect, bool bEnabled);
+    void stdRenderBabylon_SetLevelShadowReceiveSettings(postfx::ShadowReceiveEffect& effect, bool bEnabled);
+    void stdRenderBabylon_SetShadowReceiveSettings(postfx::ShadowReceiveEffect& effect, bool bEnabled);
     // Added: M11.3. The frame's world-to-view matrix (x right, y up, z forward) from the shader camera
     // transform, so a world-space static caster lands in the same view space as the character casters.
     void stdRenderBabylon_WorldToView(const float aCamera[12], babylon::shadow::Matrix4* pOut);
@@ -531,19 +500,19 @@ namespace stdRenderBabylonInternal
 
     // Added: the M11.1 overhead light converted from the shader camera basis (right, up and forward
     // in elements 0-2, 4-6 and 8-10) to the direction toward the light in view space. Shared by the
-    // contact-shadow and character-shadow stages.
+    // contact and the character shadows.
     void stdRenderBabylon_ContactLightDirection(const float aCamera[12], float aDirection[3]);
 
     // Added: M11.6d. The frame camera's view-to-world transform: aCamera is the 12-float shader
     // camera (right, up and forward in elements 0-2, 4-6 and 8-10, with the position in the fourth
     // column of each row). The result's columns are right, up, forward and the position, so a
     // view-space point (x right, y up, z forward) maps into the world. Shared by the
-    // character-shadow stage and M11.3.
+    // character and the level shadows.
     void stdRenderBabylon_ViewToWorld(const float aCamera[12],
         babylon::shadow::Matrix4* pViewToWorld);
 
-    // Added: true while the character-shadow map and receive effect are open. std3D_DrawsThingShadows
-    // reads it so the game keeps the blob when the stage could not be set up.
+    // Added: true while the character-shadow map is open. std3D_DrawsThingShadows
+    // reads it so the game keeps the blob when the map could not be opened.
     bool stdRenderBabylon_AreShadowObjectsOpen();
     render::PipelineHandle stdRenderBabylon_CreateHudPipeline(render::TextureFormat format);
 

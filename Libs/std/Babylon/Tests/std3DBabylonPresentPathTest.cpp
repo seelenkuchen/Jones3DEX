@@ -345,9 +345,9 @@ namespace
         TEST_ASSERT_TRUE(stdRenderBabylon_SetFilmGrain((effects & OUTPUT_FILM_GRAIN) != 0));
     }
 
-    // Presents one scene with a HUD and returns its passes. The device drops a command that breaks its
-    // rules with a warning, so every warning fails the test.
-    std::vector<PresentPass> PresentScene(SwapchainDevice& device)
+    // Presents one scene with a HUD, and with a character that casts a shadow, and returns its passes. The
+    // device drops a command that breaks its rules with a warning, so every warning fails the test.
+    std::vector<PresentPass> PresentScene(SwapchainDevice& device, bool bCaster = false)
     {
         device.aFrames.clear();
         std::vector<std::string> aWarnings;
@@ -359,6 +359,13 @@ namespace
             if ( startResult == 0 )
             {
                 DrawQuad(nullptr, (Std3DRenderState)0, 0.0f, 0.0f, 32.0f, 48.0f, 0.5f, 0xFF3080C0u);
+                if ( bCaster )
+                {
+                    const float aCaster[12] = { 0.766f, 2.5f, 0.7f, 0.966f, 2.5f, 0.7f, 0.966f, 2.5f, 0.9f,
+                        0.766f, 2.5f, 0.9f };
+                    DrawQuad(nullptr, STD3D_RS_SHADOW_CASTER, 40.0f, 20.0f, 48.0f, 30.0f, 0.4f, 0xFFCC3030u);
+                    std3D_AddShadowCasterPolygon(aCaster, 4u);
+                }
                 std3D_BeginHudLayer();
                 DrawQuad(nullptr, (Std3DRenderState)0, 4.0f, 4.0f, 12.0f, 8.0f, 0.0f, 0xFFFFFFFFu);
                 std3D_EndHudLayer();
@@ -555,6 +562,41 @@ namespace
             }
         }
     }
+
+    // Three frames of a turning camera for every combination of the contact shadows, the level's casters and
+    // the character shadows, alone and before the ambient occlusion. The second frame has no caster.
+    void CheckShadows(float renderScale, const char* pScaleName)
+    {
+        SwapchainDevice& device = OpenWindowPath(renderScale);
+        SetOutputEffects(0u);
+        TEST_ASSERT_EQUAL_INT(0, std3D_SetProjection(80.0f, 0.2f, 60.0f));
+        const float aLedge[9] = { 0.7f, 2.3f, 1.0f, 1.1f, 2.3f, 1.0f, 1.1f, 2.8f, 1.0f };
+        for ( uint32_t effects = 1u; effects < 16u; ++effects )
+        {
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetContactShadows((effects & 1u) != 0));
+            std3D_SetStaticShadowCasters((effects & 2u) ? aLedge : nullptr, (effects & 2u) ? 3u : 0u);
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows((effects & 4u) != 0));
+            TEST_ASSERT_TRUE(stdRenderBabylon_SetSsao((effects & 8u) ? 2 : 0));
+            std::string name = pScaleName;
+            name += (effects & 1u) ? "-contact" : "";
+            name += (effects & 2u) ? "-level" : "";
+            name += (effects & 4u) ? "-character" : "";
+            name += (effects & 8u) ? "-occlusion" : "";
+
+            for ( uint32_t frame = 0; frame < 3u; ++frame )
+            {
+                const float yaw = 0.05f * (float)frame;
+                const float aCamera[12] = { std::cos(yaw), std::sin(yaw), 0.0f, -std::sin(yaw), std::cos(yaw), 0.0f,
+                    0.0f, 0.0f, 1.0f, 0.1f * (float)frame, 0.2f, 0.3f };
+                std3D_SetFrameTime(0.016f);
+                std3D_SetCameraTransform(aCamera, false);
+                const std::vector<PresentPass> aPasses = PresentScene(device, frame != 1u);
+                DumpText(name + "-frame" + std::to_string(frame + 1u), DescribeFrame(device, aPasses));
+                AssertPresentPath(device, aPasses, name.c_str());
+            }
+        }
+        std3D_SetStaticShadowCasters(nullptr, 0u);
+    }
 }
 
 TEST(std3DBabylonPresentPath, EveryOutputCombinationReachesTheWindowOnceAtScaleOne)
@@ -595,6 +637,15 @@ TEST(std3DBabylonPresentPath, EveryLevelOfTheOcclusionReachesTheWindowOnceAtBoth
     CheckAmbientOcclusion(0.5f, "scale050");
 }
 
+TEST(std3DBabylonPresentPath, EveryCombinationOfTheShadowsReachesTheWindowOnceAtBothScales)
+{
+    CheckShadows(1.0f, "scale100");
+    CloseStd3D();
+    stdRenderBabylon_Close();
+    DropDevice();
+    CheckShadows(0.5f, "scale050");
+}
+
 TEST_GROUP_RUNNER(std3DBabylonPresentPath)
 {
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryOutputCombinationReachesTheWindowOnceAtScaleOne);
@@ -603,4 +654,5 @@ TEST_GROUP_RUNNER(std3DBabylonPresentPath)
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryHdrCombinationReachesTheWindowOnceAtScaleHalf);
     RUN_TEST_CASE(std3DBabylonPresentPath, MotionBlurAndDepthOfFieldReachTheWindowOnceAtBothScales);
     RUN_TEST_CASE(std3DBabylonPresentPath, EveryLevelOfTheOcclusionReachesTheWindowOnceAtBothScales);
+    RUN_TEST_CASE(std3DBabylonPresentPath, EveryCombinationOfTheShadowsReachesTheWindowOnceAtBothScales);
 }

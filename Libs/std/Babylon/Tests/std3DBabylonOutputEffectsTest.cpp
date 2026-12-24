@@ -2,7 +2,8 @@
 // made, and the resources they hold. A failed setup, and any failure of an Hdr effect, is not tried again until
 // its option is set; every other failure is tried again with the next frame, and the chain warns once
 // when an effect starts failing. The frame is presented either way. The failures of the Hdr effects are in
-// std3DBabylonHdrEffectsTest.cpp.
+// std3DBabylonHdrEffectsTest.cpp and std3DBabylonShadowEffectsTest.cpp, where the level and the character shadows
+// are the exception: they are tried again in every frame.
 // Part of the std3D Babylon adapter tests; see std3DBabylonTest.cpp for the fixture overview.
 #include "std3DBabylonOutputTestSupport.h"
 
@@ -409,19 +410,13 @@ TEST(std3DBabylonOutputEffects, OpenFailsWithoutThePostfxSamplersAlsoWithoutAWin
 {
     SwapchainDevice& device = UseWindowDevice(false);
 
-    // Each of the two in turn.
+    // Each of the two of the output chain in turn; it is the only one that makes them.
     device.refuseSampler = [](const render::SamplerDesc& desc) { return desc.minFilter == render::Filter::Linear; };
     AssertOpenFails(device);
-    TEST_ASSERT_EQUAL_size_t(1u, CountErrors("could not open the postfx resources"));
+    TEST_ASSERT_EQUAL_size_t(1u, CountErrors("could not open the output chain"));
     device.refuseSampler = [](const render::SamplerDesc& desc) { return desc.minFilter == render::Filter::Nearest; };
     AssertOpenFails(device);
-    TEST_ASSERT_EQUAL_size_t(2u, CountErrors("could not open the postfx resources"));
-
-    // The output chain has two of its own.
-    size_t numSamplers = 0;
-    device.refuseSampler = [&numSamplers](const render::SamplerDesc&) { return ++numSamplers > 2u; };
-    AssertOpenFails(device);
-    TEST_ASSERT_EQUAL_size_t(1u, CountErrors("could not open the output chain"));
+    TEST_ASSERT_EQUAL_size_t(2u, CountErrors("could not open the output chain"));
 
     RefuseNothing(device);
     TEST_ASSERT_TRUE(stdRenderBabylon_Open(&device));
@@ -496,6 +491,14 @@ TEST_GROUP_RUNNER(std3DBabylonOutputEffects)
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFailureOfOneOfMotionBlurAndDepthOfFieldLeavesTheOtherOn);
     RUN_TEST_CASE(std3DBabylonOutputEffects, MotionBlurAndDepthOfFieldAreReportedOncePerOptionChangeWhenTheyRun);
     RUN_TEST_CASE(std3DBabylonOutputEffects, WithoutASampledDepthOnlyTheEffectsThatReadItAreLeftOut);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedContactShadowIsNotTriedAgainUntilTheOptionIsSet);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedReceivePassIsLeftOutOfItsFrameAndTriedAgainInTheNext);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedShadowEffectLeavesTheOthersOn);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, NothingReceivesInAFrameWithoutACasterOrWithAFailedMap);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, OnlyAPresentRunsTheShadows);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, AFrameWithoutNormalsLeavesTheShadowsOutWithoutAFailure);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, WithoutASampledDepthTheContactShadowsSaySoOncePerOptionChange);
+    RUN_TEST_CASE(std3DBabylonOutputEffects, ClosingFreesEverythingTheShadowsMade);
     RUN_TEST_CASE(std3DBabylonOutputEffects, ARefusedSmaaBlendPipelineOrTargetIsTriedAgainEachFrame);
     RUN_TEST_CASE(std3DBabylonOutputEffects, AFailedSharpeningOrCameraEffectSetupIsNotTriedAgainUntilTheOptionIsSet);
     RUN_TEST_CASE(std3DBabylonOutputEffects, ARefusedSharpeningPipelineIsTriedAgainEachFrame);
