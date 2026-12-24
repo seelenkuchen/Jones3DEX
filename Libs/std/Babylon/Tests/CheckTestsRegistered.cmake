@@ -1,6 +1,10 @@
 # Fails when a Unity Fixture test of the .cpp files in TEST_DIR never runs: a TEST or IGNORE_TEST without a
 # RUN_TEST_CASE, or a group whose runner nothing calls. CTest runs it as std.BabylonTestsRegistered:
 #   cmake -DTEST_DIR=<directory> -P CheckTestsRegistered.cmake
+
+# Script mode sets no policies; without CMP0057 an older CMake refuses if(... IN_LIST ...).
+cmake_minimum_required(VERSION 3.15)
+
 file(GLOB test_files "${TEST_DIR}/*.cpp")
 
 set(source "")
