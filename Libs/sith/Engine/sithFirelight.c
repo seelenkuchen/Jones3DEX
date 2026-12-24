@@ -52,7 +52,7 @@ static double sithFirelight_HashSigned(uint64_t h)
 
 // Smooth value noise in -1..1. The lattice is done in double and a 64-bit signed index so it stays
 // exact well past ten hours of game time.
-static double sithFirelight_ValueNoise(uint32_t seed, uint32_t layer, double secTime, double rate)
+double J3DAPI sithFirelight_ValueNoise(uint32_t seed, uint32_t layer, double secTime, double rate)
 {
     const double pos = secTime * rate;
     const double floored = floor(pos);

@@ -16,8 +16,19 @@
 
 rdMatrix34 rdSprite_aView;
 
+// Added: draw-only scale for type 0 sprites. EndDraw sets it back to 1.
+static float rdSprite_drawScale = 1.0f;
+
 void rdSprite_ResetGlobals(void)
-{}
+{
+    rdSprite_drawScale = 1.0f; // Added: default draw scale
+}
+
+void J3DAPI rdSprite_SetDrawScale(float scale)
+{
+    // Added: draw-only scale; default 1 and no change for exactly 1.
+    rdSprite_drawScale = scale;
+}
 
 rdSprite3* J3DAPI rdSprite_New(int type, const char* pName, const char* pMatNam, float width, float height, rdGeometryMode geomode, rdLightMode lightmode, const rdVector4* pExtraLight, const rdVector3* pOffset)
 {
@@ -178,21 +189,30 @@ int J3DAPI rdSprite_Draw(rdThing* prdThing, const rdMatrix34* orient)
 
     if ( pSprite3->type == 0 )
     {
-        rdSprite_aView.rvec.x = pSprite3->offset.x - pSprite3->widthHalf;
+        // Added: draw-only scale on the half extents; the offset is unscaled.
+        float widthHalf = pSprite3->widthHalf;
+        float heightHalf = pSprite3->heightHalf;
+        if ( rdSprite_drawScale != 1.0f )
+        {
+            widthHalf *= rdSprite_drawScale;
+            heightHalf *= rdSprite_drawScale;
+        }
+
+        rdSprite_aView.rvec.x = pSprite3->offset.x - widthHalf;
         rdSprite_aView.rvec.y = pSprite3->offset.y;
-        rdSprite_aView.rvec.z = pSprite3->heightHalf + pSprite3->offset.z;
+        rdSprite_aView.rvec.z = heightHalf + pSprite3->offset.z;
 
-        rdSprite_aView.lvec.x = pSprite3->widthHalf + pSprite3->offset.x;
+        rdSprite_aView.lvec.x = widthHalf + pSprite3->offset.x;
         rdSprite_aView.lvec.y = pSprite3->offset.y;
-        rdSprite_aView.lvec.z = pSprite3->heightHalf + pSprite3->offset.z;
+        rdSprite_aView.lvec.z = heightHalf + pSprite3->offset.z;
 
-        rdSprite_aView.uvec.x = pSprite3->widthHalf + pSprite3->offset.x;
+        rdSprite_aView.uvec.x = widthHalf + pSprite3->offset.x;
         rdSprite_aView.uvec.y = pSprite3->offset.y;
-        rdSprite_aView.uvec.z = pSprite3->offset.z - pSprite3->heightHalf;
+        rdSprite_aView.uvec.z = pSprite3->offset.z - heightHalf;
 
-        rdSprite_aView.dvec.x = pSprite3->offset.x - pSprite3->widthHalf;
+        rdSprite_aView.dvec.x = pSprite3->offset.x - widthHalf;
         rdSprite_aView.dvec.y = pSprite3->offset.y;
-        rdSprite_aView.dvec.z = pSprite3->offset.z - pSprite3->heightHalf;
+        rdSprite_aView.dvec.z = pSprite3->offset.z - heightHalf;
 
         if ( pSprite3->rollAngle != 0.0f )
         {
