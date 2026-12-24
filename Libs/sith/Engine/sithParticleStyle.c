@@ -24,6 +24,7 @@ static const rdParticleStyle sithParticleStyle_Snow = {
     .minSize    = 1.2f,
     .maxSize    = 3.0f,
     .maxSpin    = 0.0f,
+    .nearBox    = 2.0f, // Added: near-field wrap box for the river snow
     .aSizeCurve = { 1.0f, 1.0f, 1.0f, 1.0f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 0.0f },
@@ -49,6 +50,7 @@ static const rdParticleStyle sithParticleStyle_SparkHot = {
     .minSize    = 0.5f,
     .maxSize    = 1.2f,
     .maxSpin    = 0.0f,
+    .nearBox    = 0.0f, // Added: near-field wrap off
     .aSizeCurve = { 1.0f, 0.9f, 0.6f, 0.2f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -74,6 +76,7 @@ static const rdParticleStyle sithParticleStyle_SparkCold = {
     .minSize    = 0.5f,
     .maxSize    = 1.2f,
     .maxSpin    = 0.0f,
+    .nearBox    = 0.0f, // Added: near-field wrap off
     .aSizeCurve = { 1.0f, 0.9f, 0.6f, 0.2f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -99,6 +102,7 @@ static const rdParticleStyle sithParticleStyle_Ember = {
     .minSize    = 0.8f,
     .maxSize    = 1.2f,
     .maxSpin    = 0.0f,
+    .nearBox    = 0.0f, // Added: near-field wrap off
     .aSizeCurve = { 1.0f, 1.0f, 0.8f, 0.4f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -124,6 +128,7 @@ static const rdParticleStyle sithParticleStyle_Plume = {
     .minSize    = 0.6f,
     .maxSize    = 1.4f,
     .maxSpin    = 0.0f,
+    .nearBox    = 0.0f, // Added: near-field wrap off
     .aSizeCurve = { 1.0f, 1.0f, 0.8f, 0.4f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 0.0f },
@@ -149,6 +154,7 @@ static const rdParticleStyle sithParticleStyle_Spray = {
     .minSize    = 0.6f,
     .maxSize    = 1.5f,
     .maxSpin    = 0.0f,
+    .nearBox    = 0.0f, // Added: near-field wrap off
     .aSizeCurve = { 0.7f, 1.0f, 1.2f, 1.3f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 0.8f },
@@ -174,6 +180,7 @@ static const rdParticleStyle sithParticleStyle_SprayFine = {
     .minSize    = 0.6f,
     .maxSize    = 1.5f,
     .maxSpin    = 0.0f,
+    .nearBox    = 0.0f, // Added: near-field wrap off
     .aSizeCurve = { 0.7f, 1.0f, 1.2f, 1.3f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 0.8f },
@@ -199,6 +206,7 @@ static const rdParticleStyle sithParticleStyle_Mist = {
     .minSize    = 2.0f,
     .maxSize    = 4.5f,
     .maxSpin    = 0.0f,
+    .nearBox    = 0.0f, // Added: near-field wrap off
     .aSizeCurve = { 0.6f, 1.0f, 1.5f, 2.0f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 0.4f },
@@ -224,6 +232,7 @@ static const rdParticleStyle sithParticleStyle_Bubble = {
     .minSize    = 0.6f,
     .maxSize    = 1.3f,
     .maxSpin    = 0.0f,
+    .nearBox    = 0.0f, // Added: near-field wrap off
     .aSizeCurve = { 0.6f, 1.0f, 1.0f, 1.0f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 0.0f },
@@ -249,6 +258,7 @@ static const rdParticleStyle sithParticleStyle_Dust = {
     .minSize    = 2.0f,
     .maxSize    = 5.0f,
     .maxSpin    = 0.0f,
+    .nearBox    = 0.0f, // Added: near-field wrap off
     .aSizeCurve = { 0.6f, 1.0f, 1.5f, 2.0f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 0.5f },
@@ -274,6 +284,7 @@ static const rdParticleStyle sithParticleStyle_Shards = {
     .minSize    = 0.7f,
     .maxSize    = 1.2f,
     .maxSpin    = 2.0f,
+    .nearBox    = 0.0f, // Added: near-field wrap off
     .aSizeCurve = { 1.0f, 1.0f, 1.0f, 1.0f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -299,6 +310,7 @@ static const rdParticleStyle sithParticleStyle_Leaves = {
     .minSize    = 0.7f,
     .maxSize    = 1.2f,
     .maxSpin    = 0.8f,
+    .nearBox    = 0.0f, // Added: near-field wrap off
     .aSizeCurve = { 1.0f, 1.0f, 1.0f, 1.0f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -324,6 +336,7 @@ static const rdParticleStyle sithParticleStyle_Magic = {
     .minSize    = 0.5f,
     .maxSize    = 1.3f,
     .maxSpin    = 0.0f,
+    .nearBox    = 0.0f, // Added: near-field wrap off
     .aSizeCurve = { 0.5f, 1.0f, 0.7f, 0.1f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -349,6 +362,7 @@ static const rdParticleStyle sithParticleStyle_MagicBurst = {
     .minSize    = 0.6f,
     .maxSize    = 1.2f,
     .maxSpin    = 0.0f,
+    .nearBox    = 0.0f, // Added: near-field wrap off
     .aSizeCurve = { 1.0f, 0.8f, 0.5f, 0.1f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -374,6 +388,7 @@ static const rdParticleStyle sithParticleStyle_Fountain = {
     .minSize    = 0.6f,
     .maxSize    = 1.2f,
     .maxSpin    = 0.0f,
+    .nearBox    = 0.0f, // Added: near-field wrap off
     .aSizeCurve = { 1.0f, 1.0f, 0.7f, 0.3f },
     .aColorCurve = {
         { 1.0f, 1.0f, 1.0f, 1.0f },
@@ -489,6 +504,11 @@ bool J3DAPI sithParticleStyle_Build(const char* pTemplateName, const SithParticl
         const float speedScale = pInfo->maxRadius * pInfo->growthSpeed;
         style.minSpeed *= speedScale;
         style.maxSpeed *= speedScale;
+        // Added: only the snow family with a large cloud radius uses the near-field wrap.
+        if ( pEntry->pStyle == &sithParticleStyle_Snow )
+        {
+            style.nearBox = pInfo->maxRadius > 1.0f ? 2.0f : 0.0f;
+        }
         *pOut = style;
         return true;
     }

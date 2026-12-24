@@ -7,6 +7,7 @@
 #include <rdroid/Math/rdMatrix.h>
 #include <rdroid/Math/rdVector.h>
 #include <rdroid/Primitives/rdParticleEffect.h>
+#include <rdroid/Primitives/rdParticleNearField.h>
 #include <rdroid/Raster/rdCache.h>
 
 #include <sith/World/sithWorld.h>
@@ -75,12 +76,25 @@ int J3DAPI rdParticleEffect_Draw(const rdThing* pParticle, const rdMatrix34* pOr
     }
 
     const rdParticle* prdParticle = pParticle->data.pParticle;
-    const size_t count = rdParticleEffect_GetCount(&prdParticle->effectStyle, prdParticle->numVertices);
+    const rdParticleStyle* pStyle = &prdParticle->effectStyle;
+    const size_t count = rdParticleEffect_GetCount(pStyle, prdParticle->numVertices);
+
+    const float nearBox = pStyle->nearBox; // Added: near-field wrap box edge size, 0 = off
+    rdVector3 cameraPos = { 0.0f, 0.0f, 0.0f };
+    if ( nearBox > 0.0f )
+    {
+        rdMatrix34 cameraWorld;
+        rdMatrix_InvertOrtho34(&cameraWorld, &rdCamera_g_pCurCamera->viewMatrix);
+        cameraPos = cameraWorld.dvec;
+    }
+    const float cloudRadius = pStyle->maxRadius < pStyle->minRadius
+        ? pStyle->minRadius
+        : pStyle->maxRadius;
 
     for ( size_t index = 0; index < count; ++index )
     {
         rdParticleState state;
-        if ( !rdParticleEffect_Evaluate(&prdParticle->effectStyle, prdParticle->effectSeed, index,
+        if ( !rdParticleEffect_Evaluate(pStyle, prdParticle->effectSeed, index,
             prdParticle->size, prdParticle->secEffectAge, prdParticle->secEffectLife, &state) )
         {
             continue;
@@ -90,6 +104,20 @@ int J3DAPI rdParticleEffect_Draw(const rdThing* pParticle, const rdMatrix34* pOr
         worldPos.x = pOrient->dvec.x + state.pos.x;
         worldPos.y = pOrient->dvec.y + state.pos.y;
         worldPos.z = pOrient->dvec.z + state.pos.z;
+
+        // Added: wrap all but every fourth flake around the camera and fade at the box edge.
+        float nearAlpha = 1.0f;
+        if ( nearBox > 0.0f && index % 4u != 0u )
+        {
+            rdVector3 drawnPos;
+            nearAlpha = rdParticleNearField_Wrap(&worldPos, &pOrient->dvec, cloudRadius,
+                &cameraPos, nearBox, &drawnPos);
+            if ( nearAlpha <= 0.0f )
+            {
+                continue;
+            }
+            worldPos = drawnPos;
+        }
 
         rdVector3 viewPos;
         rdMatrix_TransformPoint34(&viewPos, &worldPos, &rdCamera_g_pCurCamera->viewMatrix);
@@ -155,6 +183,7 @@ int J3DAPI rdParticleEffect_Draw(const rdThing* pParticle, const rdMatrix34* pOr
             color.green *= pAmbient->green;
             color.blue  *= pAmbient->blue;
         }
+        color.alpha *= nearAlpha; // Added: apply the near-field fade to the flake alpha.
 
         rdVector4 intensity = { 1.0f, 1.0f, 1.0f, color.alpha };
         pPoly->aVertIntensities[0] = intensity;

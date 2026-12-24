@@ -44,4 +44,8 @@ are saved in savegames, so changing them would break the retail trace and old sa
 - Pausing, the fixed simulation tick and loading a save need no special handling: the same age gives the same picture.
 - Snow draws 16 flakes per cloud particle. With all snow spots of a level running at once this costs about 5 ms
   of processor time per frame on the test machine, and 1 to 2 ms is expected in play.
+- The river level's snow clouds are 40 m wide, so their flakes would be too far apart to see. For these clouds three of
+  four flakes repeat in a 20 m box around the camera, fixed in the world and only inside the cloud, and a cloud around the
+  camera is drawn even when its centre is in a sector out of view. A few flakes can show indoors under such a cloud until
+  it ends (5.5 seconds).
 - A new particle template needs a style entry to get the new look.
