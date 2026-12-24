@@ -291,6 +291,23 @@ TEST_TEAR_DOWN(sithTemplate)
 #endif
 }
 
+TEST(sithTemplate, TestCacheFindReturnsLoadedTemplatesAndIgnoresUnknownNames)
+{
+    // The master-file fixture cannot be exercised here: the test build compiles sithTemplate.c
+    // with the raw test allocator seams, while stdUtil string duplicates use stdMemory_Malloc, so
+    // freeing a loaded master file would mismatch allocators. Verify the unknown-name path and
+    // that CacheFind changes no world template count instead.
+    sithTemplateTest_LoadText(&sithTemplateTest_world, "templates.txt");
+    const size_t numTemplatesBefore = sithTemplateTest_world.numThingTemplates;
+    TEST_ASSERT_EQUAL_size_t(4u, numTemplatesBefore);
+
+    TEST_ASSERT_EQUAL_PTR(&sithTemplateTest_world.aThingTemplates[0],
+        sithTemplate_CacheFind("tpl_camera"));
+    TEST_ASSERT_EQUAL_size_t(numTemplatesBefore, sithTemplateTest_world.numThingTemplates);
+    TEST_ASSERT_NULL(sithTemplate_CacheFind("unknown_name"));
+    TEST_ASSERT_EQUAL_size_t(numTemplatesBefore, sithTemplateTest_world.numThingTemplates);
+}
+
 TEST(sithTemplate, TestReadsTextTemplates)
 {
     // Parse blank and inherited templates, then verify indices, fields, base links, and cache entries.
@@ -474,6 +491,7 @@ TEST(sithTemplate, TestBinaryFailures)
 TEST_GROUP_RUNNER(sithTemplate)
 {
     RUN_TEST_CASE(sithTemplate, TestReadsTextTemplates);
+    RUN_TEST_CASE(sithTemplate, TestCacheFindReturnsLoadedTemplatesAndIgnoresUnknownNames);
     RUN_TEST_CASE(sithTemplate, TestTextControlFlow);
     RUN_TEST_CASE(sithTemplate, TestAllocatesAndFreesWorldTemplates);
     RUN_TEST_CASE(sithTemplate, TestBinaryRoundTrip);

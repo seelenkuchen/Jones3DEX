@@ -38,7 +38,6 @@ SithTemplate* J3DAPI sithTemplate_MasterFileGetTemplate(const char* pName); // A
 
 SithThing* J3DAPI sithTemplate_Parse(SithWorld* pWorld);
 
-SithThing* J3DAPI sithTemplate_CacheFind(const char* pName);
 void J3DAPI sithTemplate_CacheAdd(SithThing* pThing);
 void J3DAPI sithTemplate_CacheRemove(const SithThing* pThing);
 int J3DAPI sithTemplate_ParseTemplateList(SithWorld* pWorld);

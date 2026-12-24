@@ -13,6 +13,7 @@ set(SITH_TEST_SOURCES
     ../Engine/Tests/sithRenderFadePlateTest.c
     ../Engine/Tests/sithParticleStyleTest.c
     ../Engine/Tests/sithParticleTest.c
+    ../Engine/Tests/sithExplosionRingTest.c
     ../World/Tests/sithModelTest.c
     ../World/Tests/sithTemplateTest.c
     ../World/Tests/sithThingTest.c
@@ -25,6 +26,8 @@ set(SITH_TESTED_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRender.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRenderShadowEmitters.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithRenderFadePlate.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithExplosionRing.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../rdroid/Primitives/rdParticleEffectDraw.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithTemplate.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithThing.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithVoice.c"
@@ -33,6 +36,19 @@ set(SITH_TESTED_SOURCES
 
 set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Cog/sithCog.c" PROPERTY COMPILE_DEFINITIONS
     sithConsole_PrintString=sithCogTest_PrintString
+)
+
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithExplosionRing.c" PROPERTY COMPILE_DEFINITIONS
+    sithTemplate_CacheFind=sithExplosionRingTest_CacheFind
+    sithTemplate_GetTemplate=sithExplosionRingTest_ForbiddenGetTemplate
+    rdParticleEffect_Draw=sithExplosionRingTest_Draw
+)
+
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../../rdroid/Primitives/rdParticleEffectDraw.c" PROPERTY COMPILE_DEFINITIONS
+    rdCache_GetAlphaProcEntry=sithExplosionRingTest_GetAlphaProcEntry
+    rdCache_AddAlphaProcFace=sithExplosionRingTest_AddAlphaProcFace
+    rdClip_VerticesToPlane=sithExplosionRingTest_VerticesToPlane
+    rdQClip_VerticesInFrustrum=sithExplosionRingTest_VerticesInFrustrum
 )
 
 # Added: M11.3. The sithRender test records the static shadow caster upload by renaming the std3D call in

@@ -5,6 +5,7 @@
 
 #include <sith/AI/sithAIAwareness.h>
 #include <sith/Engine/sithAnimate.h>
+#include <sith/Engine/sithExplosionRing.h>
 #include <sith/Engine/sithCollision.h>
 #include <sith/Engine/sithPhysics.h>
 #include <sith/Gameplay/sithTime.h>
@@ -28,6 +29,7 @@ void sithExplosion_ResetGlobals(void)
 {
     // Added: the expand/fade tracker is per-explosion-run state.
     sithExplosion_bExpandFadeSet = false;
+    sithExplosionRing_Clear(); // Added: drop recorded ember rings.
 }
 
 void J3DAPI sithExplosion_Initialize(SithThing* pThing)
@@ -331,6 +333,7 @@ void J3DAPI sithExplosion_MakeBlast(SithThing* pThing)
             stdControl_Rumble(rumbleStrength, rumbleStrength * 0.6f, 350);
         }
     }
+    sithExplosionRing_Add(pThing); // Added: presentation-only ember ring for big blasts.
 
     if ( exprange > 0.0f && (expdamage > 0.0f || expforce > 0.0f) )
     {

@@ -27,6 +27,9 @@ void sithTemplate_FreeMasterFile(void); // Added: From debug version
 
 SithThing* J3DAPI sithTemplate_GetTemplate(const char* pName);
 
+// Added: returns the already loaded template with that name, or NULL. Never loads, creates or logs.
+SithThing* J3DAPI sithTemplate_CacheFind(const char* pName);
+
 void sithTemplate_ResetGlobals(void);
 
 J3D_EXTERN_C_END
