@@ -291,6 +291,7 @@ if (J3D_PLATFORM_BABYLON)
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonDrawTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonPostTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/stdRenderBabylonOptionTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuRunner.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuToneMapTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuEffectsTest.cpp"
@@ -371,6 +372,14 @@ if (J3D_PLATFORM_BABYLON)
         LABELS "std;unit"
         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/std3DOnBabylon"
         ENVIRONMENT "SDL_VIDEO_DRIVER=$<IF:$<PLATFORM_ID:Darwin>,dummy,offscreen>"
+    )
+    # Unity runs only the tests its group runners name, so a forgotten entry would go unnoticed.
+    add_test(NAME std.BabylonTestsRegistered
+        COMMAND "${CMAKE_COMMAND}" "-DTEST_DIR=${STD_BABYLON_SOURCE_DIR}/Tests"
+            -P "${STD_BABYLON_SOURCE_DIR}/Tests/CheckTestsRegistered.cmake"
+    )
+    set_tests_properties(std.BabylonTestsRegistered PROPERTIES
+        LABELS "std;unit"
     )
     # Added: keep the Vulkan driver loaded under ASan so the device teardown is not a false leak.
     jones3d_sanitize_preload_gpu_driver(std.std3DOnBabylon)

@@ -739,6 +739,8 @@ TEST(std3DBabylonGpu, ShadowMaskReplaysALitCasterDrawWithItsOwnPipeline)
     UseNullDevice();
     OpenStd3D(kSceneSize, kSceneSize);
     UseShadowOnly();
+    // Off unless the config turns it on, and these tests have none; without it there is no map or mask.
+    TEST_ASSERT_TRUE(stdRenderBabylon_SetShadows(true));
     SetShadowCamera();
 
     const StdVertexTL aVerts[3] = {

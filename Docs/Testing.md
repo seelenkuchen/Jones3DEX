@@ -631,6 +631,10 @@ both layers back, so the CPU pixels lie between the frame's draws. The GPU cases
 rule as the render contract tests. CTest runs the suite as `std.std3DOnBabylon` with `SDL_VIDEO_DRIVER=offscreen`
 (`dummy` on macOS).
 
+Unity runs only the tests a group runner names. `std.BabylonTestsRegistered` runs `CheckTestsRegistered.cmake`
+over `Libs/std/Babylon/Tests` and fails for a `TEST` without a `RUN_TEST_CASE` or a group nothing runs. The
+`std3DBabylonGpu` group, defined in several files, is registered in `std3DBabylonGpuRunner.cpp`.
+
 <a name="screenshot-pages"></a>
 
 #### 🖼️ Screenshot Pages
