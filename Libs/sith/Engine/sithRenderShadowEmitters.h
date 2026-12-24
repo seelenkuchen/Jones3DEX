@@ -23,6 +23,10 @@ J3D_EXTERN_C_START
 // True when pModelName is a listed flame or lamp model; sets its flame offset and strength scale.
 bool sithRenderShadowEmitters_FindModel(const char* pModelName, float* pZOffset, float* pScale);
 
+// True when pModelName is a listed open flame (torch, bowl, fire), ignoring case. False for NULL,
+// unknown names and the lanterns and lamps whose flame is behind glass or electric.
+bool sithRenderShadowEmitters_IsOpenFlame(const char* pModelName);
+
 // Empties the frame's emitter list.
 void sithRenderShadowEmitters_Begin(void);
 

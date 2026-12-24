@@ -1,4 +1,4 @@
-// Added: realistic flicker for the lighter's dynamic light; see sithFirelight.h.
+// Added: realistic flicker for the lighter and open flames; see sithFirelight.h.
 //
 // Presentation only. The flicker is a pure function of the thing's signature and the render game
 // time: smooth value noise at three rates for brightness, a raised-cosine gutter now and then in
@@ -7,6 +7,7 @@
 #include "sithFirelight.h"
 
 #include <rdroid/Math/rdVector.h>
+#include <sith/Engine/sithRenderShadowEmitters.h>
 #include <sith/Gameplay/sithTime.h>
 
 #include <math.h>
@@ -167,7 +168,17 @@ bool J3DAPI sithFirelight_IsFlame(const SithThing* pThing)
     }
 
     const char* pName = pThing->pTemplate ? pThing->pTemplate->aName : pThing->aName;
-    return pName && streqi(pName, SITHFIRELIGHT_FLAME_TEMPLATE);
+    if ( pName && streqi(pName, SITHFIRELIGHT_FLAME_TEMPLATE) )
+    {
+        return true;
+    }
+
+    if ( pThing->renderData.type == RD_THING_MODEL3 && pThing->renderData.data.pModel3 )
+    {
+        return sithRenderShadowEmitters_IsOpenFlame(pThing->renderData.data.pModel3->aName);
+    }
+
+    return false;
 }
 
 void J3DAPI sithFirelight_Apply(const SithThing* pThing, rdLight* pLight, rdVector3* pPos)
@@ -189,4 +200,40 @@ void J3DAPI sithFirelight_Apply(const SithThing* pThing, rdLight* pLight, rdVect
     pPos->x += flicker.offset.x;
     pPos->y += flicker.offset.y;
     pPos->z += flicker.offset.z;
+}
+
+void J3DAPI sithFirelight_ApplyEmitter(const SithThing* pThing, StdShadowEmitter* pEmitter)
+{
+    if ( !sithFirelight_bEnabled || !pEmitter || !sithFirelight_IsFlame(pThing) )
+    {
+        return;
+    }
+
+    SithFirelightFlicker flicker;
+    sithFirelight_Evaluate(pThing->signature, sithTime_GetRenderGameTime(), &flicker);
+
+    pEmitter->x += flicker.offset.x * 2.0f;
+    pEmitter->y += flicker.offset.y * 2.0f;
+    pEmitter->z += flicker.offset.z * 2.0f;
+
+    float maxStrength = pEmitter->strength * 1.12f;
+    if ( maxStrength < 0.0f )
+    {
+        maxStrength = 0.0f;
+    }
+    else if ( maxStrength > 1.0f )
+    {
+        maxStrength = 1.0f;
+    }
+
+    float strength = pEmitter->strength * flicker.brightness;
+    if ( strength < 0.0f )
+    {
+        strength = 0.0f;
+    }
+    else if ( strength > maxStrength )
+    {
+        strength = maxStrength;
+    }
+    pEmitter->strength = strength;
 }

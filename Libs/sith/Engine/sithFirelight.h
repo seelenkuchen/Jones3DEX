@@ -4,12 +4,13 @@
 #include <j3dcore/j3d.h>
 #include <rdroid/types.h>
 #include <sith/types.h>
+#include <std/General/std3D.h>
 
 J3D_EXTERN_C_START
 
-// Added: realistic flicker for the lighter's dynamic light. Presentation only: the drawn
-// light's colour, radius and position are changed, never the thing's light or position, the
-// simulation, SITH_RAND or a savegame.
+// Added: realistic flicker for the lighter and open flames. Presentation only: a drawn light's
+// colour, radius and position or a shadow emitter's position and strength are changed, never the
+// thing's light or position, the simulation, SITH_RAND or a savegame.
 
 typedef struct sSithFirelightFlicker
 {
@@ -27,14 +28,21 @@ bool J3DAPI sithFirelight_IsEnabled(void);
 // null. Does not touch any global state.
 void J3DAPI sithFirelight_Evaluate(uint32_t seed, float secTime, SithFirelightFlicker* pOut);
 
-// True when pThing is the lighter: its template's name is "zippo_glow" (ignoring case), else its
-// own name. NULL is false.
+// True when pThing is the lighter (its template's name is "zippo_glow" ignoring case, else its own
+// name) or a RD_THING_MODEL3 thing whose model is a listed open flame (see
+// sithRenderShadowEmitters_IsOpenFlame). NULL is false.
 bool J3DAPI sithFirelight_IsFlame(const SithThing* pThing);
 
 // No-op when disabled or pThing is not a flame. Otherwise changes only *pLight (red, green, blue,
 // minRadius, maxRadius) and *pPos, using pThing->signature as the seed and the render game time
 // from sithTime_GetRenderGameTime as the time. pThing itself is never changed.
 void J3DAPI sithFirelight_Apply(const SithThing* pThing, rdLight* pLight, rdVector3* pPos);
+
+// No-op when disabled, either argument is NULL or pThing is not a flame. Otherwise moves *pEmitter
+// by twice the Evaluate offset and multiplies its strength by brightness, clamped to 0..1 and to
+// at most 1.12 times the unflickered strength. The reach is unchanged. Seed and time are the same
+// as sithFirelight_Apply; pThing itself is never changed.
+void J3DAPI sithFirelight_ApplyEmitter(const SithThing* pThing, StdShadowEmitter* pEmitter);
 
 J3D_EXTERN_C_END
 #endif // SITH_SITHFIRELIGHT_H

@@ -6,6 +6,7 @@
 
 #include <rdroid/Math/rdVector.h>
 #include <sith/Engine/sithCamera.h>
+#include <sith/Engine/sithFirelight.h>
 #include <sith/Engine/sithRender.h>
 #include <sith/World/sithThing.h>
 #include <std/General/std3D.h>
@@ -16,26 +17,27 @@ typedef struct sSithRenderShadowEmitterModel
     const char* pName;
     float zOffset; // world units along the thing's up vector from its position to the flame
     float scale;   // multiplies the base strength
+    bool bOpenFlame; // true for an open flame, false for a lantern or lamp behind glass or electric
 } SithRenderShadowEmitterModel;
 
 // Provenance: measured 2026-11-29 with a headless survey of every level (flame position = model centre
 // for flames and lamps, near the top for the two tall torch models).
 static const SithRenderShadowEmitterModel sithRenderShadowEmitters_aModels[] = {
-    { "gen_torch_flame.3do",   0.0f,   1.0f },
-    { "teo_bowl_flame.3do",    0.0f,   1.0f },
-    { "pru_torch_fire.3do",    0.035f, 1.0f },
-    { "pyr_torch.3do",         0.035f, 1.0f },
-    { "vol_statue_fire.3do",   0.0f,   1.0f },
-    { "pyr_kndlng_fire.3do",   0.0f,   1.0f },
-    { "pyr_firebx_wall.3do",   0.0f,   0.6f },
-    { "gen_lantern_lit.3do",   0.0f,   1.0f },
-    { "gen_sfx_lilflame.3do",  0.0f,   0.5f },
-    { "shs_lamp_chain_lit.3do", 0.0f,  1.0f },
-    { "shs_lamp_hang_lit.3do", 0.0f,   1.0f },
-    { "shs_crnr_lamp.3do",     0.0f,   1.0f },
-    { "sol_lamp_hang.3do",     0.0f,   1.0f },
-    { "bab_lamp_hang.3do",     0.0f,   1.0f },
-    { "sea_lamp_desk.3do",     0.0f,   1.0f },
+    { "gen_torch_flame.3do",   0.0f,   1.0f,  true  },
+    { "teo_bowl_flame.3do",    0.0f,   1.0f,  true  },
+    { "pru_torch_fire.3do",    0.035f, 1.0f,  true  },
+    { "pyr_torch.3do",         0.035f, 1.0f,  true  },
+    { "vol_statue_fire.3do",   0.0f,   1.0f,  true  },
+    { "pyr_kndlng_fire.3do",   0.0f,   1.0f,  true  },
+    { "pyr_firebx_wall.3do",   0.0f,   0.6f,  true  },
+    { "gen_lantern_lit.3do",   0.0f,   1.0f,  false },
+    { "gen_sfx_lilflame.3do",  0.0f,   0.5f,  true  },
+    { "shs_lamp_chain_lit.3do", 0.0f,  1.0f,  false },
+    { "shs_lamp_hang_lit.3do", 0.0f,   1.0f,  false },
+    { "shs_crnr_lamp.3do",     0.0f,   1.0f,  false },
+    { "sol_lamp_hang.3do",     0.0f,   1.0f,  false },
+    { "bab_lamp_hang.3do",     0.0f,   1.0f,  false },
+    { "sea_lamp_desk.3do",     0.0f,   1.0f,  false },
 };
 
 static StdShadowEmitter sithRenderShadowEmitters_aEmitters[STD3D_MAXSHADOWEMITTERS];
@@ -65,6 +67,25 @@ bool sithRenderShadowEmitters_FindModel(const char* pModelName, float* pZOffset,
                 *pScale = pModel->scale;
             }
             return true;
+        }
+    }
+
+    return false;
+}
+
+bool sithRenderShadowEmitters_IsOpenFlame(const char* pModelName)
+{
+    if ( !pModelName )
+    {
+        return false;
+    }
+
+    for ( size_t i = 0; i < STD_ARRAYLEN(sithRenderShadowEmitters_aModels); ++i )
+    {
+        const SithRenderShadowEmitterModel* pModel = &sithRenderShadowEmitters_aModels[i];
+        if ( stdUtil_StrCmp(pModel->pName, pModelName) == 0 )
+        {
+            return pModel->bOpenFlame;
         }
     }
 
@@ -111,6 +132,9 @@ void sithRenderShadowEmitters_AddThing(const SithThing* pThing)
     emitter.z        = pThing->pos.z + offset.z;
     emitter.reach    = SITHRENDERSHADOWEMITTERS_REACH;
     emitter.strength = SITHRENDERSHADOWEMITTERS_STRENGTH * scale;
+
+    // Added: open flames without a dynamic light flicker their emitter position and strength.
+    sithFirelight_ApplyEmitter(pThing, &emitter);
 
     // Added: M11.4b. The renderer only shadows flames near the focus, so a flame farther from the eye
     // than the shadow distance plus its reach is never chosen; drop it here. With no camera there is
