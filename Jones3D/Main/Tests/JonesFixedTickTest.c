@@ -19,6 +19,14 @@ TEST_GROUP(JonesFixedTick);
 // Added: the draw tests build a world snapshot, which allocates through the engine allocator.
 static tHostServices jonesFixedTickTest_hostServices;
 
+// Added: BeginFrame reads the host clock service, so the time-scale tests drive it with exact times.
+static tStdTime jonesFixedTickTest_timeMsec;
+
+static tStdTime J3DAPI JonesFixedTickTest_GetTimeMsec(void)
+{
+    return jonesFixedTickTest_timeMsec;
+}
+
 TEST_SETUP(JonesFixedTick)
 {
     JonesFixedTick_SetRateOverride(-1);
@@ -26,6 +34,8 @@ TEST_SETUP(JonesFixedTick)
 
     memset(&jonesFixedTickTest_hostServices, 0, sizeof(jonesFixedTickTest_hostServices));
     stdPlatform_InitServices(&jonesFixedTickTest_hostServices);
+    jonesFixedTickTest_hostServices.pGetTimeMsec = JonesFixedTickTest_GetTimeMsec;
+    jonesFixedTickTest_timeMsec = 1000;
     stdStartup(&jonesFixedTickTest_hostServices);
 }
 
@@ -136,6 +146,207 @@ TEST(JonesFixedTick, AccumulatorHandlesAZeroDeltaAndPause)
     TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_AccumAdvance(&accum, 1200, true, 16, JONESFIXEDTICK_MAX_CATCHUP));
     TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesFixedTick_AccumAlpha(&accum, 16));
     TEST_ASSERT_EQUAL_INT(1, JonesFixedTick_AccumAdvance(&accum, 1216, false, 16, JONESFIXEDTICK_MAX_CATCHUP));
+}
+
+TEST(JonesFixedTick, AccumulatorScaleSlowsClockInQuarterSteps)
+{
+    JonesFixedTickAccumulator accum;
+    JonesFixedTick_AccumReset(&accum);
+    accum.timeScale = 0.25;
+
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_AccumAdvance(&accum, 1000, false, 20, JONESFIXEDTICK_MAX_CATCHUP));
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_AccumAdvance(&accum, 1020, false, 20, JONESFIXEDTICK_MAX_CATCHUP));
+    TEST_ASSERT_EQUAL_FLOAT(0.25f, JonesFixedTick_AccumAlpha(&accum, 20));
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_AccumAdvance(&accum, 1040, false, 20, JONESFIXEDTICK_MAX_CATCHUP));
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, JonesFixedTick_AccumAlpha(&accum, 20));
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_AccumAdvance(&accum, 1060, false, 20, JONESFIXEDTICK_MAX_CATCHUP));
+    TEST_ASSERT_EQUAL_FLOAT(0.75f, JonesFixedTick_AccumAlpha(&accum, 20));
+    TEST_ASSERT_EQUAL_INT(1, JonesFixedTick_AccumAdvance(&accum, 1080, false, 20, JONESFIXEDTICK_MAX_CATCHUP));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesFixedTick_AccumAlpha(&accum, 20));
+}
+
+TEST(JonesFixedTick, AccumulatorScaleOneAndZeroedMatchTheUnscaledClock)
+{
+    JonesFixedTickAccumulator accum;
+    JonesFixedTick_AccumReset(&accum);
+
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_AccumAdvance(&accum, 1000, false, 16, JONESFIXEDTICK_MAX_CATCHUP));
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_AccumAdvance(&accum, 1008, false, 16, JONESFIXEDTICK_MAX_CATCHUP));
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, JonesFixedTick_AccumAlpha(&accum, 16));
+    TEST_ASSERT_EQUAL_INT(1, JonesFixedTick_AccumAdvance(&accum, 1016, false, 16, JONESFIXEDTICK_MAX_CATCHUP));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesFixedTick_AccumAlpha(&accum, 16));
+    TEST_ASSERT_EQUAL_INT(3, JonesFixedTick_AccumAdvance(&accum, 1064, false, 16, JONESFIXEDTICK_MAX_CATCHUP));
+
+    JonesFixedTickAccumulator zeroed;
+    memset(&zeroed, 0, sizeof(zeroed));
+
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_AccumAdvance(&zeroed, 1000, false, 16, JONESFIXEDTICK_MAX_CATCHUP));
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_AccumAdvance(&zeroed, 1008, false, 16, JONESFIXEDTICK_MAX_CATCHUP));
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, JonesFixedTick_AccumAlpha(&zeroed, 16));
+    TEST_ASSERT_EQUAL_INT(1, JonesFixedTick_AccumAdvance(&zeroed, 1016, false, 16, JONESFIXEDTICK_MAX_CATCHUP));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesFixedTick_AccumAlpha(&zeroed, 16));
+    TEST_ASSERT_EQUAL_INT(3, JonesFixedTick_AccumAdvance(&zeroed, 1064, false, 16, JONESFIXEDTICK_MAX_CATCHUP));
+}
+
+TEST(JonesFixedTick, AccumulatorTreatsInvalidScaleAsNormalSpeed)
+{
+    const double aBadScales[] = { 0.0, -0.25, 2.0, (double)NAN };
+
+    for ( size_t i = 0; i < STD_ARRAYLEN(aBadScales); ++i )
+    {
+        JonesFixedTickAccumulator accum;
+        JonesFixedTick_AccumReset(&accum);
+        accum.timeScale = aBadScales[i];
+
+        TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_AccumAdvance(&accum, 1000, false, 20, JONESFIXEDTICK_MAX_CATCHUP));
+        TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_AccumAdvance(&accum, 1010, false, 20, JONESFIXEDTICK_MAX_CATCHUP));
+        TEST_ASSERT_EQUAL_FLOAT(0.5f, JonesFixedTick_AccumAlpha(&accum, 20));
+        TEST_ASSERT_EQUAL_INT(1, JonesFixedTick_AccumAdvance(&accum, 1020, false, 20, JONESFIXEDTICK_MAX_CATCHUP));
+        TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesFixedTick_AccumAlpha(&accum, 20));
+    }
+}
+
+TEST(JonesFixedTick, AccumulatorCatchUpCapAndBacklogDropHoldWithScale)
+{
+    JonesFixedTickAccumulator accum;
+    JonesFixedTick_AccumReset(&accum);
+    accum.timeScale = 0.25;
+
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_AccumAdvance(&accum, 1000, false, 8, JONESFIXEDTICK_MAX_CATCHUP));
+    // 500 ms is clamped to 200 ms and scaled to 50 ms, which is 6 ticks of 8 ms; the cap gives 5
+    // and the remaining backlog is dropped.
+    TEST_ASSERT_EQUAL_INT(5, JonesFixedTick_AccumAdvance(&accum, 1500, false, 8, JONESFIXEDTICK_MAX_CATCHUP));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesFixedTick_AccumAlpha(&accum, 8));
+    // 16 ms scaled to 4 ms is no tick, with the fraction kept.
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_AccumAdvance(&accum, 1516, false, 8, JONESFIXEDTICK_MAX_CATCHUP));
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, JonesFixedTick_AccumAlpha(&accum, 8));
+}
+
+TEST(JonesFixedTick, RequestTimeScaleSlowsOnlyTheNextBeginFrame)
+{
+#ifdef J3D_QOL_IMPROVEMENTS
+    JonesFixedTick_SetRateOverride(50);
+    JonesFixedTick_Configure();
+    TEST_ASSERT_TRUE(JonesFixedTick_IsEnabled());
+
+    jonesFixedTickTest_timeMsec = 1000;
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_BeginFrame(false));
+
+    // 80 ms of clock at 0.25 is 20 ms: one 20 ms tick instead of four.
+    JonesFixedTick_RequestTimeScale(0.25f);
+    jonesFixedTickTest_timeMsec = 1080;
+    TEST_ASSERT_EQUAL_INT(1, JonesFixedTick_BeginFrame(false));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesFixedTick_GetAlpha());
+
+    // Without a new request the next frame runs at full speed: 80 ms is four ticks.
+    jonesFixedTickTest_timeMsec = 1160;
+    TEST_ASSERT_EQUAL_INT(4, JonesFixedTick_BeginFrame(false));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesFixedTick_GetAlpha());
+#endif
+}
+
+TEST(JonesFixedTick, RequestTimeScaleClampsAndTreatsNaNAsFullSpeed)
+{
+#ifdef J3D_QOL_IMPROVEMENTS
+    const struct
+    {
+        float scale;
+        int   ticks;
+        float alpha;
+    } aCases[] = {
+        { 0.0f, 0, 0.2f },
+        { -5.0f, 0, 0.2f },
+        { 0.05f, 0, 0.2f },
+        { 2.0f, 4, 0.0f },
+        { 1.0f, 4, 0.0f },
+        { NAN, 4, 0.0f },
+    };
+
+    for ( size_t i = 0; i < STD_ARRAYLEN(aCases); ++i )
+    {
+        JonesFixedTick_SetRateOverride(50);
+        JonesFixedTick_Configure();
+        TEST_ASSERT_TRUE(JonesFixedTick_IsEnabled());
+
+        jonesFixedTickTest_timeMsec = 1000;
+        TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_BeginFrame(false));
+
+        JonesFixedTick_RequestTimeScale(aCases[i].scale);
+        jonesFixedTickTest_timeMsec = 1080;
+        TEST_ASSERT_EQUAL_INT(aCases[i].ticks, JonesFixedTick_BeginFrame(false));
+        TEST_ASSERT_FLOAT_WITHIN(0.0001f, aCases[i].alpha, JonesFixedTick_GetAlpha());
+    }
+#endif
+}
+
+TEST(JonesFixedTick, PausedBeginFrameUsesUpTheTimeScaleRequest)
+{
+#ifdef J3D_QOL_IMPROVEMENTS
+    JonesFixedTick_SetRateOverride(50);
+    JonesFixedTick_Configure();
+    TEST_ASSERT_TRUE(JonesFixedTick_IsEnabled());
+
+    jonesFixedTickTest_timeMsec = 1000;
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_BeginFrame(false));
+
+    JonesFixedTick_RequestTimeScale(0.25f);
+    jonesFixedTickTest_timeMsec = 1040;
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_BeginFrame(true));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesFixedTick_GetAlpha());
+
+    // The paused frame used the request up; without a new one 40 ms is two full-speed ticks.
+    jonesFixedTickTest_timeMsec = 1080;
+    TEST_ASSERT_EQUAL_INT(2, JonesFixedTick_BeginFrame(false));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesFixedTick_GetAlpha());
+#endif
+}
+
+TEST(JonesFixedTick, ResetGlobalsAndConfigureDropTheTimeScaleRequest)
+{
+#ifdef J3D_QOL_IMPROVEMENTS
+    JonesFixedTick_SetRateOverride(50);
+    JonesFixedTick_Configure();
+    jonesFixedTickTest_timeMsec = 1000;
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_BeginFrame(false));
+
+    JonesFixedTick_RequestTimeScale(0.25f);
+    JonesFixedTick_Configure();
+    jonesFixedTickTest_timeMsec = 2000;
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_BeginFrame(false));
+    jonesFixedTickTest_timeMsec = 2080;
+    TEST_ASSERT_EQUAL_INT(4, JonesFixedTick_BeginFrame(false));
+
+    JonesFixedTick_RequestTimeScale(0.25f);
+    JonesFixedTick_ResetGlobals();
+    JonesFixedTick_SetRateOverride(50);
+    JonesFixedTick_Configure();
+    jonesFixedTickTest_timeMsec = 3000;
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_BeginFrame(false));
+    jonesFixedTickTest_timeMsec = 3080;
+    TEST_ASSERT_EQUAL_INT(4, JonesFixedTick_BeginFrame(false));
+#endif
+}
+
+TEST(JonesFixedTick, RequestTimeScaleHasNoEffectWhenTheFixedTickIsOff)
+{
+    JonesFixedTick_SetRateOverride(0);
+    JonesFixedTick_Configure();
+    TEST_ASSERT_FALSE(JonesFixedTick_IsEnabled());
+
+    jonesFixedTickTest_timeMsec = 1000;
+    JonesFixedTick_RequestTimeScale(0.25f);
+    jonesFixedTickTest_timeMsec = 1080;
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_BeginFrame(false));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesFixedTick_GetAlpha());
+
+#ifdef J3D_QOL_IMPROVEMENTS
+    JonesFixedTick_SetRateOverride(50);
+    JonesFixedTick_Configure();
+    jonesFixedTickTest_timeMsec = 2000;
+    TEST_ASSERT_EQUAL_INT(0, JonesFixedTick_BeginFrame(false));
+    jonesFixedTickTest_timeMsec = 2080;
+    TEST_ASSERT_EQUAL_INT(4, JonesFixedTick_BeginFrame(false));
+#endif
 }
 
 TEST(JonesFixedTick, LerpVectorBlendsEachComponent)
@@ -2184,6 +2395,15 @@ TEST_GROUP_RUNNER(JonesFixedTick)
     RUN_TEST_CASE(JonesFixedTick, AccumulatorRunsATickPerElapsedStep);
     RUN_TEST_CASE(JonesFixedTick, AccumulatorCapsCatchUpAndDropsTheBacklog);
     RUN_TEST_CASE(JonesFixedTick, AccumulatorHandlesAZeroDeltaAndPause);
+    RUN_TEST_CASE(JonesFixedTick, AccumulatorScaleSlowsClockInQuarterSteps);
+    RUN_TEST_CASE(JonesFixedTick, AccumulatorScaleOneAndZeroedMatchTheUnscaledClock);
+    RUN_TEST_CASE(JonesFixedTick, AccumulatorTreatsInvalidScaleAsNormalSpeed);
+    RUN_TEST_CASE(JonesFixedTick, AccumulatorCatchUpCapAndBacklogDropHoldWithScale);
+    RUN_TEST_CASE(JonesFixedTick, RequestTimeScaleSlowsOnlyTheNextBeginFrame);
+    RUN_TEST_CASE(JonesFixedTick, RequestTimeScaleClampsAndTreatsNaNAsFullSpeed);
+    RUN_TEST_CASE(JonesFixedTick, PausedBeginFrameUsesUpTheTimeScaleRequest);
+    RUN_TEST_CASE(JonesFixedTick, ResetGlobalsAndConfigureDropTheTimeScaleRequest);
+    RUN_TEST_CASE(JonesFixedTick, RequestTimeScaleHasNoEffectWhenTheFixedTickIsOff);
     RUN_TEST_CASE(JonesFixedTick, LerpVectorBlendsEachComponent);
     RUN_TEST_CASE(JonesFixedTick, LerpOrientReOrthonormalisesAndKeepsPosition);
     RUN_TEST_CASE(JonesFixedTick, BlendThingInterpolatesAndRestoresExactPostTickValues);

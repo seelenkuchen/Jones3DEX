@@ -50,6 +50,7 @@ typedef struct sJonesFixedTickAccumulator
     bool     bHaveClock;
     uint32_t lastClockMsec;
     double   accumMsec;
+    double   timeScale; // Added: measured-delta scale, 1 normal; outside (0, 1] means 1
 } JonesFixedTickAccumulator;
 
 // Added: M9.22. One track's tick state for draw-time pose interpolation. The keyframe pointer
@@ -160,13 +161,26 @@ uint32_t JonesFixedTick_GetStepMsec(void);
 // Exact stop for the headless runner: at most limit ticks in total; 0 means no limit.
 void JonesFixedTick_SetTickLimit(size_t limit);
 
-// Accumulator core (testable without a game).
+// Accumulator core (testable without a game). AccumReset clears the clock and backlog and sets
+// timeScale to 1 (normal speed). AccumAdvance records nowMsec; an unpaused advance adds the
+// clamped 1..200 ms delta scaled by timeScale (outside (0, 1] treated as 1, so a zeroed
+// accumulator runs at normal speed), returns the whole steps run up to maxTicks and drops any
+// remaining backlog. AccumAlpha returns the leftover backlog as a fraction of stepMsec in 0..1.
 void JonesFixedTick_AccumReset(JonesFixedTickAccumulator* pAccum);
 int JonesFixedTick_AccumAdvance(JonesFixedTickAccumulator* pAccum, uint32_t nowMsec, bool bPaused,
     uint32_t stepMsec, int maxTicks);
 float JonesFixedTick_AccumAlpha(const JonesFixedTickAccumulator* pAccum, uint32_t stepMsec);
 
-// Per rendered frame.
+// Added: ask for a slowed fixed tick for the next rendered frame only. scale is clamped to
+// 0.05..1 and NaN means 1. BeginFrame uses the request once (a paused BeginFrame uses it up too)
+// and returns to normal speed, so callers that want slow motion ask again on every drawn frame;
+// nothing can stay slowed after the asker disappears. Ignored while the fixed tick is off;
+// JonesFixedTick_ResetGlobals and JonesFixedTick_Configure drop a pending request.
+void JonesFixedTick_RequestTimeScale(float scale);
+
+// Per rendered frame. Consumes any pending time scale (even while paused), advances the
+// accumulator from the measured clock and returns the number of fixed ticks to run, with GetAlpha
+// set to the leftover fraction. Returns 0 and changes nothing while the fixed tick is off.
 int JonesFixedTick_BeginFrame(bool bPaused); // measured delta -> number of ticks to run
 float JonesFixedTick_GetAlpha(void);
 // Added: set the interpolation alpha for the next BeginDraw. The frame loop derives it from the
