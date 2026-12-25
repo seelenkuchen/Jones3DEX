@@ -115,6 +115,12 @@ void J3DAPI JonesHud_InventoryItemChanged(int typeId);
 // Returns menu item by index or NULL if index >= JONESHUD_MAX_MENU_ITEMS
 const JonesHudMenuItem* J3DAPI JonesHud_GetMenuItem(size_t index); // new
 
+// Added: read-only accessors for the item icon maker. JonesHud_GetMenuItemIcon gives one HUD menu
+// item's icon thing and its default orientation, false when the HUD or item is not open. The HUD
+// camera accessor gives the HUD camera and its world matrix while the HUD is open, false otherwise.
+bool J3DAPI JonesHud_GetMenuItemIcon(int menuId, rdThing** ppIcon, rdVector3* pOutDefaultPyr);
+bool J3DAPI JonesHud_GetHudCamera(rdCamera** ppCamera, rdMatrix34* pOutMatrix);
+
 // Returns 1 when bonus map was bought
 int JonesHud_ShowLevelCompleted(void);
 
