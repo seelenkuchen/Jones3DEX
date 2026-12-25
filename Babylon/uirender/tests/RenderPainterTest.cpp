@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -39,6 +40,7 @@
 namespace
 {
     using babylon::log::CaptureSink;
+    using babylon::log::Level;
     using namespace babylon::uirender;
     using babylon::render::BeginPass;
     using babylon::render::BindTexture;
@@ -51,6 +53,7 @@ namespace
     using babylon::render::ScissorRect;
     using babylon::render::SetScissor;
     using babylon::render::TextureHandle;
+    using babylon::render::UpdateBuffer;
 
     std::string joined(const CaptureSink& sink)
     {
@@ -61,6 +64,14 @@ namespace
             text += record.message;
         }
         return text;
+    }
+
+    void oneWarning(CaptureSink& sink)
+    {
+        INFO("captured log: " << joined(sink));
+        REQUIRE(sink.records().size() == 1u);
+        CHECK(sink.records()[0].level == Level::Warning);
+        sink.clear();
     }
 
     std::vector<std::byte> readFont()
@@ -160,6 +171,39 @@ namespace
             }
         }
         return textures;
+    }
+
+    babylon::image::Image testImage()
+    {
+        babylon::image::Image image;
+        image.width  = 2;
+        image.height = 2;
+        image.pixels = {
+            255, 0, 0, 255,   0, 255, 0, 255,
+            0, 0, 255, 255,   255, 255, 255, 255,
+        };
+        return image;
+    }
+
+    std::vector<std::array<std::uint8_t, 4>> vertexColors(
+        const std::vector<RecordedCommand>& record)
+    {
+        std::vector<std::array<std::uint8_t, 4>> colors;
+        const UpdateBuffer* pUpdate = firstOf<UpdateBuffer>(record);
+        if ( pUpdate == nullptr )
+        {
+            return colors;
+        }
+        constexpr std::size_t kVertexBytes = 20u;
+        for ( std::size_t offset = 0; offset + kVertexBytes <= pUpdate->data.size();
+            offset += kVertexBytes )
+        {
+            colors.push_back({ static_cast<std::uint8_t>(pUpdate->data[offset + 16]),
+                static_cast<std::uint8_t>(pUpdate->data[offset + 17]),
+                static_cast<std::uint8_t>(pUpdate->data[offset + 18]),
+                static_cast<std::uint8_t>(pUpdate->data[offset + 19]) });
+        }
+        return colors;
     }
 
     const babylon::ui::Color kWhite = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -537,6 +581,156 @@ TEST_CASE("A released image draws nothing and its id is not reused")
     const babylon::ui::ImageId second = painter.addImage(image);
     REQUIRE(second != 0);
     CHECK(second > id);
+}
+
+TEST_CASE("A white image tint draws the same commands and vertices as a plain draw")
+{
+    const babylon::image::Image image = testImage();
+
+    NullDevice plainDevice;
+    RenderPainter plainPainter(plainDevice);
+    const babylon::ui::ImageId plainId = plainPainter.addImage(image);
+    REQUIRE(plainId != 0);
+    REQUIRE(plainPainter.begin(480, 480));
+    plainPainter.drawImage(plainId, { 20.0f, 10.0f, 30.0f, 20.0f });
+    REQUIRE(plainPainter.end());
+
+    NullDevice tintedDevice;
+    RenderPainter tintedPainter(tintedDevice);
+    const babylon::ui::ImageId tintedId = tintedPainter.addImage(image);
+    REQUIRE(tintedId != 0);
+    REQUIRE(tintedPainter.begin(480, 480));
+    tintedPainter.drawImage(tintedId, { 20.0f, 10.0f, 30.0f, 20.0f }, kWhite);
+    REQUIRE(tintedPainter.end());
+
+    const std::vector<RecordedCommand>& plain = plainDevice.recorded();
+    const std::vector<RecordedCommand>& tinted = tintedDevice.recorded();
+    CHECK(plain == tinted);
+    const UpdateBuffer* pPlainVertices = firstOf<UpdateBuffer>(plain);
+    const UpdateBuffer* pTintedVertices = firstOf<UpdateBuffer>(tinted);
+    REQUIRE(pPlainVertices != nullptr);
+    REQUIRE(pTintedVertices != nullptr);
+    CHECK(pTintedVertices->data == pPlainVertices->data);
+}
+
+TEST_CASE("An image tint becomes the quad's vertex color")
+{
+    const babylon::image::Image image = testImage();
+    const auto colorsFor = [&image](const babylon::ui::Color& tint)
+    {
+        NullDevice device;
+        RenderPainter painter(device);
+        const babylon::ui::ImageId id = painter.addImage(image);
+        REQUIRE(id != 0);
+        REQUIRE(painter.begin(480, 480));
+        painter.drawImage(id, babylon::ui::Rect{ 10.0f, 10.0f, 20.0f, 20.0f }, tint);
+        REQUIRE(painter.end());
+        return vertexColors(device.recorded());
+    };
+
+    const std::vector<std::array<std::uint8_t, 4>> halfAlpha =
+        colorsFor(babylon::ui::Color{ 1.0f, 1.0f, 1.0f, 0.5f });
+    REQUIRE(halfAlpha.size() == 6u);
+    for ( const auto& color : halfAlpha )
+    {
+        CHECK(color == std::array<std::uint8_t, 4>{ 255, 255, 255, 128 });
+    }
+
+    const std::vector<std::array<std::uint8_t, 4>> coloured =
+        colorsFor(babylon::ui::Color{ 0.5f, 0.25f, 1.0f, 1.0f });
+    REQUIRE(coloured.size() == 6u);
+    for ( const auto& color : coloured )
+    {
+        CHECK(color == std::array<std::uint8_t, 4>{ 128, 64, 255, 255 });
+    }
+
+    const std::vector<std::array<std::uint8_t, 4>> clamped =
+        colorsFor(babylon::ui::Color{ 2.0f, -1.0f, 0.5f, 2.0f });
+    REQUIRE(clamped.size() == 6u);
+    for ( const auto& color : clamped )
+    {
+        CHECK(color == std::array<std::uint8_t, 4>{ 255, 0, 128, 255 });
+    }
+}
+
+TEST_CASE("An image tint with non-positive alpha draws nothing")
+{
+    const babylon::image::Image image = testImage();
+    NullDevice device;
+    RenderPainter painter(device);
+    const babylon::ui::ImageId id = painter.addImage(image);
+    REQUIRE(id != 0);
+
+    REQUIRE(painter.begin(480, 480));
+    painter.drawImage(id, babylon::ui::Rect{ 10.0f, 10.0f, 20.0f, 20.0f },
+        babylon::ui::Color{ 1.0f, 1.0f, 1.0f, 0.0f });
+    painter.drawImage(id, babylon::ui::Rect{ 10.0f, 10.0f, 20.0f, 20.0f },
+        babylon::ui::Color{ 1.0f, 1.0f, 1.0f, -0.5f });
+    REQUIRE(painter.end());
+
+    CHECK(countOf<Draw>(device.recorded()) == 0u);
+    CHECK(countOf<UpdateBuffer>(device.recorded()) == 0u);
+}
+
+TEST_CASE("A non-finite image tint is ignored with one warning")
+{
+    const babylon::image::Image image = testImage();
+    NullDevice device;
+    RenderPainter painter(device);
+    const babylon::ui::ImageId id = painter.addImage(image);
+    REQUIRE(id != 0);
+
+    CaptureSink sink;
+    REQUIRE(painter.begin(480, 480));
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    painter.drawImage(id, babylon::ui::Rect{ 10.0f, 10.0f, 20.0f, 20.0f },
+        babylon::ui::Color{ nan, nan, 1.0f, 1.0f });
+    REQUIRE(painter.end());
+
+    oneWarning(sink);
+    CHECK(countOf<Draw>(device.recorded()) == 0u);
+    CHECK(countOf<UpdateBuffer>(device.recorded()) == 0u);
+}
+
+TEST_CASE("An unknown image id with a tint is ignored")
+{
+    NullDevice device;
+    RenderPainter painter(device);
+
+    CaptureSink sink;
+    REQUIRE(painter.begin(480, 480));
+    painter.drawImage(42, babylon::ui::Rect{ 10.0f, 10.0f, 20.0f, 20.0f }, kWhite);
+    REQUIRE(painter.end());
+
+    oneWarning(sink);
+    CHECK(countOf<Draw>(device.recorded()) == 0u);
+    CHECK(countOf<UpdateBuffer>(device.recorded()) == 0u);
+}
+
+TEST_CASE("A tinted image is clipped to the current clip")
+{
+    const babylon::image::Image image = testImage();
+    NullDevice device;
+    RenderPainter painter(device);
+    const babylon::ui::ImageId id = painter.addImage(image);
+    REQUIRE(id != 0);
+
+    REQUIRE(painter.begin(480, 480));
+    painter.pushClip(babylon::ui::Rect{ 10.0f, 10.0f, 100.0f, 100.0f });
+    painter.drawImage(id, babylon::ui::Rect{ 0.0f, 0.0f, 200.0f, 200.0f },
+        babylon::ui::Color{ 1.0f, 1.0f, 1.0f, 0.5f });
+    painter.popClip();
+    REQUIRE(painter.end());
+
+    const std::vector<RecordedCommand>& record = device.recorded();
+    const SetScissor* pScissor = firstOf<SetScissor>(record);
+    REQUIRE(pScissor != nullptr);
+    CHECK(pScissor->rect == ScissorRect{ 10, 10, 100, 100 });
+    CHECK(countOf<SetScissor>(record) == 1u);
+    CHECK(countOf<Draw>(record) == 1u);
+    const std::vector<std::array<std::uint8_t, 4>> colors = vertexColors(record);
+    REQUIRE(colors.size() == 6u);
+    CHECK(colors.front() == std::array<std::uint8_t, 4>{ 255, 255, 255, 128 });
 }
 
 TEST_CASE("A 2x frame bakes a 2x font, matching a 1x 2x-size reference (GPU)")

@@ -1138,9 +1138,14 @@ before drawing the destination rectangle. A 4:3 canvas still shows the movie ful
 
 The interaction prompt is presentation, so it does not enter the game frame or the simulation. The HUD asks
 the player controls once per frame what the interaction and climb keys would do, caches the answer in
-[`JonesHudPrompt.c`](../../../Jones3D/Display/JonesHudPrompt.c), and the Babylon column draws it from a second
-present overlay in [`JonesHudPromptOverlay.cpp`](../../../Jones3D/Platform/Babylon/JonesHudPromptOverlay.cpp).
-The overlay runs at the window's native pixel size like the menus (ADR-0035), late in the frame
+[`JonesHudPrompt.c`](../../../Jones3D/Display/JonesHudPrompt.c), and the Babylon column draws it through the
+HUD overlay host in [`JonesHudOverlay.cpp`](../../../Jones3D/Platform/Babylon/JonesHudOverlay.cpp).
+The host owns the present overlay's painter, Jost font and PNG icon cache and draws its fixed widget
+table in one pass; the prompt is the first widget, in
+[`JonesHudPromptWidget.cpp`](../../../Jones3D/Platform/Babylon/JonesHudPromptWidget.cpp), and the
+gamepad family to Xelu icon set mapping lives in
+[`JonesHudPadIcons.cpp`](../../../Jones3D/Platform/Babylon/JonesHudPadIcons.cpp). The overlay runs at the
+window's native pixel size like the menus (ADR-0035), late in the frame
 ([The Order Of A Frame](#the-order-of-a-frame)), maps the press's control action (Activate, Jump or Forward) through the active scheme and the last
 used device to its Xelu icon, and draws the icon and verb at the bottom centre. It hides while a menu overlay
 is installed. Each target query is the same finding half as its press: `sithPlayerActions_Activate`, the

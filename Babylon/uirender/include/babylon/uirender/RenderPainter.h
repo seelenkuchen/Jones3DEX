@@ -133,6 +133,14 @@ namespace babylon::uirender
 
         void fillRect(const ui::Rect& rect, const ui::Color& color) override;
         void drawImage(ui::ImageId image, const ui::Rect& rect) override;
+
+        // Draws image into rect multiplied by tint: each texel's color and
+        // alpha are multiplied by tint with straight alpha, and tint's
+        // components are clamped to 0..1. A tint alpha of 0 or less draws
+        // nothing; a non-finite component logs one warning and draws nothing.
+        // The two-argument drawImage() is the opaque white tint.
+        void drawImage(ui::ImageId image, const ui::Rect& rect, const ui::Color& tint);
+
         void drawText(ui::FontId font, std::string_view text, const ui::Rect& rect,
             ui::TextAlign align, const ui::Color& color) override;
         [[nodiscard]] ui::Size measureText(ui::FontId font, std::string_view text) const override;
