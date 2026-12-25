@@ -528,6 +528,11 @@ void JonesMain_RefreshDisplayDevice(void)
     TEST_FAIL_MESSAGE("Unexpected display refresh");
 }
 
+// Added: JonesHud_Close drops the flat item icons; this test does not build them.
+void JonesHudIcons_Invalidate(void)
+{
+}
+
 void J3DAPI JonesMain_LogErrorToFile(const char* p)
 {
     J3D_UNUSED(p);

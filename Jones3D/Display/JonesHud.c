@@ -2,6 +2,7 @@
 #include "JonesHudDpad.h" // Added: the D-pad display state
 #include "JonesHudConstants.h"
 #include "JonesHudPrompt.h"
+#include "JonesHudIcons.h" // Added
 #include <Jones3D/Display/JonesHudSys.h>
 
 
@@ -994,6 +995,9 @@ void JonesHud_Close(void)
         JonesHud_FreeMenuItem(JonesHud_pCurInvChangedItem);
         JonesHud_pCurInvChangedItem = NULL;
     }
+
+    // Added: the menu item models are gone, so the flat icons made from them are dropped too.
+    JonesHudIcons_Invalidate();
 
     JonesHud_pCurSelectedMenuItem = NULL;
     JonesHud_pCloseMenuItem       = NULL;
@@ -5415,4 +5419,60 @@ const JonesHudMenuItem* J3DAPI JonesHud_GetMenuItem(size_t index)
         return JonesHud_apMenuItems[index];
     }
     return NULL;
+}
+
+// Added: read-only views for the item icon maker.
+bool J3DAPI JonesHud_GetMenuItemIcon(int menuId, rdThing** ppIcon, rdVector3* pOutDefaultPyr)
+{
+    if ( ppIcon )
+    {
+        *ppIcon = NULL;
+    }
+    if ( pOutDefaultPyr )
+    {
+        STD_ZEROMEM(pOutDefaultPyr, sizeof(*pOutDefaultPyr));
+    }
+
+    if ( !ppIcon || !pOutDefaultPyr || menuId < 0
+        || menuId >= (int)STD_ARRAYLEN(JonesHud_apMenuItems)
+        || menuId >= (int)STD_ARRAYLEN(JonesHud_aDfltMenuItemOrients) )
+    {
+        return false;
+    }
+
+    const JonesHudMenuItem* pItem = JonesHud_apMenuItems[menuId];
+    if ( !JonesHud_bOpen || !pItem || !pItem->prdIcon || !pItem->prdIcon->data.pModel3 )
+    {
+        return false;
+    }
+
+    *ppIcon         = pItem->prdIcon;
+    *pOutDefaultPyr = JonesHud_aDfltMenuItemOrients[menuId].pyr;
+    return true;
+}
+
+bool J3DAPI JonesHud_GetHudCamera(rdCamera** ppCamera, rdMatrix34* pOutMatrix)
+{
+    if ( ppCamera )
+    {
+        *ppCamera = NULL;
+    }
+    if ( pOutMatrix )
+    {
+        STD_ZEROMEM(pOutMatrix, sizeof(*pOutMatrix));
+    }
+
+    if ( !ppCamera || !pOutMatrix )
+    {
+        return false;
+    }
+
+    if ( !JonesHud_bOpen || !JonesHud_pHudCamera )
+    {
+        return false;
+    }
+
+    *ppCamera   = JonesHud_pHudCamera;
+    *pOutMatrix = JonesHud_camMatrix;
+    return true;
 }

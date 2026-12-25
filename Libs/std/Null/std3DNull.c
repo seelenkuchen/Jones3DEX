@@ -340,6 +340,14 @@ void std3D_EndHudLayer(void)
 {
 }
 
+bool std3D_ReadHudLayer(uint8_t* pOutBgra, uint32_t width, uint32_t height)
+{
+    J3D_UNUSED(pOutBgra);
+    J3D_UNUSED(width);
+    J3D_UNUSED(height);
+    return false;
+}
+
 void J3DAPI std3D_DrawRenderList(tSysTexture* pTex, Std3DRenderState rdflags, StdVertexTL* aVerts, size_t numVerts, uint16_t* aIndices, size_t numIndices)
 {
     J3D_UNUSED(pTex);

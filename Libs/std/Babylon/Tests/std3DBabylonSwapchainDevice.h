@@ -35,6 +35,9 @@ namespace std3DBabylonTest
         // True for a format and usage the device then reports as unsupported. Empty lacks nothing.
         std::function<bool(babylon::render::TextureFormat, babylon::render::TextureUsage)> lacksFormat;
 
+        // Added: return one byte less than the texture holds, to exercise a backend's size check.
+        bool bTruncateReads = false;
+
         // The commands of every submitted frame, after the device's checks, oldest first.
         std::vector<std::vector<babylon::render::Command>> aFrames;
 
