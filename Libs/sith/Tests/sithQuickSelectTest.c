@@ -164,6 +164,21 @@ static void sithQuickSelectTest_AssertSnapshotUnchanged(void)
         (int)sithWeapon_GetLastWeapon());
 }
 
+static void sithQuickSelectTest_CheckInventoryBits(size_t typeId,
+    SithInventoryItemStatus status, int expectedAvailable, int expectedDisabled,
+    int expectedAvailableOrDisabled)
+{
+    PLAYERDATA->aItems[typeId].status = status;
+    sithQuickSelectTest_Snapshot();
+    TEST_ASSERT_EQUAL_INT(expectedAvailable,
+        sithInventory_IsInventoryAvailable(PLAYER, typeId));
+    TEST_ASSERT_EQUAL_INT(expectedDisabled,
+        sithInventory_IsInventoryDisabled(PLAYER, typeId));
+    TEST_ASSERT_EQUAL_INT(expectedAvailableOrDisabled,
+        sithInventory_IsInventoryAvailableOrDisabled(PLAYER, typeId));
+    sithQuickSelectTest_AssertSnapshotUnchanged();
+}
+
 static SithWeaponId sithQuickSelectTest_AskWeapon(int bNext)
 {
     return bNext
@@ -327,18 +342,24 @@ TEST(sithQuickSelect, GettersHandleNullAndNonPlayer)
     actor.thingInfo.actorInfo.weaponInfo.curWeaponID = SITHWEAPON_ZIPPO;
 
     TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetHealthItem(NULL));
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetCarriedHealthItem(NULL));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetNextWeapon(NULL));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetPreviousWeapon(NULL));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetWeaponInHand(NULL));
     TEST_ASSERT_FALSE(sithQuickSelect_IsLighterInHand(NULL));
     TEST_ASSERT_FALSE(sithQuickSelect_HasLighter(NULL));
+    TEST_ASSERT_FALSE(sithQuickSelect_CarriesLighter(NULL));
+    TEST_ASSERT_FALSE(sithQuickSelect_AreWeaponsDisabled(NULL));
 
     TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetHealthItem(&actor));
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetCarriedHealthItem(&actor));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetNextWeapon(&actor));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetPreviousWeapon(&actor));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetWeaponInHand(&actor));
     TEST_ASSERT_FALSE(sithQuickSelect_IsLighterInHand(&actor));
     TEST_ASSERT_FALSE(sithQuickSelect_HasLighter(&actor));
+    TEST_ASSERT_FALSE(sithQuickSelect_CarriesLighter(&actor));
+    TEST_ASSERT_FALSE(sithQuickSelect_AreWeaponsDisabled(&actor));
 }
 
 TEST(sithQuickSelect, EmptyHandsFollowTheRealWeaponPress)
@@ -748,6 +769,134 @@ TEST(sithQuickSelect, HealthItemFollowsPriorityAndKeyPath)
     sithQuickSelectTest_CheckHealthKeyPath(0);
 }
 
+TEST(sithQuickSelect, InventoryGettersReportDisabledAndAvailableBits)
+{
+    sithQuickSelectTest_SetHealthItem(39, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_CheckInventoryBits(39, SITHINVENTORY_ITEM_AVAILABLE, 1, 0, 1);
+    sithQuickSelectTest_CheckInventoryBits(39,
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE | SITHINVENTORY_ITEM_DISABLED),
+        0, 1, 1);
+    sithQuickSelectTest_CheckInventoryBits(39, (SithInventoryItemStatus)0, 0, 0, 0);
+    sithQuickSelectTest_CheckInventoryBits(39, SITHINVENTORY_ITEM_DISABLED, 0, 1, 0);
+
+    // Unregistered type reports none of the bits.
+    sithInventory_g_aTypes[39].flags = (SithInventoryTypeFlag)SITHINVENTORY_TYPE_ITEM;
+    sithQuickSelectTest_CheckInventoryBits(39,
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE | SITHINVENTORY_ITEM_DISABLED),
+        0, 0, 0);
+}
+
+TEST(sithQuickSelect, CarriedHealthItemIgnoresDisabledButPressRefusesIt)
+{
+    // Owned and available: both use it.
+    sithQuickSelectTest_SetHealthItem(39, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_Snapshot();
+    TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetHealthItem(PLAYER));
+    TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+    sithQuickSelectTest_AssertSnapshotUnchanged();
+
+    // Owned and disabled: the display keeps it, the press refuses it.
+    PLAYERDATA->aItems[39].status =
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE | SITHINVENTORY_ITEM_DISABLED);
+    sithQuickSelectTest_Snapshot();
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetHealthItem(PLAYER));
+    TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+    sithQuickSelectTest_AssertSnapshotUnchanged();
+
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetHealthItem(39, 1.0f,
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE | SITHINVENTORY_ITEM_DISABLED));
+    sithQuickSelectTest_CheckHealthKeyPath(0);
+
+    // Owned but not available: neither uses it, with or without the disabled bit.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetHealthItem(39, 1.0f, (SithInventoryItemStatus)0);
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetHealthItem(PLAYER));
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+    PLAYERDATA->aItems[39].status = SITHINVENTORY_ITEM_DISABLED;
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetHealthItem(PLAYER));
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
+    // Not owned: neither uses it.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetHealthItem(39, 0.0f,
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE | SITHINVENTORY_ITEM_DISABLED));
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetHealthItem(PLAYER));
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
+    // Priority order: a disabled first choice falls through for the press, not for the display.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetHealthItem(39, 1.0f,
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE | SITHINVENTORY_ITEM_DISABLED));
+    sithQuickSelectTest_SetHealthItem(49, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    TEST_ASSERT_EQUAL_INT(49, sithQuickSelect_GetHealthItem(PLAYER));
+    TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
+    // And the display falls through when the first choice is not available.
+    PLAYERDATA->aItems[39].status = (SithInventoryItemStatus)0;
+    TEST_ASSERT_EQUAL_INT(49, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+}
+
+TEST(sithQuickSelect, CarriesLighterIgnoresDisabledButHasLighterRefusesIt)
+{
+    sithQuickSelectTest_SetWeaponWithFlags(SITHWEAPON_ZIPPO,
+        SITHINVENTORY_TYPE_WEAPON, 1.0f, 1);
+    sithQuickSelectTest_Snapshot();
+    TEST_ASSERT_TRUE(sithQuickSelect_HasLighter(PLAYER));
+    TEST_ASSERT_TRUE(sithQuickSelect_CarriesLighter(PLAYER));
+    sithQuickSelectTest_AssertSnapshotUnchanged();
+
+    PLAYERDATA->aItems[SITHWEAPON_ZIPPO].status =
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE | SITHINVENTORY_ITEM_DISABLED);
+    sithQuickSelectTest_Snapshot();
+    TEST_ASSERT_FALSE(sithQuickSelect_HasLighter(PLAYER));
+    TEST_ASSERT_TRUE(sithQuickSelect_CarriesLighter(PLAYER));
+    sithQuickSelectTest_AssertSnapshotUnchanged();
+
+    // Owned but not available.
+    PLAYERDATA->aItems[SITHWEAPON_ZIPPO].status = (SithInventoryItemStatus)0;
+    TEST_ASSERT_FALSE(sithQuickSelect_HasLighter(PLAYER));
+    TEST_ASSERT_FALSE(sithQuickSelect_CarriesLighter(PLAYER));
+
+    // Disabled without available.
+    PLAYERDATA->aItems[SITHWEAPON_ZIPPO].status = SITHINVENTORY_ITEM_DISABLED;
+    TEST_ASSERT_FALSE(sithQuickSelect_HasLighter(PLAYER));
+    TEST_ASSERT_FALSE(sithQuickSelect_CarriesLighter(PLAYER));
+
+    // Not owned.
+    PLAYERDATA->aItems[SITHWEAPON_ZIPPO].amount = 0.0f;
+    PLAYERDATA->aItems[SITHWEAPON_ZIPPO].status =
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE | SITHINVENTORY_ITEM_DISABLED);
+    TEST_ASSERT_FALSE(sithQuickSelect_HasLighter(PLAYER));
+    TEST_ASSERT_FALSE(sithQuickSelect_CarriesLighter(PLAYER));
+}
+
+TEST(sithQuickSelect, WeaponsDisabledFollowsFistsDisabledBit)
+{
+    sithQuickSelectTest_SetWeapon(SITHWEAPON_FISTS, 1);
+    sithQuickSelectTest_Snapshot();
+    TEST_ASSERT_FALSE(sithQuickSelect_AreWeaponsDisabled(PLAYER));
+    sithQuickSelectTest_AssertSnapshotUnchanged();
+
+    // Owned but not available, without the disabled bit.
+    PLAYERDATA->aItems[SITHWEAPON_FISTS].status = (SithInventoryItemStatus)0;
+    TEST_ASSERT_FALSE(sithQuickSelect_AreWeaponsDisabled(PLAYER));
+
+    // Owned and disabled.
+    PLAYERDATA->aItems[SITHWEAPON_FISTS].status =
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE | SITHINVENTORY_ITEM_DISABLED);
+    TEST_ASSERT_TRUE(sithQuickSelect_AreWeaponsDisabled(PLAYER));
+
+    // The bit itself decides, even with nothing owned.
+    PLAYERDATA->aItems[SITHWEAPON_FISTS].amount = 0.0f;
+    PLAYERDATA->aItems[SITHWEAPON_FISTS].status = SITHINVENTORY_ITEM_DISABLED;
+    TEST_ASSERT_TRUE(sithQuickSelect_AreWeaponsDisabled(PLAYER));
+
+    // Not owned and not disabled.
+    PLAYERDATA->aItems[SITHWEAPON_FISTS].status = (SithInventoryItemStatus)0;
+    TEST_ASSERT_FALSE(sithQuickSelect_AreWeaponsDisabled(PLAYER));
+}
+
 TEST_GROUP_RUNNER(sithQuickSelect)
 {
     RUN_TEST_CASE(sithQuickSelect, GettersHandleNullAndNonPlayer);
@@ -765,4 +914,8 @@ TEST_GROUP_RUNNER(sithQuickSelect)
     RUN_TEST_CASE(sithQuickSelect, WeaponChangeEmptyHandsToWeaponAnswersAsIfFinished);
     RUN_TEST_CASE(sithQuickSelect, LighterGettersReportHandAndAvailability);
     RUN_TEST_CASE(sithQuickSelect, HealthItemFollowsPriorityAndKeyPath);
+    RUN_TEST_CASE(sithQuickSelect, InventoryGettersReportDisabledAndAvailableBits);
+    RUN_TEST_CASE(sithQuickSelect, CarriedHealthItemIgnoresDisabledButPressRefusesIt);
+    RUN_TEST_CASE(sithQuickSelect, CarriesLighterIgnoresDisabledButHasLighterRefusesIt);
+    RUN_TEST_CASE(sithQuickSelect, WeaponsDisabledFollowsFistsDisabledBit);
 }

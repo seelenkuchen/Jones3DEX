@@ -16,6 +16,7 @@
 
 #include <std/General/stdConfig.h>
 
+#include <stdio.h>
 #include <string.h>
 
 SithThing* sithPlayer_g_pLocalPlayerThing;
@@ -55,9 +56,19 @@ int sithInventory_IsInventoryAvailable(const SithThing* pThing, size_t typeId)
     return 0;
 }
 
+int sithInventory_IsInventoryAvailableOrDisabled(const SithThing* pThing, size_t typeId)
+{
+    (void)pThing;
+    (void)typeId;
+    return 0;
+}
+
 static int JonesHudDpadTest_hasLighter;
+static int JonesHudDpadTest_carriesLighter;
 static int JonesHudDpadTest_lighterInHand;
 static int JonesHudDpadTest_healthItem;
+static int JonesHudDpadTest_carriedHealthItem;
+static int JonesHudDpadTest_weaponsDisabled;
 static float JonesHudDpadTest_healthCount;
 static SithWeaponId JonesHudDpadTest_weaponInHand;
 static SithWeaponId JonesHudDpadTest_previousWeapon;
@@ -80,11 +91,18 @@ int J3DAPI sithQuickSelect_GetHealthItem(SithThing* pThing)
     return JonesHudDpadTest_healthItem;
 }
 
+int J3DAPI sithQuickSelect_GetCarriedHealthItem(SithThing* pThing)
+{
+    (void)pThing;
+    return JonesHudDpadTest_carriedHealthItem;
+}
+
 float J3DAPI sithInventory_GetInventory(SithThing* pThing, size_t typeId)
 {
     (void)pThing;
     ++JonesHudDpadTest_numInventoryCalls;
-    return (int)typeId == JonesHudDpadTest_healthItem ? JonesHudDpadTest_healthCount : 0.0f;
+    return (int)typeId == JonesHudDpadTest_carriedHealthItem
+        ? JonesHudDpadTest_healthCount : 0.0f;
 }
 
 bool J3DAPI sithQuickSelect_HasLighter(SithThing* pThing)
@@ -92,6 +110,18 @@ bool J3DAPI sithQuickSelect_HasLighter(SithThing* pThing)
     (void)pThing;
     ++JonesHudDpadTest_numLighterCalls;
     return JonesHudDpadTest_hasLighter != 0;
+}
+
+bool J3DAPI sithQuickSelect_CarriesLighter(SithThing* pThing)
+{
+    (void)pThing;
+    return JonesHudDpadTest_carriesLighter != 0;
+}
+
+bool J3DAPI sithQuickSelect_AreWeaponsDisabled(const SithThing* pThing)
+{
+    (void)pThing;
+    return JonesHudDpadTest_weaponsDisabled != 0;
 }
 
 bool J3DAPI sithQuickSelect_IsLighterInHand(const SithThing* pThing)
@@ -195,8 +225,11 @@ TEST_SETUP(JonesHudDpad)
 {
     JonesHudDpadTest_ResetPlayer();
     JonesHudDpadTest_hasLighter       = 0;
+    JonesHudDpadTest_carriesLighter   = 0;
     JonesHudDpadTest_lighterInHand    = 0;
     JonesHudDpadTest_healthItem       = 0;
+    JonesHudDpadTest_carriedHealthItem = 0;
+    JonesHudDpadTest_weaponsDisabled  = 0;
     JonesHudDpadTest_healthCount      = 0.0f;
     JonesHudDpadTest_weaponInHand     = SITHWEAPON_NO_WEAPON;
     JonesHudDpadTest_previousWeapon   = SITHWEAPON_NO_WEAPON;
@@ -213,13 +246,47 @@ TEST_TEAR_DOWN(JonesHudDpad)
     sithPlayer_g_pLocalPlayerThing = NULL;
 }
 
+static void JonesHudDpadTest_AssertSlotEquals(const char* pSlotName,
+    const JonesHudDpadSlot* pExpected, const JonesHudDpadSlot* pActual)
+{
+    char aMessage[64];
+
+    snprintf(aMessage, sizeof(aMessage), "%s.assignedInventoryId", pSlotName);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(pExpected->assignedInventoryId,
+        pActual->assignedInventoryId, aMessage);
+    snprintf(aMessage, sizeof(aMessage), "%s.inventoryId", pSlotName);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(pExpected->inventoryId, pActual->inventoryId, aMessage);
+    snprintf(aMessage, sizeof(aMessage), "%s.count", pSlotName);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(pExpected->count, pActual->count, aMessage);
+    snprintf(aMessage, sizeof(aMessage), "%s.bAvailable", pSlotName);
+    TEST_ASSERT_EQUAL_INT_MESSAGE((int)pExpected->bAvailable,
+        (int)pActual->bAvailable, aMessage);
+    snprintf(aMessage, sizeof(aMessage), "%s.bInHand", pSlotName);
+    TEST_ASSERT_EQUAL_INT_MESSAGE((int)pExpected->bInHand, (int)pActual->bInHand, aMessage);
+}
+
+static void JonesHudDpadTest_AssertStateEquals(const JonesHudDpadState* pExpected,
+    const JonesHudDpadState* pActual)
+{
+    JonesHudDpadTest_AssertSlotEquals("lighter", &pExpected->lighter, &pActual->lighter);
+    JonesHudDpadTest_AssertSlotEquals("health", &pExpected->health, &pActual->health);
+    JonesHudDpadTest_AssertSlotEquals("previousWeapon", &pExpected->previousWeapon,
+        &pActual->previousWeapon);
+    JonesHudDpadTest_AssertSlotEquals("nextWeapon", &pExpected->nextWeapon,
+        &pActual->nextWeapon);
+    JonesHudDpadTest_AssertSlotEquals("weaponInHand", &pExpected->weaponInHand,
+        &pActual->weaponInHand);
+}
+
 TEST(JonesHudDpad, SnapshotReportsEverySlot)
 {
     JonesHudDpadTest_SetMode(JONESHUD_DPADMODE_ALWAYS);
-    JonesHudDpadTest_hasLighter     = 1;
-    JonesHudDpadTest_lighterInHand  = 1;
-    JonesHudDpadTest_healthItem     = 39;
-    JonesHudDpadTest_healthCount    = 4.0f;
+    JonesHudDpadTest_hasLighter       = 1;
+    JonesHudDpadTest_carriesLighter   = 1;
+    JonesHudDpadTest_lighterInHand    = 1;
+    JonesHudDpadTest_healthItem       = 39;
+    JonesHudDpadTest_carriedHealthItem = 39;
+    JonesHudDpadTest_healthCount      = 4.0f;
     JonesHudDpadTest_weaponInHand   = SITHWEAPON_MAUSER;
     JonesHudDpadTest_previousWeapon = SITHWEAPON_PISTOL;
     JonesHudDpadTest_nextWeapon     = SITHWEAPON_SHOTGUN;
@@ -288,8 +355,9 @@ TEST(JonesHudDpad, SnapshotMarksEmptyAndUnchangedSlots)
     TEST_ASSERT_FALSE(pState->nextWeapon.bAvailable);
 
     // Health count below one reports zero, and the lighter unavailable is not owned.
-    JonesHudDpadTest_healthItem  = 49;
-    JonesHudDpadTest_healthCount = 0.5f;
+    JonesHudDpadTest_healthItem        = 49;
+    JonesHudDpadTest_carriedHealthItem = 49;
+    JonesHudDpadTest_healthCount       = 0.5f;
     JonesHudDpad_Update();
     TEST_ASSERT_EQUAL_INT(49, pState->health.inventoryId);
     TEST_ASSERT_EQUAL_INT(0, pState->health.count);
@@ -322,8 +390,9 @@ TEST(JonesHudDpad, FadeHoldsThenFadesOutAndFadesInOnChange)
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
 
     // A changed snapshot fades in again over 120 ms.
-    JonesHudDpadTest_healthItem  = 39;
-    JonesHudDpadTest_healthCount = 1.0f;
+    JonesHudDpadTest_healthItem        = 39;
+    JonesHudDpadTest_carriedHealthItem = 39;
+    JonesHudDpadTest_healthCount       = 1.0f;
     sithTime_g_msecGameTime = 10000;
     JonesHudDpad_Update();
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
@@ -415,8 +484,9 @@ TEST(JonesHudDpad, HiddenStaysHiddenAndUnhidingNeedsAChange)
 
     // A value that changed while hidden shows the cross when it is unhidden.
     JonesHudDpadTest_overlaySuppressed = 1;
-    JonesHudDpadTest_healthItem = 39;
-    JonesHudDpadTest_healthCount = 2.0f;
+    JonesHudDpadTest_healthItem        = 39;
+    JonesHudDpadTest_carriedHealthItem = 39;
+    JonesHudDpadTest_healthCount       = 2.0f;
     sithTime_g_msecGameTime = 6000;
     JonesHudDpad_Update();
     sithTime_g_msecGameTime = 6120;
@@ -546,10 +616,12 @@ TEST(JonesHudDpad, AlwaysIsOneWheneverVisible)
 TEST(JonesHudDpad, OffDoesNoWork)
 {
     JonesHudDpadTest_SetMode(JONESHUD_DPADMODE_OFF);
-    JonesHudDpadTest_hasLighter      = 1;
-    JonesHudDpadTest_lighterInHand   = 1;
-    JonesHudDpadTest_healthItem      = 39;
-    JonesHudDpadTest_healthCount     = 3.0f;
+    JonesHudDpadTest_hasLighter       = 1;
+    JonesHudDpadTest_carriesLighter   = 1;
+    JonesHudDpadTest_lighterInHand    = 1;
+    JonesHudDpadTest_healthItem       = 39;
+    JonesHudDpadTest_carriedHealthItem = 39;
+    JonesHudDpadTest_healthCount      = 3.0f;
     JonesHudDpadTest_weaponInHand    = SITHWEAPON_PISTOL;
     JonesHudDpadTest_previousWeapon  = SITHWEAPON_MAUSER;
     JonesHudDpadTest_nextWeapon      = SITHWEAPON_SHOTGUN;
@@ -574,9 +646,115 @@ TEST(JonesHudDpad, OffDoesNoWork)
     TEST_ASSERT_EQUAL_INT(0, pState->weaponInHand.inventoryId);
 }
 
+TEST(JonesHudDpad, DisabledWeaponsAndLighterKeepSnapshotAndFadeSteady)
+{
+    JonesHudDpadTest_SetMode(JONESHUD_DPADMODE_FADE);
+    sithTime_g_msecGameTime            = 1000u;
+    JonesHudDpadTest_carriesLighter    = 1;
+    JonesHudDpadTest_lighterInHand     = 1;
+    JonesHudDpadTest_carriedHealthItem = 39;
+    JonesHudDpadTest_healthCount       = 3.0f;
+    JonesHudDpadTest_weaponInHand      = SITHWEAPON_MAUSER;
+    JonesHudDpadTest_previousWeapon    = SITHWEAPON_PISTOL;
+    JonesHudDpadTest_nextWeapon        = SITHWEAPON_SHOTGUN;
+
+    JonesHudDpad_Update();
+    sithTime_g_msecGameTime = 5000u;
+    JonesHudDpad_Update();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+
+    const JonesHudDpadState before = *JonesHudDpad_GetState();
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_ZIPPO, before.lighter.inventoryId);
+    TEST_ASSERT_TRUE(before.lighter.bAvailable);
+    TEST_ASSERT_EQUAL_INT(39, before.health.inventoryId);
+    TEST_ASSERT_EQUAL_INT(3, before.health.count);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL, before.previousWeapon.inventoryId);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_SHOTGUN, before.nextWeapon.inventoryId);
+
+    // The game disables the weapons and lighter for a climb. The press getters refuse them and
+    // the live previous/next would change; the display stays what Indy has.
+    JonesHudDpadTest_weaponsDisabled = 1;
+    JonesHudDpadTest_hasLighter      = 0;
+    JonesHudDpadTest_healthItem      = 0;
+    JonesHudDpadTest_previousWeapon  = SITHWEAPON_TOKAREV;
+    JonesHudDpadTest_nextWeapon      = SITHWEAPON_WHIP;
+
+    JonesHudDpad_Update();
+    JonesHudDpadTest_AssertStateEquals(&before, JonesHudDpad_GetState());
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+    sithTime_g_msecGameTime = 5060u;
+    JonesHudDpad_Update();
+    JonesHudDpadTest_AssertStateEquals(&before, JonesHudDpad_GetState());
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+
+    // A changed weapon in hand still counts as a change while disabled.
+    JonesHudDpadTest_weaponInHand = SITHWEAPON_SHOTGUN;
+    sithTime_g_msecGameTime = 6000u;
+    JonesHudDpad_Update();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+    sithTime_g_msecGameTime = 6060u;
+    JonesHudDpad_Update();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.5f, JonesHudDpad_GetOpacity());
+}
+
+TEST(JonesHudDpad, DisabledUnownedItemsAreEmpty)
+{
+    JonesHudDpadTest_SetMode(JONESHUD_DPADMODE_ALWAYS);
+    JonesHudDpadTest_weaponsDisabled = 1;
+    JonesHudDpadTest_hasLighter      = 0;
+    JonesHudDpadTest_carriesLighter  = 0;
+    JonesHudDpadTest_healthItem      = 0;
+    JonesHudDpadTest_carriedHealthItem = 0;
+
+    JonesHudDpad_Update();
+    const JonesHudDpadState* pState = JonesHudDpad_GetState();
+    TEST_ASSERT_EQUAL_INT(0, pState->lighter.inventoryId);
+    TEST_ASSERT_FALSE(pState->lighter.bAvailable);
+    TEST_ASSERT_EQUAL_INT(0, pState->health.inventoryId);
+    TEST_ASSERT_EQUAL_INT(0, pState->health.count);
+    TEST_ASSERT_FALSE(pState->health.bAvailable);
+}
+
+TEST(JonesHudDpad, PreviousAndNextHoldWhileDisabledAndRefreshAfter)
+{
+    JonesHudDpadTest_SetMode(JONESHUD_DPADMODE_ALWAYS);
+    JonesHudDpadTest_weaponInHand   = SITHWEAPON_MAUSER;
+    JonesHudDpadTest_previousWeapon = SITHWEAPON_PISTOL;
+    JonesHudDpadTest_nextWeapon     = SITHWEAPON_SHOTGUN;
+
+    JonesHudDpad_Update();
+    const JonesHudDpadState* pState = JonesHudDpad_GetState();
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL, pState->previousWeapon.inventoryId);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_SHOTGUN, pState->nextWeapon.inventoryId);
+
+    JonesHudDpadTest_weaponsDisabled = 1;
+    JonesHudDpadTest_previousWeapon  = SITHWEAPON_TOKAREV;
+    JonesHudDpadTest_nextWeapon      = SITHWEAPON_WHIP;
+    JonesHudDpad_Update();
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL, pState->previousWeapon.inventoryId);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_SHOTGUN, pState->nextWeapon.inventoryId);
+
+    JonesHudDpadTest_weaponsDisabled = 0;
+    JonesHudDpad_Update();
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_TOKAREV, pState->previousWeapon.inventoryId);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_WHIP, pState->nextWeapon.inventoryId);
+
+    // With no last snapshot the arms use the live query even while disabled.
+    JonesHudDpad_Reset();
+    JonesHudDpadTest_weaponsDisabled = 1;
+    JonesHudDpadTest_previousWeapon  = SITHWEAPON_PISTOL;
+    JonesHudDpadTest_nextWeapon      = SITHWEAPON_SHOTGUN;
+    JonesHudDpad_Update();
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL, pState->previousWeapon.inventoryId);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_SHOTGUN, pState->nextWeapon.inventoryId);
+}
+
 TEST_GROUP_RUNNER(JonesHudDpad)
 {
     RUN_TEST_CASE(JonesHudDpad, SnapshotReportsEverySlot);
+    RUN_TEST_CASE(JonesHudDpad, DisabledWeaponsAndLighterKeepSnapshotAndFadeSteady);
+    RUN_TEST_CASE(JonesHudDpad, DisabledUnownedItemsAreEmpty);
+    RUN_TEST_CASE(JonesHudDpad, PreviousAndNextHoldWhileDisabledAndRefreshAfter);
     RUN_TEST_CASE(JonesHudDpad, SnapshotMarksEmptyAndUnchangedSlots);
     RUN_TEST_CASE(JonesHudDpad, FadeHoldsThenFadesOutAndFadesInOnChange);
     RUN_TEST_CASE(JonesHudDpad, PressDuringFadeOutFadesBackInAndHolds);

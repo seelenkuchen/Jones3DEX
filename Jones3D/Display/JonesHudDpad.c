@@ -1,6 +1,7 @@
-// Added: the D-pad display's cached state and fade timing; see JonesHudDpad.h. It reads what each
-// quick button would do through sithQuickSelect and the active HUD state, so the overlay and the
-// real presses cannot disagree. It changes no simulation state.
+// Added: the D-pad display's cached state and fade timing; see JonesHudDpad.h. It reads what Indy
+// carries and what each quick button does through sithQuickSelect and the active HUD state, so the
+// overlay shows the carried items steady while the real presses keep their own rules. It changes
+// no simulation state.
 #include "JonesHudDpad.h"
 
 #include <Jones3D/Display/JonesHud.h>
@@ -143,9 +144,9 @@ static JonesHudDpadSlot JonesHudDpad_TakeAssignedSlot(SithThing* pThing,
 
     out.inventoryId = (int)weapon;
     out.bInHand = weapon == inHand;
-    // Owned but not drawable (empty or disabled) is dimmed; the weapon in hand is not dimmed.
+    // owned but unavailable is dimmed; temporary disabling stays at full strength.
     out.bAvailable = out.bInHand
-        || sithInventory_IsInventoryAvailable(pThing, weapon) != 0;
+        || sithInventory_IsInventoryAvailableOrDisabled(pThing, weapon) != 0;
     return out;
 }
 
@@ -155,15 +156,17 @@ static JonesHudDpadState JonesHudDpad_TakeSnapshot(SithThing* pThing)
     memset(&snapshot, 0, sizeof(snapshot));
 
     const bool bLighterInHand = sithQuickSelect_IsLighterInHand(pThing);
-    const bool bHasLighter    = sithQuickSelect_HasLighter(pThing);
-    if ( bHasLighter || bLighterInHand )
+    // the display shows a temporarily disabled lighter as normal.
+    const bool bCarriesLighter = sithQuickSelect_CarriesLighter(pThing);
+    if ( bCarriesLighter || bLighterInHand )
     {
         snapshot.lighter.inventoryId = SITHWEAPON_ZIPPO;
     }
-    snapshot.lighter.bAvailable = bHasLighter || bLighterInHand;
+    snapshot.lighter.bAvailable = bCarriesLighter || bLighterInHand;
     snapshot.lighter.bInHand    = bLighterInHand;
 
-    const int healthItem = sithQuickSelect_GetHealthItem(pThing);
+    // the display shows a temporarily disabled health item as normal.
+    const int healthItem = sithQuickSelect_GetCarriedHealthItem(pThing);
     snapshot.health.inventoryId = healthItem;
     if ( healthItem )
     {
@@ -183,6 +186,15 @@ static JonesHudDpadState JonesHudDpad_TakeSnapshot(SithThing* pThing)
             SITHWEAPONSLOT_LEFT, inHand);
         snapshot.nextWeapon = JonesHudDpad_TakeAssignedSlot(pThing,
             SITHWEAPONSLOT_RIGHT, inHand);
+    }
+    else if ( JonesHudDpad_bHasLastSnapshot
+        && JonesHudDpad_lastState.previousWeapon.assignedInventoryId == 0
+        && JonesHudDpad_lastState.nextWeapon.assignedInventoryId == 0
+        && sithQuickSelect_AreWeaponsDisabled(pThing) )
+    {
+        // Added: keep the arms steady while the game temporarily disables the weapons.
+        snapshot.previousWeapon = JonesHudDpad_lastState.previousWeapon;
+        snapshot.nextWeapon     = JonesHudDpad_lastState.nextWeapon;
     }
     else
     {

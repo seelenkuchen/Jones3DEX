@@ -1171,14 +1171,19 @@ number.
 ## D-pad Display Overlay
 
 The D-pad display is presentation like the interaction prompt. `JonesHudDpad_Update` runs once per game
-frame beside the prompt query, snapshotting what the four quick buttons and the weapon in hand would do
-through `sithQuickSelect` in [`JonesHudDpad.c`](../../../Jones3D/Display/JonesHudDpad.c), and hides with the
-same HUD state, inventory animation, cutscene, control-disabled and jeep/raft/minecar checks. While the
-weapon wheel's pad feature is active, the left and right arms show the assigned wheel weapons instead of
-the previous and next quick-select weapons: an unowned or free slot is empty, an owned weapon a press
-cannot draw (empty or disabled) is dimmed, and the weapon in hand is not dimmed; an assignment change
-counts as a changed value and fades the cross in. Otherwise the two arms stay previous and next weapon as
-before. Its mode is
+frame beside the prompt query, snapshotting what Indy carries, what the four quick buttons do and the
+weapon in hand through `sithQuickSelect` in [`JonesHudDpad.c`](../../../Jones3D/Display/JonesHudDpad.c),
+and hides with the same HUD state, inventory animation, cutscene, control-disabled and jeep/raft/minecar
+checks. The display shows what Indy has: an item or weapon the game temporarily disabled (while he
+climbs, swings on the whip or swims) still looks normal, while presses still cannot use it. Only these
+change the display: an item not owned is empty; an owned weapon not marked available is dimmed; the
+weapon in hand is not dimmed; the health count; and an assignment. While the weapon wheel's pad feature
+is active, the left and right arms show the assigned wheel weapons instead of the previous and next
+quick-select weapons: an unowned or free slot is empty, an owned but unavailable weapon is dimmed, and
+the weapon in hand is not dimmed; an assignment change counts as a changed value and fades the cross in.
+Otherwise the two arms stay previous and next weapon as before; while the game has disabled the weapons
+they keep the last snapshot's values (the first snapshot after a reset and a snapshot taken from the
+wheel's assigned slots use the live query). Its mode is
 `ui.hud.dpadDisplay` (Off, Fade, Always; Fade by default in Enhanced and locked Off in Retail or QOL-off
 builds). In Fade mode a snapshot change or a gamepad D-pad press reported by `JonesHudDpad_NotifyPress`
 fades the cross in over 120 ms, holds it for 3000 ms and fades it out over 500 ms on the game clock, which

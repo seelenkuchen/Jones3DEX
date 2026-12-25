@@ -1,6 +1,7 @@
 // Added: the D-pad display's state shared by the game HUD and the Babylon present overlay. The
-// game HUD takes one snapshot per frame of what the quick buttons would do; the overlay draws
-// it from that snapshot. Presentation only: it never reaches the simulation or a savegame.
+// game HUD takes one snapshot per frame of what the quick buttons do and what Indy carries; the
+// overlay draws it from that snapshot. Presentation only: it never reaches the simulation or a
+// savegame.
 #ifndef JONES3D_DISPLAY_JONESHUD_DPAD_H
 #define JONES3D_DISPLAY_JONESHUD_DPAD_H
 #include <j3dcore/j3d.h>
@@ -23,7 +24,8 @@ typedef enum eJonesHudDpadMode
 // assignedInventoryId is the assigned wheel weapon while the weapon wheel's slots are active (even
 // when it is not owned and the slot is shown empty, so an assignment change still counts as a
 // change); count is the health item's stack count (0 for the other slots); bInHand marks the
-// lighter or the weapon in hand; bAvailable is true when a press would do something.
+// lighter or the weapon in hand; bAvailable is true when the slot is shown at full strength and
+// false when it is dimmed. Temporary disabling does not change it.
 typedef struct sJonesHudDpadSlot
 {
     int assignedInventoryId;
