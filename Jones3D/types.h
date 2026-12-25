@@ -343,7 +343,6 @@ typedef struct sJonesState
     int startMode;
     int outputMode;
     int logLevel;
-    int performanceLevel;
     char aCurLevelFilename[128];
     char aInstallPath[JONES_MAX_DATAPATH]; // Altered: room for long data paths (M8 wizard)
     char aCDPath[JONES_MAX_DATAPATH];      // Altered: room for long data paths (M8 wizard)

@@ -27,8 +27,7 @@ using namespace JonesUiDisplaySettingsInternal;
 namespace
 {
     babylon::ui::Screen BuildDisplayScreen(const JonesUiDisplayModel& model,
-        const JonesUiDisplayValues& values, JonesUiDisplayLayout& layout,
-        bool bShowPerformance)
+        const JonesUiDisplayValues& values, JonesUiDisplayLayout& layout)
     {
         babylon::ui::Screen screen;
         screen.title = JonesUiDisplay_ResolveLabel("JONES_STR_DPLY_OPTS");
@@ -90,21 +89,6 @@ namespace
         screen.widgets.emplace_back(babylon::ui::Slider{
             JonesUiDisplay_ResolveLabel(kJonesDisplayFogDensityText), std::string(), 0.0, 1.0,
             0.01, true, values.fogDensity });
-
-        // The Options Display tab drops the Performance row (ADR-0028); the value is still
-        // written back unchanged by the apply path.
-        if ( bShowPerformance )
-        {
-            std::vector<std::string> performanceOptions = {
-                JonesUiDisplay_ResolveLabel("Average"),   // TODO: [COMPAT]
-                JonesUiDisplay_ResolveLabel("Fast"),      // TODO: [COMPAT]
-                JonesUiDisplay_ResolveLabel("Very fast"), // TODO: [COMPAT]
-            };
-            layout.performance = screen.widgets.size();
-            screen.widgets.emplace_back(babylon::ui::Choice{
-                JonesUiDisplay_ResolveLabel(kJonesDisplayPerformanceText), std::string(),
-                std::move(performanceOptions), true, values.performance });
-        }
 
         layout.hiPoly = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
@@ -447,9 +431,9 @@ namespace
 }
 
 babylon::ui::Screen JonesUiDisplay_BuildScreen(const JonesUiDisplayModel& model,
-    const JonesUiDisplayValues& values, JonesUiDisplayLayout& layout, bool bShowPerformance)
+    const JonesUiDisplayValues& values, JonesUiDisplayLayout& layout)
 {
-    return BuildDisplayScreen(model, values, layout, bShowPerformance);
+    return BuildDisplayScreen(model, values, layout);
 }
 
 void JonesUiDisplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId screen,
@@ -473,11 +457,6 @@ void JonesUiDisplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId 
         values.bFog));
     static_cast<void>(JonesUiDisplay_ReadSlider(ui, screen, layout.fogDensity,
         values.fogDensity));
-    if ( layout.performance )
-    {
-        static_cast<void>(JonesUiDisplay_ReadChoice(ui, screen, layout.performance,
-            values.performance));
-    }
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.hiPoly,
         values.bHiPoly));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.litFaces,

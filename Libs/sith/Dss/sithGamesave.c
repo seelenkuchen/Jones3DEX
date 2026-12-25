@@ -503,7 +503,8 @@ int J3DAPI sithGamesave_RestoreFile(const char* pFilename, int bNotify)
     }
 
     sithGamesave_bThumbnail = header.bThumbnail;
-    sithSetPerformanceLevel(header.perflevel);
+    // Altered: header.perflevel stays in the file format, its value is ignored; the game always
+    // runs at the retail default performance level (ADR-0048).
 
     STD_STRCPY(sithGamesave_aPrevLevelFilename, header.aPreviousLevelFilename);
     sithGamesave_aPrevLevelFilename[63] = 0;

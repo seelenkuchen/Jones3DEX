@@ -43,6 +43,32 @@ TEST_CASE("the display resolution list is deduplicated by size")
     CHECK_FALSE(JonesUiDisplay_CollectVideoModes(&env, 1, modes));
 }
 
+TEST_CASE("the display screen has no Performance row")
+{
+    SettingsTestContext testContext;
+    ConfigTest config;
+    SeedDisplayConfig();
+
+    StdDisplayEnvironment env;
+    StdDisplayInfo info;
+    std::vector<StdVideoMode> aModes;
+    BuildDisplayEnv(env, info, aModes);
+
+    JonesDisplaySettings settings = DefaultDisplaySettings();
+    JonesUiDisplayValues values;
+    JonesUiDisplayLayout layout;
+    const JonesUiDisplayModel model = JonesUiDisplay_LoadModel(&env, &settings, values);
+    const babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout);
+
+    for ( const babylon::ui::Widget& widget : screen.widgets )
+    {
+        if ( const babylon::ui::Choice* pChoice = std::get_if<babylon::ui::Choice>(&widget) )
+        {
+            CHECK(pChoice->text != "Performance");
+        }
+    }
+}
+
 TEST_CASE("the display screen reads the ambient occlusion default per build")
 {
     SettingsTestContext testContext;
@@ -58,7 +84,7 @@ TEST_CASE("the display screen reads the ambient occlusion default per build")
     JonesUiDisplayValues values;
     JonesUiDisplayLayout layout;
     const JonesUiDisplayModel model = JonesUiDisplay_LoadModel(&env, &settings, values);
-    const babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    const babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout);
 
     REQUIRE(layout.ssao < screen.widgets.size());
     const babylon::ui::Choice* pChoice =
@@ -102,7 +128,7 @@ TEST_CASE("the display screen reads and round-trips the enhanced particles defau
     JonesUiDisplayValues values;
     JonesUiDisplayLayout layout;
     JonesUiDisplayModel model = JonesUiDisplay_LoadModel(&env, &settings, values);
-    babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout);
 
     REQUIRE(layout.particlesEnhanced < screen.widgets.size());
     REQUIRE(layout.waterRipples < screen.widgets.size());
@@ -122,7 +148,7 @@ TEST_CASE("the display screen reads and round-trips the enhanced particles defau
     // A stored off reaches the row.
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED, false));
     model = JonesUiDisplay_LoadModel(&env, &settings, values);
-    screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    screen = JonesUiDisplay_BuildScreen(model, values, layout);
     pToggle = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.particlesEnhanced]);
     REQUIRE(pToggle != nullptr);
     CHECK_FALSE(pToggle->value);
@@ -130,7 +156,7 @@ TEST_CASE("the display screen reads and round-trips the enhanced particles defau
     // A stored on reaches the row in Enhanced and stays off in Retail/QOL-off.
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED, true));
     model = JonesUiDisplay_LoadModel(&env, &settings, values);
-    screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    screen = JonesUiDisplay_BuildScreen(model, values, layout);
     pToggle = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.particlesEnhanced]);
     REQUIRE(pToggle != nullptr);
 #ifdef J3D_QOL_IMPROVEMENTS
@@ -172,7 +198,7 @@ TEST_CASE("the display screen reads the shadow defaults per build")
     JonesUiDisplayValues values;
     JonesUiDisplayLayout layout;
     JonesUiDisplayModel model = JonesUiDisplay_LoadModel(&env, &settings, values);
-    babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout);
 
     // The four rows sit together directly after Ambient occlusion.
     REQUIRE(layout.shadows < screen.widgets.size());
@@ -219,7 +245,7 @@ TEST_CASE("the display screen reads the shadow defaults per build")
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTSHADOWS, true));
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_TORCHSHADOWS, true));
     model = JonesUiDisplay_LoadModel(&env, &settings, values);
-    screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    screen = JonesUiDisplay_BuildScreen(model, values, layout);
     pShadows = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.shadows]);
     pContactShadows = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.contactShadows]);
     pLightShadows = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.lightShadows]);
@@ -246,7 +272,7 @@ TEST_CASE("the display screen reads the shadow defaults per build")
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTSHADOWS, false));
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_TORCHSHADOWS, false));
     model = JonesUiDisplay_LoadModel(&env, &settings, values);
-    screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    screen = JonesUiDisplay_BuildScreen(model, values, layout);
     pShadows = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.shadows]);
     pContactShadows = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.contactShadows]);
     pLightShadows = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.lightShadows]);
@@ -276,7 +302,7 @@ TEST_CASE("the display firelight flicker row defaults, reads and round-trips")
     JonesUiDisplayValues values;
     JonesUiDisplayLayout layout;
     JonesUiDisplayModel model = JonesUiDisplay_LoadModel(&env, &settings, values);
-    babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout);
 
     // The row sits directly after Torch shadows.
     REQUIRE(layout.firelightFlicker < screen.widgets.size());
@@ -297,7 +323,7 @@ TEST_CASE("the display firelight flicker row defaults, reads and round-trips")
     // A stored on still reports off in Retail/QOL-off, as the shadow rows do.
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_FIRELIGHTFLICKER, true));
     model = JonesUiDisplay_LoadModel(&env, &settings, values);
-    screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    screen = JonesUiDisplay_BuildScreen(model, values, layout);
     pToggle = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.firelightFlicker]);
     REQUIRE(pToggle != nullptr);
 #ifdef J3D_QOL_IMPROVEMENTS
@@ -350,7 +376,7 @@ TEST_CASE("the display screen reads the motion blur default per build")
     JonesUiDisplayValues values;
     JonesUiDisplayLayout layout;
     const JonesUiDisplayModel model = JonesUiDisplay_LoadModel(&env, &settings, values);
-    const babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    const babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout);
 
     REQUIRE(layout.motionBlur < screen.widgets.size());
     const babylon::ui::Choice* pChoice =
@@ -382,7 +408,7 @@ TEST_CASE("the display frame rate row defaults to V-Sync")
     const JonesUiDisplayModel model = JonesUiDisplay_LoadModel(&env, &settings, values);
     CHECK(values.frameLimit == 0u);
 
-    const babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    const babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout);
     REQUIRE(layout.frameLimit < screen.widgets.size());
     const babylon::ui::Choice* pChoice =
         std::get_if<babylon::ui::Choice>(&screen.widgets[layout.frameLimit]);
@@ -408,7 +434,7 @@ TEST_CASE("the display lighting row defaults to Per-pixel in Enhanced and reads 
     JonesUiDisplayValues values;
     JonesUiDisplayLayout layout;
     JonesUiDisplayModel model = JonesUiDisplay_LoadModel(&env, &settings, values);
-    babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout);
 
     REQUIRE(layout.lighting < screen.widgets.size());
     const babylon::ui::Choice* pChoice =
@@ -423,7 +449,7 @@ TEST_CASE("the display lighting row defaults to Per-pixel in Enhanced and reads 
     // A stored Classic reaches the row in Enhanced, but Retail/QOL-off always report Classic.
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_PERPIXELLIGHTING, false));
     model = JonesUiDisplay_LoadModel(&env, &settings, values);
-    screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    screen = JonesUiDisplay_BuildScreen(model, values, layout);
     pChoice = std::get_if<babylon::ui::Choice>(&screen.widgets[layout.lighting]);
     REQUIRE(pChoice != nullptr);
     CHECK(pChoice->selected == 0u);
@@ -431,7 +457,7 @@ TEST_CASE("the display lighting row defaults to Per-pixel in Enhanced and reads 
     CHECK(pChoice->selected == 0u);
     REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_PERPIXELLIGHTING, true));
     model = JonesUiDisplay_LoadModel(&env, &settings, values);
-    screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    screen = JonesUiDisplay_BuildScreen(model, values, layout);
     pChoice = std::get_if<babylon::ui::Choice>(&screen.widgets[layout.lighting]);
     REQUIRE(pChoice != nullptr);
     CHECK(pChoice->selected == 0u);
@@ -456,18 +482,20 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
 
     // The frame-rate row reads the stored 144 Hz (index 4); Right selects 240 (index 5).
     REQUIRE(stdConfig_SetInt(JONESDISPLAY_CFG_ENGINE_RENDER_FRAMELIMIT, 144));
+    // The performance level is no longer a row; an old stored value must stay untouched.
+    REQUIRE(stdConfig_SetInt("graphics.performanceLevel", 0));
 
     ui::NullPainter painter;
     ui::Ui ui(painter, testContext.cvars);
 
-    // 0 bit depth, 1 resolution, 2 windowed, 3 filter, 4 fog, 5 fog density, 6 performance,
-    // 7 hi-poly, 8 lit faces, 9 lighting, 10 field of view, 11 render scale, 12 anti-aliasing,
-    // 13 bloom, 14 light shafts, 15 ambient occlusion, 16 shadows, 17 contact shadows,
-    // 18 light shadows, 19 torch shadows, 20 flickering firelight, 21 motion blur, 22 lens flare,
-    // 23 vignette, 24 film grain, 25 water ripples, 26 enhanced particles,
-    // 27 depth of field (cutscenes), 28 depth of field (gameplay), 29 sharpening, 30 tone mapping,
-    // 31 exposure, 32 colour grading, 33 anisotropic filtering, 34 crisp pixels, 35 frame rate limit,
-    // 36 Brightness..., 37 OK, 38 back.
+    // 0 bit depth, 1 resolution, 2 windowed, 3 filter, 4 fog, 5 fog density,
+    // 6 hi-poly, 7 lit faces, 8 lighting, 9 field of view, 10 render scale, 11 anti-aliasing,
+    // 12 bloom, 13 light shafts, 14 ambient occlusion, 15 shadows, 16 contact shadows,
+    // 17 light shadows, 18 torch shadows, 19 flickering firelight, 20 motion blur, 21 lens flare,
+    // 22 vignette, 23 film grain, 24 water ripples, 25 enhanced particles,
+    // 26 depth of field (cutscenes), 27 depth of field (gameplay), 28 sharpening, 29 tone mapping,
+    // 30 exposure, 31 colour grading, 32 anisotropic filtering, 33 crisp pixels, 34 frame rate limit,
+    // 35 Brightness..., 36 OK, 37 back.
     testContext.platform.PushKey(platform::Key::Right); // 16 -> 32 bit
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Right); // 640x480 -> 800x600
@@ -479,8 +507,6 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
     testContext.platform.PushKey(platform::Key::Enter); // fog off
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Left); // density 1.00 -> 0.99
-    testContext.platform.PushKey(platform::Key::Down);
-    testContext.platform.PushKey(platform::Key::Left); // very fast -> fast
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter); // hi-poly off
     testContext.platform.PushKey(platform::Key::Down);
@@ -564,7 +590,7 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
     CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_FOGENABLED, true));
     CHECK(stdConfig_GetFloat(JONESDISPLAY_CFG_ENGINE_RENDER_FOGDENSITY, 0.0f)
         == doctest::Approx(0.99f));
-    CHECK(stdConfig_GetInt(JONESDISPLAY_CFG_GRAPHICS_PERFORMANCELEVEL, -1) == 2);
+    CHECK(stdConfig_GetInt("graphics.performanceLevel", -1) == 0);
     CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_HIPOLY, true));
     CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_LITFACESENABLED, true));
 #ifdef J3D_QOL_IMPROVEMENTS
@@ -696,7 +722,7 @@ TEST_CASE("the display screen back writes nothing")
     CHECK(stdConfig_GetInt(JONESDISPLAY_CFG_GRAPHICS_WIDTH, 0) == 640);
     CHECK(stdConfig_GetInt(JONESDISPLAY_CFG_GRAPHICS_HEIGHT, 0) == 480);
     CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_GRAPHICS_WINDOW, true));
-    CHECK(stdConfig_GetInt(JONESDISPLAY_CFG_GRAPHICS_PERFORMANCELEVEL, -1) == 4);
+    CHECK(stdConfig_GetInt("graphics.performanceLevel", -1) == 4);
     CHECK(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_HIPOLY, false));
     CHECK(sithModel_IsHiPolyEnabled());
     CHECK(sithRender_g_fogDensity == doctest::Approx(100.0f));

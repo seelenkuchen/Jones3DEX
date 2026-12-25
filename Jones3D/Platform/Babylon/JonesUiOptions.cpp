@@ -339,9 +339,8 @@ namespace
     babylon::ui::Screen BuildDisplayTab(const JonesUiDisplayModel& model,
         const JonesUiDisplayValues& values, JonesUiDisplayLayout& layout)
     {
-        // ADR-0028: the Display tab has no Performance row. The applied value is still read and
-        // written unchanged, so existing configs and savegames keep their level.
-        babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout, false);
+        // ADR-0048: the Display tab has no Performance row; the game always runs at level 4.
+        babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout);
         SetTabs(screen, kJonesOptionsDisplayTab);
         KeepChangesOnBack(screen, layout.ok, layout.back);
         layout.back = babylon::ui::kNoWidget;

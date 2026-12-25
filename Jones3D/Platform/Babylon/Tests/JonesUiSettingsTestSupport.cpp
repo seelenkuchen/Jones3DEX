@@ -135,7 +135,7 @@ namespace JonesUiSettingsTest
 
     void SeedDisplayConfig()
     {
-        REQUIRE(stdConfig_SetInt(JONESDISPLAY_CFG_GRAPHICS_PERFORMANCELEVEL, 4));
+        REQUIRE(stdConfig_SetInt("graphics.performanceLevel", 4));
         REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_HIPOLY, true));
         REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_LITFACESENABLED, true));
         REQUIRE(stdConfig_SetInt(JONESDISPLAY_CFG_GRAPHICS_WIDTH, 640));

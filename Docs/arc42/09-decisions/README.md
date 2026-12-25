@@ -52,3 +52,4 @@ context, decision, consequences. Decisions aren't edited after the fact; a new A
 | [ADR-0045](ADR-0045-menu-language.md) | The menu language follows the game data | Accepted |
 | [ADR-0046](ADR-0046-hdr-once-per-frame-ldr-per-output.md) | HDR effects run once per frame, LDR effects once per output | Accepted |
 | [ADR-0047](ADR-0047-per-particle-effects-and-firelight.md) | Particles and firelight are restyled while drawing | Accepted |
+| [ADR-0048](ADR-0048-no-performance-level.md) | No performance level: the game always runs at level 4 | Accepted |

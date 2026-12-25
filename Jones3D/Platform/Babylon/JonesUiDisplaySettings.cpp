@@ -11,7 +11,7 @@
 //   graphics.refreshRate, engine.renderer.fog.density, engine.renderer.fog.enabled,
 //   graphics.buffering and graphics.mipmapFilter keys, then applies fog to the world.
 // - The Advanced Display dialog's OK (line 7845) writes pSettings->bFog and fogDensity,
-//   pSettings->filter, graphics.performanceLevel, the high-poly setting and its key; MSAA,
+//   pSettings->filter and the high-poly setting and its key; MSAA,
 //   automatic mipmap generation and anisotropic filtering were only offered when the removed DX9
 //   backend supported them and have no effect now. The Babylon display ignores buffering, and its
 //   one display device and one device make the device and rasterizer choices meaningless, so those
@@ -20,6 +20,9 @@
 //   row here, as the original shared one row across bit depths; the bit depth is its own choice
 //   when the column offers more than one.
 //
+// The performance level is gone (ADR-0048). The screen has no Performance row and the
+// apply path does not write graphics.performanceLevel, so an old stored value is left untouched.
+//
 // Options added for the Babylon column: window mode maps to pSettings->bWindowMode and
 // graphics.window, and engine.renderer.litFaces.enabled is a presentation toggle read when the
 // display opens (Docs/Jones.cfg.md).
@@ -27,7 +30,6 @@
 
 #include <Jones3D/Display/JonesDisplay.h>
 #include <Jones3D/Display/jonesConfig.h>
-#include <Jones3D/Main/JonesMain.h>
 #include <Jones3D/Main/jonesString.h>
 #include <Jones3D/Platform/Babylon/JonesUiBrightnessCalibration.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
@@ -126,19 +128,6 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
         }
     }
 
-    model.perfLevel = JonesUiDisplay_ReadConfigInt(
-        JONESDISPLAY_CFG_GRAPHICS_PERFORMANCELEVEL, 4);
-    // Anything outside the original radio values keeps its "very fast" default (4).
-    int performance = (int)STD_ARRAYLEN(kJonesDisplayPerformanceValues) - 1;
-    for ( std::size_t cur = 0; cur < STD_ARRAYLEN(kJonesDisplayPerformanceValues); ++cur )
-    {
-        if ( kJonesDisplayPerformanceValues[cur] == model.perfLevel )
-        {
-            performance = (int)cur;
-            break;
-        }
-    }
-
     // The original Advanced Display init showed the runtime high-poly state, not the config key.
     model.bHiPoly = sithModel_IsHiPolyEnabled();
     model.bLitFaces = JonesUiDisplay_ReadConfigBool(
@@ -216,7 +205,6 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
     values.filter      = (std::size_t)std::clamp((int)pSettings->filter, 0, 2);
     values.bFog        = pSettings->bFog != 0;
     values.fogDensity  = (double)std::clamp(pSettings->fogDensity, 0.0f, 1.0f);
-    values.performance = (std::size_t)performance;
     values.bHiPoly     = model.bHiPoly;
     values.bLitFaces   = model.bLitFaces;
     values.bPerPixelLighting = model.bPerPixelLighting;
@@ -359,21 +347,6 @@ int JonesUiDisplay_Apply(const JonesUiDisplayModel& model,
         (int)pSettings->filter);
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_GRAPHICS_WINDOW,
         pSettings->bWindowMode != 0);
-
-    const int newPerf = kJonesDisplayPerformanceValues[
-        std::min(values.performance, STD_ARRAYLEN(kJonesDisplayPerformanceValues) - 1)];
-    JonesUiDisplay_SetConfigInt(JONESDISPLAY_CFG_GRAPHICS_PERFORMANCELEVEL, newPerf);
-    if ( JonesMain_HasStarted() && newPerf != model.perfLevel )
-    {
-        const char* pMessage = jonesString_GetString("JONES_STR_PERFORMANCE");
-        if ( pMessage )
-        {
-            // The table's text is Latin-1; the ui reads UTF-8.
-            const std::string message = JonesUiContext_Latin1ToUtf8(pMessage);
-            static_cast<void>(jonesConfig_ShowMessageDialog(nullptr, "JONES_STR_DPLY_OPTS",
-                message.c_str(), 136));
-        }
-    }
 
     const bool bWasHiPoly = sithModel_IsHiPolyEnabled();
     sithModel_EnableHiPoly(values.bHiPoly ? 1 : 0);
@@ -552,8 +525,7 @@ int JonesUiDisplay_RunDisplayScreen(babylon::ui::Ui& ui, babylon::ui::Painter* p
     const JonesUiDisplayModel model = JonesUiDisplay_LoadModel(pDisplayEnv, pSettings, values);
 
     JonesUiDisplayLayout layout;
-    const babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout,
-        true);
+    const babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout);
 
     bool bApply = false;
     const JonesUiModalEventHandler handler = [&](babylon::ui::Ui& uiRef,
@@ -634,6 +606,6 @@ void JonesUiDisplay_AppendScreensForTest(std::vector<babylon::ui::Screen>& scree
     JonesUiDisplayValues values;
     const JonesUiDisplayModel model = JonesUiDisplay_LoadModel(nullptr, &settings, values);
     JonesUiDisplayLayout layout;
-    screens.push_back(JonesUiDisplay_BuildScreen(model, values, layout, true));
+    screens.push_back(JonesUiDisplay_BuildScreen(model, values, layout));
 }
 #endif

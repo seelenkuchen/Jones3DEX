@@ -27,6 +27,9 @@ Decided in the owner's design session on 2026-11-08.
   only delete level objects with a higher `perflevel`, mute one hit sound and halve the intro movie, and they
   change the simulation. New configs stay at the retail default 4; an existing config value and the level stored
   in savegames keep working as before, so retail behavior is unchanged.
+  > Note (2026-12-25): [ADR-0048](ADR-0048-no-performance-level.md) supersedes the last sentence above. The
+  > performance level is gone and the game always runs at level 4; an old config value and a savegame's stored
+  > level are ignored.
 - **Pause menu:** RESUME, SAVE GAME, LOAD GAME, OPTIONS, STATISTICS, EXIT GAME, in the main menu's style over
   the dimmed game frame. Statistics gets the new style and its label fixes.
 - **Controls tab:** a bind list with the button or key icon for each action, and one gamepad setting:

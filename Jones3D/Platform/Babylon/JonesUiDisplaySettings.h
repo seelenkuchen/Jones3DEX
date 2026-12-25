@@ -61,7 +61,6 @@ struct JonesUiDisplayValues
     std::size_t filter = 0;
     bool bFog = false;
     double fogDensity = 1.0;
-    std::size_t performance = 0;
     bool bHiPoly = false;
     bool bLitFaces = false;
     // Added: M10.2 Lighting: Classic (false) or Per-pixel (true).
@@ -140,7 +139,6 @@ struct JonesUiDisplayLayout
     std::size_t filter = 0;
     std::size_t fog = 0;
     std::size_t fogDensity = 0;
-    std::size_t performance = 0;
     std::size_t hiPoly = 0;
     std::size_t litFaces = 0;
     std::size_t lighting = 0; // Added: M10.2 Lighting: Classic / Per-pixel
@@ -188,7 +186,6 @@ struct JonesUiDisplayModel
     int curBpp = 0;
     std::size_t curBitDepth = 0;
     std::size_t curResolution = 0;
-    int perfLevel = 4;
     bool bHiPoly = false;
     bool bLitFaces = false;
     bool bPerPixelLighting = false; // Added: engine.renderer.perPixelLighting
@@ -224,11 +221,9 @@ struct JonesUiDisplayModel
 JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDisplayEnv,
     JonesDisplaySettings* pSettings, JonesUiDisplayValues& values);
 
-// Builds the rows from values. bShowPerformance is false for the Options
-// Display tab, which drops the Performance row while the apply path still
-// writes the stored level unchanged.
+// Builds the rows from values. There is no Performance row (ADR-0048).
 babylon::ui::Screen JonesUiDisplay_BuildScreen(const JonesUiDisplayModel& model,
-    const JonesUiDisplayValues& values, JonesUiDisplayLayout& layout, bool bShowPerformance);
+    const JonesUiDisplayValues& values, JonesUiDisplayLayout& layout);
 
 // Reads the current widget values while screen is open.
 void JonesUiDisplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId screen,

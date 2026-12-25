@@ -14,9 +14,6 @@ namespace JonesUiDisplaySettingsInternal
     inline constexpr babylon::ui::ActionId kJonesDisplayActionOk   = 1;
     inline constexpr babylon::ui::ActionId kJonesDisplayActionBack = 2;
 
-    // The original dialog's performance radio buttons wrote these values.
-    inline constexpr int kJonesDisplayPerformanceValues[] = { 0, 2, 4 };
-
     // Added: the original dialog took its captions from the dialog resource, which holds no
     // JONES_STR key. The English text is used until one exists.
     inline constexpr const char* kJonesDisplayBitDepthText    = "Bit depth";   // TODO: [COMPAT]
@@ -25,7 +22,6 @@ namespace JonesUiDisplaySettingsInternal
     inline constexpr const char* kJonesDisplayFilterText      = "Mipmap filter"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayFogText         = "Fog";         // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayFogDensityText  = "Fog density"; // TODO: [COMPAT]
-    inline constexpr const char* kJonesDisplayPerformanceText = "Performance"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayHiPolyText      = "Hi-poly models"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayLitFacesText    =
         "Lit faces (applies when the display reopens)"; // TODO: [COMPAT]

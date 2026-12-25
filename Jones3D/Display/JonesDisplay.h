@@ -19,7 +19,6 @@ J3D_EXTERN_C_START
 #define JONESDISPLAY_CFG_GRAPHICS_HEIGHT           "graphics.height"
 #define JONESDISPLAY_CFG_GRAPHICS_BPP              "graphics.bpp"
 #define JONESDISPLAY_CFG_GRAPHICS_REFRESHRATE      "graphics.refreshRate"
-#define JONESDISPLAY_CFG_GRAPHICS_PERFORMANCELEVEL "graphics.performanceLevel"
 
 #define JONESDISPLAY_CFG_ENGINE_RENDER_HIPOLY                    "engine.renderer.hipoly"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_FOV                       "engine.renderer.fov" // Added: Options > Display, Field of view
