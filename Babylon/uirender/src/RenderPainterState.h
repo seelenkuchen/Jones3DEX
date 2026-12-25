@@ -131,6 +131,8 @@ namespace babylon::uirender
 
         void drawImage(ui::ImageId image, const ui::Rect& rect);
 
+        void drawImage(ui::ImageId image, const ui::Rect& rect, const ui::Color& tint);
+
         float inverseBakeScale(const FontEntry& entry) const;
 
         float fontLineHeight(const FontEntry& entry) const;

@@ -194,6 +194,13 @@ namespace babylon::uirender
 
     void RenderPainter::State::drawImage(ui::ImageId image, const ui::Rect& rect)
     {
+        const ui::Color white = { 1.0f, 1.0f, 1.0f, 1.0f };
+        drawImage(image, rect, white);
+    }
+
+    void RenderPainter::State::drawImage(ui::ImageId image, const ui::Rect& rect,
+        const ui::Color& tint)
+    {
         if ( image == 0 || image > images.size() )
         {
             log::warning("RenderPainter::drawImage: unknown image {}", image);
@@ -205,7 +212,16 @@ namespace babylon::uirender
             log::warning("RenderPainter::drawImage: image {} was released", image);
             return;
         }
-        if ( !active || isEmpty(rect) )
+        if ( !std::isfinite(tint.r) || !std::isfinite(tint.g) || !std::isfinite(tint.b)
+            || !std::isfinite(tint.a) )
+        {
+            log::warning("RenderPainter::drawImage: non-finite image tint");
+            return;
+        }
+        const ui::Color color = { std::clamp(tint.r, 0.0f, 1.0f),
+            std::clamp(tint.g, 0.0f, 1.0f), std::clamp(tint.b, 0.0f, 1.0f),
+            std::clamp(tint.a, 0.0f, 1.0f) };
+        if ( color.a <= 0.0f || !active || isEmpty(rect) )
         {
             return;
         }
@@ -215,8 +231,7 @@ namespace babylon::uirender
         {
             return;
         }
-        const ui::Color white = { 1.0f, 1.0f, 1.0f, 1.0f };
-        appendQuad(rect, 0.0f, 0.0f, 1.0f, 1.0f, entry.texture, white, *scissor);
+        appendQuad(rect, 0.0f, 0.0f, 1.0f, 1.0f, entry.texture, color, *scissor);
     }
 
     float RenderPainter::State::inverseBakeScale(const FontEntry& entry) const

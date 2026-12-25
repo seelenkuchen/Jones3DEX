@@ -468,6 +468,12 @@ namespace babylon::uirender
         m_state->drawImage(image, rect);
     }
 
+    void RenderPainter::drawImage(ui::ImageId image, const ui::Rect& rect,
+        const ui::Color& tint)
+    {
+        m_state->drawImage(image, rect, tint);
+    }
+
     void RenderPainter::drawText(ui::FontId font, std::string_view text, const ui::Rect& rect,
         ui::TextAlign align, const ui::Color& color)
     {
