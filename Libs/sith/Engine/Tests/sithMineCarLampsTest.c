@@ -122,7 +122,7 @@ TEST(sithMineCarLamps, EvaluateAtRestAndHalfLevel)
     SithMineCarLampFactors factors;
     memset(&factors, 0xFF, sizeof(factors));
     sithMineCarLamps_Evaluate(1u, 0.0f, 3.0f, &factors);
-    TEST_ASSERT_EQUAL_FLOAT(0.75f, factors.headBrightness);
+    TEST_ASSERT_EQUAL_FLOAT(0.7f, factors.headBrightness);
     TEST_ASSERT_EQUAL_FLOAT(0.85f, factors.headRadius);
     TEST_ASSERT_EQUAL_FLOAT(0.7f, factors.rearBrightness);
     TEST_ASSERT_EQUAL_FLOAT(1.0f, factors.rearRadius);
@@ -130,10 +130,10 @@ TEST(sithMineCarLamps, EvaluateAtRestAndHalfLevel)
 
     memset(&factors, 0xFF, sizeof(factors));
     sithMineCarLamps_Evaluate(1u, 0.5f / 1.12f, 3.0f, &factors);
-    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 1.0f, factors.headBrightness);
-    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 1.05f, factors.headRadius);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 1.2f, factors.headBrightness);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 1.175f, factors.headRadius);
     TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.85f, factors.rearBrightness);
-    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 1.5f, factors.rearRadius);
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 2.0f, factors.rearRadius);
     TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.075f, factors.rearHeat);
 
     // The direction of travel does not matter.
@@ -147,10 +147,10 @@ TEST(sithMineCarLamps, EvaluateAtTopSpeedIsFullLevelAndClamped)
     const float aSpeeds[] = { 1.0f / 1.12f + 1e-4f, SITHMINECARLAMPSTEST_FULLSPEED, 1000.0f, FLT_MAX };
     SithMineCarLampFactors first;
     sithMineCarLamps_Evaluate(1u, aSpeeds[0], 3.0f, &first);
-    TEST_ASSERT_FLOAT_WITHIN(1.25f * 0.05f + 1e-5f, 1.25f, first.headBrightness);
-    TEST_ASSERT_EQUAL_FLOAT(1.25f, first.headRadius);
-    TEST_ASSERT_FLOAT_WITHIN(0.15f + 1e-5f, 1.0f, first.rearBrightness);
-    TEST_ASSERT_EQUAL_FLOAT(2.0f, first.rearRadius);
+    TEST_ASSERT_FLOAT_WITHIN(1.7f * 0.08f + 1e-5f, 1.7f, first.headBrightness);
+    TEST_ASSERT_EQUAL_FLOAT(1.5f, first.headRadius);
+    TEST_ASSERT_FLOAT_WITHIN(0.25f + 1e-5f, 1.0f, first.rearBrightness);
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, first.rearRadius);
     TEST_ASSERT_EQUAL_FLOAT(0.15f, first.rearHeat);
 
     for ( size_t i = 1; i < sizeof(aSpeeds) / sizeof(aSpeeds[0]); ++i )
@@ -165,13 +165,13 @@ TEST(sithMineCarLamps, EvaluateGrowsWithSpeedWithoutJumps)
 {
     SithMineCarLampFactors prev;
     sithMineCarLamps_Evaluate(5u, 0.0f, 3.0f, &prev);
-    for ( int i = 1; i <= 1250; ++i )
+    for ( int i = 1; i <= 2500; ++i )
     {
-        const float speed = (float)i * 0.001f;
+        const float speed = (float)i * 0.0005f;
         SithMineCarLampFactors cur;
         sithMineCarLamps_Evaluate(5u, speed, 3.0f, &cur);
 
-        // No step is larger than a thousandth of speed can explain, also where the flicker starts.
+        // No step is larger than so small a change of speed can explain, also where the flicker starts.
         TEST_ASSERT_FLOAT_WITHIN(0.002f, prev.headBrightness, cur.headBrightness);
         TEST_ASSERT_FLOAT_WITHIN(0.002f, prev.headRadius, cur.headRadius);
         TEST_ASSERT_FLOAT_WITHIN(0.002f, prev.rearBrightness, cur.rearBrightness);
@@ -213,8 +213,8 @@ TEST(sithMineCarLamps, FlickerStaysInItsLimitsAndIsSmooth)
         {
             SithMineCarLampFactors cur;
             sithMineCarLamps_Evaluate(seed, SITHMINECARLAMPSTEST_FULLSPEED, (float)i / 144.0f, &cur);
-            TEST_ASSERT_FLOAT_WITHIN(1.25f * 0.05f + 1e-5f, 1.25f, cur.headBrightness);
-            TEST_ASSERT_FLOAT_WITHIN(0.15f + 1e-5f, 1.0f, cur.rearBrightness);
+            TEST_ASSERT_FLOAT_WITHIN(1.7f * 0.08f + 1e-5f, 1.7f, cur.headBrightness);
+            TEST_ASSERT_FLOAT_WITHIN(0.25f + 1e-5f, 1.0f, cur.rearBrightness);
             TEST_ASSERT_FLOAT_WITHIN(0.02f, prev.headBrightness, cur.headBrightness);
             TEST_ASSERT_FLOAT_WITHIN(0.05f, prev.rearBrightness, cur.rearBrightness);
             // Only the brightness flickers.
@@ -230,8 +230,8 @@ TEST(sithMineCarLamps, FlickerStaysInItsLimitsAndIsSmooth)
         }
 
         // It uses at least half of the allowed range in a minute.
-        TEST_ASSERT_TRUE(maxHead - minHead > 1.25f * 0.05f);
-        TEST_ASSERT_TRUE(maxRear - minRear > 0.15f);
+        TEST_ASSERT_TRUE(maxHead - minHead > 1.7f * 0.08f);
+        TEST_ASSERT_TRUE(maxRear - minRear > 0.25f);
     }
 }
 
@@ -356,8 +356,8 @@ TEST(sithMineCarLamps, ApplyHeadLightChangesOnlyTheLightCopy)
     TEST_ASSERT_EQUAL_FLOAT(0.8f * expected.headBrightness, light.color.red);
     TEST_ASSERT_EQUAL_FLOAT(0.6f * expected.headBrightness, light.color.green);
     TEST_ASSERT_EQUAL_FLOAT(0.4f * expected.headBrightness, light.color.blue);
-    TEST_ASSERT_EQUAL_FLOAT(2.5f, light.minRadius);
-    TEST_ASSERT_EQUAL_FLOAT(3.75f, light.maxRadius);
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, light.minRadius);
+    TEST_ASSERT_EQUAL_FLOAT(4.5f, light.maxRadius);
     sithMineCarLampsTest_AssertOtherFieldsSame(&before, &light);
     TEST_ASSERT_EQUAL_MEMORY(&savedCar, &sithMineCarLampsTest_car, sizeof(savedCar));
 
@@ -385,8 +385,8 @@ TEST(sithMineCarLamps, ApplyRearLightChangesOnlyTheLightCopy)
     TEST_ASSERT_EQUAL_FLOAT(expected.rearBrightness, light.color.red);
     TEST_ASSERT_EQUAL_FLOAT(expected.rearBrightness * 0.15f, light.color.green);
     TEST_ASSERT_EQUAL_FLOAT(expected.rearBrightness * 0.15f, light.color.blue);
-    TEST_ASSERT_EQUAL_FLOAT(0.16f, light.minRadius);
-    TEST_ASSERT_EQUAL_FLOAT(0.24f, light.maxRadius);
+    TEST_ASSERT_EQUAL_FLOAT(0.24f, light.minRadius);
+    TEST_ASSERT_EQUAL_FLOAT(0.36f, light.maxRadius);
     sithMineCarLampsTest_AssertOtherFieldsSame(&before, &light);
     TEST_ASSERT_EQUAL_MEMORY(&savedCar, &sithMineCarLampsTest_car, sizeof(savedCar));
     TEST_ASSERT_EQUAL_MEMORY(&savedLightThing, &sithMineCarLampsTest_rearLight, sizeof(savedLightThing));
@@ -413,7 +413,7 @@ TEST(sithMineCarLamps, RearRadiusStaysWithoutPerPixelLighting)
     // The head light grows either way.
     light = before;
     sithMineCarLamps_ApplyHeadLight(&sithMineCarLampsTest_car, &light);
-    TEST_ASSERT_EQUAL_FLOAT(before.minRadius * 1.25f, light.minRadius);
+    TEST_ASSERT_EQUAL_FLOAT(before.minRadius * 1.5f, light.minRadius);
 }
 
 TEST(sithMineCarLamps, OffAndOtherThingsChangeNothing)

@@ -18,20 +18,21 @@
 #define SITHMINECARLAMPS_SPEEDSCALE 1.12f
 
 // Factors at rest and at full level.
-#define SITHMINECARLAMPS_HEADBRIGHTNESS_REST 0.75f
-#define SITHMINECARLAMPS_HEADBRIGHTNESS_TOP  1.25f
+#define SITHMINECARLAMPS_HEADBRIGHTNESS_REST 0.7f
+#define SITHMINECARLAMPS_HEADBRIGHTNESS_TOP  1.7f
 #define SITHMINECARLAMPS_HEADRADIUS_REST     0.85f
-#define SITHMINECARLAMPS_HEADRADIUS_TOP      1.25f
+#define SITHMINECARLAMPS_HEADRADIUS_TOP      1.5f
 #define SITHMINECARLAMPS_REARBRIGHTNESS_REST 0.7f
 #define SITHMINECARLAMPS_REARBRIGHTNESS_TOP  1.0f
 #define SITHMINECARLAMPS_REARRADIUS_REST     1.0f
-#define SITHMINECARLAMPS_REARRADIUS_TOP      2.0f
+#define SITHMINECARLAMPS_REARRADIUS_TOP      3.0f
 #define SITHMINECARLAMPS_REARHEAT_TOP        0.15f // the rear light has no heat at rest
 
 // Flicker: starts at this level and grows to these shares of the brightness at full level.
+// The shares stay below 1, so the flicker never turns a factor negative.
 #define SITHMINECARLAMPS_FLICKERLEVEL 0.82f
-#define SITHMINECARLAMPS_HEADFLICKER  0.05f
-#define SITHMINECARLAMPS_REARFLICKER  0.15f
+#define SITHMINECARLAMPS_HEADFLICKER  0.08f
+#define SITHMINECARLAMPS_REARFLICKER  0.25f
 
 // Flicker noise: two rates in Hz, whose weights add up to 1. The layers are not used by
 // sithFirelight or sithFirelightFlame.
