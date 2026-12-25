@@ -19,6 +19,7 @@
 #include <sith/World/sithSector.h>
 #include <sith/World/sithWorld.h>
 
+#include <std/General/std.h>
 #include <std/General/stdConfig.h>
 #include <std/General/stdMemory.h>
 #include <std/General/stdPlatform.h>
@@ -46,6 +47,7 @@ static bool                      jonesFixedTick_bEnabled;
 static size_t                    jonesFixedTick_tickCount;
 static size_t                    jonesFixedTick_tickLimit;
 static float                     jonesFixedTick_alpha;
+static float                     jonesFixedTick_requestedTimeScale = 1.0f;
 
 static JonesFixedTickThingState* jonesFixedTick_pPrevThings;
 static JonesFixedTickThingState* jonesFixedTick_pCurThings;
@@ -204,6 +206,7 @@ void JonesFixedTick_Configure(void)
 
     JonesFixedTick_AccumReset(&jonesFixedTick_accumulator);
     jonesFixedTick_alpha = 0.0f;
+    jonesFixedTick_requestedTimeScale = 1.0f;
 
     // Added: tell sithTime to stop sampling the wall clock and to let clock time follow game time.
     sithTime_SetFixedStep(jonesFixedTick_bEnabled ? 1 : 0);
@@ -244,97 +247,27 @@ bool JonesFixedTick_ShouldDeferGamesave(int gamesaveState, uint32_t msecGameTime
         && msecGameTime == 0u;
 }
 
-void JonesFixedTick_AccumReset(JonesFixedTickAccumulator* pAccum)
+void JonesFixedTick_RequestTimeScale(float scale)
 {
-    if ( !pAccum )
+    if ( !jonesFixedTick_bEnabled )
     {
         return;
     }
 
-    pAccum->bHaveClock    = false;
-    pAccum->lastClockMsec = 0;
-    pAccum->accumMsec     = 0.0;
-}
-
-int JonesFixedTick_AccumAdvance(JonesFixedTickAccumulator* pAccum, uint32_t nowMsec, bool bPaused,
-    uint32_t stepMsec, int maxTicks)
-{
-    if ( !pAccum )
+    if ( isnan(scale) )
     {
-        return 0;
+        scale = 1.0f;
+    }
+    else if ( scale < 0.05f )
+    {
+        scale = 0.05f;
+    }
+    else if ( scale > 1.0f )
+    {
+        scale = 1.0f;
     }
 
-    if ( !pAccum->bHaveClock )
-    {
-        pAccum->bHaveClock    = true;
-        pAccum->lastClockMsec = nowMsec;
-        pAccum->accumMsec     = 0.0;
-    }
-    else
-    {
-        uint32_t delta = nowMsec - pAccum->lastClockMsec;
-        pAccum->lastClockMsec = nowMsec;
-
-        if ( bPaused )
-        {
-            pAccum->accumMsec = 0.0;
-        }
-        else
-        {
-            // Added: clamp like sithTime_Advance does (1..200 ms) so a clock loop or a stall cannot
-            // feed a huge delta. The catch-up cap below then bounds the burst.
-            if ( delta < 1 )
-            {
-                delta = 1;
-            }
-            else if ( delta > 200 )
-            {
-                delta = 200;
-            }
-
-            pAccum->accumMsec += (double)delta;
-        }
-    }
-
-    if ( bPaused || stepMsec == 0 )
-    {
-        return 0;
-    }
-
-    int numTicks = 0;
-    while ( pAccum->accumMsec >= (double)stepMsec && numTicks < maxTicks )
-    {
-        pAccum->accumMsec -= (double)stepMsec;
-        ++numTicks;
-    }
-
-    // Added: a stall longer than the catch-up budget drops the backlog instead of compounding.
-    if ( pAccum->accumMsec >= (double)stepMsec )
-    {
-        pAccum->accumMsec = 0.0;
-    }
-
-    return numTicks;
-}
-
-float JonesFixedTick_AccumAlpha(const JonesFixedTickAccumulator* pAccum, uint32_t stepMsec)
-{
-    if ( !pAccum || stepMsec == 0 )
-    {
-        return 0.0f;
-    }
-
-    float alpha = (float)(pAccum->accumMsec / (double)stepMsec);
-    if ( alpha < 0.0f )
-    {
-        alpha = 0.0f;
-    }
-    else if ( alpha > 1.0f )
-    {
-        alpha = 1.0f;
-    }
-
-    return alpha;
+    jonesFixedTick_requestedTimeScale = scale;
 }
 
 int JonesFixedTick_BeginFrame(bool bPaused)
@@ -343,6 +276,12 @@ int JonesFixedTick_BeginFrame(bool bPaused)
     {
         return 0;
     }
+
+    // Added: the request applies to this rendered frame only; without a new request the next
+    // frame is back at full speed, so slow motion cannot stick after a load, death or cutscene.
+    const float timeScale = jonesFixedTick_requestedTimeScale;
+    jonesFixedTick_requestedTimeScale = 1.0f;
+    jonesFixedTick_accumulator.timeScale = (double)timeScale;
 
     int maxTicks = JONESFIXEDTICK_MAX_CATCHUP;
     if ( jonesFixedTick_tickLimit )
@@ -356,8 +295,9 @@ int JonesFixedTick_BeginFrame(bool bPaused)
         }
     }
 
+    const tStdTime nowMsec = std_g_pHS->pGetTimeMsec();
     const int numTicks = JonesFixedTick_AccumAdvance(&jonesFixedTick_accumulator,
-        stdPlatform_GetTimeMsec(), bPaused, jonesFixedTick_stepMsec, maxTicks);
+        nowMsec, bPaused, jonesFixedTick_stepMsec, maxTicks);
     jonesFixedTick_alpha = JonesFixedTick_AccumAlpha(&jonesFixedTick_accumulator, jonesFixedTick_stepMsec);
     return numTicks;
 }
@@ -2560,6 +2500,7 @@ void JonesFixedTick_ResetGlobals(void)
     memset(&jonesFixedTick_curCamera, 0, sizeof(jonesFixedTick_curCamera));
 
     JonesFixedTick_AccumReset(&jonesFixedTick_accumulator);
+    jonesFixedTick_requestedTimeScale = 1.0f;
 
     // Added: a global reset starts a fresh trace sequence but keeps the file the runner opened.
     jonesFixedTick_drawTraceCount           = 0;

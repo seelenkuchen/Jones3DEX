@@ -47,6 +47,25 @@ static SithControlKeyOverride aKeyOverrides[SITHCONTROL_MAXFUNCTIONS];
 static bool aKeySuppressed[SITHCONTROL_MAXFUNCTIONS];
 // Added: functions that must read released once before they act again, set when a pause ends.
 static bool aKeyAwaitRelease[SITHCONTROL_MAXFUNCTIONS];
+// Added: joystick controls skipped for a function while the weapon wheel owns the pad button.
+static bool aKeyGamepadMuted[SITHCONTROL_MAXFUNCTIONS];
+// Added: functions whose joystick press counts were suppressed during the current read, so a
+// mute lifted before the next read does not let an old press fire.
+static bool aKeyJoystickPressConsumed[SITHCONTROL_MAXFUNCTIONS];
+// Added: one press queued for the next control read of a simulation tick.
+static bool sithControl_bQueuedPressPending;
+static bool sithControl_bQueuedPressActive;
+static SithControlFunction sithControl_queuedPressKey;
+static SithControlFunction sithControl_activePressKey;
+
+// Added: drops a queued or currently active press.
+static void sithControl_DropQueuedPress(void)
+{
+    sithControl_bQueuedPressPending = false;
+    sithControl_bQueuedPressActive  = false;
+    sithControl_queuedPressKey      = (SithControlFunction)0;
+    sithControl_activePressKey      = (SithControlFunction)0;
+}
 
 // Added: Enhanced starts with the keyboard and mouse Classic and the gamepad Modern; the Retail
 // profile never leaves Classic. The owner's play-test found the keyboard tank-like and the pad
@@ -131,6 +150,9 @@ void sithControl_ResetGlobals(void)
     memset(aKeyOverrides, 0, sizeof(aKeyOverrides));
     memset(aKeySuppressed, 0, sizeof(aKeySuppressed));
     memset(aKeyAwaitRelease, 0, sizeof(aKeyAwaitRelease));
+    memset(aKeyGamepadMuted, 0, sizeof(aKeyGamepadMuted)); // Added
+    memset(aKeyJoystickPressConsumed, 0, sizeof(aKeyJoystickPressConsumed)); // Added
+    sithControl_DropQueuedPress(); // Added
 
     // Added: startup/open flags, callbacks, function flags and idle time must not carry over.
     bControlStartup = false;
@@ -186,8 +208,9 @@ int sithControl_Open(void)
 
 int sithControl_Close(void)
 {
-    // Added: no override survives a close.
+    // Added: no override or queued press survives a close.
     sithControl_ClearKeyOverrides();
+    sithControl_DropQueuedPress(); // Added
 
     if ( !bControlOpen )
     {
@@ -491,8 +514,99 @@ void J3DAPI sithControl_ClearKeyOverrides(void)
     }
 }
 
+// Added: joystick buttons, POV directions and axes bound to a function. Keyboard and mouse
+// bindings stay usable while the pad binding is muted.
+static bool sithControl_IsJoystickBinding(const SithControlBinding* pBinding)
+{
+    if ( !pBinding )
+    {
+        return false;
+    }
+
+    if ( (pBinding->flags & SITHCONTROLBIND_AXISCONTROL) != 0 )
+    {
+        return STDCONTROL_ISJOYSTICKAXIS(pBinding->controlId);
+    }
+
+    if ( (pBinding->flags & SITHCONTROLBIND_KEYCONTROL) != 0 )
+    {
+        return STDCONTROL_ISJOYSTICKCID(pBinding->controlId);
+    }
+
+    return false;
+}
+
+// Added: matches a joystick binding to a queried button, POV or axis control.
+static bool sithControl_JoystickControlMatches(size_t controlId, size_t queryId)
+{
+    if ( STDCONTROL_ISJOYSTICKAXIS(controlId) || STDCONTROL_ISJOYSTICKAXIS(queryId) )
+    {
+        return STDCONTROL_ISJOYSTICKAXIS(controlId)
+            && STDCONTROL_ISJOYSTICKAXIS(queryId)
+            && STDCONTROL_GETAID(controlId) == STDCONTROL_GETAID(queryId)
+            && (controlId & (STDCONTROL_AID_POSITIVE_AXIS | STDCONTROL_AID_NEGATIVE_AXIS))
+                == (queryId & (STDCONTROL_AID_POSITIVE_AXIS | STDCONTROL_AID_NEGATIVE_AXIS));
+    }
+
+    return STDCONTROL_ISJOYSTICKCID(controlId)
+        && STDCONTROL_ISJOYSTICKCID(queryId)
+        && controlId == queryId;
+}
+
+// Added: queues one press for the next control read of a simulation tick.
+void J3DAPI sithControl_QueueKeyPress(SithControlFunction keyId)
+{
+    if ( (size_t)keyId >= SITHCONTROL_MAXFUNCTIONS )
+    {
+        return;
+    }
+
+    sithControl_bQueuedPressPending = true;
+    sithControl_queuedPressKey      = keyId;
+}
+
+// Added: true only during the read that carries the press queued for keyId.
+bool J3DAPI sithControl_IsKeyPressQueued(SithControlFunction keyId)
+{
+    return sithControl_bQueuedPressActive && sithControl_activePressKey == keyId;
+}
+
+// Added: mutes or restores the joystick bindings of one function.
+void J3DAPI sithControl_SetGamepadKeyMuted(SithControlFunction keyId, bool bMuted)
+{
+    if ( (size_t)keyId >= SITHCONTROL_MAXFUNCTIONS )
+    {
+        return;
+    }
+
+    aKeyGamepadMuted[keyId] = bMuted;
+}
+
+// Added: answers whether a joystick control is bound to the function.
+bool J3DAPI sithControl_IsJoystickControlBound(SithControlFunction keyId, size_t controlId)
+{
+    if ( (size_t)keyId >= SITHCONTROL_MAXFUNCTIONS )
+    {
+        return false;
+    }
+
+    for ( size_t i = 0; i < aControlBindings[keyId].numBindings; ++i )
+    {
+        const SithControlBinding* pBinding = &aControlBindings[keyId].aBindings[i];
+        if ( sithControl_IsJoystickBinding(pBinding)
+            && sithControl_JoystickControlMatches(pBinding->controlId, controlId) )
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void sithControl_AwaitKeyRelease(void)
 {
+    sithControl_DropQueuedPress(); // Added: a pause boundary drops a queued press too
+
 #ifdef J3D_QOL_IMPROVEMENTS
     for ( size_t i = 0; i < SITHCONTROL_MAXFUNCTIONS; ++i )
     {
@@ -723,6 +837,18 @@ int J3DAPI sithControl_GetKey(SithControlFunction keyId, int* pState)
         *pState = 0;
     }
 
+    // Added: a press queued for this tick reads as pressed with one press count for every
+    // reader, even across a clear of the per-frame virtual keys.
+    if ( sithControl_bQueuedPressActive && sithControl_activePressKey == keyId )
+    {
+        if ( pState )
+        {
+            *pState = 1;
+        }
+
+        return 1;
+    }
+
     // Added: the Modern layer's virtual key wins over the real bindings; a suppressed key reads
     // as released with no new press.
     if ( aKeyOverrides[keyId].bSet )
@@ -743,17 +869,31 @@ int J3DAPI sithControl_GetKey(SithControlFunction keyId, int* pState)
     int value = 0;
     for ( size_t i = 0; i < aControlBindings[keyId].numBindings; ++i )
     {
+        // Added: a muted joystick binding is skipped before any read, so its press count never
+        // reaches the caller and cannot fire when the mute is later turned off.
+        const bool bJoystickBinding =
+            sithControl_IsJoystickBinding(&aControlBindings[keyId].aBindings[i]);
+        if ( aKeyGamepadMuted[keyId] && bJoystickBinding )
+        {
+            aKeyJoystickPressConsumed[keyId] = true;
+            continue;
+        }
+
+        // Added: a joystick binding muted earlier in this read keeps its held value but adds no
+        // press count, even if the mute was lifted before another reader asked.
+        int* pBindingState = (bJoystickBinding && aKeyJoystickPressConsumed[keyId]) ? NULL : pState;
+
         size_t keyNum = aControlBindings[keyId].aBindings[i].controlId;
         if ( (sithControl_g_controlOptions & 0x20) == 0 || STDCONTROL_ISKEYBOARDBUTTON(keyNum) || STDCONTROL_ISMOUSEBUTTON(keyNum) ) // Fixed: STDCONTROL_ISMOUSEBUTTON macro checks also upper mouse axis bound aid
         {
             if ( (aControlBindings[keyId].aBindings[i].flags & SITHCONTROLBIND_AXISCONTROL) != 0 )
             {
-                value |= stdControl_ReadAxisAsKey(keyNum, pState);
+                value |= stdControl_ReadAxisAsKey(keyNum, pBindingState);
             }
 
             if ( (aControlBindings[keyId].aBindings[i].flags & SITHCONTROLBIND_KEYCONTROL) != 0 )
             {
-                value |= stdControl_ReadKey(keyNum, pState);
+                value |= stdControl_ReadKey(keyNum, pBindingState);
             }
         }
     }
@@ -782,11 +922,19 @@ void sithControl_ReadControls(void)
 {
     SITH_ASSERTREL(bControlStartup && bControlOpen);
     stdControl_ReadControls();
+
+    // Added: the queued press becomes active for this control read only; the next tick starts
+    // without it unless a newer press was queued in the meantime.
+    sithControl_bQueuedPressActive = sithControl_bQueuedPressPending;
+    sithControl_activePressKey     = sithControl_queuedPressKey;
+    sithControl_bQueuedPressPending = false;
+    memset(aKeyJoystickPressConsumed, 0, sizeof(aKeyJoystickPressConsumed));
 }
 
 void sithControl_FinishRead(void)
 {
     stdControl_FinishRead();
+    sithControl_bQueuedPressActive = false; // Added
 }
 
 void sithControl_DefaultInit(void)
@@ -884,7 +1032,10 @@ void sithControl_RebindMouse(void)
 void sithControl_Reset(void)
 {
     memset(aControlBindings, 0, sizeof(aControlBindings));
+    memset(aKeyGamepadMuted, 0, sizeof(aKeyGamepadMuted)); // Added
+    memset(aKeyJoystickPressConsumed, 0, sizeof(aKeyJoystickPressConsumed)); // Added
     sithControl_ClearKeyOverrides(); // Added: a binding reset drops the virtual keys too.
+    sithControl_DropQueuedPress(); // Added
     stdControl_Reset();
 }
 

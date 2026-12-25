@@ -97,6 +97,11 @@ void JonesHud_UpdateInteractionPrompt(void);
 // interaction prompt and D-pad display, which hide in the same HUD states and inventory.
 bool JonesHud_IsOverlaySuppressed(void);
 
+// Added: the menu, inventory and game-over part of the overlay suppression, without the
+// item-changed animation. The weapon wheel uses it so an open inventory, menu or game-over
+// state stops it while a popup does not.
+bool JonesHud_IsOverlaySuppressedByMenu(void);
+
 // Added: the HUD menu's system-column item id after engine.ui.hud.systemIcons is applied. -1
 // hides the column, which is what JonesHud_ResetMenuItems uses to leave it out of the menu ring.
 int JonesHud_SystemMenuItemID(int selectedMenuItemID);

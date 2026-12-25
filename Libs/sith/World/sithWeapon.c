@@ -121,7 +121,6 @@ static SithControlFunction sithWeapon_bufferedWaponKeyId;
 static SithWeaponActorKilledCallback sithWeapon_pfActorKilledCallback;
 
 void J3DAPI sithWeapon_HandleImpact(SithThing* pWeapon);
-int sithWeapon_IsLocalPlayerUnableToUseWeapon(void);
 
 static int sithWeapon_GetWhipPressTarget(SithThing** ppTarget, int* pbSwing);
 static int sithWeapon_ActivateWhipPress(SithThing* pThing, SithInventoryType* pItem, SithWeaponId curWeaponID);
@@ -1368,7 +1367,8 @@ static int sithWeapon_IsQuickWhipKeyPressed(void)
 }
 
 // Added: 1 when the whip's own weapon-select key (keyboard 1) is pressed this frame. It keeps its
-// old meaning: quick whip at a target, otherwise select the whip.
+// old meaning: quick whip at a target, otherwise select the whip. A press queued by the weapon
+// wheel is skipped here so picking the whip on the wheel only takes it, never quick-whips.
 static int sithWeapon_IsWhipSelectKeyPressed(void)
 {
     int keyState = 0;
@@ -1376,6 +1376,7 @@ static int sithWeapon_IsWhipSelectKeyPressed(void)
     {
         keyState = 0;
         if ( sithControl_GetKey(keyId, &keyState) && keyState
+            && !sithControl_IsKeyPressQueued(keyId)
             && sithWeapon_GetWeaponForControlKey(keyId) == SITHWEAPON_WHIP )
         {
             return 1;
@@ -2968,6 +2969,20 @@ SithWeaponId J3DAPI sithWeapon_GetWeaponForControlKey(SithControlFunction keyID)
     }
 
     return -1;
+}
+
+// Added: the select key for a weapon, the inverse of sithWeapon_GetWeaponForControlKey.
+SithControlFunction J3DAPI sithWeapon_GetControlKeyForWeapon(SithWeaponId weaponID)
+{
+    for ( int keyId = SITHCONTROL_WSELECT0; keyId <= SITHCONTROL_WSELECT16; ++keyId )
+    {
+        if ( sithWeapon_GetWeaponForControlKey((SithControlFunction)keyId) == weaponID )
+        {
+            return (SithControlFunction)keyId;
+        }
+    }
+
+    return (SithControlFunction)-1;
 }
 
 SithThing* J3DAPI sithWeapon_FireProjectileEx(SithThing* pShooter, const SithThing* pProjectile, tSoundHandle hSndFire, SithPuppetSubMode submode, rdVector3* pFirePos, const rdVector3* pTargetPos, float extra, SithFireProjectileFlags flags, float autoAimFovX, float autoAimFovZ, const rdVector3* pFireOffset, int bUseFireOffset)

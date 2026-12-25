@@ -1,6 +1,7 @@
 #include <unity_fixture.h>
 
 #include <Jones3D/Display/JonesHud.h>
+#include <Jones3D/Display/JonesWeaponWheelGame.h>
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Display/JonesReticle.h>
 #include <Jones3D/Main/JonesFixedTick.h>
@@ -16,6 +17,15 @@
 #include <sound/Driver.h>
 #include <std/General/stdWin95.h>
 #include <string.h>
+
+// Added: the HUD tests do not build the weapon wheel's game connection.
+void JonesWeaponWheelGame_Reset(void)
+{
+}
+
+void JonesWeaponWheelGame_LoadConfig(void)
+{
+}
 
 // Exercise the actual channel allocator, pause clock and fades. Only backend
 // buffers and time are synthetic; the regression does not need a sound device.
@@ -1270,8 +1280,20 @@ TEST(JonesHud, OverlayIsSuppressedByMenuGameOverAndItemChange)
     memset(&item, 0, sizeof(item));
     JonesHud_pCurInvChangedItem = &item;
     TEST_ASSERT_TRUE(JonesHud_IsOverlaySuppressed());
+    // Added: the new query drops only the item-change part.
+    TEST_ASSERT_FALSE(JonesHud_IsOverlaySuppressedByMenu());
     JonesHud_pCurInvChangedItem = NULL;
     TEST_ASSERT_FALSE(JonesHud_IsOverlaySuppressed());
+
+    JonesHud_hudState = 0x01;
+    TEST_ASSERT_TRUE(JonesHud_IsOverlaySuppressedByMenu());
+    JonesHud_hudState = 0x10;
+    TEST_ASSERT_TRUE(JonesHud_IsOverlaySuppressedByMenu());
+    JonesHud_hudState = 0;
+    JonesHudTest_bMenuVisible = 1;
+    TEST_ASSERT_TRUE(JonesHud_IsOverlaySuppressedByMenu());
+    JonesHudTest_bMenuVisible = 0;
+    TEST_ASSERT_FALSE(JonesHud_IsOverlaySuppressedByMenu());
 }
 
 TEST_GROUP_RUNNER(JonesHud)

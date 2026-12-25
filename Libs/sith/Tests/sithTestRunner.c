@@ -7,6 +7,7 @@ void TEST_sithTemplate_GROUP_RUNNER(void);
 void TEST_sithThingBinary_GROUP_RUNNER(void);
 void TEST_sithThingParseArg_GROUP_RUNNER(void);
 void TEST_sithVoice_GROUP_RUNNER(void);
+void TEST_sithWeaponKeys_GROUP_RUNNER(void);
 void TEST_sithCog_GROUP_RUNNER(void);
 void TEST_sithCogParse_GROUP_RUNNER(void);
 void TEST_sithGamesave_GROUP_RUNNER(void);
@@ -37,6 +38,7 @@ static void SithTest_RunAllTests(void)
     TEST_sithModel_GROUP_RUNNER();
     TEST_sithTemplate_GROUP_RUNNER();
     TEST_sithVoice_GROUP_RUNNER();
+    TEST_sithWeaponKeys_GROUP_RUNNER();
     TEST_sithCog_GROUP_RUNNER();
     TEST_sithCogParse_GROUP_RUNNER();
     TEST_sithGamesave_GROUP_RUNNER();

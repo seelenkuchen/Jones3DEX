@@ -8,6 +8,7 @@
 #include <Jones3D/Display/JonesDisplay.h>
 #include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Display/JonesHudDpad.h> // Added: the D-pad display state
+#include <Jones3D/Display/JonesWeaponWheelGame.h> // Added: the weapon wheel's connection
 #include <Jones3D/Display/JonesHudIcons.h> // Added
 #include <Jones3D/Main/JonesData.h>
 #include <Jones3D/Main/JonesDataLocate.h>
@@ -1243,6 +1244,12 @@ int JonesMain_IsGamePaused(void)
     return JonesMain_bGamePaused != 0;
 }
 
+// Added: the game's activation state for the weapon wheel's focus input.
+bool JonesMain_IsAppActive(void)
+{
+    return JonesMain_bAppActivated;
+}
+
 int JonesMain_Process(void)
 {
     return JonesMain_pfProcess();
@@ -1270,6 +1277,10 @@ int JonesMain_ProcessGame(void)
         // draw effects run (visibility marks, AI waypoint lasers, polyline updates). Menus, pause,
         // quicksave, save/load transitions, the HUD and the map stay on the rendered frame. With
         // the option off this is exactly the old single sithUpdate per frame.
+        // Added: the weapon wheel runs once per rendered frame on real time, before the fixed
+        // tick turns this frame's input into one queued key press.
+        JonesWeaponWheelGame_UpdateFrame();
+
         bool bFixedTickFrame = false;
         if ( JonesFixedTick_IsEnabled() )
         {
