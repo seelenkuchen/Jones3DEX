@@ -93,4 +93,13 @@ void sithMoveAssistTest_PreparePushScene(float angleDeg, float blockX, float blo
 int sithMoveAssistTest_QueryPushPull(void);
 int sithMoveAssistTest_PressPushPull(void);
 
+// Added: shared synthetic scene helpers used by the climb alignment test support.
+void sithMoveAssistTest_ResetScene(void);
+void sithMoveAssistTest_FinalizeScene(void);
+void sithMoveAssistTest_SetCurSector(int sectorIdx);
+SithSurface* sithMoveAssistTest_AddWall(float y, float xMin, float xMax,
+    float zBottom, float zTop, SithSurfaceFlag flags);
+void sithMoveAssistTest_SetUpModelLedge(const rdVector3* pThingPos, float y,
+    float xMin, float xMax, float zBottom, float zTop);
+
 #endif // SITH_TESTS_SITHMOVEASSISTTESTSUPPORT_H

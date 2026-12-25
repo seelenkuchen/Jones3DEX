@@ -13,6 +13,7 @@
 #include <sith/Engine/sithCamera.h>
 #include <sith/Engine/sithCollision.h>
 #include <sith/Engine/sithPhysics.h>
+#include <sith/Gameplay/sithClimbAlign.h> // Added
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithPlayer.h>
@@ -405,6 +406,7 @@ void J3DAPI sithPuppet_UpdatePuppet(SithThing* pThing, float secDeltaTime)
 
         if ( pThing->thingInfo.actorInfo.bForceMovePlay == 1 )
         {
+            sithClimbAlign_Update(pThing, secDeltaTime); // Added: Easier climbing ground climb alignment
             bool bSkipUpdatingJoints = false;
             pThing->orient.dvec = rdroid_g_zeroVector3;
 

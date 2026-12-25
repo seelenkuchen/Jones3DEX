@@ -15,6 +15,7 @@
 #include <sith/Dss/sithGamesaveSys.h>
 #include <sith/Dss/sithMulti.h>
 #include <sith/Engine/sithAnimate.h>
+#include <sith/Gameplay/sithClimbAlign.h> // Added
 #include <sith/Gameplay/sithEvent.h>
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithInventory.h>
@@ -186,6 +187,7 @@ int J3DAPI sithGamesave_SaveCurrentWorld(SithMessageStream outstream)
     // Added: a Modern timed step lives outside the saved state, but it holds the player's
     // controls disabled and the walk state. End it first so a save never restores a stuck player.
     sithPlayerActions_StopTimedStep(NULL);
+    sithClimbAlign_Reset(); // Added: the climb alignment is not in the saved state either
 
     // Write things state
     for ( size_t i = 0; i < pWorld->numThings; i++ )

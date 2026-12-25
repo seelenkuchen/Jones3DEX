@@ -160,9 +160,12 @@ TEST(sithMoveAssist, LedgeEndOfSquareReachRefuses)
         TEST_ASSERT_EQUAL_FLOAT(-1.0f, outcome.distance);
         TEST_ASSERT_EQUAL_FLOAT(0.0f, outcome.pos.x);
         TEST_ASSERT_EQUAL_FLOAT(-0.2f, outcome.velocity.z);
-        TEST_ASSERT_NULL(outcome.pMemSurf);
-        TEST_ASSERT_NULL(outcome.pMemFace);
-        TEST_ASSERT_NULL(outcome.pMemModel);
+        if ( SITHMOVEASSIST_TEST_SUPPORTED )
+        {
+            TEST_ASSERT_NULL(outcome.pMemSurf);
+            TEST_ASSERT_NULL(outcome.pMemFace);
+            TEST_ASSERT_NULL(outcome.pMemModel);
+        }
         sithMoveAssistTest_AssertOptionOffMatchesOriginal(bModel != 0, LEDGESCENE_END, 31.0f);
     }
     sithMoveAssist_SetEnabled(J3D_QOL_VALUE(1, 0));

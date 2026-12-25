@@ -15,6 +15,7 @@
 #include <sith/Engine/sithPuppet.h>
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithInventory.h>
+#include <sith/Gameplay/sithClimbAlign.h> // Added: reset the climb alignment with the player actions
 #include <sith/Gameplay/sithModernControls.h>
 #include <sith/Gameplay/sithMoveAssist.h> // Added: shared ledge constant
 #include <sith/Gameplay/sithPlayer.h>
@@ -92,6 +93,7 @@ void sithPlayerActions_ResetGlobals(void)
     STD_ZEROMEM(&sithPlayerActions_g_pChalkWriteSector, sizeof(sithPlayerActions_g_pChalkWriteSector));
 
     sithPlayerActions_ResetTimedStep();
+    sithClimbAlign_Reset(); // Added: no climb alignment survives into another level
 }
 
 // Added: the shared finding half of Activate. A callback sees every collision the press would
@@ -2513,8 +2515,17 @@ float J3DAPI sithPlayerActions_FindLedge(SithThing* pThing, const rdVector3* pPY
         ppLedgeSurf, ppLedgeThingFace, ppLedgeThingMesh, ppLedgeThing, NULL);
 }
 
-int J3DAPI sithPlayerActions_CanClimbOn1m(SithThing* pThing)
+// Added: the shared 1 m climb test. The original calls it with pThing's own base and facing and
+// no probe, so its result and side effects stay the same.
+int J3DAPI sithPlayerActions_CanClimbOn1mEx(SithThing* pThing, const rdVector3* pBasePos,
+    SithSector* pBaseSector, const rdVector3* pDirection, SithPlayerActionsClimbProbe* pProbe)
 {
+    if ( pProbe )
+    {
+        STD_ZEROMEM(pProbe, sizeof(*pProbe));
+        pProbe->distance = -1.0f;
+    }
+
     // 1.) Find vertical surface at curPos - thingHeight + 0.97m in radius of players direction at move distance of player move size + 0.1m
     //
     //                      -----------------
@@ -2528,21 +2539,26 @@ int J3DAPI sithPlayerActions_CanClimbOn1m(SithThing* pThing)
     //----------------------|
 
     float thingHeight  = sithPhysics_GetThingHeight(pThing);
-    rdVector3 startPos = pThing->pos;
+    rdVector3 startPos = *pBasePos; // Altered: probe base position
     startPos.z = (startPos.z - thingHeight) + 0.097999997f;
 
-    SithSector* pStartSec = sithCollision_FindSectorInRadius(pThing->pInSector, &pThing->pos, &startPos, 0.0f);
+    SithSector* pStartSec = sithCollision_FindSectorInRadius(pBaseSector, pBasePos, &startPos, 0.0f); // Altered: probe base position and sector
     if ( !pStartSec )
     {
         return 0;
     }
 
-    rdVector3 moveNorm = pThing->orient.lvec;
+    const rdVector3* pMoveNorm = pDirection; // Altered: probe direction
     float radius       = 0.0099999998f;
     float moveDist     = pThing->collide.movesize + 0.0099999998f;
-    sithCollision_SearchForCollisions(pStartSec, pThing, &startPos, &moveNorm, moveDist, radius, 0xA00);
+    sithCollision_SearchForCollisions(pStartSec, pThing, &startPos, pMoveNorm, moveDist, radius, 0xA00);
 
     bool bFoundVerticalSurf = false;
+    SithSurface* pHitSurface = NULL;
+    SithThing* pHitThing     = NULL;
+    rdVector3 hitNormal      = rdroid_g_zeroVector3;
+    float hitDistance        = -1.0f;
+    int bHasNormal           = 0;
     SithCollision* pCollision;
     while ( (pCollision = sithCollision_PopStack()) != NULL )
     {
@@ -2555,6 +2571,10 @@ int J3DAPI sithPlayerActions_CanClimbOn1m(SithThing* pThing)
                 if ( surfDot < 0.1f && surfDot > -0.1f ) // almost vertical surface between 84 and 96 degrees
                 {
                     bFoundVerticalSurf = true;
+                    pHitSurface        = pCollision->pSurfaceCollided;
+                    hitNormal          = pCollision->pSurfaceCollided->face.normal;
+                    hitDistance        = pCollision->distance;
+                    bHasNormal         = 1;
                     break;
                 }
             }
@@ -2576,6 +2596,14 @@ int J3DAPI sithPlayerActions_CanClimbOn1m(SithThing* pThing)
                         && !streq(pCollision->pThingCollided->aName, "20mholesbridge")
                         && !streq(pCollision->pThingCollided->aName, "20mholebridge")
                         && !streq(pCollision->pThingCollided->aName, "25mholebridge");
+                    if ( bFoundVerticalSurf )
+                    {
+                        pHitThing   = pCollision->pThingCollided;
+                        hitDistance = pCollision->distance;
+                        rdMatrix_TransformVector34(&hitNormal, &pCollision->pFaceCollided->normal,
+                            &pCollision->pThingCollided->orient);
+                        bHasNormal = 1;
+                    }
                     break;
                 }
             }
@@ -2606,7 +2634,7 @@ int J3DAPI sithPlayerActions_CanClimbOn1m(SithThing* pThing)
     //-----------------|
 
     startPos.z += 0.115f;
-    pStartSec = sithCollision_FindSectorInRadius(pThing->pInSector, &pThing->pos, &startPos, 0.0f);
+    pStartSec = sithCollision_FindSectorInRadius(pBaseSector, pBasePos, &startPos, 0.0f); // Altered: probe base position and sector
     if ( !pStartSec )
     {
         return 0;
@@ -2614,7 +2642,7 @@ int J3DAPI sithPlayerActions_CanClimbOn1m(SithThing* pThing)
 
     radius   = 0.045000002f;
     moveDist = 0.071000002f;
-    sithCollision_SearchForCollisions(pStartSec, pThing, &startPos, &moveNorm, moveDist, radius, 0xA00);
+    sithCollision_SearchForCollisions(pStartSec, pThing, &startPos, pMoveNorm, moveDist, radius, 0xA00);
 
     bool bCanClimbOn = true;
     while ( (pCollision = sithCollision_PopStack()) != NULL )
@@ -2635,11 +2663,34 @@ int J3DAPI sithPlayerActions_CanClimbOn1m(SithThing* pThing)
     }
 
     sithCollision_DecreaseStackLevel();
+    if ( pProbe && bFoundVerticalSurf && bCanClimbOn )
+    {
+        pProbe->bHasNormal   = bHasNormal;
+        pProbe->normal       = hitNormal;
+        pProbe->distance     = hitDistance;
+        pProbe->pHitSurface  = pHitSurface;
+        pProbe->pHitThing    = pHitThing;
+    }
     return bFoundVerticalSurf && bCanClimbOn;
 }
 
-int J3DAPI sithPlayerActions_CanClimbOn2m(SithThing* pThing)
+int J3DAPI sithPlayerActions_CanClimbOn1m(SithThing* pThing)
 {
+    return sithPlayerActions_CanClimbOn1mEx(pThing, &pThing->pos, pThing->pInSector,
+        &pThing->orient.lvec, NULL); // Added: the original call through the shared body
+}
+
+// Added: the shared 2 m climb test. The original calls it with pThing's own base and facing and
+// no probe, so its result and side effects stay the same.
+int J3DAPI sithPlayerActions_CanClimbOn2mEx(SithThing* pThing, const rdVector3* pBasePos,
+    SithSector* pBaseSector, const rdVector3* pDirection, SithPlayerActionsClimbProbe* pProbe)
+{
+    if ( pProbe )
+    {
+        STD_ZEROMEM(pProbe, sizeof(*pProbe));
+        pProbe->distance = -1.0f;
+    }
+
     // 1.) Find ledge surface or claimable crate at curPos - thingHeight + 1.5m in radius of players direction at move distance of player move size + 0.1m
     //
     //                      -----------------
@@ -2653,21 +2704,26 @@ int J3DAPI sithPlayerActions_CanClimbOn2m(SithThing* pThing)
     //----------------------|
 
     float thingHeight  = sithPhysics_GetThingHeight(pThing); // height is thing insert offset
-    rdVector3 startPos = pThing->pos;
+    rdVector3 startPos = *pBasePos; // Altered: probe base position
     startPos.z = startPos.z - thingHeight + 0.15000001f; // TODO: Should z be almost at thing height (e.g. 2 * thingHeight)?
 
-    SithSector* pFoundSec = sithCollision_FindSectorInRadius(pThing->pInSector, &pThing->pos, &startPos, 0.0f);
+    SithSector* pFoundSec = sithCollision_FindSectorInRadius(pBaseSector, pBasePos, &startPos, 0.0f); // Altered: probe base position and sector
     if ( !pFoundSec )
     {
         return 0;
     }
 
-    rdVector3 moveNorm = pThing->orient.lvec;
+    const rdVector3* pMoveNorm = pDirection; // Altered: probe direction
     float radius       = 0.02f;
     float moveDist     = pThing->collide.movesize + 0.0099999998f;
-    sithCollision_SearchForCollisions(pFoundSec, pThing, &startPos, &moveNorm, moveDist, radius, 0xA00);
+    sithCollision_SearchForCollisions(pFoundSec, pThing, &startPos, pMoveNorm, moveDist, radius, 0xA00);
 
     bool bFoundClimb   = false;
+    SithSurface* pHitSurface = NULL;
+    SithThing* pHitThing     = NULL;
+    rdVector3 hitNormal      = rdroid_g_zeroVector3;
+    float hitDistance        = -1.0f;
+    int bHasNormal           = 0;
     SithCollision* pCollision;
     while ( (pCollision = sithCollision_PopStack()) != NULL )
     {
@@ -2678,6 +2734,10 @@ int J3DAPI sithPlayerActions_CanClimbOn2m(SithThing* pThing)
                 && pCollision->distance < 0.039999999f ) // 0.04 is default player collision size
             {
                 bFoundClimb = true;
+                pHitSurface = pCollision->pSurfaceCollided;
+                hitNormal   = pCollision->pSurfaceCollided->face.normal;
+                hitDistance = pCollision->distance;
+                bHasNormal  = 1;
                 break;
             }
         }
@@ -2688,6 +2748,15 @@ int J3DAPI sithPlayerActions_CanClimbOn2m(SithThing* pThing)
             && pCollision->distance < 0.039999999f )
         {
             bFoundClimb = true;
+            pHitThing   = pCollision->pThingCollided;
+            hitDistance = pCollision->distance;
+            // Added: a crate hit may have no face; report no normal then
+            if ( pCollision->pFaceCollided )
+            {
+                rdMatrix_TransformVector34(&hitNormal, &pCollision->pFaceCollided->normal,
+                    &pCollision->pThingCollided->orient);
+                bHasNormal = 1;
+            }
             break;
         }
     }
@@ -2724,7 +2793,7 @@ int J3DAPI sithPlayerActions_CanClimbOn2m(SithThing* pThing)
 
         moveDist = pThing->collide.movesize + 0.050000001f;
         radius = 0.045000002f;
-        sithCollision_SearchForCollisions(pFoundSec, pThing, &checkPos, &moveNorm, moveDist, radius, 0xA00);
+        sithCollision_SearchForCollisions(pFoundSec, pThing, &checkPos, pMoveNorm, moveDist, radius, 0xA00);
 
         while ( (pCollision = sithCollision_PopStack()) != NULL )
         {
@@ -2762,7 +2831,7 @@ int J3DAPI sithPlayerActions_CanClimbOn2m(SithThing* pThing)
         // player pos  |
         //-------------|
     bool bCanClimbOn = true;
-    sithCollision_SearchForCollisions(pThing->pInSector, pThing, &pThing->pos, &rdroid_g_zVector3, 0.2f, 0.029999999f, 0xA00);
+    sithCollision_SearchForCollisions(pBaseSector, pThing, pBasePos, &rdroid_g_zVector3, 0.2f, 0.029999999f, 0xA00); // Altered: probe base position and sector
 
     while ( (pCollision = sithCollision_PopStack()) != NULL )
     {
@@ -2799,7 +2868,21 @@ int J3DAPI sithPlayerActions_CanClimbOn2m(SithThing* pThing)
         return bFoundClimb;
     }
 
+    if ( pProbe )
+    {
+        pProbe->bHasNormal  = bHasNormal;
+        pProbe->normal      = hitNormal;
+        pProbe->distance    = hitDistance;
+        pProbe->pHitSurface = pHitSurface;
+        pProbe->pHitThing   = pHitThing;
+    }
     return 1;
+}
+
+int J3DAPI sithPlayerActions_CanClimbOn2m(SithThing* pThing)
+{
+    return sithPlayerActions_CanClimbOn2mEx(pThing, &pThing->pos, pThing->pInSector,
+        &pThing->orient.lvec, NULL); // Added: the original call through the shared body
 }
 
 int J3DAPI sithPlayerActions_CheckClimbDownWall(SithThing* pThing)

@@ -140,7 +140,7 @@ static void sithMoveAssistTest_InitThing(SithThing* pThing, int idx, SithThingTy
     pThing->orient.uvec = (rdVector3){ 0.0f, 0.0f, 1.0f };
 }
 
-static void sithMoveAssistTest_ResetScene(void)
+void sithMoveAssistTest_ResetScene(void)
 {
     STD_ZEROMEM(sithMoveAssistTest_aSectors, sizeof(sithMoveAssistTest_aSectors));
     STD_ZEROMEM(sithMoveAssistTest_aSurfaces, sizeof(sithMoveAssistTest_aSurfaces));
@@ -205,7 +205,7 @@ static void sithMoveAssistTest_ResetScene(void)
     sithPlayerActions_g_pCurHitLedgeModel     = NULL;
 }
 
-static void sithMoveAssistTest_FinalizeScene(void)
+void sithMoveAssistTest_FinalizeScene(void)
 {
     sithMoveAssistTest_world.numVertices = sithMoveAssistTest_numVertices;
     for ( int sectorIdx = 0; sectorIdx < 2; ++sectorIdx )
@@ -227,7 +227,7 @@ static void sithMoveAssistTest_FinalizeScene(void)
 
 // Added: a vertical wall quad at y from xMin to xMax and zBottom to zTop, with its face normal
 // toward the player (-y).
-static SithSurface* sithMoveAssistTest_AddWall(float y, float xMin, float xMax,
+SithSurface* sithMoveAssistTest_AddWall(float y, float xMin, float xMax,
     float zBottom, float zTop, SithSurfaceFlag flags)
 {
     const int sectorIdx = sithMoveAssistTest_curSector;
@@ -288,7 +288,7 @@ static SithSurface* sithMoveAssistTest_AddFloor(float z)
     return pSurf;
 }
 
-static void sithMoveAssistTest_SetUpModelLedge(const rdVector3* pThingPos, float y,
+void sithMoveAssistTest_SetUpModelLedge(const rdVector3* pThingPos, float y,
     float xMin, float xMax, float zBottom, float zTop)
 {
     sithMoveAssistTest_aMeshVertices[0] = (rdVector3){ xMin, y, zBottom };
@@ -408,7 +408,7 @@ void sithMoveAssistTest_PrepareLedge(bool bModel, SithMoveAssistLedgeScene scene
     }
 }
 
-static void sithMoveAssistTest_SetCurSector(int sectorIdx)
+void sithMoveAssistTest_SetCurSector(int sectorIdx)
 {
     sithMoveAssistTest_curSector = sectorIdx;
 }

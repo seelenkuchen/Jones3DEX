@@ -240,7 +240,8 @@ the middle with a 0.85 facing dot and then 0.02 to the left and right. The groun
 from the probe base, the square reach checks the same ledge along the negated normal, and a side
 probe requires a clear sideways step before moving Indy there and updating his sector. Refusals
 leave position, velocity and the three remembered-ledge globals unchanged, except a ground-too-close
-refusal remembers the ledge like the original. Options > Gameplay has an **Easier climbing** row,
+refusal remembers the ledge like the original. A ground climb-on turns Indy square to the block and
+moves his start position over its first 0.15 s. Options > Gameplay has an **Easier climbing** row,
 and a missing key is written only when the option changes.
 
 ## Compatibility Philosophy

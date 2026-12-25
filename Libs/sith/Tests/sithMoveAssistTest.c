@@ -48,4 +48,13 @@ TEST_GROUP_RUNNER(sithMoveAssist)
     RUN_TEST_CASE(sithMoveAssist, SideProbeAcrossAdjoinUsesTheNeighbourSector);
     RUN_TEST_CASE(sithMoveAssist, LedgeTooFastIsIgnored);
     RUN_TEST_CASE(sithMoveAssist, FallingCallGrabsThroughTheHelpAndStopsOnlyOnGrab);
+    RUN_TEST_CASE(sithMoveAssist, ClimbAlignSquaresScenesAtAngles);
+    RUN_TEST_CASE(sithMoveAssist, ClimbAlignFixesFarStartAndKeepsNearStart);
+    RUN_TEST_CASE(sithMoveAssist, ClimbAlignHandsEdgesNarrowAndBlockedWays);
+    RUN_TEST_CASE(sithMoveAssist, ClimbAlignRefusesNoNormalNullFaceAndBadFacing);
+    RUN_TEST_CASE(sithMoveAssist, ClimbAlignOffMatchesPlainClimbOn);
+    RUN_TEST_CASE(sithMoveAssist, ClimbAlignStopsOnEndResetOrOtherThing);
+    RUN_TEST_CASE(sithMoveAssist, ClimbAlignTreatsSplitWallAsOneBlock);
+    RUN_TEST_CASE(sithMoveAssist, ClimbAlignStartRequiresPendingAndForceMove);
+    RUN_TEST_CASE(sithMoveAssist, ClimbAlignOriginalTestsAndPromptStayInStep);
 }

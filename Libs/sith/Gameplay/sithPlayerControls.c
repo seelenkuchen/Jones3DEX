@@ -13,6 +13,7 @@
 #include <sith/Engine/sithCollision.h>
 #include <sith/Engine/sithPuppet.h>
 #include <sith/Engine/sithPhysics.h>
+#include <sith/Gameplay/sithClimbAlign.h> // Added
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithModernControls.h>
@@ -193,6 +194,8 @@ void sithPlayerControls_Reset(void)
 
     sithPlayerControls_curOrbCamDir           = (rdVector3){ 0.0f, -1.0f, 0.0f };
     sithPlayerControls_curOrbCamDist          = 0.2f;
+
+    sithClimbAlign_Reset(); // Added: a level or save load drops any running climb alignment
 }
 
 void sithPlayerControls_StopMovementEx(SithThing* pThing, SithPuppetSubMode mode, rdPuppetTrackCallback pfCallback) // New
@@ -5215,6 +5218,32 @@ static bool sithPlayerControls_CanClimbOn2m(SithThing* pThing)
     return bCanClimb && sithPlayerActions_CanClimbOn2m(pThing) == 1;
 }
 
+// Added: the two climb-on helpers shared by the standing, walking and running Jump press paths.
+// The alignment target is found before ClimbOn changes collide.movesize and starts after it.
+static void sithPlayerControls_ClimbOn1m(SithThing* pThing)
+{
+    if ( pThing->thingInfo.actorInfo.bForceMovePlay )
+    {
+        return;
+    }
+
+    sithClimbAlign_Prepare(pThing, SITHCLIMBALIGN_KIND_1M);
+    sithPlayerActions_ClimbOn1m(pThing);
+    sithClimbAlign_Start(pThing, SITHCLIMBALIGN_KIND_1M);
+}
+
+static void sithPlayerControls_ClimbOn2m(SithThing* pThing)
+{
+    if ( pThing->thingInfo.actorInfo.bForceMovePlay )
+    {
+        return;
+    }
+
+    sithClimbAlign_Prepare(pThing, SITHCLIMBALIGN_KIND_2M);
+    sithPlayerActions_ClimbOn2m(pThing);
+    sithClimbAlign_Start(pThing, SITHCLIMBALIGN_KIND_2M);
+}
+
 bool J3DAPI sithPlayerControls_TryMountClimbWall(SithThing* pThing, bool bQuickMount)
 {
     SithSurface* pClimbSurf = sithPlayerControls_FindClimbWall(pThing);
@@ -5320,7 +5349,7 @@ void J3DAPI sithPlayerControls_ProcessStillMove(SithThing* pThing, float secDelt
             // Altered: Replaced sithPlayerActions_CanClimbOn2m(pThing) == 1 &&!sithPlayerActions_HasActiveWeapon check with sithPlayerControls_CanDoClimbOn2m
             if ( sithPlayerControls_CanClimbOn2m(pThing) )
             {
-                sithPlayerActions_ClimbOn2m(pThing);
+                sithPlayerControls_ClimbOn2m(pThing); // Added: climb-on alignment wrapper
                 return;
             }
 
@@ -5328,7 +5357,7 @@ void J3DAPI sithPlayerControls_ProcessStillMove(SithThing* pThing, float secDelt
             // Altered: Replaced sithPlayerActions_CanClimbOn1m(pThing) == 1 && !sithPlayerActions_HasActiveWeapon check with sithPlayerControls_CanDoClimbOn1m
             if ( sithPlayerControls_CanClimbOn1m(pThing) )
             {
-                sithPlayerActions_ClimbOn1m(pThing);
+                sithPlayerControls_ClimbOn1m(pThing); // Added: climb-on alignment wrapper
                 return;
             }
 
@@ -5825,7 +5854,7 @@ void J3DAPI sithPlayerControls_ProcessWalkMove(SithThing* pThing, float secDelta
             // sithPhysics_ResetThingMovement(pThing);
             sithPlayerControls_StopMovement(pThing);
 
-            sithPlayerActions_ClimbOn2m(pThing);
+            sithPlayerControls_ClimbOn2m(pThing); // Added: climb-on alignment wrapper
             return;
         }
 
@@ -5839,7 +5868,7 @@ void J3DAPI sithPlayerControls_ProcessWalkMove(SithThing* pThing, float secDelta
             // sithPhysics_ResetThingMovement(pThing);
             sithPlayerControls_StopMovement(pThing);
 
-            sithPlayerActions_ClimbOn1m(pThing);
+            sithPlayerControls_ClimbOn1m(pThing); // Added: climb-on alignment wrapper
             return;
         }
 
@@ -6062,7 +6091,7 @@ void J3DAPI sithPlayerControls_ProcessRunMove(SithThing* pThing, float secDeltaT
             // sithPhysics_ResetThingMovement(pThing);
             sithPlayerControls_StopMovement(pThing);
 
-            sithPlayerActions_ClimbOn2m(pThing);
+            sithPlayerControls_ClimbOn2m(pThing); // Added: climb-on alignment wrapper
             return;
         }
 
@@ -6077,7 +6106,7 @@ void J3DAPI sithPlayerControls_ProcessRunMove(SithThing* pThing, float secDeltaT
             sithPlayerControls_StopMovement(pThing);
 
             // Do climb move
-            sithPlayerActions_ClimbOn1m(pThing);
+            sithPlayerControls_ClimbOn1m(pThing); // Added: climb-on alignment wrapper
             return;
         }
 

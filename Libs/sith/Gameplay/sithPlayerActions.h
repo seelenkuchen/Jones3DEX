@@ -79,6 +79,26 @@ int J3DAPI sithPlayerActions_FindAndAttachToClimbWall(SithThing* pThing); // Fin
 void J3DAPI sithPlayerActions_ClimbMove(SithThing* pThing, SithSurface* pSurf, int direction);
 void J3DAPI sithPlayerActions_UnmountWall(SithThing* pThing, int trackNum);
 
+// Added: what the 1 m and 2 m climb tests found. The original functions pass no probe and keep
+// their old results; the easier-moves climb alignment probes from other positions and reads the
+// accepted face's world normal, hit distance and the climbed surface or thing.
+typedef struct sSithPlayerActionsClimbProbe
+{
+    int bHasNormal;        // an accepted face has a world-space normal
+    rdVector3 normal;      // world-space normal of the accepted face when bHasNormal
+    float distance;        // hit distance along the probe direction, -1 when refused
+    SithSurface* pHitSurface; // accepted world surface, or NULL
+    SithThing* pHitThing;     // accepted thing, or NULL
+} SithPlayerActionsClimbProbe;
+
+// Added: the shared 1 m and 2 m climb tests behind sithPlayerActions_CanClimbOn1m/2m. pBasePos,
+// pBaseSector and pDirection are the probe base, its sector and the search direction; the
+// original passes pThing's own. pProbe may be NULL. Returns 1 when climbable, 0 otherwise, with
+// the same result and side effects as before for the original arguments.
+int J3DAPI sithPlayerActions_CanClimbOn1mEx(SithThing* pThing, const rdVector3* pBasePos,
+    SithSector* pBaseSector, const rdVector3* pDirection, SithPlayerActionsClimbProbe* pProbe);
+int J3DAPI sithPlayerActions_CanClimbOn2mEx(SithThing* pThing, const rdVector3* pBasePos,
+    SithSector* pBaseSector, const rdVector3* pDirection, SithPlayerActionsClimbProbe* pProbe);
 int J3DAPI sithPlayerActions_CanClimbOn1m(SithThing* pThing);
 void J3DAPI sithPlayerActions_ClimbOn1m(SithThing* pThing);
 

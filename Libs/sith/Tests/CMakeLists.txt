@@ -306,8 +306,11 @@ add_executable(sithMoveAssistTests
     sithMoveAssistTest.c
     sithMoveAssistTestSupport.c
     sithMoveAssistTestSupport.h
+    sithClimbAlignTestSupport.c
+    sithClimbAlignTestSupport.h
     sithMoveAssistPushTest.c
     sithMoveAssistLedgeTest.c
+    sithClimbAlignTest.c
     ../Engine/sithCollision.c
     ../Gameplay/sithPlayerActions.c
     ../Gameplay/sithPlayerControls.c
@@ -332,8 +335,11 @@ source_group("Tests" FILES
     sithMoveAssistTest.c
     sithMoveAssistTestSupport.c
     sithMoveAssistTestSupport.h
+    sithClimbAlignTestSupport.c
+    sithClimbAlignTestSupport.h
     sithMoveAssistPushTest.c
     sithMoveAssistLedgeTest.c
+    sithClimbAlignTest.c
 )
 
 add_test(NAME sith.MoveAssist COMMAND sithMoveAssistTests)
