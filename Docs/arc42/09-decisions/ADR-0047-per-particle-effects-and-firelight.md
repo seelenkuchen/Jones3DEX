@@ -28,10 +28,15 @@ are saved in savegames, so changing them would break the retail trace and old sa
 4. **The explosion ring** has no cloud in the PC game, so `sithExplosionRing` keeps a small list of its own (at most
    eight rings), filled by blasts that do damage with a range of 0.4 or more above water. It isn't saved and is
    cleared with the level. It uses a dust material the level has already loaded; it never loads one.
-5. **Two options,** on in Enhanced and off in Retail: `engine.renderer.particles.enhanced` and
-   `engine.renderer.firelight.flicker`. Off gives the drawing of the version before them.
+5. **Three options,** on in Enhanced and off in Retail: `engine.renderer.particles.enhanced`,
+   `engine.renderer.firelight.flicker` and `engine.renderer.minecarLamps`. Off gives the drawing of the version before them.
 6. **Clean source.** The Nintendo 64 version was studied for what it does, in the
    [n64-ijim-decomp](https://github.com/fzurita/n64-ijim-decomp) project; no code or data was copied.
+7. **Minecar lamps follow the car's speed** (`sithMineCarLamps`), again only in the drawn copy of the light. The
+   factors are a pure function of the car's speed, its signature and the render game time, so nothing is stored or
+   smoothed over time. A light counts as a rear light only when the car it is attached to lists it; trucks, jeeps
+   and boulders on tracks are left alone. The rear light grows only with per-pixel lighting, because per-vertex
+   lighting would show it on whole wall polygons.
 
 ## Alternatives considered
 

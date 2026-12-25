@@ -5,6 +5,8 @@
     glass, leaves and magic fly apart as separate pieces; big explosions throw out a ring of embers. Off in Retail.
   - Added: Flickering firelight (Options > Display). The lighter, torches and open fires flicker, and their shadows
     move with them; the lighter's flame moves too. Off in Retail.
+  - Added: Minecar lamps (Options > Display). The head light and the red rear light of a minecar get brighter and
+    larger with its speed and flicker a little near top speed, on enemy cars too. Off in Retail.
 
 ## Jones3D EX 0.8.1
   - Fixed: memory use grew the whole time the game ran with water ripples or lens flare on (both are on by
