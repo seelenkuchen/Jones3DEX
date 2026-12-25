@@ -517,17 +517,18 @@ TEST_CASE("a D-pad press wakes the faded widget")
     JonesHudDpad_Update();
     REQUIRE(JonesHudDpad_GetOpacity() == 1.0f);
 
-    // Fully faded out.
+    // Rests at the health indicator's level and stays visible there.
     sithTime_g_msecGameTime = 5000;
     JonesHudDpad_Update();
-    REQUIRE(JonesHudDpad_GetOpacity() == 0.0f);
-    CHECK_FALSE(JonesHudDpadWidget_WantsDraw());
+    REQUIRE(JonesHudDpad_GetOpacity() == 0.65f);
+    CHECK(JonesHudDpadWidget_WantsDraw());
 
-    // A D-pad edge reports the press and the next frame fades back in.
+    // A D-pad edge reports the press and the next frame fades back to full.
     input::InputState& input = stdBabylonEvents_InputState();
     input.apply(platform::GamepadButtonChanged{ 1u, platform::GamepadButton::DpadDown, true });
     sithTime_g_msecGameTime = 5000;
-    CHECK_FALSE(JonesHudDpadWidget_WantsDraw());
+    CHECK(JonesHudDpadWidget_WantsDraw());
+    CHECK(JonesHudDpad_GetOpacity() == 0.65f);
     sithTime_g_msecGameTime = 5120;
     JonesHudDpad_Update();
     CHECK(JonesHudDpad_GetOpacity() == 1.0f);

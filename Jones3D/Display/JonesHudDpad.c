@@ -1,7 +1,7 @@
 // Added: the D-pad display's cached state and fade timing; see JonesHudDpad.h. It reads what Indy
 // carries and what each quick button does through sithQuickSelect and the active HUD state, so the
-// overlay shows the carried items steady while the real presses keep their own rules. It changes
-// no simulation state.
+// overlay shows the carried items steady while the real presses keep their own rules. In Fade mode
+// its unused state rests at the health indicator's level. It changes no simulation state.
 #include "JonesHudDpad.h"
 
 #include <Jones3D/Display/JonesHud.h>
@@ -97,6 +97,7 @@ static float JonesHudDpad_OpacityAt(uint32_t msecNow)
         return 0.0f;
     }
 
+    const float rest = JonesHud_GetHealthIndicatorRestAlpha();
     const uint32_t elapsed = msecNow - JonesHudDpad_msecTrigger;
     if ( elapsed < JONESHUDPAD_FADE_IN_MS )
     {
@@ -112,17 +113,16 @@ static float JonesHudDpad_OpacityAt(uint32_t msecNow)
 
     if ( elapsed < JONESHUDPAD_HOLD_MS + JONESHUDPAD_FADE_OUT_MS )
     {
-        return 1.0f - (float)(elapsed - JONESHUDPAD_HOLD_MS)
+        const float t = (float)(elapsed - JONESHUDPAD_HOLD_MS)
             / (float)JONESHUDPAD_FADE_OUT_MS;
+        return 1.0f - (1.0f - rest) * t;
     }
 
-    return 0.0f;
+    return rest;
 }
 
-static void JonesHudDpad_Trigger(uint32_t msecNow)
+static void JonesHudDpad_Trigger(uint32_t msecNow, float curOpacity)
 {
-    const float curOpacity = JonesHudDpad_bHidden ? 0.0f
-        : JonesHudDpad_OpacityAt(msecNow);
     JonesHudDpad_bShowing           = true;
     JonesHudDpad_msecTrigger        = msecNow;
     JonesHudDpad_fadeInStartOpacity = curOpacity;
@@ -227,10 +227,10 @@ static bool JonesHudDpad_IsHidden(const SithThing* pThing)
         return true;
     }
 
+    // Added: ordinary moves such as climbing, whip swinging, picking up and pushing disable the
+    // controls while the health indicator stays visible, so they do not hide the display.
     if ( sithPlayerControls_g_bCutsceneMode
-        || JonesHud_IsOverlaySuppressed()
-        || pThing->thingInfo.actorInfo.bControlsDisabled
-        || (pThing->thingInfo.actorInfo.flags & SITH_AF_CONTROLSDISABLED) != 0 )
+        || JonesHud_IsOverlaySuppressed() )
     {
         return true;
     }
@@ -309,6 +309,7 @@ void JonesHudDpad_Update(void)
         return;
     }
 
+    const bool bWasHidden = JonesHudDpad_bHidden;
     JonesHudDpad_bHidden = false;
     const uint32_t msecNow = sithTime_g_msecGameTime;
     JonesHudDpad_state = JonesHudDpad_TakeSnapshot(pThing);
@@ -326,7 +327,8 @@ void JonesHudDpad_Update(void)
 
     if ( bChanged )
     {
-        JonesHudDpad_Trigger(msecNow);
+        const float curOpacity = bWasHidden ? 0.0f : JonesHudDpad_OpacityAt(msecNow);
+        JonesHudDpad_Trigger(msecNow, curOpacity);
     }
 
     JonesHudDpad_opacity = JonesHudDpad_OpacityAt(msecNow);
@@ -340,7 +342,7 @@ void JonesHudDpad_NotifyPress(void)
     }
 
     const uint32_t msecNow = sithTime_g_msecGameTime;
-    JonesHudDpad_Trigger(msecNow);
+    JonesHudDpad_Trigger(msecNow, JonesHudDpad_OpacityAt(msecNow));
     JonesHudDpad_opacity = JonesHudDpad_OpacityAt(msecNow);
 }
 

@@ -37,6 +37,7 @@ static bool JonesHudDpadSlotsTest_aAvailable[128];
 static bool JonesHudDpadSlotsTest_aDisabled[128];
 static int JonesHudDpadSlotsTest_carriedHealthItem;
 static bool JonesHudDpadSlotsTest_carriesLighter;
+static float JonesHudDpadSlotsTest_healthRestAlpha;
 static SithWeaponId JonesHudDpadSlotsTest_weaponInHand;
 static SithWeaponId JonesHudDpadSlotsTest_previous;
 static SithWeaponId JonesHudDpadSlotsTest_next;
@@ -56,6 +57,11 @@ bool JonesWeaponWheelGame_IsPadActive(void)
 bool JonesHud_IsOverlaySuppressed(void)
 {
     return false;
+}
+
+float JonesHud_GetHealthIndicatorRestAlpha(void)
+{
+    return JonesHudDpadSlotsTest_healthRestAlpha;
 }
 
 bool stdConfig_HasStarted(void)
@@ -176,6 +182,7 @@ TEST_SETUP(JonesHudDpadSlots)
     JonesHudDpadSlotsTest_bActive           = false;
     JonesHudDpadSlotsTest_carriedHealthItem = 0;
     JonesHudDpadSlotsTest_carriesLighter    = false;
+    JonesHudDpadSlotsTest_healthRestAlpha   = 0.65f;
     JonesHudDpadSlotsTest_weaponInHand      = SITHWEAPON_NO_WEAPON;
     JonesHudDpadSlotsTest_previous     = SITHWEAPON_NO_WEAPON;
     JonesHudDpadSlotsTest_next         = SITHWEAPON_NO_WEAPON;
@@ -340,19 +347,19 @@ TEST(JonesHudDpadSlots, AssignmentChangeTriggersTheFadeEvenWhenShownEmpty)
     JonesHudDpad_Update();
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.0f, JonesHudDpad_GetOpacity());
 
-    // Fade fully out.
+    // Dimmed to the health indicator's rest level.
     sithTime_g_msecGameTime = 5000u;
     JonesHudDpad_Update();
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.65f, JonesHudDpad_GetOpacity());
 
     // Both assignments show empty, but the assigned id changed, so the cross fades in again.
     sithWeaponSlots_Assign(SITHWEAPONSLOT_LEFT, SITHWEAPON_MAUSER);
     sithTime_g_msecGameTime = 10000u;
     JonesHudDpad_Update();
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.65f, JonesHudDpad_GetOpacity());
     sithTime_g_msecGameTime = 10060u;
     JonesHudDpad_Update();
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.5f, JonesHudDpad_GetOpacity());
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.825f, JonesHudDpad_GetOpacity());
     sithTime_g_msecGameTime = 10120u;
     JonesHudDpad_Update();
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.0f, JonesHudDpad_GetOpacity());
@@ -373,7 +380,7 @@ TEST(JonesHudDpadSlots, DisabledWeaponsAndLighterKeepSnapshotAndFadeSteady)
     JonesHudDpad_Update();
     sithTime_g_msecGameTime = 5000u;
     JonesHudDpad_Update();
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.65f, JonesHudDpad_GetOpacity());
 
     const JonesHudDpadState before = *JonesHudDpad_GetState();
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_ZIPPO, before.lighter.inventoryId);
@@ -394,20 +401,20 @@ TEST(JonesHudDpadSlots, DisabledWeaponsAndLighterKeepSnapshotAndFadeSteady)
 
     JonesHudDpad_Update();
     JonesHudDpadSlotsTest_AssertStateEquals(&before, JonesHudDpad_GetState());
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.65f, JonesHudDpad_GetOpacity());
     sithTime_g_msecGameTime = 5060u;
     JonesHudDpad_Update();
     JonesHudDpadSlotsTest_AssertStateEquals(&before, JonesHudDpad_GetState());
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.65f, JonesHudDpad_GetOpacity());
 
     // Changing the weapon in hand still counts as a change while disabled.
     JonesHudDpadSlotsTest_weaponInHand = SITHWEAPON_TOKAREV;
     sithTime_g_msecGameTime = 6000u;
     JonesHudDpad_Update();
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.65f, JonesHudDpad_GetOpacity());
     sithTime_g_msecGameTime = 6060u;
     JonesHudDpad_Update();
-    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.5f, JonesHudDpad_GetOpacity());
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.825f, JonesHudDpad_GetOpacity());
 }
 
 TEST(JonesHudDpadSlots, UnavailableOwnedWeaponStillDims)

@@ -11,8 +11,9 @@ J3D_EXTERN_C_START
 
 #define JONESHUD_CFG_HUD_DPADDISPLAY "ui.hud.dpadDisplay"
 
-// Added: how the D-pad display behaves. Fade is the Enhanced default; an unknown config value
-// falls back to it. Retail and QOL-off builds are locked to Off.
+// Added: how the D-pad display behaves. Fade is the Enhanced default; its unused state dims to the
+// health indicator's resting alpha instead of vanishing. An unknown config value falls back to
+// Fade. Retail and QOL-off builds are locked to Off.
 typedef enum eJonesHudDpadMode
 {
     JONESHUD_DPADMODE_OFF = 0,
@@ -56,11 +57,13 @@ JonesHudDpadMode JonesHudDpad_GetMode(void);
 void JonesHudDpad_Reset(void);
 
 // Added: refreshes the snapshot and fade state once per game frame, after the HUD and before the
-// present. Does nothing in Off mode. Uses the game clock, so menus and pause stop the fade.
+// present. Does nothing in Off mode. Uses the game clock, so menus and pause stop the fade. It
+// stays hidden during cutscenes, with the game's HUD off, in menus or the item popup and in
+// vehicles, but not while ordinary moves disable the controls.
 void JonesHudDpad_Update(void);
 
-// Added: reports a D-pad press from the overlay. In Fade mode it fades the cross back in and holds
-// it as if a snapshot value had changed. Ignored while hidden or Off.
+// Added: reports a D-pad press from the overlay. In Fade mode it brings the cross back to full
+// strength and holds it as if a snapshot value had changed. Ignored while hidden or Off.
 void JonesHudDpad_NotifyPress(void);
 
 // Added: the current fade opacity in 0..1 and the last snapshot. The overlay reads both while it

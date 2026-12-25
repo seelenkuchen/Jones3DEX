@@ -122,7 +122,7 @@ TEST_CASE("the d-pad display row reads, writes and is locked in Retail")
     CHECK(pGerman->text == "Steuerkreuz-Anzeige");
     REQUIRE(pGerman->options.size() == 3u);
     CHECK(pGerman->options[0] == "Aus");
-    CHECK(pGerman->options[1] == "Ausblenden");
+    CHECK(pGerman->options[1] == "Abdunkeln");
     CHECK(pGerman->options[2] == "Immer");
 
     // Retail hides it and reports Off whatever the file says.

@@ -99,12 +99,13 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   keyboard style (when Q is unbound) and point with the mouse. Release to pick. The game slows down while the wheel is
   open, and a tap of Y still draws or holsters. Off in Retail.
 - **D-pad weapon slots:** press D-pad left or right while a weapon is marked in the wheel to put it on that button.
-  After that, the button draws it directly. A weapon sits in one slot at a time, and the slots are saved with the
-  game. A slot stays empty while Indy does not have its weapon, and fills again when he finds it.
+  After that, the button draws it directly, and pressing it again puts the weapon away. A weapon sits in one slot at
+  a time, and the slots are saved with the game. A slot stays empty while Indy does not have its weapon, and fills
+  again when he finds it.
 - **D-pad display:** a small cross at the bottom right shows what the D-pad does: lighter up, health item with its count
   down, the two weapon slots left and right, and the weapon in hand in the middle. The icons stay the same while Indy
-  climbs, swings or swims and cannot use them. **Options > Gameplay** shows it always, fades it out when unused (the
-  default) or turns it off. Off in Retail.
+  climbs, swings or swims and cannot use them. **Options > Gameplay** shows it always at full strength, dims it like
+  the health indicator when unused (the default) or turns it off. Off in Retail.
 - **Easier climbing:** Indy grabs ledges in the air and pushes or pulls blocks from a less exact position, and lines up
   with a block before he climbs it. Off in Retail.
 - **Interaction prompts** show the input icon for Use, Pick up, Push, Pull, Climb and Swing when Indy can act.

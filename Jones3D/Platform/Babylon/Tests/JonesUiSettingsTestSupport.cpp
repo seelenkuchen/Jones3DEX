@@ -184,6 +184,12 @@ extern "C" bool JonesHud_IsOverlaySuppressed(void)
     return false;
 }
 
+// Added: the health indicator's rest level, which the D-pad display follows in Fade mode.
+extern "C" float JonesHud_GetHealthIndicatorRestAlpha(void)
+{
+    return 0.65f;
+}
+
 // Added: the game's own HUD switch lives in Jones3D/Play/jonesCog.c, which this executable does
 // not link.
 extern "C" int jonesCog_g_bShowHealthHUD = 1;
