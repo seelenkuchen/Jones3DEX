@@ -304,6 +304,10 @@ set_tests_properties(sith.Interaction PROPERTIES
 add_executable(sithMoveAssistTests
     sithMoveAssistTestRunner.c
     sithMoveAssistTest.c
+    sithMoveAssistTestSupport.c
+    sithMoveAssistTestSupport.h
+    sithMoveAssistPushTest.c
+    sithMoveAssistLedgeTest.c
     ../Engine/sithCollision.c
     ../Gameplay/sithPlayerActions.c
     ../Gameplay/sithPlayerControls.c
@@ -326,6 +330,10 @@ set_target_properties(sithMoveAssistTests PROPERTIES
 source_group("Tests" FILES
     sithMoveAssistTestRunner.c
     sithMoveAssistTest.c
+    sithMoveAssistTestSupport.c
+    sithMoveAssistTestSupport.h
+    sithMoveAssistPushTest.c
+    sithMoveAssistLedgeTest.c
 )
 
 add_test(NAME sith.MoveAssist COMMAND sithMoveAssistTests)
