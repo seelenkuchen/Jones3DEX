@@ -1,3 +1,7 @@
+## Unreleased
+  - Removed: the performance level setting. The game always runs at the retail default level 4; an old
+    `Jones.cfg` value and the level in an old savegame are ignored.
+
 ## Jones3D EX 0.8.1
   - Fixed: memory use grew the whole time the game ran with water ripples or lens flare on (both are on by
     default).

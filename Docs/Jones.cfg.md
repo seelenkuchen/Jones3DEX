@@ -401,7 +401,6 @@ A connected gamepad is always on and works alongside the keyboard and mouse. The
 | `graphics.height` | int | desktop height | Requested render height. A new windowed install is written with the current desktop mode's height; headless and Null runs keep `480`. An existing value always wins. |
 | `graphics.bpp` | int | `32` | Requested color depth. |
 | `graphics.refreshRate` | int | `60` | Requested refresh rate. If the display doesn't offer that rate, the closest available rate at the configured size and bit depth is used. |
-| `graphics.performanceLevel` | int | `4` | Performance preset used by the display dialog. |
 | `graphics.mipmapAutoGen` | bool | `true` | DirectX 9-only setting. The DirectX 9 backend that read it was removed in M6.3; no current backend reads it. |
 | `graphics.anisotropicFilter` | int | `8` (Enhanced), `1` (Retail and QOL-off) | Anisotropic filtering level, `1`, `2`, `4`, `8` or `16`, using the enum above (Options > Display, "Anisotropic filtering"). Presentation only; applies to world and model textures, not to the HUD, 2D layer or menus, and is read when the display opens. An old boolean value is accepted as `8`/`1`. |
 | `graphics.msaa.enabled` | bool | `true` | DirectX 9-only setting. The DirectX 9 backend that read it was removed in M6.3; no current backend reads it. |

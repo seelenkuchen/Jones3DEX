@@ -373,7 +373,7 @@ TEST_CASE("the retail profile locks the Controls tab style rows")
     CHECK(bGamepadLocked);
 }
 
-TEST_CASE("the options Display tab still writes the stored performance level unchanged")
+TEST_CASE("the options Display tab leaves the stored performance level untouched")
 {
     SettingsTestContext testContext;
     ConfigTest config;
@@ -401,6 +401,7 @@ TEST_CASE("the options Display tab still writes the stored performance level unc
 
     // Display tab: Bit depth, Resolution, Windowed, Filter, Fog, Fog density, Hi-poly, Lit faces,
     // OK, Back. Turn windowed on and accept.
+    REQUIRE(stdConfig_SetInt("graphics.performanceLevel", 0));
     testContext.platform.PushKey(platform::Key::E);
     testContext.platform.PushKey(platform::Key::E);
     testContext.platform.PushKey(platform::Key::Down);
@@ -414,7 +415,7 @@ TEST_CASE("the options Display tab still writes the stored performance level unc
     REQUIRE(JonesUiOptions_RunOptionsScreen(ui, &painter, data) == 1);
     CHECK(display.bWindowMode == 1);
     CHECK(stdConfig_GetBool(JONESDISPLAY_CFG_GRAPHICS_WINDOW, false));
-    CHECK(stdConfig_GetInt(JONESDISPLAY_CFG_GRAPHICS_PERFORMANCELEVEL, -1) == 4);
+    CHECK(stdConfig_GetInt("graphics.performanceLevel", -1) == 0);
 }
 
 TEST_CASE("leaving the options screen with back applies the changes")

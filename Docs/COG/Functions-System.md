@@ -729,10 +729,11 @@ Parameters:
 GetPerformanceLevel() -> int
 ```
 
-Returns the current engine performance level.
+Returns the engine performance level. Always `4`, the retail default: there is no performance level
+setting any more (ADR-0048).
 
 Returns:
-- Value returned by `sithGetPerformanceLevel()`.
+- Value returned by `sithGetPerformanceLevel()`, always `4`.
 
 
 #### IsLevelName

@@ -46,7 +46,6 @@ void stdConfig_InitRegKeyMappings(void)
     stdConfig_AddRegKeyMapping("startMode", "Start Mode");
     stdConfig_AddRegKeyMapping("log.mode", "Debug Mode");
     stdConfig_AddRegKeyMapping("log.level", "Verbosity");
-    stdConfig_AddRegKeyMapping("graphics.performanceLevel", "Performance Level");
     stdConfig_AddRegKeyMapping("engine.renderer.geometry", "Geometry Mode");
     stdConfig_AddRegKeyMapping("engine.renderer.lighting", "Lighting Mode");
     stdConfig_AddRegKeyMapping("engine.renderer.hipoly", "HiPoly");
