@@ -157,13 +157,45 @@ TEST_CASE("the options tabs expose their rows and Display has no Performance row
 
     // The Gameplay tab no longer has a Control style row.
     const babylon::ui::Screen gameplay = JonesUiOptions_BuildTabScreenForTest(0, data);
-    for ( const babylon::ui::Widget& widget : gameplay.widgets )
+    bool bHasDpadDisplay = false;
+    for ( std::size_t i = 0; i < gameplay.widgets.size(); ++i )
+    {
+        if ( const babylon::ui::Choice* choice =
+                std::get_if<babylon::ui::Choice>(&gameplay.widgets[i]) )
+        {
+            CHECK(choice->text != "Control style");
+            if ( choice->text == "D-pad display" )
+            {
+                bHasDpadDisplay = true;
+                CHECK(choice->enabled);
+                REQUIRE(choice->options.size() == 3u);
+                CHECK(choice->options[0] == "Off");
+                CHECK(choice->options[1] == "Fade");
+                CHECK(choice->options[2] == "Always");
+                REQUIRE(gameplay.help.size() == gameplay.widgets.size());
+                CHECK_FALSE(gameplay.help[i].empty());
+            }
+        }
+    }
+    CHECK(bHasDpadDisplay);
+
+    // The D-pad display row is locked in Retail.
+    JonesUiOptionsData retailData = data;
+    retailData.bEnhancedProfile = false;
+    const babylon::ui::Screen retailGameplay =
+        JonesUiOptions_BuildTabScreenForTest(0, retailData);
+    bool bRetailDpadLocked = false;
+    for ( const babylon::ui::Widget& widget : retailGameplay.widgets )
     {
         if ( const babylon::ui::Choice* choice = std::get_if<babylon::ui::Choice>(&widget) )
         {
-            CHECK(choice->text != "Control style");
+            if ( choice->text == "D-pad display" )
+            {
+                bRetailDpadLocked = !choice->enabled;
+            }
         }
     }
+    CHECK(bRetailDpadLocked);
 }
 
 TEST_CASE("the Game data tab shows the release and folder and disables setup during a level")

@@ -7,6 +7,7 @@
 
 #include <Jones3D/Display/JonesDisplay.h>
 #include <Jones3D/Display/JonesHud.h>
+#include <Jones3D/Display/JonesHudDpad.h> // Added: the D-pad display state
 #include <Jones3D/Main/JonesData.h>
 #include <Jones3D/Main/JonesDataLocate.h>
 #include <Jones3D/Main/JonesFile.h>
@@ -1363,6 +1364,7 @@ int JonesMain_ProcessGame(void)
         // refreshed after the HUD and before the present in every column, even when no HUD frame
         // was drawn. The query is side-effect free.
         JonesHud_UpdateInteractionPrompt();
+        JonesHudDpad_Update(); // Added: the D-pad display state, next to the interaction prompt
 
         JonesMain_PrintFramerate();
         stdDisplay_Update();

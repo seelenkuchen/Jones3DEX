@@ -1242,6 +1242,33 @@ TEST(JonesHud, InteractionPromptMapsDrive)
         JonesHud_InteractionPromptVerb(JONESHUD_INTERACTIONPROMPT_USE));
 }
 
+// Added: the shared HUD suppression query covers the interaction prompt's menu, game-over and
+// item-change states.
+TEST(JonesHud, OverlayIsSuppressedByMenuGameOverAndItemChange)
+{
+    JonesHudTest_bMenuVisible     = 0;
+    JonesHud_hudState             = 0;
+    JonesHud_pCurInvChangedItem   = NULL;
+    TEST_ASSERT_FALSE(JonesHud_IsOverlaySuppressed());
+
+    JonesHud_hudState = 0x01;
+    TEST_ASSERT_TRUE(JonesHud_IsOverlaySuppressed());
+    JonesHud_hudState = 0x10;
+    TEST_ASSERT_TRUE(JonesHud_IsOverlaySuppressed());
+    JonesHud_hudState = 0;
+
+    JonesHudTest_bMenuVisible = 1;
+    TEST_ASSERT_TRUE(JonesHud_IsOverlaySuppressed());
+    JonesHudTest_bMenuVisible = 0;
+
+    JonesHudMenuItem item;
+    memset(&item, 0, sizeof(item));
+    JonesHud_pCurInvChangedItem = &item;
+    TEST_ASSERT_TRUE(JonesHud_IsOverlaySuppressed());
+    JonesHud_pCurInvChangedItem = NULL;
+    TEST_ASSERT_FALSE(JonesHud_IsOverlaySuppressed());
+}
+
 TEST_GROUP_RUNNER(JonesHud)
 {
     RUN_TEST_CASE(JonesHud, LongDialogCancelThenCloseReleasesThemeBeforeClockResume);
@@ -1271,6 +1298,7 @@ TEST_GROUP_RUNNER(JonesHud)
     RUN_TEST_CASE(JonesHud, UpdateHudLayoutKeepsEdgeAnchorsAtSixteenByNine);
     RUN_TEST_CASE(JonesHud, UpdateHudLayoutAnchorsInsideSafeAreaAtTwentyOneByNine);
     RUN_TEST_CASE(JonesHud, InteractionPromptMapsDrive);
+    RUN_TEST_CASE(JonesHud, OverlayIsSuppressedByMenuGameOverAndItemChange);
 }
 
 static void JonesHudTest_RunAllTests(void)

@@ -1,4 +1,5 @@
 #include "JonesHud.h"
+#include "JonesHudDpad.h" // Added: the D-pad display state
 #include "JonesHudConstants.h"
 #include "JonesHudPrompt.h"
 #include <Jones3D/Display/JonesHudSys.h>
@@ -540,6 +541,7 @@ int JonesHud_Open(void)
 
     JonesHud_LoadSystemIconsConfig(); // Added: engine.ui.hud.systemIcons
     JonesHud_LoadInteractionPromptsConfig(); // Added: ui.hud.interactionPrompts
+    JonesHudDpad_LoadConfig(); // Added: ui.hud.dpadDisplay
 
     // Menu item config
     JonesHud_menuItemScale = stdConfig_GetFloat(JONESHUD_CFG_MENU_ITEM_SCALE, JonesHud_menuItemScale);
@@ -952,6 +954,7 @@ void JonesHud_Close(void)
 {
     JonesHudPrompt_SetInteraction(JONESHUD_INTERACTIONPROMPT_NONE, JONESCONTROL_ACTION_ACTIVATE); // Added
     JonesHud_ResetInteractionPromptLog(); // Added
+    JonesHudDpad_Reset(); // Added: forget the D-pad display's level state
     // Fixed: Release menu-owned audio during HUD teardown.
     JonesHud_StopMenuMusic();
 
@@ -1270,6 +1273,14 @@ void JonesHud_UpdateInteractionPrompt(void)
         prompt != JONESHUD_INTERACTIONPROMPT_NONE ? &interaction : NULL);
 }
 
+// Added: the HUD states and inventory animation that keep the presentation overlays hidden.
+bool JonesHud_IsOverlaySuppressed(void)
+{
+    return (JonesHud_hudState & (0x01 | 0x10)) != 0
+        || jonesCog_g_bMenuVisible
+        || JonesHud_pCurInvChangedItem != NULL;
+}
+
 void JonesHud_Process(void) // maybe this function should be called something eles??
 {
     if ( sithPlayer_g_pLocalPlayerThing )
@@ -1504,6 +1515,7 @@ void J3DAPI JonesHud_Update(const SithWorld* pWorld)
 
     if ( (pWorld->state & SITH_WORLD_STATE_INIT_HUD) != 0 )
     {
+        JonesHudDpad_Reset(); // Added: first snapshot after a level or save starts shows the D-pad once
         JonesHud_msecMenuItemMoveCurDuration = JonesHud_msecMenuItemMoveDuration;
         JonesHud_hudState                 = 0;
         JonesHud_bHealthIndFadeSet        = 0;

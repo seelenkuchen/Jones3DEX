@@ -22,6 +22,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiGameplaySettings.h>
 
 #include <Jones3D/Display/JonesHud.h>
+#include <Jones3D/Display/JonesHudDpad.h>
 #include <Jones3D/Display/JonesReticle.h>
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Main/JonesFixedTick.h>
@@ -83,6 +84,10 @@ namespace
         "Profile is fixed by this build."; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayEnhancementsText   = "Enhancements";         // TODO: [COMPAT]
     constexpr const char* kJonesGameplayInteractionPromptsText = "Interaction prompts"; // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayDpadDisplayText = "D-pad display"; // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayDpadOffText     = "Off"; // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayDpadFadeText    = "Fade"; // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayDpadAlwaysText  = "Always"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayQuickWhipText = "Quick whip"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayFireFlashText      =
         "Weapon fire flash"; // TODO: [COMPAT]
@@ -283,6 +288,15 @@ namespace
             JonesUiGameplay_RowLabel(kJonesGameplayInteractionPromptsText), std::string(),
             bEnhancedProfile, values.bInteractionPrompts });
 
+        layout.dpadDisplay = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Choice{
+            JonesUiGameplay_RowLabel(kJonesGameplayDpadDisplayText), std::string(),
+            { JonesUiGameplay_RowLabel(kJonesGameplayDpadOffText),
+                JonesUiGameplay_RowLabel(kJonesGameplayDpadFadeText),
+                JonesUiGameplay_RowLabel(kJonesGameplayDpadAlwaysText) },
+            bEnhancedProfile,
+            std::min(values.dpadDisplay, (std::size_t)JONESHUD_DPADMODE_ALWAYS) });
+
         layout.quickWhip = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
             JonesUiGameplay_RowLabel(kJonesGameplayQuickWhipText), std::string(),
@@ -352,6 +366,9 @@ JonesUiGameplayValues JonesUiGameplay_LoadValues(bool bEnhancedProfile)
     values.bReticle           = JonesReticle_IsEnabled();
     values.bBlood             = sithWeapon_IsBloodSplatterEnabled();
     values.bInteractionPrompts = bEnhancedProfile && JonesHud_IsInteractionPromptsEnabled();
+    values.dpadDisplay = bEnhancedProfile
+        ? std::min((std::size_t)JonesHudDpad_GetMode(), (std::size_t)JONESHUD_DPADMODE_ALWAYS)
+        : (std::size_t)JONESHUD_DPADMODE_OFF;
     values.bQuickWhip         = bEnhancedProfile && sithWeapon_IsQuickWhipEnabled();
     values.bFireFlash         = bEnhancedProfile && JonesUiGameplay_ReadConfigBool(
         SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, true);
@@ -395,6 +412,8 @@ void JonesUiGameplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId
         values.bBlood));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.interactionPrompts,
         values.bInteractionPrompts));
+    static_cast<void>(JonesUiGameplay_ReadChoice(ui, screen, layout.dpadDisplay,
+        values.dpadDisplay));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.quickWhip,
         values.bQuickWhip));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.fireFlash,
@@ -449,6 +468,10 @@ int JonesUiGameplay_Apply(const JonesUiGameplayValues& values, bool bEnhancedPro
     // Added: the enhancement keys. Their modules read them when they open, so a change applies
     // then. Retail wrote them off above, so this also turns them off in the file.
     JonesHud_EnableInteractionPrompts(values.bInteractionPrompts ? 1 : 0);
+    JonesHudDpad_SetMode(bEnhancedProfile
+        ? (JonesHudDpadMode)std::min(values.dpadDisplay,
+            (std::size_t)JONESHUD_DPADMODE_ALWAYS)
+        : JONESHUD_DPADMODE_OFF);
     sithWeapon_SetQuickWhipEnabled(values.bQuickWhip ? 1 : 0);
     JonesUiGameplay_SetConfigBool(SITHWEAPON_CFG_GAMEPLAY_QUICKWHIP, values.bQuickWhip);
     JonesUiGameplay_SetConfigBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED,

@@ -92,6 +92,11 @@ bool JonesHud_IsInteractionPromptsEnabled(void);
 // even when no HUD frame is drawn, and logs a line when the target changes.
 void JonesHud_UpdateInteractionPrompt(void);
 
+// Added: true while the HUD presentation overlays must stay hidden: the inventory menu or
+// game-over state, an opening/visible menu, or the item-changed animation. Shared by the
+// interaction prompt and D-pad display, which hide in the same HUD states and inventory.
+bool JonesHud_IsOverlaySuppressed(void);
+
 // Added: the HUD menu's system-column item id after engine.ui.hud.systemIcons is applied. -1
 // hides the column, which is what JonesHud_ResetMenuItems uses to leave it out of the menu ring.
 int JonesHud_SystemMenuItemID(int selectedMenuItemID);
