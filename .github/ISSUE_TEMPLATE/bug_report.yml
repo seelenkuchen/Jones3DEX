@@ -1,0 +1,71 @@
+name: Report a problem
+description: Something in Jones3D EX crashes, looks wrong or plays wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for playing. Everything you write or attach here is **public**.
+        Please don't attach files from the original game, such as `.gob` or `.cnd` files.
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The number in the name of the file you downloaded.
+      placeholder: "0.9.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows (setup)
+        - Windows (zip)
+        - Linux (AppImage)
+        - Built from source
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you see, and what did you expect? Does it happen every time?
+    validations:
+      required: true
+
+  - type: input
+    id: level
+    attributes:
+      label: Where in the game?
+      description: The level and the spot. Leave this empty if it happened in a menu or in the setup.
+      placeholder: "Palawan Volcano, near the start"
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Graphics card
+      description: Helpful for crashes and picture problems.
+      placeholder: "NVIDIA GeForce RTX 3060"
+
+  - type: textarea
+    id: report
+    attributes:
+      label: Bug report files
+      description: |
+        If the game still runs, press **Shift+F12** right after the problem shows. The game writes a new folder named `report-001`, `report-002` and so on into its `ScreenShots` folder:
+
+        - Windows: `%APPDATA%\Jones3DEX\ScreenShots`
+        - Linux: `~/.local/share/Jones3DEX/ScreenShots`
+        - If you installed the game data next to the game: `ScreenShots` beside the program
+
+        The whole folder is too large for GitHub (the limit is 25 MB). Please put only these into one zip file and drag it into this box:
+
+        1. `report.nds` (a savegame at that moment; it can be missing if saving was not possible)
+        2. `pose.txt` (your position in the level)
+        3. Up to 20 of the `frame-….bmp` pictures that show the problem. The highest numbers are the newest.
+
+        The zip file will be public. It contains your savegame and pictures of the game. You can also attach a normal screenshot or a video instead.
