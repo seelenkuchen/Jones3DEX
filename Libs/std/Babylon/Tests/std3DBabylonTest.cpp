@@ -12,6 +12,7 @@
 //
 // The executable has its own main: it installs the adapter context with the SDL file system and
 // clock that the std file and time adapters need, and each test puts its own render device in it.
+#include "std3DBabylonTestEffect.h"
 #include "std3DBabylonTestSupport.h"
 
 #include <std/Babylon/stdDisplayBabylonInternal.h>
@@ -86,6 +87,7 @@ TEST_TEAR_DOWN(std3DBabylon)
 {
     stdDisplayCapture_Close();
     stdRenderCapture_ResetGlobals();
+    RemoveTestEffects();
     CloseStd3D();
     DropDevice();
     remove(kCapturePath);
@@ -798,8 +800,6 @@ TEST_GROUP_RUNNER(std3DBabylon)
     RUN_TEST_CASE(std3DBabylon, TheNormalTargetIsRgba8WithoutR10G10B10A2);
     RUN_TEST_CASE(std3DBabylon, AnEmptyPostChainPresentsTheBackBuffer);
     RUN_TEST_CASE(std3DBabylon, APostPassRunsAtEachPresentAndLeavesTheBackBuffer);
-    RUN_TEST_CASE(std3DBabylon, PostPassesChainAndReadTheNormalAndDepthTargets);
-    RUN_TEST_CASE(std3DBabylon, BadPostPassesAreRefused);
     RUN_TEST_CASE(std3DBabylon, AntiAliasingAddsThreeSmaaPassesBeforeThePresent);
     RUN_TEST_CASE(std3DBabylon, SharpeningAddsACasPassAfterTheToneMapOrSmaa);
     RUN_TEST_CASE(std3DBabylon, BloomAddsAPrefilterBlurAndCompositeBeforeTheToneMap);
@@ -834,6 +834,12 @@ static void runAllTests(void)
     RUN_TEST_GROUP(stdRenderBabylonOption);
     RUN_TEST_GROUP(stdRenderReplayBabylonOption);
     RUN_TEST_GROUP(std3DBabylonGpu);
+    RUN_TEST_GROUP(std3DBabylonGpuParity);
+    RUN_TEST_GROUP(std3DBabylonPresentPath);
+    RUN_TEST_GROUP(std3DBabylonOutputEffects);
+    RUN_TEST_GROUP(std3DBabylonOutputPipelines);
+    RUN_TEST_GROUP(std3DBabylonOutputScene);
+    RUN_TEST_GROUP(std3DBabylonSkyLight);
     RUN_TEST_GROUP(std3DBabylonLightShadows);
     RUN_TEST_GROUP(std3DBabylonLightShadowsWiring);
     RUN_TEST_GROUP(stdRenderBabylonTorchShadows);

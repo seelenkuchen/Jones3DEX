@@ -1,10 +1,10 @@
-// Added: the composite of stdRenderBabylon's light-shaft stage (M9.16), used with
+// Added: the composite of stdRenderBabylon's light shafts (M9.16), an HDR effect, used with
 // present.vert.hlsl. Written for this project. It adds the half-res radial blur, upsampled linearly
-// and scaled by the option's strength, to the HDR scene and writes the scene-sized target that bloom
-// and the tone map then read. On a pixel whose normal-target alpha carries the sky tag the shafts are
-// scaled by the stage's sky factor, so the blur does not smear the clouds themselves; elsewhere they
-// are added at full strength, so the rays show over the geometry in front of the sky. The scene is
-// sampled 1:1 with the nearest sampler; its alpha is kept.
+// and scaled by the option's strength, to the HDR scene and writes the scene-sized target that the
+// next HDR effect, or the tone map, reads. On a pixel whose normal-target alpha carries the sky tag
+// the shafts are scaled by the sky factor, so the blur does not smear the clouds themselves;
+// elsewhere they are added at full strength, so the rays show over the geometry in front of the
+// sky. The scene is sampled 1:1 with the nearest sampler; its alpha is kept.
 //
 // Fragment texture slot 0 is the scene, slot 1 the half-res shafts, slot 2 the normal target.
 // Uniform block 0: x the strength, y the sky factor, z the sky tag.

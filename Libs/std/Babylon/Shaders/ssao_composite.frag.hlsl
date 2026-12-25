@@ -1,7 +1,7 @@
-// Added: the composite pass of stdRenderBabylon's screen-space ambient occlusion stage (M9.17b),
-// used with present.vert.hlsl. Written for this project. It upsamples the blurred half-res
+// Added: the composite pass of stdRenderBabylon's screen-space ambient occlusion (M9.17b), an HDR
+// effect, used with present.vert.hlsl. Written for this project. It upsamples the blurred half-res
 // occlusion term (linear, depth-aware neighbours were already weighted in the blur) and multiplies
-// the HDR scene colour by it. Sky, water and empty pixels are returned unchanged, so the stage
+// the HDR scene colour by it. Sky, water and empty pixels are returned unchanged, so the effect
 // never darkens the sky, translucent water, the HUD, menus or prompts.
 //
 // Fragment texture slot 0 is the HDR scene (nearest), slot 1 the blurred occlusion term (linear),

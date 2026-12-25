@@ -1,5 +1,6 @@
-// Added: the mask pass of stdRenderBabylon's light-shaft stage (M9.16), used with
-// present.vert.hlsl. Written for this project. It runs at half the scene size and keeps the sky
+// Added: the mask pass of stdRenderBabylon's sky light (M9.16), used with
+// present.vert.hlsl. The light shafts and the lens flare, two HDR effects, share the sky light. Written
+// for this project. It runs at half the scene size and keeps the sky
 // pixels that are bright enough to throw shafts: the normal target's alpha identifies a sky surface
 // (stdRenderBabylon_kSurfaceTags.sky) and the scene luminance has to pass a soft threshold, so a dark
 // sky or lit geometry that is not sky contributes nothing.

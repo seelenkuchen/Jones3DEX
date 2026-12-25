@@ -1,4 +1,4 @@
-// Added: one downsample step of stdRenderBabylon's built-in bloom stage, used with present.vert.hlsl.
+// Added: one downsample step of stdRenderBabylon's bloom, an HDR effect, used with present.vert.hlsl.
 // A four-tap bilinear box halves the source in each axis into the next, smaller bloom target. The
 // blur chain runs this from the half-size prefilter target down to 1/4, 1/8, 1/16 and 1/32 of the
 // scene. gDownsample.xy is the source texel size.

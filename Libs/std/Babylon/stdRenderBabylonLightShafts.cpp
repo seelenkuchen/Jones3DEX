@@ -1,517 +1,163 @@
-// The light-shaft stage of the Babylon render adapter.
+// The light shafts of the Babylon render adapter: their effect and their option.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
-#include <babylon/render/CommandList.h>
+#include "stdRenderBabylonLightShafts.h"
+
+#include <babylon/postfx/Resources.h>
+#include <babylon/postfx/TargetPool.h>
 #include <babylon/render/Device.h>
-#include <babylon/render/Handle.h>
-#include <babylon/render/Pipeline.h>
-#include <babylon/render/Sampler.h>
-#include <babylon/render/Texture.h>
 #include <babylon/shaders/stdBabylonShaders.h>
-#include <babylon/platform/Window.h>
 
 #include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <span>
-#include <variant>
+#include <cstddef>
 #include <vector>
 
 #include <std/General/std.h>
-#include <std/General/stdConfig.h>
 
-#include "stdBabylon.h"
 #include "stdRenderBabylon.h"
+#include "stdRenderBabylonFullscreenPass.h"
 #include "stdRenderBabylonInternal.h"
 
 namespace render = babylon::render;
+namespace postfx = babylon::postfx;
 using namespace stdRenderBabylonInternal;
 
 namespace
 {
-    constexpr float stdRenderBabylon_kLightShaftLumaThreshold = 0.4f;
-    constexpr float stdRenderBabylon_kLightShaftLumaKnee      = 0.2f;
-    constexpr float stdRenderBabylon_kLightShaftMinCoverage   = 0.0002f;
-    constexpr float stdRenderBabylon_kLightShaftFullCoverage  = 0.002f;
-    constexpr float stdRenderBabylon_kLightShaftFadeTime      = 0.3f; // seconds to reach a new strength
-    constexpr float stdRenderBabylon_kLightShaftDecay         = 0.96f;
-    constexpr float stdRenderBabylon_kLightShaftRayLength     = 0.95f;
-    constexpr float stdRenderBabylon_kLightShaftSkyScale      = 0.15f; // keep the clouds themselves crisp
-    // Added: the strength pass also measures the lens-flare visibility from the half-res mask's
-    // alpha (sky coverage regardless of brightness), averaging the centre tap with weight 4 and
-    // 12 fixed ring taps within this radius (a fraction of the screen height). The visibility is
-    // smoothed over the same fade time as the strength, with these thresholds.
-    constexpr float stdRenderBabylon_kLightShaftVisibilityRadius       = 0.03f;
-    constexpr float stdRenderBabylon_kLightShaftVisibilityMinCoverage  = 0.05f;
-    constexpr float stdRenderBabylon_kLightShaftVisibilityFullCoverage = 0.25f;
-
-    // Added: one dimension of a light-shaft reduce level, halved and at least one texel.
-    uint32_t stdRenderBabylon_ShaftHalf(uint32_t size)
-    {
-        return std::max(1u, (size + 1u) / 2u);
-    }
-
-    // Added: the light-shaft stage's half-size mask and blur, its reduce chain from half size down
-    // to 1 x 1, its two 1 x 1 strength targets and its scene-sized composite, made when their size
-    // changes. False, logging why, when one can't be created.
-    bool stdRenderBabylon_EnsureShaftTargets(uint32_t width, uint32_t height)
-    {
-        if ( width == 0 || height == 0 )
-        {
-            return false;
-        }
-
-        if ( !stdRenderBabylon_state.shaftMaskTarget.isNull()
-            && stdRenderBabylon_state.shaftWidth == width
-            && stdRenderBabylon_state.shaftHeight == height )
-        {
-            return true;
-        }
-
-        stdRenderBabylon_FreeShaftTargets();
-
-        const render::TextureUsage usage = render::TextureUsage::ColorTarget | render::TextureUsage::Sampled;
-        stdRenderBabylon_state.shaftFormat = stdRenderBabylon_state.pDevice->supportsFormat(
-            render::TextureFormat::Rgba16F, usage)
-            ? render::TextureFormat::Rgba16F
-            : stdRenderBabylon_state.colorFormat;
-
-        render::TextureDesc desc;
-        desc.mipLevels = 1;
-        desc.format    = stdRenderBabylon_state.shaftFormat;
-        desc.usage     = usage;
-
-        desc.width  = stdRenderBabylon_ShaftHalf(width);
-        desc.height = stdRenderBabylon_ShaftHalf(height);
-        const render::TextureHandle mask = stdRenderBabylon_state.pDevice->createTexture(desc);
-        const render::TextureHandle blur = stdRenderBabylon_state.pDevice->createTexture(desc);
-        if ( mask.isNull() || blur.isNull() )
-        {
-            STDLOG_ERROR("stdRenderBabylon: could not create the %ux%u light-shaft targets.\n",
-                desc.width, desc.height);
-            stdRenderBabylon_state.pDevice->destroyTexture(mask);
-            stdRenderBabylon_state.pDevice->destroyTexture(blur);
-            return false;
-        }
-
-        std::vector<render::TextureHandle> aReduceTargets;
-        uint32_t reduceWidth  = desc.width;
-        uint32_t reduceHeight = desc.height;
-        while ( reduceWidth > 1u || reduceHeight > 1u )
-        {
-            reduceWidth  = stdRenderBabylon_ShaftHalf(reduceWidth);
-            reduceHeight = stdRenderBabylon_ShaftHalf(reduceHeight);
-            render::TextureDesc reduceDesc = desc;
-            reduceDesc.width  = reduceWidth;
-            reduceDesc.height = reduceHeight;
-            const render::TextureHandle target = stdRenderBabylon_state.pDevice->createTexture(reduceDesc);
-            if ( target.isNull() )
-            {
-                STDLOG_ERROR("stdRenderBabylon: could not create the %ux%u light-shaft reduce target.\n",
-                    reduceWidth, reduceHeight);
-                stdRenderBabylon_state.pDevice->destroyTexture(mask);
-                stdRenderBabylon_state.pDevice->destroyTexture(blur);
-                for ( const render::TextureHandle created : aReduceTargets )
-                {
-                    stdRenderBabylon_state.pDevice->destroyTexture(created);
-                }
-                return false;
-            }
-            aReduceTargets.push_back(target);
-        }
-
-        render::TextureDesc oneDesc = desc;
-        oneDesc.width  = 1;
-        oneDesc.height = 1;
-        const render::TextureHandle strength0 = stdRenderBabylon_state.pDevice->createTexture(oneDesc);
-        const render::TextureHandle strength1 = stdRenderBabylon_state.pDevice->createTexture(oneDesc);
-        if ( strength0.isNull() || strength1.isNull() )
-        {
-            STDLOG_ERROR("stdRenderBabylon: could not create the light-shaft strength targets.\n");
-            stdRenderBabylon_state.pDevice->destroyTexture(mask);
-            stdRenderBabylon_state.pDevice->destroyTexture(blur);
-            stdRenderBabylon_state.pDevice->destroyTexture(strength0);
-            stdRenderBabylon_state.pDevice->destroyTexture(strength1);
-            for ( const render::TextureHandle created : aReduceTargets )
-            {
-                stdRenderBabylon_state.pDevice->destroyTexture(created);
-            }
-            return false;
-        }
-
-        render::TextureDesc colorDesc = desc;
-        colorDesc.width  = width;
-        colorDesc.height = height;
-        colorDesc.format = stdRenderBabylon_state.colorFormat;
-        const render::TextureHandle composite = stdRenderBabylon_state.pDevice->createTexture(colorDesc);
-        if ( composite.isNull() )
-        {
-            STDLOG_ERROR("stdRenderBabylon: could not create the %ux%u light-shaft composite.\n",
-                width, height);
-            stdRenderBabylon_state.pDevice->destroyTexture(mask);
-            stdRenderBabylon_state.pDevice->destroyTexture(blur);
-            stdRenderBabylon_state.pDevice->destroyTexture(strength0);
-            stdRenderBabylon_state.pDevice->destroyTexture(strength1);
-            for ( const render::TextureHandle created : aReduceTargets )
-            {
-                stdRenderBabylon_state.pDevice->destroyTexture(created);
-            }
-            return false;
-        }
-
-        stdRenderBabylon_state.shaftMaskTarget      = mask;
-        stdRenderBabylon_state.shaftBlurTarget      = blur;
-        stdRenderBabylon_state.shaftColorTarget     = composite;
-        stdRenderBabylon_state.aShaftReduceTargets  = std::move(aReduceTargets);
-        stdRenderBabylon_state.aShaftStrengthTargets[0] = strength0;
-        stdRenderBabylon_state.aShaftStrengthTargets[1] = strength1;
-        stdRenderBabylon_state.shaftWidth           = width;
-        stdRenderBabylon_state.shaftHeight          = height;
-        stdRenderBabylon_state.bShaftStrengthValid  = false;
-        stdRenderBabylon_state.shaftStrengthIndex   = 0;
-        return true;
-    }
-
-    // Added: the light-shaft stage's pipelines, made on first use. The mask, reduce and strength
-    // passes write the stage's own (half-float where supported) format; the composite writes the
-    // scene format so bloom and the tone map keep their HDR input.
-    bool stdRenderBabylon_EnsureShaftResources()
-    {
-        if ( stdRenderBabylon_state.bShaftsSetupFailed )
-        {
-            return false;
-        }
-
-        render::PipelineDesc desc;
-        desc.vertexShader = stdBabylon::shaders::presentVert();
-        desc.primitive    = render::PrimitiveType::TriangleList;
-        desc.colorTargets = { render::ColorTargetDesc{ stdRenderBabylon_state.shaftFormat, {} } };
-
-        if ( stdRenderBabylon_state.shaftMaskPipeline.isNull() )
-        {
-            desc.fragmentShader = stdBabylon::shaders::lightshaftMaskFrag();
-            stdRenderBabylon_state.shaftMaskPipeline =
-                stdRenderBabylon_state.pDevice->createPipeline(desc);
-        }
-        if ( stdRenderBabylon_state.shaftReducePipeline.isNull() )
-        {
-            desc.fragmentShader = stdBabylon::shaders::lightshaftReduceFrag();
-            stdRenderBabylon_state.shaftReducePipeline =
-                stdRenderBabylon_state.pDevice->createPipeline(desc);
-        }
-        if ( stdRenderBabylon_state.shaftStrengthPipeline.isNull() )
-        {
-            desc.fragmentShader = stdBabylon::shaders::lightshaftStrengthFrag();
-            stdRenderBabylon_state.shaftStrengthPipeline =
-                stdRenderBabylon_state.pDevice->createPipeline(desc);
-        }
-        if ( stdRenderBabylon_state.shaftBlurPipeline.isNull() )
-        {
-            desc.fragmentShader = stdBabylon::shaders::lightshaftBlurFrag();
-            stdRenderBabylon_state.shaftBlurPipeline =
-                stdRenderBabylon_state.pDevice->createPipeline(desc);
-        }
-        if ( stdRenderBabylon_state.shaftCompositePipeline.isNull() )
-        {
-            desc.colorTargets   = { render::ColorTargetDesc{ stdRenderBabylon_state.colorFormat, {} } };
-            desc.fragmentShader = stdBabylon::shaders::lightshaftCompositeFrag();
-            stdRenderBabylon_state.shaftCompositePipeline =
-                stdRenderBabylon_state.pDevice->createPipeline(desc);
-        }
-
-        if ( stdRenderBabylon_state.shaftMaskPipeline.isNull()
-            || stdRenderBabylon_state.shaftReducePipeline.isNull()
-            || stdRenderBabylon_state.shaftStrengthPipeline.isNull()
-            || stdRenderBabylon_state.shaftBlurPipeline.isNull()
-            || stdRenderBabylon_state.shaftCompositePipeline.isNull()
-            || !stdRenderBabylon_EnsurePresentSampler()
-            || !stdRenderBabylon_EnsureFinalSampler() )
-        {
-            STDLOG_ERROR("stdRenderBabylon: could not create the light-shaft passes.\n");
-            stdRenderBabylon_state.bShaftsSetupFailed = true;
-            return false;
-        }
-
-        return true;
-    }
-
-    // Added: the light-shaft stage over the scene source: the mask and centroid reduction, then the
-    // radial blur and composite. False, having logged nothing, when a resource or pass fails.
-    bool stdRenderBabylon_RecordLightShafts(render::CommandList& list)
-    {
-        if ( stdRenderBabylon_state.lightShaftStrength <= 0.0f
-            || stdRenderBabylon_state.colorTarget.isNull()
-            || stdRenderBabylon_state.normalTarget.isNull() )
-        {
-            return false;
-        }
-
-        const uint32_t width  = stdRenderBabylon_state.width;
-        const uint32_t height = stdRenderBabylon_state.height;
-        if ( !stdRenderBabylon_RecordShaftMaskCentroid(list) )
-        {
-            return false;
-        }
-
-        if ( !stdRenderBabylon_state.bShaftsLogged )
-        {
-            STDLOG_STATUS("stdRenderBabylon: light shafts on, level %d, strength %g; mask %ux%u, %zu reduce levels, composite %ux%u.\n",
-                stdRenderBabylon_state.lightShafts, (double)stdRenderBabylon_state.lightShaftStrength,
-                stdRenderBabylon_ShaftHalf(width), stdRenderBabylon_ShaftHalf(height),
-                stdRenderBabylon_state.aShaftReduceTargets.size(), width, height);
-            stdRenderBabylon_state.bShaftsLogged = true;
-        }
-
-        return stdRenderBabylon_RecordShaftComposite(list);
-    }
+    constexpr float stdRenderBabylon_kLightShaftDecay     = 0.96f;
+    constexpr float stdRenderBabylon_kLightShaftRayLength = 0.95f;
+    constexpr float stdRenderBabylon_kLightShaftSkyScale  = 0.15f; // keep the clouds themselves crisp
 }
 
 namespace stdRenderBabylonInternal
 {
-    // Added: frees the light-shaft stage's targets. Recreated by the next present with the stage on
-    // after a scene size or render scale change.
-    void stdRenderBabylon_FreeShaftTargets()
+    StdRenderBabylonLightShaftsEffect::StdRenderBabylonLightShaftsEffect(StdRenderBabylonSkyLight& skyLight,
+        render::TextureFormat sceneFormat)
+        : m_skyLight(skyLight)
+        , m_sceneFormat(sceneFormat)
     {
-        stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.shaftMaskTarget);
-        stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.shaftBlurTarget);
-        stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.shaftColorTarget);
-        for ( render::TextureHandle& target : stdRenderBabylon_state.aShaftReduceTargets )
-        {
-            stdRenderBabylon_DestroyTexture(target);
-        }
-        stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.aShaftStrengthTargets[0]);
-        stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.aShaftStrengthTargets[1]);
-        stdRenderBabylon_state.shaftMaskTarget            = {};
-        stdRenderBabylon_state.shaftBlurTarget            = {};
-        stdRenderBabylon_state.shaftColorTarget           = {};
-        stdRenderBabylon_state.shaftCentroidTarget        = {};
-        stdRenderBabylon_state.shaftStrengthTarget        = {};
-        stdRenderBabylon_state.aShaftReduceTargets.clear();
-        stdRenderBabylon_state.aShaftStrengthTargets[0]   = {};
-        stdRenderBabylon_state.aShaftStrengthTargets[1]   = {};
-        stdRenderBabylon_state.shaftWidth                 = 0;
-        stdRenderBabylon_state.shaftHeight                = 0;
-        stdRenderBabylon_state.bShaftsRan                 = false;
-        stdRenderBabylon_state.bShaftStrengthValid        = false;
-        stdRenderBabylon_state.shaftStrengthIndex         = 0;
     }
 
-    // Added: the mask, centroid reduction and strength part of the light-shaft stage. It masks the
-    // sky at half size (RGB weighted by brightness, alpha isSky), reduces the mask's mean weighted
-    // position to 1 x 1 and smooths a coverage strength (red) and lens-flare visibility (green)
-    // against the previous frame. The 1 x 1 centroid and strength are kept in the state, so the
-    // lens-flare stage can reuse them without a readback, including when light shafts are off.
-    // False, having logged nothing, when a resource or pass fails.
-    bool stdRenderBabylon_RecordShaftMaskCentroid(render::CommandList& list)
+    void StdRenderBabylonLightShaftsEffect::setStrength(float strength)
     {
-        if ( stdRenderBabylon_state.colorTarget.isNull()
-            || stdRenderBabylon_state.normalTarget.isNull() )
+        m_strength = strength;
+    }
+
+    bool StdRenderBabylonLightShaftsEffect::prepare(render::Device& device)
+    {
+        m_pDevice = &device;
+        if ( m_blurPipeline.isNull() )
         {
+            m_blurPipeline = stdRenderBabylon_CreateFullscreenPipeline(device,
+                stdBabylon::shaders::lightshaftBlurFrag(), m_skyLight.format());
+        }
+        if ( m_compositePipeline.isNull() )
+        {
+            m_compositePipeline = stdRenderBabylon_CreateFullscreenPipeline(device,
+                stdBabylon::shaders::lightshaftCompositeFrag(), m_sceneFormat);
+        }
+
+        if ( m_blurPipeline.isNull() || m_compositePipeline.isNull() )
+        {
+            STDLOG_ERROR("stdRenderBabylon: could not create the light-shaft passes.\n");
             return false;
         }
 
-        const uint32_t width  = stdRenderBabylon_state.width;
-        const uint32_t height = stdRenderBabylon_state.height;
-        if ( !stdRenderBabylon_EnsureShaftTargets(width, height)
-            || !stdRenderBabylon_EnsureShaftResources() )
-        {
-            return false;
-        }
-
-        const render::TextureHandle scene = stdRenderBabylon_SceneSource();
-
-        const float aMask[4] = { stdRenderBabylon_kSurfaceTags.sky,
-            stdRenderBabylon_kLightShaftLumaThreshold, stdRenderBabylon_kLightShaftLumaKnee, 0.0f };
-        render::PassDesc maskPass;
-        maskPass.colorTargets.push_back(render::ColorAttachment{
-            stdRenderBabylon_state.shaftMaskTarget, 0, render::LoadOp::DontCare,
-            render::StoreOp::Store, {} });
-        if ( !list.beginPass(maskPass) )
-        {
-            return false;
-        }
-        list.setPipeline(stdRenderBabylon_state.shaftMaskPipeline);
-        list.bindTexture(render::ShaderStage::Fragment, 0, scene,
-            stdRenderBabylon_state.finalSampler);
-        list.bindTexture(render::ShaderStage::Fragment, 1, stdRenderBabylon_state.normalTarget,
-            stdRenderBabylon_state.presentSampler);
-        list.pushUniforms(render::ShaderStage::Fragment, 0,
-            std::as_bytes(std::span<const float>(aMask, 4u)));
-        list.draw(3);
-        if ( !list.endPass() )
-        {
-            return false;
-        }
-
-        render::TextureHandle centroid = stdRenderBabylon_state.shaftMaskTarget;
-        uint32_t reduceWidth  = stdRenderBabylon_ShaftHalf(width);
-        uint32_t reduceHeight = stdRenderBabylon_ShaftHalf(height);
-        for ( const render::TextureHandle target : stdRenderBabylon_state.aShaftReduceTargets )
-        {
-            render::PassDesc pass;
-            pass.colorTargets.push_back(render::ColorAttachment{ target, 0,
-                render::LoadOp::DontCare, render::StoreOp::Store, {} });
-            if ( !list.beginPass(pass) )
-            {
-                return false;
-            }
-            const float aReduce[4] = { 1.0f / (float)reduceWidth, 1.0f / (float)reduceHeight, 0.0f, 0.0f };
-            list.setPipeline(stdRenderBabylon_state.shaftReducePipeline);
-            list.bindTexture(render::ShaderStage::Fragment, 0, centroid,
-                stdRenderBabylon_state.finalSampler);
-            list.pushUniforms(render::ShaderStage::Fragment, 0,
-                std::as_bytes(std::span<const float>(aReduce, 4u)));
-            list.draw(3);
-            if ( !list.endPass() )
-            {
-                return false;
-            }
-
-            centroid     = target;
-            reduceWidth  = stdRenderBabylon_ShaftHalf(reduceWidth);
-            reduceHeight = stdRenderBabylon_ShaftHalf(reduceHeight);
-        }
-
-        // Added: smooth the coverage strength against the previous frame over the fade time. A first
-        // frame, or a non-positive game-time step, snaps instead of reading an uninitialised target.
-        const int previousIndex = stdRenderBabylon_state.shaftStrengthIndex;
-        const int nextIndex     = 1 - previousIndex;
-        const float blend = stdRenderBabylon_state.bShaftStrengthValid
-            && stdRenderBabylon_state.shaftDeltaTime > 0.0f
-            ? 1.0f - std::exp(-stdRenderBabylon_state.shaftDeltaTime / stdRenderBabylon_kLightShaftFadeTime)
-            : 1.0f;
-        const float aStrength[8] = { blend, stdRenderBabylon_kLightShaftMinCoverage,
-            stdRenderBabylon_kLightShaftFullCoverage, 0.0f,
-            stdRenderBabylon_kLightShaftVisibilityRadius,
-            (float)width / (float)height,
-            stdRenderBabylon_kLightShaftVisibilityMinCoverage,
-            stdRenderBabylon_kLightShaftVisibilityFullCoverage };
-        render::PassDesc strengthPass;
-        strengthPass.colorTargets.push_back(render::ColorAttachment{
-            stdRenderBabylon_state.aShaftStrengthTargets[nextIndex], 0, render::LoadOp::DontCare,
-            render::StoreOp::Store, {} });
-        if ( !list.beginPass(strengthPass) )
-        {
-            return false;
-        }
-        list.setPipeline(stdRenderBabylon_state.shaftStrengthPipeline);
-        list.bindTexture(render::ShaderStage::Fragment, 0, centroid,
-            stdRenderBabylon_state.presentSampler);
-        list.bindTexture(render::ShaderStage::Fragment, 1,
-            stdRenderBabylon_state.aShaftStrengthTargets[previousIndex],
-            stdRenderBabylon_state.presentSampler);
-        list.bindTexture(render::ShaderStage::Fragment, 2,
-            stdRenderBabylon_state.shaftMaskTarget, stdRenderBabylon_state.finalSampler);
-        list.pushUniforms(render::ShaderStage::Fragment, 0,
-            std::as_bytes(std::span<const float>(aStrength, 8u)));
-        list.draw(3);
-        if ( !list.endPass() )
-        {
-            return false;
-        }
-        stdRenderBabylon_state.shaftStrengthIndex = nextIndex;
-        stdRenderBabylon_state.bShaftStrengthValid = true;
-        stdRenderBabylon_state.shaftCentroidTarget = centroid;
-        stdRenderBabylon_state.shaftStrengthTarget =
-            stdRenderBabylon_state.aShaftStrengthTargets[nextIndex];
         return true;
     }
 
-    // Added: the radial blur and composite part of the light-shaft stage over the scene source (the
-    // depth-of-field output or the post chain's). It adds the shafts to the HDR scene into the
-    // scene-sized target that bloom then reads. bShaftsRan is set afterwards so bloom and the tone
-    // map read the composite. False, having logged nothing, when a pass fails.
-    bool stdRenderBabylon_RecordShaftComposite(render::CommandList& list)
+    render::TextureHandle StdRenderBabylonLightShaftsEffect::blurTarget() const
     {
-        if ( stdRenderBabylon_state.lightShaftStrength <= 0.0f
-            || stdRenderBabylon_state.shaftCentroidTarget.isNull()
-            || stdRenderBabylon_state.shaftStrengthTarget.isNull()
-            || stdRenderBabylon_state.colorTarget.isNull()
-            || stdRenderBabylon_state.normalTarget.isNull() )
-        {
-            return false;
-        }
-
-        const render::TextureHandle scene = stdRenderBabylon_SceneSource();
-        const render::TextureHandle centroid = stdRenderBabylon_state.shaftCentroidTarget;
-
-        // Added: the radial blur of the mask toward the centroid, scaled by the smoothed strength.
-        const float aBlur[4] = { stdRenderBabylon_kLightShaftDecay,
-            stdRenderBabylon_kLightShaftRayLength, 0.0f, 0.0f };
-        render::PassDesc blurPass;
-        blurPass.colorTargets.push_back(render::ColorAttachment{
-            stdRenderBabylon_state.shaftBlurTarget, 0, render::LoadOp::DontCare,
-            render::StoreOp::Store, {} });
-        if ( !list.beginPass(blurPass) )
-        {
-            return false;
-        }
-        list.setPipeline(stdRenderBabylon_state.shaftBlurPipeline);
-        list.bindTexture(render::ShaderStage::Fragment, 0, stdRenderBabylon_state.shaftMaskTarget,
-            stdRenderBabylon_state.finalSampler);
-        list.bindTexture(render::ShaderStage::Fragment, 1, centroid,
-            stdRenderBabylon_state.presentSampler);
-        list.bindTexture(render::ShaderStage::Fragment, 2,
-            stdRenderBabylon_state.shaftStrengthTarget,
-            stdRenderBabylon_state.presentSampler);
-        list.pushUniforms(render::ShaderStage::Fragment, 0,
-            std::as_bytes(std::span<const float>(aBlur, 4u)));
-        list.draw(3);
-        if ( !list.endPass() )
-        {
-            return false;
-        }
-
-        // Added: add the shafts to the HDR scene into the scene-sized target that bloom reads. On a
-        // sky-tagged pixel the normal target's alpha scales them down, so the clouds stay crisp.
-        const float aComposite[4] = { stdRenderBabylon_state.lightShaftStrength,
-            stdRenderBabylon_kLightShaftSkyScale, stdRenderBabylon_kSurfaceTags.sky, 0.0f };
-        render::PassDesc compositePass;
-        compositePass.colorTargets.push_back(render::ColorAttachment{
-            stdRenderBabylon_state.shaftColorTarget, 0, render::LoadOp::DontCare,
-            render::StoreOp::Store, {} });
-        if ( !list.beginPass(compositePass) )
-        {
-            return false;
-        }
-        list.setPipeline(stdRenderBabylon_state.shaftCompositePipeline);
-        list.bindTexture(render::ShaderStage::Fragment, 0, scene,
-            stdRenderBabylon_state.presentSampler);
-        list.bindTexture(render::ShaderStage::Fragment, 1, stdRenderBabylon_state.shaftBlurTarget,
-            stdRenderBabylon_state.finalSampler);
-        list.bindTexture(render::ShaderStage::Fragment, 2, stdRenderBabylon_state.normalTarget,
-            stdRenderBabylon_state.presentSampler);
-        list.pushUniforms(render::ShaderStage::Fragment, 0,
-            std::as_bytes(std::span<const float>(aComposite, 4u)));
-        list.draw(3);
-        if ( !list.endPass() )
-        {
-            return false;
-        }
-
-        stdRenderBabylon_state.bShaftsRan = true;
-        return true;
+        return m_blurTarget;
     }
 
+    std::string_view StdRenderBabylonLightShaftsEffect::name() const
+    {
+        return "light shafts";
+    }
+
+    postfx::Stage StdRenderBabylonLightShaftsEffect::stage() const
+    {
+        return postfx::Stage::Hdr;
+    }
+
+    postfx::Needs StdRenderBabylonLightShaftsEffect::needs() const
+    {
+        postfx::Needs needs;
+        needs.normals = true;
+        return needs;
+    }
+
+    bool StdRenderBabylonLightShaftsEffect::active() const
+    {
+        return m_strength > 0.0f;
+    }
+
+    void StdRenderBabylonLightShaftsEffect::releaseResources()
+    {
+        if ( !m_pDevice )
+        {
+            return;
+        }
+
+        m_pDevice->destroyPipeline(m_blurPipeline);
+        m_pDevice->destroyPipeline(m_compositePipeline);
+        m_blurPipeline      = {};
+        m_compositePipeline = {};
+        m_blurTarget        = {};
+        m_pDevice           = nullptr;
+    }
+
+    bool StdRenderBabylonLightShaftsEffect::doRecord(postfx::PassContext& ctx)
+    {
+        const StdRenderBabylonSkyLight::Light* const pLight = m_skyLight.record(ctx);
+        if ( !pLight || !prepare(ctx.resources.device()) )
+        {
+            return false;
+        }
+
+        m_blurTarget = ctx.targets.acquire(pLight->maskWidth, pLight->maskHeight, m_skyLight.format());
+        if ( m_blurTarget.isNull() )
+        {
+            STDLOG_ERROR("stdRenderBabylon: could not create the %ux%u light-shaft target.\n", pLight->maskWidth,
+                pLight->maskHeight);
+            return false;
+        }
+
+        const render::SamplerHandle linear  = ctx.resources.linearClamp();
+        const render::SamplerHandle nearest = ctx.resources.nearestClamp();
+
+        const StdRenderBabylonPassInput aSky[] = { { pLight->mask, linear }, { pLight->centroid, nearest },
+            { pLight->strength, nearest } };
+        const float aBlur[4] = { stdRenderBabylon_kLightShaftDecay, stdRenderBabylon_kLightShaftRayLength,
+            0.0f, 0.0f };
+        if ( !stdRenderBabylon_RecordFullscreenPass(ctx.list, m_blurPipeline, aSky, m_blurTarget, aBlur) )
+        {
+            return false;
+        }
+
+        const StdRenderBabylonPassInput aComposited[] = { { ctx.input, nearest }, { m_blurTarget, linear },
+            { ctx.frame.normals, nearest } };
+        const float aComposite[4] = { m_strength, stdRenderBabylon_kLightShaftSkyScale,
+            stdRenderBabylon_kSurfaceTags.sky, 0.0f };
+        return stdRenderBabylon_RecordFullscreenPass(ctx.list, m_compositePipeline, aComposited, ctx.output,
+            aComposite);
+    }
+
+    void stdRenderBabylon_LogLightShafts(int level, float strength, const StdRenderBabylonSkyLight::Light& light,
+        uint32_t width, uint32_t height)
+    {
+        STDLOG_STATUS("stdRenderBabylon: light shafts on, level %d, strength %g; mask %ux%u, %zu reduce levels, composite %ux%u.\n",
+            level, (double)strength, light.maskWidth, light.maskHeight, light.numReduceLevels, width, height);
+    }
 }
 
 #ifdef J3D_TEST
-namespace stdRenderBabylonInternal
+bool stdRenderBabylonInternal::stdRenderBabylon_RanLightShaftsForTest()
 {
-    // One channel of a light-shaft target texel at index i, decoded from its format.
-    float stdRenderBabylon_ReadShaftTexel(const std::vector<std::byte>& texels,
-        render::TextureFormat format, size_t index, size_t channel)
-    {
-        const uint8_t* pBytes = reinterpret_cast<const uint8_t*>(texels.data());
-        if ( format == render::TextureFormat::Rgba16F )
-        {
-            const uint16_t half = (uint16_t)(pBytes[index * 8u + channel * 2u]
-                | ((uint16_t)pBytes[index * 8u + channel * 2u + 1u] << 8));
-            return stdRenderBabylon_HalfToFloat(half);
-        }
-        return (float)pBytes[index * 4u + channel] / 255.0f;
-    }
+    // The status line is due again whenever the option is set, and logged by the first frame that runs.
+    return stdRenderBabylon_state.bShaftsLogged
+        && stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->lightShafts)
+        && stdRenderBabylon_state.pOutput->skyLight.light();
 }
 
 bool stdRenderBabylon_GetLightShaftValueForTest(uint32_t x, uint32_t y, float* pValue)
@@ -521,25 +167,26 @@ bool stdRenderBabylon_GetLightShaftValueForTest(uint32_t x, uint32_t y, float* p
         *pValue = 0.0f;
     }
 
-    if ( !stdRenderBabylon_state.pDevice || !stdRenderBabylon_state.bShaftsRan
-        || stdRenderBabylon_state.shaftBlurTarget.isNull() )
+    if ( !stdRenderBabylon_RanLightShaftsForTest() )
     {
         return false;
     }
 
-    const uint32_t width  = stdRenderBabylon_state.width;
-    const uint32_t height = stdRenderBabylon_state.height;
-    const uint32_t blurWidth  = stdRenderBabylon_ShaftHalf(width);
-    const uint32_t blurHeight = stdRenderBabylon_ShaftHalf(height);
+    const StdRenderBabylonOutput& output = *stdRenderBabylon_state.pOutput;
+    const render::TextureFormat format   = output.skyLight.format();
+    const uint32_t width      = stdRenderBabylon_state.width;
+    const uint32_t height     = stdRenderBabylon_state.height;
+    const uint32_t blurWidth  = output.skyLight.light()->maskWidth;
+    const uint32_t blurHeight = output.skyLight.light()->maskHeight;
     if ( x >= width || y >= height )
     {
         return false;
     }
 
     const std::vector<std::byte> texels =
-        stdRenderBabylon_state.pDevice->readTexture(stdRenderBabylon_state.shaftBlurTarget, 0);
+        stdRenderBabylon_state.pDevice->readTexture(output.lightShafts.blurTarget(), 0);
     const size_t expected = (size_t)blurWidth * blurHeight
-        * (stdRenderBabylon_state.shaftFormat == render::TextureFormat::Rgba16F ? 8u : 4u);
+        * (format == render::TextureFormat::Rgba16F ? 8u : 4u);
     if ( texels.size() != expected )
     {
         return false;
@@ -556,13 +203,13 @@ bool stdRenderBabylon_GetLightShaftValueForTest(uint32_t x, uint32_t y, float* p
     const uint32_t y1 = std::min(y0 + 1u, blurHeight - 1u);
     const float tx = fx - (float)x0;
     const float ty = fy - (float)y0;
-    const float a = stdRenderBabylon_ReadShaftTexel(texels, stdRenderBabylon_state.shaftFormat,
+    const float a = stdRenderBabylon_ReadSkyLightTexel(texels, format,
         (size_t)y0 * blurWidth + x0);
-    const float b = stdRenderBabylon_ReadShaftTexel(texels, stdRenderBabylon_state.shaftFormat,
+    const float b = stdRenderBabylon_ReadSkyLightTexel(texels, format,
         (size_t)y0 * blurWidth + x1);
-    const float c = stdRenderBabylon_ReadShaftTexel(texels, stdRenderBabylon_state.shaftFormat,
+    const float c = stdRenderBabylon_ReadSkyLightTexel(texels, format,
         (size_t)y1 * blurWidth + x0);
-    const float d = stdRenderBabylon_ReadShaftTexel(texels, stdRenderBabylon_state.shaftFormat,
+    const float d = stdRenderBabylon_ReadSkyLightTexel(texels, format,
         (size_t)y1 * blurWidth + x1);
     if ( pValue )
     {
@@ -571,61 +218,6 @@ bool stdRenderBabylon_GetLightShaftValueForTest(uint32_t x, uint32_t y, float* p
     }
     return true;
 }
-
-bool stdRenderBabylon_GetLightShaftCentroidForTest(float* pU, float* pV, float* pWeight)
-{
-    if ( pU ) { *pU = 0.0f; }
-    if ( pV ) { *pV = 0.0f; }
-    if ( pWeight ) { *pWeight = 0.0f; }
-
-    if ( !stdRenderBabylon_state.pDevice
-        || ( !stdRenderBabylon_state.bShaftsRan && !stdRenderBabylon_state.bFlareRan )
-        || stdRenderBabylon_state.shaftMaskTarget.isNull() )
-    {
-        return false;
-    }
-
-    const render::TextureHandle centroid = stdRenderBabylon_state.aShaftReduceTargets.empty()
-        ? stdRenderBabylon_state.shaftMaskTarget
-        : stdRenderBabylon_state.aShaftReduceTargets.back();
-    const std::vector<std::byte> texel =
-        stdRenderBabylon_state.pDevice->readTexture(centroid, 0);
-    if ( texel.size() < 4u )
-    {
-        return false;
-    }
-
-    float channels[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-    if ( stdRenderBabylon_state.shaftFormat == render::TextureFormat::Rgba16F )
-    {
-        if ( texel.size() < 8u )
-        {
-            return false;
-        }
-        for ( size_t i = 0; i < 4u; ++i )
-        {
-            const uint16_t half = (uint16_t)((uint8_t)texel[i * 2u]
-                | ((uint16_t)(uint8_t)texel[i * 2u + 1u] << 8));
-            channels[i] = stdRenderBabylon_HalfToFloat(half);
-        }
-    }
-    else
-    {
-        for ( size_t i = 0; i < 4u; ++i )
-        {
-            channels[i] = (float)(uint8_t)texel[i] / 255.0f;
-        }
-    }
-
-    if ( pWeight ) { *pWeight = channels[0]; }
-    if ( channels[0] > 1.0e-6f )
-    {
-        if ( pU ) { *pU = channels[1] / channels[0]; }
-        if ( pV ) { *pV = channels[2] / channels[0]; }
-    }
-    return true;
-}
-
 #endif
 
 bool stdRenderBabylon_SetLightShafts(int level)
@@ -646,7 +238,6 @@ bool stdRenderBabylon_SetLightShafts(int level)
     stdRenderBabylon_state.lightShafts        = clamped;
     stdRenderBabylon_state.lightShaftStrength = stdRenderBabylon_aLightShaftStrength[clamped];
     stdRenderBabylon_state.bShaftsSetupFailed = false;
-    stdRenderBabylon_state.bShaftsRan         = false;
     stdRenderBabylon_state.bShaftsLogged      = false;
     return true;
 }

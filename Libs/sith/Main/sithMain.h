@@ -54,6 +54,10 @@ J3D_EXTERN_C_START
 // Game difficulty levels go from 0 (easiest) to SITH_GAME_DIFFICULTY_MAX (hardest)
 #define SITH_GAME_DIFFICULTY_MAX 5
 
+// Altered: the performance level setting is gone (ADR-0048). This is the level scripts, level
+// objects and new saves see; there is no setting. 4 is the retail default.
+#define SITH_PERFORMANCELEVEL_MAX 4
+
 #define SITH_CFG_INSTALLPATH          "installPath"
 #define SITH_CFG_GAMEPLAY_DIFFICULTY  "gameplay.difficulty"
 
@@ -77,7 +81,6 @@ void sithClearServices(void);
 int sithStartup(void);
 void sithShutdown(void);
 
-void J3DAPI sithSetPerformanceLevel(size_t level);
 int sithGetPerformanceLevel(void);
 
 int J3DAPI sithOpenStatic(const char* pFilename);

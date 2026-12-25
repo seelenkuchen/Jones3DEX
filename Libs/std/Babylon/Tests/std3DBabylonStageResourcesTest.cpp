@@ -7,6 +7,9 @@
 
 #include <cmath>
 #include <cstddef>
+#include <iterator>
+#include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -33,7 +36,7 @@ namespace
         return count;
     }
 
-    // Everything but the water-ripple stage off.
+    // Everything but the water ripples off.
     void UseWaterRipplesOnly()
     {
         TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
@@ -49,7 +52,7 @@ namespace
         TEST_ASSERT_TRUE(stdRenderBabylon_SetFilmGrain(false));
     }
 
-    // Everything but the lens-flare stage off.
+    // Everything but the lens flare off.
     void UseLensFlareOnly()
     {
         TEST_ASSERT_TRUE(stdRenderBabylon_SetBloom(0.0f));
@@ -79,14 +82,14 @@ TEST(std3DBabylonGpu, WaterRipplePipelineIsCreatedOnceAcrossFrames)
     };
 
     RenderScene(drawWater);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bWaterRan);
+    TEST_ASSERT_TRUE(stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->waterRipples));
     const size_t pipelinesAfterFirst = PipelineCreateCount();
     TEST_ASSERT_TRUE(pipelinesAfterFirst > 0u);
 
     for ( int frame = 0; frame < 3; ++frame )
     {
         RenderScene(drawWater);
-        TEST_ASSERT_TRUE(stdRenderBabylon_state.bWaterRan);
+        TEST_ASSERT_TRUE(stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->waterRipples));
         TEST_ASSERT_EQUAL_size_t(pipelinesAfterFirst, PipelineCreateCount());
     }
 }
@@ -105,14 +108,14 @@ TEST(std3DBabylonGpu, LensFlarePipelineIsCreatedOnceAcrossFrames)
     };
 
     RenderScene(drawSky);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bFlareRan);
+    TEST_ASSERT_TRUE(stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->lensFlare));
     const size_t pipelinesAfterFirst = PipelineCreateCount();
     TEST_ASSERT_TRUE(pipelinesAfterFirst > 0u);
 
     for ( int frame = 0; frame < 3; ++frame )
     {
         RenderScene(drawSky);
-        TEST_ASSERT_TRUE(stdRenderBabylon_state.bFlareRan);
+        TEST_ASSERT_TRUE(stdRenderBabylon_RanInOutputScene(stdRenderBabylon_state.pOutput->lensFlare));
         TEST_ASSERT_EQUAL_size_t(pipelinesAfterFirst, PipelineCreateCount());
     }
 }
@@ -197,20 +200,19 @@ TEST(std3DBabylonGpu, AllEffectPipelinesStopGrowingAfterTheSecondFrame)
         TEST_ASSERT_EQUAL_size_t(pipelinesAfterSecond, PipelineCreateCount());
     }
 
-    // Every enabled stage ran in the last round.
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bBloomRan);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bDofRan);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bShaftsRan);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bFlareRan);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bWaterRan);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bContactShadowsRan);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bShadowsRan);
+    // Every effect ran in the last round, in this order, and the maps and the mask before them.
+    const char* const apEffects[] = { "water ripples", "contact shadows", "shadow receive", "shadow receive",
+        "ambient occlusion", "motion blur", "depth of field", "light shafts", "lens flare", "bloom", "tone map",
+        "SMAA", "sharpening", "vignette", "film grain" };
+    const std::vector<std::string_view>& aRun = stdRenderBabylon_state.pOutput->chain.lastRun();
+    TEST_ASSERT_EQUAL_size_t(std::size(apEffects), aRun.size());
+    for ( size_t i = 0; i < aRun.size(); ++i )
+    {
+        TEST_ASSERT_EQUAL_STRING(apEffects[i], std::string(aRun[i]).c_str());
+    }
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bShadowMapRecorded);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bShadowMaskRan);
     TEST_ASSERT_TRUE(stdRenderBabylon_state.bLevelMapRecorded);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bLevelShadowsRan);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bSsaoRan);
-    TEST_ASSERT_TRUE(stdRenderBabylon_state.bMotionBlurRan);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bSmaaSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bCasSetupFailed);
     TEST_ASSERT_FALSE(stdRenderBabylon_state.bFxSetupFailed);

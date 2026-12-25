@@ -5,7 +5,8 @@
 
 babylon_add_module(platform
     SOURCES src/Window.cpp src/NullPlatform.cpp src/Keys.cpp
-        backends/sdl/SdlPlatform.cpp backends/sdl/SdlEventTranslation.cpp
+        backends/sdl/SdlPlatform.cpp backends/sdl/SdlWindow.cpp
+        backends/sdl/SdlDialogs.cpp backends/sdl/SdlEventTranslation.cpp
         backends/sdl/SdlSteamInput.cpp
     DEPS log
     LIBS ${BABYLON_SDL3_TARGET})

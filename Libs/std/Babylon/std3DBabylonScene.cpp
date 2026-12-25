@@ -346,7 +346,7 @@ void std3D_EndScene(void)
 }
 
 // Added: switches the draws to the HUD layer. The scene draws collected so far are recorded first,
-// so they keep the scene targets and their post effects.
+// so they keep the scene targets and the output chain's effects.
 void std3D_BeginHudLayer(void)
 {
     if ( !std3D_bInScene )

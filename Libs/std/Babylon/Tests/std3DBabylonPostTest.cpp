@@ -1,14 +1,15 @@
-// The std3DBabylon post chain and present overlays.
+// The std3DBabylon tests of an effect in the output chain and of the present overlays.
 // Part of the std3D Babylon adapter tests; see std3DBabylonTest.cpp for the fixture overview.
+#include "std3DBabylonTestEffect.h"
 #include "std3DBabylonTestSupport.h"
 
 using namespace std3DBabylonTest;
 
 namespace
 {
-    // The post pass pipeline stdRenderBabylon_AddPostPass makes of a fragment shader: the present
-    // pass's full-screen triangle into a target of the scene's format, nothing else.
-    render::PipelineDesc ExpectedPostPipeline(const render::ShaderDesc& fragmentShader)
+    // The pipeline of an Hdr effect's pass with a fragment shader: the present pass's full-screen
+    // triangle into a target of the scene's format, nothing else.
+    render::PipelineDesc ExpectedEffectPipeline(const render::ShaderDesc& fragmentShader)
     {
         render::PipelineDesc desc;
         desc.vertexShader   = stdBabylon::shaders::presentVert();
@@ -18,9 +19,9 @@ namespace
         return desc;
     }
 
-    // Checks the post pass recorded from index on: a pass on its own target, its pipeline, the inputs
+    // Checks the effect's pass recorded from index on: a pass on its own target, its pipeline, the inputs
     // in slots 0 up with one sampler, one triangle. Returns the target.
-    render::TextureHandle AssertPostPass(size_t index, render::PipelineHandle pipeline, const std::vector<render::TextureHandle>& aInputs)
+    render::TextureHandle AssertEffectPass(size_t index, render::PipelineHandle pipeline, const std::vector<render::TextureHandle>& aInputs)
     {
         const render::BeginPass& begin = RecordedAt<render::BeginPass>(index);
         TEST_ASSERT_EQUAL_size_t(1u, begin.desc.colorTargets.size());
@@ -76,7 +77,6 @@ void TEST_std3DBabylon_TEAR_DOWN(void);
 TEST(std3DBabylon, AnEmptyPostChainPresentsTheBackBuffer)
 {
     OpenStd3D();
-    TEST_ASSERT_EQUAL_size_t(0u, stdRenderBabylon_GetNumPostPasses());
     TEST_ASSERT_TRUE(stdRenderBabylon_GetPresentSource() == stdRenderBabylon_GetColorTarget());
 
     // The scene pass and the submit, nothing else.
@@ -95,22 +95,20 @@ TEST(std3DBabylon, APostPassRunsAtEachPresentAndLeavesTheBackBuffer)
     const render::ShaderDesc& invert = std3DBabylonTest::shaders::postInvertFrag();
     TEST_ASSERT_EQUAL_UINT32(1u, invert.textureCount);
     TEST_ASSERT_EQUAL_UINT32(0u, invert.uniformCount);
-    TEST_ASSERT_TRUE(stdRenderBabylon_AddPostPass(invert));
-    TEST_ASSERT_EQUAL_size_t(1u, stdRenderBabylon_GetNumPostPasses());
-    TEST_ASSERT_EQUAL_size_t(1u, Null().recorded().size());
-    const render::PipelineCreated& created = RecordedAt<render::PipelineCreated>(0);
-    TEST_ASSERT_TRUE(created.desc == ExpectedPostPipeline(invert));
-    const render::PipelineHandle pipeline = created.pipeline;
+    TEST_ASSERT_TRUE(AddTestEffect(invert));
+    TEST_ASSERT_EQUAL_size_t(0u, Null().recorded().size());
 
-    // The scene, then the pass reading the back buffer color, then the submit.
-    Null().clearRecorded();
+    // The pipeline, the scene, then the pass reading the back buffer color, then the submit.
     TEST_ASSERT_EQUAL_INT(0, std3D_StartScene());
     EndFrame();
-    TEST_ASSERT_EQUAL_size_t(8u, Null().recorded().size());
-    AssertScenePass(0, render::LoadOp::Clear, render::LoadOp::Clear);
-    RecordedAt<render::EndPass>(1);
-    const render::TextureHandle output = AssertPostPass(2, pipeline, { stdRenderBabylon_GetColorTarget() });
-    AssertSubmitted(7);
+    TEST_ASSERT_EQUAL_size_t(9u, Null().recorded().size());
+    const render::PipelineCreated created = RecordedAt<render::PipelineCreated>(0);
+    TEST_ASSERT_TRUE(created.desc == ExpectedEffectPipeline(invert));
+    const render::PipelineHandle pipeline = created.pipeline;
+    AssertScenePass(1, render::LoadOp::Clear, render::LoadOp::Clear);
+    RecordedAt<render::EndPass>(2);
+    const render::TextureHandle output = AssertEffectPass(3, pipeline, { stdRenderBabylon_GetColorTarget() });
+    AssertSubmitted(8);
     TEST_ASSERT_TRUE(stdRenderBabylon_GetPresentSource() == output);
     const size_t postBytes = 16u * 8u
         * render::bytesPerTexel(stdRenderBabylon_GetColorFormat());
@@ -132,83 +130,17 @@ TEST(std3DBabylon, APostPassRunsAtEachPresentAndLeavesTheBackBuffer)
     Null().clearRecorded();
     TEST_ASSERT_EQUAL_INT(0, stdDisplay_Update());
     TEST_ASSERT_EQUAL_size_t(6u, Null().recorded().size());
-    TEST_ASSERT_TRUE(AssertPostPass(0, pipeline, { stdRenderBabylon_GetColorTarget() }) == output);
+    TEST_ASSERT_TRUE(AssertEffectPass(0, pipeline, { stdRenderBabylon_GetColorTarget() }) == output);
 
-    // Cleared, the chain is gone: its pipeline and targets, and the present reads the back buffer.
-    stdRenderBabylon_ClearPostPasses();
-    TEST_ASSERT_EQUAL_size_t(0u, stdRenderBabylon_GetNumPostPasses());
-    TEST_ASSERT_TRUE(stdRenderBabylon_GetPresentSource() == stdRenderBabylon_GetColorTarget());
-    TEST_ASSERT_TRUE(ReadTexture(output, 0).empty());
+    // Without the effect the present reads the back buffer, and the target goes after an idle frame.
+    RemoveTestEffects();
     Null().clearRecorded();
     TEST_ASSERT_EQUAL_INT(0, stdDisplay_Update());
     TEST_ASSERT_EQUAL_size_t(1u, Null().recorded().size());
     AssertSubmitted(0);
-}
-
-TEST(std3DBabylon, PostPassesChainAndReadTheNormalAndDepthTargets)
-{
-    OpenStd3D();
-    const render::ShaderDesc& normalPass = std3DBabylonTest::shaders::postNormalFrag();
-    TEST_ASSERT_EQUAL_UINT32(2u, normalPass.textureCount);
-    // A shader that reads depth too: the Null device takes any blob, so invert's code serves.
-    render::ShaderDesc depthPass = std3DBabylonTest::shaders::postInvertFrag();
-    depthPass.textureCount = 3u;
-    TEST_ASSERT_TRUE(stdRenderBabylon_AddPostPass(normalPass));
-    TEST_ASSERT_TRUE(stdRenderBabylon_AddPostPass(depthPass));
-    TEST_ASSERT_TRUE(stdRenderBabylon_AddPostPass(std3DBabylonTest::shaders::postInvertFrag()));
-    TEST_ASSERT_EQUAL_size_t(3u, stdRenderBabylon_GetNumPostPasses());
-    TEST_ASSERT_EQUAL_size_t(3u, Null().recorded().size());
-    const render::PipelineHandle aPipelines[3] = { RecordedAt<render::PipelineCreated>(0).pipeline,
-        RecordedAt<render::PipelineCreated>(1).pipeline, RecordedAt<render::PipelineCreated>(2).pipeline };
-    TEST_ASSERT_TRUE(RecordedAt<render::PipelineCreated>(1).desc == ExpectedPostPipeline(depthPass));
-
-    // In order, each reading the one before; two targets in turn.
-    Null().clearRecorded();
-    TEST_ASSERT_EQUAL_INT(0, std3D_StartScene());
-    EndFrame();
-    TEST_ASSERT_EQUAL_size_t(2u + 6u + 7u + 5u + 1u, Null().recorded().size());
-    const render::TextureHandle normal = stdRenderBabylon_GetNormalTarget();
-    const render::TextureHandle depth  = stdRenderBabylon_GetDepthTarget();
-    const render::TextureHandle first  = AssertPostPass(2, aPipelines[0], { stdRenderBabylon_GetColorTarget(), normal });
-    const render::TextureHandle second = AssertPostPass(8, aPipelines[1], { first, normal, depth });
-    const render::TextureHandle third  = AssertPostPass(15, aPipelines[2], { second });
-    AssertSubmitted(20);
-    TEST_ASSERT_FALSE(first == second);
-    TEST_ASSERT_TRUE(third == first);
-    TEST_ASSERT_TRUE(stdRenderBabylon_GetPresentSource() == third);
-
-    // A new display size frees the targets; the mode set's present makes them at the new size.
-    stdDisplay_SetDefaultResolution(8u, 4u);
-    TEST_ASSERT_EQUAL_INT(0, stdDisplay_SetMode(0u, 0, 1u));
-    TEST_ASSERT_TRUE(ReadTexture(first, 0).empty());
-    TEST_ASSERT_TRUE(ReadTexture(second, 0).empty());
-    TEST_ASSERT_FALSE(stdRenderBabylon_GetPresentSource() == stdRenderBabylon_GetColorTarget());
-    TEST_ASSERT_EQUAL_size_t(8u * 4u * render::bytesPerTexel(stdRenderBabylon_GetColorFormat()),
-        Null().readTexture(stdRenderBabylon_GetPresentSource(), 0).size());
-}
-
-TEST(std3DBabylon, BadPostPassesAreRefused)
-{
-    // Not open.
-    TEST_ASSERT_FALSE(stdRenderBabylon_AddPostPass(std3DBabylonTest::shaders::postInvertFrag()));
-    TEST_ASSERT_EQUAL_size_t(0u, stdRenderBabylon_GetNumPostPasses());
-    stdRenderBabylon_ClearPostPasses();
-
-    OpenStd3D();
-    render::ShaderDesc noTexture = std3DBabylonTest::shaders::postInvertFrag();
-    noTexture.textureCount = 0u;
-    render::ShaderDesc fourTextures = noTexture;
-    fourTextures.textureCount = 4u;
-    render::ShaderDesc uniforms = std3DBabylonTest::shaders::postInvertFrag();
-    uniforms.uniformCount = 1u;
-    render::ShaderDesc noCode = std3DBabylonTest::shaders::postInvertFrag();
-    noCode.blobs.clear();
-    for ( const render::ShaderDesc* pDesc : { &noTexture, &fourTextures, &uniforms, &noCode } )
-    {
-        TEST_ASSERT_FALSE(stdRenderBabylon_AddPostPass(*pDesc));
-    }
-    TEST_ASSERT_EQUAL_size_t(0u, stdRenderBabylon_GetNumPostPasses());
-    TEST_ASSERT_EQUAL_size_t(0u, Null().recorded().size());
+    TEST_ASSERT_TRUE(stdRenderBabylon_GetPresentSource() == stdRenderBabylon_GetColorTarget());
+    TEST_ASSERT_EQUAL_INT(0, stdDisplay_Update());
+    TEST_ASSERT_TRUE(ReadTexture(output, 0).empty());
 }
 
 TEST(std3DBabylon, AntiAliasingAddsThreeSmaaPassesBeforeThePresent)
@@ -384,6 +316,9 @@ TEST(std3DBabylon, BloomAddsAPrefilterBlurAndCompositeBeforeTheToneMap)
         TEST_ASSERT_EQUAL_size_t(aDownSizes[i], texels(aPasses[2u + i]));
         TEST_ASSERT_TRUE(aPasses[2u + i].desc.colorTargets[0].load == render::LoadOp::DontCare);
     }
+
+    // The last two are both one texel here and still two targets.
+    TEST_ASSERT_FALSE(aPasses[4].desc.colorTargets[0].target == aPasses[5].desc.colorTargets[0].target);
 
     // Upsamples run from 1/32 back to 1/2, adding into the downsampled target.
     for ( size_t i = 0; i < 4u; ++i )

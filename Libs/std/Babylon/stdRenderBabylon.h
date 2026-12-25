@@ -6,27 +6,22 @@
 // where the device can) and a normal target (R10G10B10A2, or Rgba8 where the device can't render to
 // it; also sampled) that std3D's scene passes write beside the color. stdDisplay opens it
 // (stdDisplay_Open), sizes the back buffer (stdDisplay_SetMode) and ends each frame at
-// stdDisplay_Update with stdRenderBabylon_PresentFrame. That submit first runs the post-processing
-// chain, an ordered list of full-screen passes that is empty by default, then the built-in
-// depth-of-field stage when its cutscene or gameplay option is on and the game set a focus, then
-// the built-in light-shaft stage when it is on, the built-in lens-flare stage when it is on, then the
-// built-in bloom stage when it is on, and then, on a device with a swapchain, runs the built-in final
-// tone-map pass
-// over that output (the back buffer color when the chain is empty and the later stages are off) and writes it
-// to the swapchain at the presented size, sampling with linear filtering when the render scale is
-// not 1 so supersampled scenes resolve cleanly. When the
-// anti-aliasing option is on (SMAA 1x, engine.renderer.antiAliasing) the tone map writes an LDR
-// image at the presented size instead, three SMAA passes smooth the scene's edges, and the last one
-// writes the swapchain; with it off the image is byte-identical to the plain tone-map present.
-// Added: the sharpening option (AMD FidelityFX CAS, engine.renderer.sharpening) then runs one
-// contrast-adaptive sharpening pass on that presented-size LDR image, after SMAA or after the tone
-// map when anti-aliasing is off; at 0 it is skipped and the image is byte-identical. The vignette and
-// film-grain option then runs the Babylon postfx vignette and film-grain effects on a presented-size
-// image after it when either is on; both off skip them and leave the image byte-identical. It then composites the gameplay HUD layer (see std3D_BeginHudLayer and the getters below) over that
-// image, so no anti-aliasing, sharpening or other scene effect touches the HUD, before the prompt
-// and menu present overlays. std3D records its scenes and HUD layer into the same frame. stdRenderBabylon_ReadBackBuffer and _WriteBackBuffer
-// translate between the scene color target and the Bgra8 bytes the game and stdDisplay work with,
-// resampling between the scaled target and the display-sized image there.
+// stdDisplay_Update with stdRenderBabylon_PresentFrame.
+//
+// That submit runs one chain of effects over the scene, each when its option is on. Once per present, on the
+// HDR scene: the water ripples, the contact shadows, the level's shadows on the characters, the character
+// shadows, the ambient occlusion, the motion blur, the depth of field, the light shafts, the lens flare and
+// the bloom. Then, on a device with a swapchain, for the presented image: the final tone map, SMAA,
+// contrast-adaptive sharpening, the vignette and the film grain; the last one that runs writes the swapchain at
+// the presented size. Every effect that is off leaves the image byte-identical to the path without it. The tone
+// map samples the scene with linear filtering when the render scale is not 1, so supersampled scenes resolve
+// cleanly.
+//
+// After the chain comes the gameplay HUD layer (see std3D_BeginHudLayer and the getters below), so no effect
+// touches the HUD, and then the prompt and menu present overlays. std3D records its scenes and HUD layer into
+// the same frame. stdRenderBabylon_ReadBackBuffer and _WriteBackBuffer translate between the scene color
+// target and the Bgra8 bytes the game and stdDisplay work with, resampling between the scaled target and the
+// display-sized image there.
 //
 // The game keeps its video mode: the canvas and every screen coordinate are in display pixels, and
 // GetBackBufferWidth/Height answer those. Only the GPU scene targets are larger or smaller than the
@@ -34,8 +29,8 @@
 // mapped over the same display-sized viewport. ReadBackBuffer, and with it stdDisplay's lock and the
 // replay's frame output, always return the display-sized image.
 //
-// The chain and the final pass never write the back buffer: stdRenderBabylon_ReadBackBuffer, and
-// with it stdDisplay's lock and the replay's frame output, always read what the game drew.
+// The chain never writes the back buffer: stdRenderBabylon_ReadBackBuffer, and with it stdDisplay's
+// lock and the replay's frame output, always read what the game drew.
 //
 // Adapter code, C++ only: callers are the adapter files and the composition roots. Not thread-safe:
 // call from the game thread.
@@ -84,12 +79,13 @@ enum class StdRenderBabylonDeviceType
 bool stdRenderBabylon_TakeRenderOption(int* pArgc, char** argv, StdRenderBabylonDeviceType* pType);
 
 // Starts using pDevice, which must stay alive until stdRenderBabylon_Close. On a device with a
-// swapchain it creates the present pipeline and sampler. Returns false, logging why, for a null
-// pDevice, when already open, or when the present pipeline can't be created.
+// swapchain it creates the pipelines that write the window and their samplers. Returns false, logging
+// why and holding nothing, for a null pDevice, when already open, when the shared objects of the
+// output effects can't be created (with or without a swapchain), or when those pipelines can't.
 bool stdRenderBabylon_Open(babylon::render::Device* pDevice);
 
-// Abandons a frame that wasn't submitted, then destroys the back buffer, the present pipeline and
-// sampler and every texture and buffer whose destruction was deferred. A no-op when not open.
+// Abandons a frame that wasn't submitted, then destroys the back buffer, the effects, the
+// pipelines and samplers and every texture and buffer whose destruction was deferred. A no-op when not open.
 void stdRenderBabylon_Close();
 
 bool stdRenderBabylon_IsOpen();
@@ -213,50 +209,54 @@ bool stdRenderBabylon_GetAntiAliasing();
 bool stdRenderBabylon_SetSharpening(float strength);
 float stdRenderBabylon_GetSharpening();
 
-// Added: the built-in bloom stage on the 3D scene, before the tone map. strength is 0 (off) to 0.5
+// Added: the bloom on the 3D scene, the last effect before the tone map. strength is 0 (off) to 0.5
 // (the High choice); the prefilter's soft-knee threshold (0.6) and knee (0.3) and the option levels'
-// strengths live in stdRenderBabylon.cpp. On: a half-size soft-knee luminance prefilter, a
+// strengths live in the adapter. On: a half-size soft-knee luminance prefilter, a
 // downsample chain to 1/32 of the scene, additive tent upsamples back to 1/2 and a scene-sized
 // composite that adds the result times the strength to the scene; its targets are in the scene
-// format, at the scene size times the render scale, and are recreated when that size changes. The
-// tone map then reads the composite. Off: no bloom pass is recorded and the image is byte-identical
-// to the path without the option. The HUD layer, menus and prompts come after and are untouched.
-// A finite value outside 0..0.5 is clamped; a non-finite one is refused, logging why and changing
-// nothing. Opening reads engine.renderer.bloom (0 off, 1 Low, 2 Medium, 3 High = strength 0, 0.15,
-// 0.3, 0.5; default 1 in Enhanced builds, 0 in Retail/QOL-off ones); this setter changes it until
-// the next open. Closing frees the stage's targets and pipelines.
+// format, at the scene size times the render scale, and belong to the output chain, which frees them
+// after a frame without them. The tone map then reads the composite. Off: no bloom pass is recorded
+// and the image is byte-identical to the path without the option. A failure is logged once, and frames
+// are presented without bloom until this is set again. The HUD layer, menus and prompts come after and
+// are untouched. A finite value outside 0..0.5 is clamped; a non-finite one is refused, logging why and
+// changing nothing. Opening reads engine.renderer.bloom (0 off, 1 Low, 2 Medium, 3 High = strength 0,
+// 0.15, 0.3, 0.5; default 1 in Enhanced builds, 0 in Retail/QOL-off ones); this setter changes it until
+// the next open. Closing frees its targets and pipelines.
 bool stdRenderBabylon_SetBloom(float strength);
 float stdRenderBabylon_GetBloom();
 
-// Added: the built-in light-shaft stage over the HDR scene, after depth of field and before bloom.
-// level is 0 (Off), 1 (Low), 2 (Medium) or 3 (High); the strengths are 0, 0.25, 0.5 and 0.8 and
-// live with the stage's other constants in stdRenderBabylon.cpp. On: a half-resolution mask keeps
-// the bright sky pixels (the normal target's alpha is the sky surface tag), the mask's mean
-// weighted position is reduced to 1 x 1 on the GPU as the light position, a 40-tap radial blur of
-// the mask toward it is scaled by a strength smoothed over about 0.3 s of game time, and a
-// scene-sized composite adds the result to the HDR scene. No sky visible fades the strength to zero.
-// Off, or a failure, skips every pass and the image is byte-identical to the path without the
-// option. The HUD layer, menus and prompts come after and are untouched. A level outside 0..3 is
+// Added: the light shafts over the HDR scene, after depth of field and before the lens flare. level is
+// 0 (Off), 1 (Low), 2 (Medium) or 3 (High); the strengths are 0, 0.25, 0.5 and 0.8 and live in the
+// adapter. On: a half-resolution mask keeps the bright sky pixels (the normal target's alpha is the
+// sky surface tag), the mask's mean weighted position is reduced to 1 x 1 on the GPU as the light
+// position, a 40-tap radial blur of the mask toward it is scaled by a strength smoothed over about 0.3
+// s of game time, and a scene-sized composite adds the result to the HDR scene. No sky visible fades
+// the strength to zero. The strength moves once per presented frame, never for a capture, and starts
+// anew with a new back buffer. The other targets belong to the output chain, which frees them after a
+// frame without them. Off: no pass is recorded and the image is byte-identical to the path without the
+// option. A failure is logged once, and frames are presented without the shafts until this is set
+// again. The HUD layer, menus and prompts come after and are untouched. A level outside 0..3 is
 // clamped. Opening reads engine.renderer.lightShafts (default 1 Low in Enhanced builds, 0 in
-// Retail/QOL-off ones); this setter changes it until the next open. Closing frees the stage's
-// targets and pipelines.
+// Retail/QOL-off ones); this setter changes it until the next open. Closing frees the targets and
+// pipelines.
 bool stdRenderBabylon_SetLightShafts(int level);
 int stdRenderBabylon_GetLightShafts();
 
-// Added: the built-in lens-flare stage over the HDR scene, after the light-shaft stage and before
-// bloom, so the flare blooms with the rest of the bright image. It reuses the light-shaft stage's
-// GPU-reduced 1 x 1 sky centroid and its smoothed visible-sky strength (no readback): a few tinted
-// ghosts sit along the line from the light through the screen centre and a soft halo surrounds the
-// light, both scaled by the strength. With light shafts off, only the mask and centroid reduction
-// needed for the centroid run, not the shaft blur. No sky visible, or a centroid off screen, adds
-// nothing. Off, or a failure, records no pass and the image is byte-identical to the path without
-// it. The HUD layer, menus and prompts come after and are untouched. Opening reads
-// engine.renderer.lensFlare (default on in Enhanced builds, off without QOL); this setter changes
-// it until the next open. Closing frees the stage's target and pipeline.
+// Added: the lens flare over the HDR scene, after the light shafts and before bloom, so the flare
+// blooms with the rest of the bright image. It shares the light shafts' GPU-reduced 1 x 1 sky centroid
+// and smoothed visible-sky strength (no readback): a few tinted ghosts sit along the line from the
+// light through the screen centre and a soft halo surrounds the light, both scaled by the strength.
+// With light shafts off, only the mask and centroid reduction needed for the centroid run, not the
+// shaft blur. No sky visible, or a centroid off screen, adds nothing. Off: no pass is recorded and the
+// image is byte-identical to the path without it. A failure is logged once, and frames are presented
+// without the flare until this is set again; a failure of the shared sky light turns off both. The HUD
+// layer, menus and prompts come after and are untouched. Opening reads engine.renderer.lensFlare
+// (default on in Enhanced builds, off without QOL); this setter changes it until the next open.
+// Closing frees the target and pipeline.
 bool stdRenderBabylon_SetLensFlare(bool bEnabled);
 bool stdRenderBabylon_GetLensFlare();
 
-// Added: the vignette and film-grain stage on the presented-size LDR image, after SMAA and
+// Added: the vignette and the film grain on the presented-size LDR image, after SMAA and
 // sharpening and before the HUD layer composite, so the HUD, menus and prompts are untouched. The
 // vignette and the film grain are drawn by the Babylon postfx effects (babylon::postfx,
 // ADR-0043). The vignette smoothly darkens the corners, aspect-corrected, with the centre
@@ -271,55 +271,55 @@ bool stdRenderBabylon_GetVignette();
 bool stdRenderBabylon_SetFilmGrain(bool bEnabled);
 bool stdRenderBabylon_GetFilmGrain();
 
-// Added: the built-in water-ripple stage, after the post-processing chain and before depth of field.
-// On pixels whose normal target's alpha carries the water surface tag (1/3), the scene is sampled at
-// a small animated offset from two scrolling sine layers whose phase follows the frame's game time,
-// and a faint view-dependent highlight is added. The offset is a constant fraction of the output
-// height, so it scales with the resolution; a sample that lands on a non-water pixel falls back to
-// the unoffset sample, so geometry next to water never smears. Every other pixel is copied
-// unchanged. The HUD layer, menus and prompts come after and are untouched. Off, or a failure,
-// skips the pass and the image is byte-identical to the path without the option. Opening reads
+// Added: the water ripples over the HDR scene, the output chain's first effect. On pixels whose
+// normal target's alpha carries the water surface tag (1/3), the scene is sampled at a small
+// animated offset from two scrolling sine layers whose phase follows the frame's game time, and a
+// faint view-dependent highlight is added. The offset is a constant fraction of the output height,
+// so it scales with the resolution; a sample that takes in a non-water pixel falls back to the
+// unoffset sample, so geometry next to water never smears. Every other pixel is copied unchanged.
+// The HUD layer, menus and prompts come after and are untouched. Off, or a failure, skips the pass
+// and the image is byte-identical to the path without the option. Opening reads
 // engine.renderer.water.ripples (on in Enhanced builds, off in Retail/QOL-off ones); this setter
-// changes it until the next open. Reflections are not built: translucent water does not write depth,
-// so the depth target at a water pixel holds the scene behind it rather than the water plane, and a
-// screen-space ray march there would use the wrong depth.
+// changes it until the next open. Reflections are not built: translucent water does not write
+// depth, so the depth target at a water pixel holds the scene behind it rather than the water
+// plane, and a screen-space ray march there would use the wrong depth.
 bool stdRenderBabylon_SetWaterRipples(bool bEnabled);
 bool stdRenderBabylon_GetWaterRipples();
 
-// Added: the built-in screen-space ambient occlusion stage over the HDR scene, after the contact
-// shadows and before depth of field. level is 0 (Off), 1 (Low), 2 (Medium) or 3 (High); the sample
-// count, world-space radius, bias and intensity of each level live with the stage's other constants
-// in stdRenderBabylon.cpp. On: view-space positions and normals are reconstructed from the depth
-// target (the classic draws write a constant normal), an 8, 12 or 16 sample normal-oriented
-// hemisphere kernel is gathered at half the scene size in a fixed 4 x 4 interleaved rotation
-// pattern, a depth-aware 4 x 4 blur removes the pattern, and a scene-sized composite multiplies the
-// HDR colour by the result. Pixels tagged sky or water, and pixels with nothing drawn, are left
-// unchanged. Off, or a failure, skips every pass and the image is byte-identical to the path
-// without the option. The HUD layer, menus and prompts come after and are untouched. A level
-// outside 0..3 is clamped. Opening reads engine.renderer.ssao (default 1 Low in Enhanced builds, 0
-// in Retail/QOL-off ones); this setter changes it until the next open. Closing frees the stage's
-// targets and pipelines.
+// Added: the screen-space ambient occlusion over the HDR scene, an effect of the output chain after
+// the character shadows and before the motion blur. level is 0 (Off), 1 (Low), 2 (Medium) or 3
+// (High); the sample count, world-space radius, bias and intensity of each level live with the
+// adapter's other constants in stdRenderBabylonInternal.h. On: view-space positions and normals are
+// reconstructed from the depth target (the classic draws write a constant normal), an 8, 12 or 16
+// sample normal-oriented hemisphere kernel is gathered at half the scene size in a fixed 4 x 4
+// interleaved rotation pattern, a depth-aware 4 x 4 blur removes the pattern, and a scene-sized
+// composite multiplies the HDR colour by the result. Pixels tagged sky or water, and pixels with
+// nothing drawn, are left unchanged. Off, a device that can't sample the depth, or a failure skips
+// every pass and the image is byte-identical to the path without the option. The HUD layer, menus
+// and prompts come after and are untouched. A level outside 0..3 is clamped. Opening reads
+// engine.renderer.ssao (default 1 Low in Enhanced builds, 0 in Retail/QOL-off ones); this setter
+// changes it until the next open. Closing frees the effect's pipelines.
 bool stdRenderBabylon_SetSsao(int level);
 int stdRenderBabylon_GetSsao();
 
-// Added: the built-in screen-space contact-shadow stage over the HDR scene, after the water
-// ripples and before the ambient-occlusion stage, so ambient occlusion and every later stage read
-// its result. Babylon's postfx `ContactShadowEffect` (ADR-0043) draws it. One fixed overhead light,
-// 35 degrees from vertical and 30 degrees in azimuth in the Z-up game world, is converted to the
-// shader camera's view space from the transform given to std3D_SetCameraTransform; without a
-// camera transform the stage is skipped. A short ray is marched through the depth target toward
-// the light, and only ordinary surfaces (the normal target's alpha is the ordinary surface tag,
-// class 3) are darkened; sky-tagged, water-tagged, empty and the 0..0.1 first-person overlay pixels
-// are returned unchanged, as are the HUD, 2D layer, menus and prompts. Off, or a failure, records
-// no pass and the image is byte-identical to the path without the option. A setter before the
-// frame owner is open fails, logging why; closing frees the stage's target and the effect's
+// Added: the screen-space contact shadows, an effect of the output chain on the HDR scene, after
+// the water ripples and before the character shadows and the ambient occlusion, so every later
+// effect reads its result. Babylon's postfx `ContactShadowEffect` (ADR-0043) draws it. One fixed
+// overhead light, 35 degrees from vertical and 30 degrees in azimuth in the Z-up game world, is
+// converted to the shader camera's view space from the transform given to std3D_SetCameraTransform;
+// without a camera transform the effect is skipped. A short ray is marched through the depth target
+// toward the light, and only ordinary surfaces (the normal target's alpha is the ordinary surface
+// tag, class 3) are darkened; sky-tagged, water-tagged, empty and the 0..0.1 first-person overlay
+// pixels are returned unchanged, as are the HUD, menus and prompts. Off, a device that
+// can't sample the depth, or a failure leaves the image byte-identical to the path without the
+// option. A setter before the frame owner is open fails, logging why; closing frees the effect's
 // resources. Opening reads engine.renderer.contactShadows (default on in Enhanced builds, off in
 // Retail/QOL-off ones); this setter changes it until the next open.
 bool stdRenderBabylon_SetContactShadows(bool bEnabled);
 bool stdRenderBabylon_GetContactShadows();
 
-// Added: the built-in character-shadow stage over the HDR scene, after the contact shadows and
-// before the ambient-occlusion stage, so ambient occlusion and every later stage read its result.
+// Added: the character shadows, effects of the output chain on the HDR scene, after the contact shadows and
+// before the ambient occlusion, so every later effect reads their result.
 // Casters are all faces of the models of SITH_TF_SHADOW things (including faces turned away from the
 // camera): rdModel3 passes them in camera space through std3D_AddShadowCasterPolygon, before
 // back-face culling and clipping. Babylon's shadow module renders them into a 2048 overhead shadow
@@ -328,12 +328,12 @@ bool stdRenderBabylon_GetContactShadows();
 // the same fixed overhead light is blocked. Things outside the view frustum do not cast yet. The
 // light is the M11.1 light, 35 degrees from vertical and 30 degrees in azimuth in the Z-up world,
 // converted to the shader camera's view space from the transform given to std3D_SetCameraTransform;
-// without a camera transform, without casters, or when the map fails, the stage is skipped for that
+// without a camera transform, without casters, or when the map fails, they are skipped for that
 // frame and its image is byte-identical. `std3D_DrawsThingShadows` reports it so the game can skip
 // the original blob shadow while it is on; when it is off or could not be set up the blob stays.
 // Sky-tagged, water-tagged, empty and the 0..0.1 first-person overlay pixels are returned unchanged,
-// as are the HUD, 2D layer, menus and prompts. A setter before the frame owner is open fails, logging
-// why; closing frees the stage's target, the map and the effect's resources. Opening reads
+// as are the HUD, menus and prompts. A setter before the frame owner is open fails, logging
+// why; closing frees the map and the effect's resources. Opening reads
 // engine.renderer.shadows (default on in Enhanced builds, off in Retail/QOL-off ones); this setter
 // changes it until the next open.
 bool stdRenderBabylon_SetShadows(bool bEnabled);
@@ -358,31 +358,32 @@ bool stdRenderBabylon_GetLightShadows();
 bool stdRenderBabylon_SetTorchShadows(bool bEnabled);
 bool stdRenderBabylon_GetTorchShadows();
 
-// Added: the built-in camera motion-blur stage over the HDR scene, after the ambient-occlusion
-// stage and before depth of field. level is 0 (Off), 1 (Low), 2 (Medium) or 3 (High); each level's
-// tap count, shutter fraction and maximum blur length (a fraction of the output height) live with
-// the stage's other constants in stdRenderBabylon.cpp. The game feeds the camera each frame through
-// std3D_SetCameraTransform; the pass reconstructs each pixel's view position from the depth target
-// exactly as the ambient-occlusion pass does, takes it to the world with the current camera and into
-// the previous frame's camera, projects it with the same tangents and gathers the HDR scene along
-// the resulting screen-space velocity. Sky pixels take part, so a camera rotation blurs the sky;
-// pixels with nothing drawn and the first-person overlay (sz < 0.1) do not move. The blur is
-// skipped after a camera cut, when the frame's game-time step is zero, after a teleport or a large
-// snap, and on the first frame after open. Off, or a failure, skips the pass and the image is
-// byte-identical to the path without the option. The HUD layer, menus and prompts come after and
-// are untouched. A level outside 0..3 is clamped. Opening reads engine.renderer.motionBlur (default
-// 1 Low in Enhanced builds, 0 in Retail/QOL-off ones); this setter changes it until the next open.
-// Closing frees the stage's target and pipeline.
+// Added: the camera motion blur over the HDR scene, an Hdr effect of the output chain after the
+// ambient occlusion and before depth of field. level is 0 (Off), 1 (Low), 2 (Medium) or 3
+// (High); each level's tap count, shutter fraction and maximum blur length (a fraction of the
+// output height) live with the adapter's other constants in stdRenderBabylonInternal.h. The game
+// feeds the camera each frame through std3D_SetCameraTransform; the pass reconstructs each pixel's
+// view position from the depth target exactly as the ambient-occlusion pass does, takes it to the
+// world with the current camera and into the previous frame's camera, projects it with the same
+// tangents and gathers the HDR scene along the resulting screen-space velocity. Sky pixels take
+// part, so a camera rotation blurs the sky; pixels with nothing drawn and the first-person overlay
+// (sz < 0.1) do not move. The blur is skipped after a camera cut, when the frame's game-time step
+// is zero, after a teleport or a large snap, and on the first frame after open. Off, a device that
+// can't sample the depth, or a failure skips the pass and the image is byte-identical to the path
+// without the option. The HUD layer, menus and prompts come after and are untouched. A level
+// outside 0..3 is clamped. Opening reads engine.renderer.motionBlur (default 1 Low in Enhanced
+// builds, 0 in Retail/QOL-off ones); this setter changes it until the next open. Closing frees the
+// effect's pipeline.
 bool stdRenderBabylon_SetMotionBlur(int level);
 int stdRenderBabylon_GetMotionBlur();
 
-// Added: the current camera's world transform for the motion-blur stage, called by
+// Added: the current camera's world transform for the motion blur, called by
 // std3D_SetCameraTransform. aMatrix is 12 floats in rdCamera's model-matrix order: right, forward
 // and up basis vectors, then the world position. bCut marks a camera cut. Presentation state only.
 void stdRenderBabylon_SetCameraTransform(const float aMatrix[12], bool bCut);
 
 // Added: the frame's projection for the ambient-occlusion reconstruction. fovDegrees is the
-// horizontal fov at the 4:3 reference aspect, in degrees, as rdCamera's fov is; the stage derives
+// horizontal fov at the 4:3 reference aspect, in degrees, as rdCamera's fov is; the effect derives
 // the vertical tangent from it and the horizontal tangent from the real aspect (Hor+). nearPlane
 // and farPlane are the frame's planes. The values are presentation state only; invalid ones are
 // ignored.
@@ -392,22 +393,22 @@ void stdRenderBabylon_SetProjection(float fovDegrees, float nearPlane, float far
 // Presentation state only; a non-finite value is ignored and the step is clamped to 0.25 s.
 void stdRenderBabylon_SetFrameTime(float deltaTime);
 
-// Added: the built-in depth-of-field stage on the HDR scene, after the post-processing chain and
-// before bloom. The game feeds it each frame with std3D_SetFocus: the view-space distance from the
-// camera to its focus thing, whether the camera is a cutscene camera, and the frame's near and far
-// planes. The renderer smooths the distance over about 0.2 s of game time (it is presentation
-// state, never saved or simulated). The circle of confusion comes from the depth target
-// (linearised with the near and far planes): gameplay mode blurs only the background, with the
-// clear blur starting at three times the focus distance and strengthening over the next several
-// times that, so Indy, the foreground and the HUD-less near geometry stay sharp; cutscene mode
-// blurs both nearer and farther than the focus. A half-resolution gather blur (20 taps in a disc)
-// weighted by the circle of confusion is composited back over the scene with the same weight. The
-// constants live in stdRenderBabylon.cpp. Both options off, or no focus set this run, skip the
-// stage and the image is byte-identical to the path without it. The HUD layer, menus and prompts
-// come after and are untouched. Opening reads engine.renderer.dof.cutscenes and
-// engine.renderer.dof.gameplay (default 1 in Enhanced builds, 0 without QOL) and
-// engine.renderer.dof.strength (0.5..2.0, default 1.0); this setter changes them until the next
-// open. Closing frees the stage's targets and pipelines.
+// Added: the depth of field on the HDR scene, the output chain's Hdr effect after the motion blur
+// and before the light shafts. The game feeds it each frame with std3D_SetFocus: the view-space
+// distance from the camera to its focus thing, whether the camera is a cutscene camera, and the
+// frame's near and far planes. The renderer smooths the distance over about 0.2 s of game time (it
+// is presentation state, never saved or simulated). The circle of confusion comes from the depth
+// target (linearised with the near and far planes): gameplay mode blurs only the background, starting
+// at six times the focus distance (at least 1.5 units) and reaching full blur after another
+// twenty-four times the focus distance (at least 6 units), so Indy, the foreground and nearby
+// geometry stay sharp; cutscene mode blurs both nearer and farther than the focus. A half-resolution
+// gather blur (20 taps in a disc) weighted by the circle of confusion is composited back over the
+// scene with the same weight. The constants live in stdRenderBabylonDepthOfField.cpp. Both options
+// off, no focus set this run, or a device that can't sample the depth skip it and the image is
+// byte-identical to the path without it. The HUD layer, menus and prompts come after and are untouched. Opening reads
+// engine.renderer.dof.cutscenes and engine.renderer.dof.gameplay (default 1 in Enhanced builds, 0
+// without QOL) and engine.renderer.dof.strength (0.5..2.0, default 1.0); this setter changes them
+// until the next open. Closing frees the effect's pipelines.
 bool stdRenderBabylon_SetDepthOfField(bool bCutscenes, bool bGameplay, float strength);
 bool stdRenderBabylon_GetDepthOfFieldCutscenes();
 bool stdRenderBabylon_GetDepthOfFieldGameplay();
@@ -417,12 +418,18 @@ float stdRenderBabylon_GetDepthOfFieldStrength();
 // read it to prove the smoothing reaches its target.
 float stdRenderBabylon_GetFocusDistance();
 
-// Added: the per-frame focus input of the depth-of-field stage, called by std3D_SetFocus. distance
+// Added: the per-frame focus input of the depth of field, called by std3D_SetFocus. distance
 // is in view-space units, bCutscene selects the cutscene ramp, nearPlane and farPlane linearise the
 // depth target, and deltaTime is the frame's game time in seconds. The distance is smoothed here,
 // in presentation state only. A non-finite distance is ignored; a non-positive deltaTime snaps.
 void stdRenderBabylon_SetFocus(float distance, bool bCutscene, float nearPlane, float farPlane,
     float deltaTime);
+
+// Added: whether the depth of field leaves the sky as it is drawn, for a sky with stars in it, which
+// a blur would wash out. Only within the blur's radius of blurred geometry, such as a far horizon, it
+// still blends into the blur. Called by std3D_SetSharpSky; false after opening. Presentation state only.
+void stdRenderBabylon_SetSharpSky(bool bSharp);
+bool stdRenderBabylon_GetSharpSky();
 
 // The command list of the frame being recorded; begins a frame when none is. Must be open. The
 // reference is valid until stdRenderBabylon_SubmitFrame or stdRenderBabylon_Close.
@@ -459,10 +466,10 @@ struct StdRenderBabylonOverlayTarget
     std::uint32_t height = 0;
 };
 
-// An extra pass recorded on top of the presented frame: the callback runs after the post-processing
-// chain and the present pass of every presenting submit and before the single Device::submit(), on
-// the same command list. It must open and close its own passes and must not submit; the target is
-// the swapchain or the offscreen target of stdRenderBabylon_RenderPresentToTexture. For a swapchain
+// An extra pass recorded on top of the presented frame: the callback runs after the output chain
+// and the HUD layer of every presenting submit and before the single Device::submit(), on the same
+// command list. It must open and close its own passes and must not submit; the target is the
+// swapchain or the offscreen target of stdRenderBabylon_RenderPresentToTexture. For a swapchain
 // target, width and height are the game window's drawable size, or the back buffer's without a
 // window. Returns true when it recorded commands. pfn is called on the render thread while the
 // frame is open. Registering nullptr removes it. Open and Close clear it.
@@ -478,24 +485,27 @@ bool stdRenderBabylon_HasPresentOverlay();
 void stdRenderBabylon_SetHudOverlay(StdRenderBabylonPresentOverlay pfn, void* pUser);
 bool stdRenderBabylon_HasHudOverlay();
 
-// Draws what the last presenting submit presents (the post-processing chain's output, or the back
-// buffer) and the present overlay into target with one submit, without presenting. target must be
-// a Bgra8 color target of width x height; the caller reads it back and destroys it. Use this for
-// screenshots of the window, including the overlay a menu records on the swapchain. Returns false,
-// logging why, when not open, without a back buffer, while a frame is being recorded, or when the
-// device refuses the frame.
+// Draws the image of the last presenting submit, the HUD layer and the present overlay into target
+// with one submit, without presenting. target must be a Bgra8 color target of width x height; the
+// caller reads it back and destroys it. Use this for screenshots of the window, including the
+// overlay a menu records on the swapchain. Returns false, logging why, when not open, without a
+// back buffer, while a frame is being recorded, or when the device refuses the frame.
+//
+// Added: it shows the scene the last presenting submit kept, so an option of the bloom or an effect
+// before it that was set since shows only after the next one. Without a kept scene (nothing presented
+// since the back buffer was made) it shows the back buffer's scene without those effects.
 //
 // Added: width and height must be the size the real present uses (the window's drawable size, or
-// the back buffer without a window). The capture sizes the shared SMAA, sharpening and camera-effect
-// targets to them, so a different size destroys and recreates those targets; that is safe for a
-// one-off screenshot or a test with no present in flight, never for a per-frame caller. The flight
+// the back buffer without a window). The capture shares the output chain's scratch targets with the
+// present, so a different size makes extra targets, which are freed after an idle frame; that is fine
+// for a one-off screenshot or a test, never for a per-frame caller. The flight
 // recorder renders at the present size and scales the result down into its own ring afterwards.
 bool stdRenderBabylon_RenderPresentToTexture(babylon::render::TextureHandle target,
     std::uint32_t width, std::uint32_t height);
 
-// The built-in final tone-map pass's parameters. It runs after the post-processing chain (reading
-// the back buffer when the chain is empty) and writes the presented frame: the swapchain, or the
-// target of stdRenderBabylon_RenderPresentToTexture. It samples the source with a 1:1
+// The parameters of the final tone-map pass, the output chain's step from the HDR scene to the presented
+// size. It runs after the HDR effects (reading the back buffer when none ran) and writes the presented
+// image, or what the output effects after it read when one is on. It samples the source with a 1:1
 // nearest-neighbour sampler at render scale 1 (exactly the pre-M9.4 present) and with a linear
 // sampler otherwise, so the scaled scene resolves to the presented size. exposure is multiplied
 // into the sampled color before the operator. Operator 0 adds no curve and clamps each color
@@ -528,31 +538,13 @@ struct StdRenderBabylonToneMap
 void stdRenderBabylon_SetToneMap(const StdRenderBabylonToneMap& params);
 StdRenderBabylonToneMap stdRenderBabylon_GetToneMap();
 
-// Appends a pass to the post-processing chain. The pass draws one full-screen triangle (the vertex
-// shader of the present pass, Shaders/present.vert.hlsl, gives the fragment shader the texture
-// coordinate in TEXCOORD0, (0, 0) at the top left) into a target of the back buffer's size and the
-// scene color format (Rgba16F when the scene is), with no blending, depth or uniforms. Its fragment
-// shader reads fragment texture slots 0 to textureCount - 1 with a nearest, clamping sampler: slot 0
-// the previous pass's output (the back buffer color for the first pass), slot 1 the normal target,
-// slot 2 the depth target. Passes run in
-// the order added, at every presenting submit (stdRenderBabylon_SubmitFrame and
-// stdRenderBabylon_PresentFrame, with or without a swapchain), never at stdRenderBabylon_FlushFrame.
-// Returns false, logging why and changing nothing, when not open, for a shader that reads no texture,
-// more than three or any uniform block, for one that reads depth on a device that can't sample it,
-// and when the pipeline can't be created.
-bool stdRenderBabylon_AddPostPass(const babylon::render::ShaderDesc& fragmentShader);
-
-// Removes every pass of the chain and frees its targets; the present pass then reads the back buffer
-// again. A no-op when not open. stdRenderBabylon_Close does it too.
-void stdRenderBabylon_ClearPostPasses();
-
-size_t stdRenderBabylon_GetNumPostPasses();
-
-// What the final tone-map pass samples: the bloom composite after a presenting submit ran the bloom
-// stage, else the light-shaft composite, the depth-of-field output, the output of the chain's last
-// pass, else the back buffer color target (null without a back buffer). Its size is the scaled scene size (GetRenderWidth/Height). Its contents are those of
-// the last presenting submit; tests read it back. With the default tone map it is the presented
-// image up to the 0..1 clamp and the final pass's resample to the presented size.
+// What the final tone-map pass samples: the scene the last presenting submit kept, which is the output
+// of the last effect on the HDR scene that ran, or the back buffer color target without one. Setting an
+// option doesn't change it before the next presenting submit. Without a kept scene (nothing presented
+// since the back buffer was made) it is the back buffer color target, null without a back buffer. Its
+// size is the scaled scene size (GetRenderWidth/Height). Its contents are those of the last presenting
+// submit; tests read it back. With the default tone map it is the presented image up to the 0..1 clamp
+// and the final pass's resample to the presented size.
 babylon::render::TextureHandle stdRenderBabylon_GetPresentSource();
 
 #ifdef J3D_TEST
@@ -577,8 +569,8 @@ bool stdRenderBabylon_GetShadowMapViewToShadowForTest(
     babylon::shadow::Matrix4* pViewToShadowTexture);
 
 // Test-only: makes the next stdRenderBabylon_Open use the pre-M9.3 presentation so a test can
-// compare both paths in one run: a Bgra8 scene color target and the plain present pass, without the
-// tone map. It resets after that Open, and production builds don't compile the declaration.
+// compare both paths in one run: a Bgra8 scene color target and the output chain's plain copy, without
+// the tone map. It resets after that Open, and production builds don't compile the declaration.
 void stdRenderBabylon_ForceLegacyPresentationForTest(bool bLegacy);
 
 // Added: test-only. Reads the 1 x 1 light-shaft centroid after a presenting submit and writes its
@@ -590,8 +582,8 @@ bool stdRenderBabylon_GetLightShaftCentroidForTest(float* pU, float* pV, float* 
 // sample the composite uses) and writes it in red. Returns false without a presented shaft frame.
 bool stdRenderBabylon_GetLightShaftValueForTest(std::uint32_t x, std::uint32_t y, float* pValue);
 
-// Added: test-only. Writes the ambient-occlusion reconstruction's horizontal and vertical tangent
-// scales for the current scene size and projection. Returns false when not open.
+// Added: test-only. Writes the depth reconstruction's horizontal and vertical tangent scales
+// for the current scene size and projection. Returns false when not open.
 bool stdRenderBabylon_GetSsaoProjectionForTest(float* pTanHalfX, float* pTanHalfY);
 
 // Added: test-only. Converts the fixed overhead contact-shadow light from the shader camera basis
@@ -600,7 +592,7 @@ bool stdRenderBabylon_GetSsaoProjectionForTest(float* pTanHalfX, float* pTanHalf
 bool stdRenderBabylon_GetContactLightDirectionForTest(const float aCamera[12], float* pX,
     float* pY, float* pZ);
 
-// Added: test-only. Reads back the settings the contact-shadow stage applies, through the effect's
+// Added: test-only. Reads back the settings the contact shadows apply, through the effect's
 // settings() getter. Returns false when the contact-shadow effect is unavailable. Production
 // builds don't compile it.
 bool stdRenderBabylon_GetContactShadowSettingsForTest(
@@ -613,18 +605,14 @@ bool stdRenderBabylon_GetContactCameraMotionForTest(const float aCurrent[12],
     const float aPrevious[12], float aOut[12]);
 
 // Added: test-only. Reads the 1 x 1 light position and smoothed strength a presenting submit left,
-// whether they came from the light-shaft stage or from the lens-flare stage's mask reduction.
-// Returns false without such a submit. Production builds don't compile it.
+// with light shafts on or off. Returns false without a presented lens-flare frame. Production builds
+// don't compile it.
 bool stdRenderBabylon_GetLensFlareStateForTest(float* pU, float* pV, float* pStrength);
 
 // Added: test-only. Reads the smoothed lens-flare sky-mask visibility from the strength target's
 // green channel. Returns false without a presented lens-flare frame. Production builds don't
 // compile it.
 bool stdRenderBabylon_GetLensFlareVisibilityForTest(float* pVisibility);
-
-// Added: test-only. The number of textures the camera effects' scratch pool holds, idle or in use.
-// Returns 0 when the postfx objects are unavailable. Production builds don't compile it.
-std::size_t stdRenderBabylon_GetPostfxTargetCountForTest();
 #endif
 
 // Destroys texture now, or after the next submit while a frame is being recorded, since that frame

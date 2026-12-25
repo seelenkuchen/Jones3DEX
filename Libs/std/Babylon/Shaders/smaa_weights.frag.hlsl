@@ -1,5 +1,5 @@
-// Added: SMAA 1x blending weight calculation, the second pass of stdRenderBabylon's anti-aliasing
-// stage. Adapted from SMAA.hlsl of the SMAA reference implementation
+// Added: SMAA 1x blending weight calculation, the second pass of stdRenderBabylon's SMAA
+// output effect. Adapted from SMAA.hlsl of the SMAA reference implementation
 // (https://github.com/iryoku/smaa), preset high, with the area and search textures from that
 // project. It searches the edges texture and writes the horizontal and vertical blend weights.
 //

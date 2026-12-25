@@ -1,7 +1,7 @@
-// Added: SMAA 1x neighbourhood blending, the last pass of stdRenderBabylon's anti-aliasing stage.
+// Added: SMAA 1x neighbourhood blending, the last pass of stdRenderBabylon's SMAA output effect.
 // Adapted from SMAA.hlsl of the SMAA reference implementation (https://github.com/iryoku/smaa).
 // It combines the tone-mapped LDR image with its neighbours along the detected edges and writes
-// the presented frame.
+// the presented frame, or what the next output effect reads.
 //
 // Copyright (C) 2013 Jorge Jimenez (jorge@iryoku.com)
 // Copyright (C) 2013 Jose I. Echevarria (joseignacioechevarria@gmail.com)

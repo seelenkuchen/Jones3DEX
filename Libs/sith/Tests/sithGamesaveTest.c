@@ -4,8 +4,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <sith/Cog/sithCog.h>
+#include <sith/Devices/sithComm.h>
 #include <sith/Dss/sithGamesave.h>
 #include <sith/Dss/sithGamesaveSys.h>
+#include <sith/Gameplay/sithPlayer.h>
+#include <sith/Main/sithMain.h>
+#include <sith/World/sithWorld.h>
 
 #include <std/General/std.h>
 #include <std/General/stdColor.h>
@@ -13,11 +18,18 @@
 
 #include "../World/Tests/sithThingTestSupport.h"
 
+// The header test calls the internal save file writer directly; it is not in the public header.
+int J3DAPI sithGamesave_SaveFile(const char* pFilename);
+
 #define SITHGAMESAVE_TEST_FILE  "sithGamesaveTest.nds"
 #define SITHGAMESAVE_TEST_SHORT "sithGamesaveTest_short.nds"
 
 static tHostServices sithGamesaveTest_hostServices;
 static uint8_t sithGamesaveTest_aThumbnail[SITHSAVEGAME_THUMBSIZE];
+static SithWorld sithGamesaveTest_world;
+static SithThing sithGamesaveTest_player;
+static SithCogSymbol sithGamesaveTest_symbol;
+static SithCogSymbolTable sithGamesaveTest_symbolTable;
 
 TEST_GROUP(sithGamesave);
 
@@ -56,6 +68,18 @@ static int J3DAPI sithGamesaveTest_FileClose(tFileHandle fh)
 static size_t J3DAPI sithGamesaveTest_FileRead(tFileHandle fh, void* pData, size_t size)
 {
     return fread(pData, 1u, size, (FILE*)(uintptr_t)fh);
+}
+
+static size_t J3DAPI sithGamesaveTest_FileWrite(tFileHandle fh, const void* pData, size_t size)
+{
+    return fwrite(pData, 1u, size, (FILE*)(uintptr_t)fh);
+}
+
+static int J3DAPI sithGamesaveTest_SaveCallback(DPID idTo, unsigned int outstream)
+{
+    (void)idTo;
+    (void)outstream;
+    return 1;
 }
 
 static void sithGamesaveTest_DeleteFiles(void)
@@ -128,6 +152,7 @@ TEST_SETUP(sithGamesave)
     sithGamesaveTest_hostServices.pFileOpen     = sithGamesaveTest_FileOpen;
     sithGamesaveTest_hostServices.pFileClose    = sithGamesaveTest_FileClose;
     sithGamesaveTest_hostServices.pFileRead     = sithGamesaveTest_FileRead;
+    sithGamesaveTest_hostServices.pFileWrite    = sithGamesaveTest_FileWrite;
 
     std_g_pHS  = &sithGamesaveTest_hostServices;
     sith_g_pHS = &sithGamesaveTest_hostServices;
@@ -290,9 +315,76 @@ TEST(sithGamesave, TestReadThumbnailRejectsInvalidAndTruncatedFiles)
     TEST_ASSERT_EQUAL_INT(0, sithGamesave_ReadThumbnail(SITHGAMESAVE_TEST_FILE, NULL, sizeof(aRead)));
 }
 
+TEST(sithGamesave, TestPerformanceLevelIsAlwaysMax)
+{
+    TEST_ASSERT_EQUAL_INT(SITH_PERFORMANCELEVEL_MAX, sithGetPerformanceLevel());
+    TEST_ASSERT_EQUAL_INT(4, sithGetPerformanceLevel());
+}
+
+TEST(sithGamesave, TestRestoreIgnoresPerfLevel)
+{
+    NdsHeader header;
+    memset(&header, 0, sizeof(header));
+    header.version    = SITHSAVEGAME_FILEVERSION;
+    header.perflevel  = 0;
+    snprintf(header.aLevelFilename, sizeof(header.aLevelFilename), "missing.ndy");
+    sithGamesaveTest_WriteRaw(SITHGAMESAVE_TEST_FILE, &header, sizeof(header));
+
+    TEST_ASSERT_EQUAL_INT(1, sithWorld_Startup());
+    // The level file is absent, so restore fails after reading the header; its perflevel must
+    // not have changed the level the game reports.
+    TEST_ASSERT_EQUAL_INT(1, sithGamesave_Restore(SITHGAMESAVE_TEST_FILE, 0));
+    sithWorld_Shutdown();
+
+    TEST_ASSERT_EQUAL_INT(4, sithGetPerformanceLevel());
+}
+
+TEST(sithGamesave, TestSaveHeaderWritesPerfLevelFour)
+{
+    memset(&sithGamesaveTest_world, 0, sizeof(sithGamesaveTest_world));
+    snprintf(sithGamesaveTest_world.aName, sizeof(sithGamesaveTest_world.aName), "testlevel");
+    memset(&sithGamesaveTest_player, 0, sizeof(sithGamesaveTest_player));
+    memset(&sithGamesaveTest_symbolTable, 0, sizeof(sithGamesaveTest_symbolTable));
+    sithGamesaveTest_symbolTable.aSymbols = &sithGamesaveTest_symbol;
+
+    SithWorld* pPrevWorld          = sithWorld_g_pCurrentWorld;
+    SithThing* pPrevPlayer         = sithPlayer_g_pLocalPlayerThing;
+    SithCogSymbolTable* pPrevTable = sithCog_g_pSymbolTable;
+    SithMessageStream prevStream   = sithMessage_g_outputstream;
+
+    sithWorld_g_pCurrentWorld      = &sithGamesaveTest_world;
+    sithPlayer_g_pLocalPlayerThing = &sithGamesaveTest_player;
+    sithCog_g_pSymbolTable         = &sithGamesaveTest_symbolTable;
+    sithMessage_g_outputstream     = (SithMessageStream)0;
+    sithGamesave_SetSaveGameCallback(sithGamesaveTest_SaveCallback);
+
+    // The save callback makes SaveCurrentWorld fail after the header is written; the header bytes
+    // are already on disk.
+    TEST_ASSERT_EQUAL_INT(1, sithGamesave_SaveFile(SITHGAMESAVE_TEST_FILE));
+    sithGamesave_SetSaveGameCallback(NULL);
+
+    sithWorld_g_pCurrentWorld      = pPrevWorld;
+    sithPlayer_g_pLocalPlayerThing = pPrevPlayer;
+    sithCog_g_pSymbolTable         = pPrevTable;
+    sithMessage_g_outputstream     = prevStream;
+
+    uint8_t aFile[sizeof(NdsHeader)];
+    FILE* pFile = fopen(SITHGAMESAVE_TEST_FILE, "rb");
+    TEST_ASSERT_NOT_NULL(pFile);
+    TEST_ASSERT_EQUAL_size_t(sizeof(aFile), fread(aFile, 1u, sizeof(aFile), pFile));
+    TEST_ASSERT_EQUAL_INT(0, fclose(pFile));
+
+    int32_t perfLevel = 0;
+    memcpy(&perfLevel, aFile + 924, sizeof(perfLevel));
+    TEST_ASSERT_EQUAL_INT32(4, perfLevel);
+}
+
 TEST_GROUP_RUNNER(sithGamesave)
 {
     RUN_TEST_CASE(sithGamesave, TestThumbnailBoxFilterLayoutAndRounding);
     RUN_TEST_CASE(sithGamesave, TestReadThumbnailRoundTrips);
     RUN_TEST_CASE(sithGamesave, TestReadThumbnailRejectsInvalidAndTruncatedFiles);
+    RUN_TEST_CASE(sithGamesave, TestPerformanceLevelIsAlwaysMax);
+    RUN_TEST_CASE(sithGamesave, TestRestoreIgnoresPerfLevel);
+    RUN_TEST_CASE(sithGamesave, TestSaveHeaderWritesPerfLevelFour);
 }

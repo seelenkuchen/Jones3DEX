@@ -74,7 +74,6 @@ static char sith_aTmpScreenShotDirPath[SITH_PATHSIZE];
 static int sith_bDrawUnknown;
 static bool sith_bDrawPlayerMoveBounds = false; // Added: Init to false
 static bool sith_bDrawThingMoveBounds = false; // Added: Init to false
-static int sith_performanceLevel;
 
 rdVector3 sith_unknownPos;
 rdVector3 sith_unknownPos2;
@@ -126,7 +125,6 @@ void sithMain_ResetGlobals(void)
     sith_bDrawUnknown           = 0;
     sith_bDrawPlayerMoveBounds  = false;
     sith_bDrawThingMoveBounds   = false;
-    sith_performanceLevel       = 0;
     memset(sith_aLevelNdsFileNameBuf, 0, sizeof(sith_aLevelNdsFileNameBuf));
     memset(sith_aNdsLevelFilenameBuf, 0, sizeof(sith_aNdsLevelFilenameBuf));
 }
@@ -261,14 +259,11 @@ void sithShutdown(void)
     }
 }
 
-void J3DAPI sithSetPerformanceLevel(size_t level)
-{
-    sith_performanceLevel = level;
-}
-
+// Altered: the game always runs at the retail default performance level; there is no setting
+// (ADR-0048).
 int sithGetPerformanceLevel(void)
 {
-    return sith_performanceLevel;
+    return SITH_PERFORMANCELEVEL_MAX;
 }
 
 int J3DAPI sithOpenStatic(const char* pFilename)

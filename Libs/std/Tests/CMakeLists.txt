@@ -236,6 +236,8 @@ if (J3D_PLATFORM_BABYLON)
     list(APPEND STD3D_BABYLON_TESTED_SOURCES
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylon.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonBloom.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonFullscreenPass.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonSkyLight.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonCameraFx.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonColorGrading.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonContactShadows.cpp"
@@ -247,13 +249,14 @@ if (J3D_PLATFORM_BABYLON)
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonTorchShadows.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonLightShafts.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonMotionBlur.cpp"
-        "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonPostChain.cpp"
-        "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonPostfx.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonOutput.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonPresent.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonProjection.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonResample.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonSharpening.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonSmaa.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonSsao.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonToneMap.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonShadows.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonShadowMask.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdRenderBabylonWaterRipples.cpp"
@@ -286,11 +289,14 @@ if (J3D_PLATFORM_BABYLON)
         stdGeneralTest.c
         stdRenderReplayTest.c
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonTestEffect.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonTestEffect.h"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonTestSupport.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonTestSupport.h"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonDrawTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonPostTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/stdRenderBabylonOptionTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuRunner.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuToneMapTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuEffectsTest.cpp"
@@ -304,7 +310,25 @@ if (J3D_PLATFORM_BABYLON)
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonShadowCastersTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonLightShadowSlotsTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuSsaoMotionTest.cpp"
-        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuShaftsCameraFxTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuShaftsFlareTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuCameraFxTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuMotionFocusTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuOcclusionTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuParityTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuShadowStagesTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuWaterShiftTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuWaterTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonHdrEffectsTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonOutputEffectsTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonOutputPipelinesTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonOutputSceneTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonOutputTestSupport.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonOutputTestSupport.h"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonPresentPathTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonShadowEffectsTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonSkyLightTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonSwapchainDevice.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonSwapchainDevice.h"
         "${STD_BABYLON_SOURCE_DIR}/Tests/stdDisplayBabylonTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonFlightRecorderTest.cpp"
         ${STD3D_BABYLON_TESTED_SOURCES}
@@ -370,6 +394,14 @@ if (J3D_PLATFORM_BABYLON)
         LABELS "std;unit"
         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/std3DOnBabylon"
         ENVIRONMENT "SDL_VIDEO_DRIVER=$<IF:$<PLATFORM_ID:Darwin>,dummy,offscreen>"
+    )
+    # Unity runs only the tests its group runners name, so a forgotten entry would go unnoticed.
+    add_test(NAME std.BabylonTestsRegistered
+        COMMAND "${CMAKE_COMMAND}" "-DTEST_DIR=${STD_BABYLON_SOURCE_DIR}/Tests"
+            -P "${STD_BABYLON_SOURCE_DIR}/Tests/CheckTestsRegistered.cmake"
+    )
+    set_tests_properties(std.BabylonTestsRegistered PROPERTIES
+        LABELS "std;unit"
     )
     # Added: keep the Vulkan driver loaded under ASan so the device teardown is not a false leak.
     jones3d_sanitize_preload_gpu_driver(std.std3DOnBabylon)

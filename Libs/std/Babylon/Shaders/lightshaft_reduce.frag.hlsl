@@ -1,4 +1,4 @@
-// Added: one downsample step of stdRenderBabylon's light-shaft stage (M9.16), used with
+// Added: one downsample step of stdRenderBabylon's sky light (M9.16), used with
 // present.vert.hlsl. Written for this project. A four-tap box averages the previous level into the
 // next, halving each axis, until a 1 x 1 target holds the mean mask weight and the mean weighted
 // position. Averaging at every step keeps the values in 0..1, so a half-float target cannot

@@ -1,4 +1,4 @@
-// Added: the composite pass of stdRenderBabylon's depth-of-field stage (M9.14), used with
+// Added: the composite pass of stdRenderBabylon's depth of field (M9.14), an HDR effect, used with
 // present.vert.hlsl. Written for this project. It samples the HDR scene in fragment texture slot 0,
 // the half-resolution gather blur in slot 1 (with the linear, clamping sampler) and the scene depth
 // in slot 2, recomputes the circle of confusion and blends the blur over the scene by it. The scene
@@ -20,7 +20,8 @@ cbuffer Dof : register(b0, space3)
 cbuffer DofShape : register(b1, space3)
 {
     // Gameplay: x where the blur starts, y its span. Cutscene: x the dead zone around the focus,
-    // y its span.
+    // y its span. z: the depth from which on a pixel is sky that stays sharp, 0 for none. w: then the
+    // radius of the blur in pixels of the scene.
     float4 gDofShape;
 };
 
@@ -44,11 +45,38 @@ float CircleOfConfusion(float depth)
     return saturate((abs(depth - focus) - gDofShape.x) / max(gDofShape.y, 1.0e-4));
 }
 
+// How much a pixel of a sharp sky is blurred still, 0..1: the closer it is to blurred geometry the more,
+// so a far horizon keeps its soft edge. Geometry in focus doesn't count.
+float SkyBlur(float2 uv)
+{
+    float width;
+    float height;
+    gDepth.GetDimensions(width, height);
+    const float2 aDirections[4] = { float2(0.0, 1.0), float2(0.0, -1.0), float2(1.0, 0.0), float2(-1.0, 0.0) };
+    const int numSteps = 8;
+
+    float blur = 0.0;
+    for ( int i = 0; i < 4; ++i )
+    {
+        const float2 stepUv = aDirections[i] * gDofShape.w / (float(numSteps) * float2(width, height));
+        for ( int j = 1; j <= numSteps; ++j )
+        {
+            const float sz = gDepth.SampleLevel(gDepthSampler, uv + float(j) * stepUv, 0).r;
+            if ( sz < gDofShape.z )
+            {
+                blur = max(blur, CircleOfConfusion(LinearizeDepth(sz)) * float(numSteps + 1 - j) / float(numSteps));
+            }
+        }
+    }
+    return blur;
+}
+
 float4 main(float2 uv : TEXCOORD0) : SV_Target0
 {
     const float4 scene = gScene.SampleLevel(gSceneSampler, uv, 0);
-    const float depth = LinearizeDepth(gDepth.SampleLevel(gDepthSampler, uv, 0).r);
-    const float coc = CircleOfConfusion(depth);
+    const float sz = gDepth.SampleLevel(gDepthSampler, uv, 0).r;
+    const bool bSharpSky = gDofShape.z > 0.0 && sz >= gDofShape.z;
+    const float coc = bSharpSky ? SkyBlur(uv) : CircleOfConfusion(LinearizeDepth(sz));
     if ( coc <= 1.0e-4 )
     {
         return scene;

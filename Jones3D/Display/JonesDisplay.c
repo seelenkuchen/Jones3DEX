@@ -5,11 +5,15 @@
 
 #include <rdroid/Engine/rdCanvas.h>
 #include <rdroid/Main/rdroid.h>
+#include <rdroid/Primitives/rdParticleEffectDraw.h>
 #include <rdroid/Primitives/rdWallpaper.h>
 #include <rdroid/Raster/rdCache.h>
 
 #include <sith/Devices/sithSoundMixer.h>
 #include <sith/Engine/sithCamera.h>
+#include <sith/Engine/sithFirelight.h> // Added: lighter flame flicker setting
+#include <sith/Engine/sithMineCarLamps.h> // Added: minecar lamps setting
+#include <sith/Engine/sithStarrySky.h> // Added: starry night sky setting
 #include <sith/Engine/sithRender.h>
 #include <sith/Gameplay/sithTime.h>
 #include <sith/World/sithWorld.h>
@@ -331,12 +335,27 @@ int J3DAPI JonesDisplay_Open(JonesDisplaySettings* pSettings)
         stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_LITFACESENABLED, bLitFaces);
     }
 
+    // Added: enhanced particle drawing, read when the display opens. On in Enhanced, always off
+    // in Retail/QOL-off builds.
+    rdParticle_SetEffectEnabled(J3D_QOL_VALUE(
+        stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED, true), false));
+
     rdSetGeometryMode(pSettings->geoMode);
     rdSetLitFaces(bLitFaces); // Added
     // Added: M10.2 Lighting: Classic / Per-pixel, Per-pixel by default and forced off in Retail/QOL-off
     // builds. It takes effect only with lit faces, so the same call applies it here and from Options.
     JonesDisplay_SetPerPixelLighting((int)stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_PERPIXELLIGHTING,
         JONESDISPLAY_DEFAULT_PERPIXELLIGHTING));
+    // Added: lighter flame flicker, on in Enhanced and always off in Retail/QOL-off builds. It is
+    // applied here when the display opens and at once by the Options row.
+    sithFirelight_SetEnabled(J3D_QOL_VALUE(stdConfig_GetBool(
+        JONESDISPLAY_CFG_ENGINE_RENDER_FIRELIGHTFLICKER, true), false));
+    // Added: minecar lamps that react to speed, with the same rules.
+    sithMineCarLamps_SetEnabled(J3D_QOL_VALUE(stdConfig_GetBool(
+        JONESDISPLAY_CFG_ENGINE_RENDER_MINECARLAMPS, true), false));
+    // Added: stars on the night sky, applied the same way as the flicker.
+    sithStarrySky_SetEnabled(J3D_QOL_VALUE(stdConfig_GetBool(
+        JONESDISPLAY_CFG_ENGINE_RENDER_STARRYSKY, true), false));
     // Added: smooth Gouraud light inside world polygons: Enhanced on, Retail off.
     rdSetSmoothVertexLight(J3D_QOL_VALUE(true, false));
     sithRender_SetLightingMode(pSettings->lightMode);

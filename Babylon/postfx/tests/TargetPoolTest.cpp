@@ -13,6 +13,8 @@
 
 #include <doctest.h>
 
+#include <cstddef>
+
 namespace
 {
     using namespace babylon::postfx;
@@ -141,6 +143,96 @@ namespace
 
         const TextureHandle fresh = pool.acquire(16, 16, TextureFormat::Rgba8);
         CHECK_FALSE(fresh.isNull());
+        CHECK(pool.textureCount() == 1);
+    }
+
+    TEST_CASE("The target pool keeps a target out of circulation until unkeep")
+    {
+        NullDevice device;
+        TargetPool pool(device);
+
+        const TextureHandle kept = pool.acquire(16, 16, TextureFormat::Rgba8);
+        REQUIRE(pool.keep(kept));
+        CHECK(pool.keep(kept));
+        for ( int index = 0; index < 3; ++index )
+        {
+            pool.endFrame();
+            CHECK(pool.textureCount() == 1);
+        }
+        pool.releaseHeld();
+        const TextureHandle other = pool.acquire(16, 16, TextureFormat::Rgba8);
+        CHECK(other != kept);
+
+        // Unkept and unused, it goes like any other; an unkept one can be handed out again.
+        pool.unkeep(kept);
+        CHECK(pool.acquire(16, 16, TextureFormat::Rgba8) == kept);
+        pool.endFrame();
+        CHECK(pool.textureCount() == 2);
+        pool.endFrame();
+        CHECK(pool.textureCount() == 0);
+    }
+
+    TEST_CASE("The target pool frees an unkept target at the next endFrame unless it was touched")
+    {
+        NullDevice device;
+        TargetPool pool(device);
+
+        const TextureHandle kept = pool.acquire(16, 16, TextureFormat::Rgba8);
+        REQUIRE(pool.keep(kept));
+        pool.endFrame();
+
+        std::size_t expected = 0;
+        SUBCASE("untouched") {}
+        SUBCASE("touched")
+        {
+            pool.touch(kept);
+            expected = 1;
+        }
+        pool.unkeep(kept);
+        pool.endFrame();
+        CHECK(pool.textureCount() == expected);
+        pool.endFrame();
+        CHECK(pool.textureCount() == 0);
+    }
+
+    TEST_CASE("The target pool only keeps its own targets")
+    {
+        babylon::log::CaptureSink sink;
+        NullDevice device;
+        TargetPool pool(device);
+        const TextureHandle foreign = device.createTexture(TextureDesc{ 16, 16, 1,
+            TextureFormat::Rgba8, TextureUsage::Sampled });
+
+        CHECK_FALSE(pool.keep(foreign));
+        CHECK(sink.records().size() == 1);
+        CHECK_FALSE(pool.keep({}));
+        CHECK(sink.records().size() == 2);
+        pool.unkeep(foreign);
+        pool.touch(foreign);
+        CHECK(sink.records().size() == 2);
+    }
+
+    TEST_CASE("The target pool releaseAfter returns later targets and counts them as used")
+    {
+        NullDevice device;
+        TargetPool pool(device);
+
+        const TextureHandle early = pool.acquire(16, 16, TextureFormat::Rgba8);
+        const TargetPool::Checkpoint checkpoint = pool.checkpoint();
+        const TextureHandle late = pool.acquire(16, 16, TextureFormat::Rgba8);
+        pool.releaseAfter(checkpoint);
+
+        // Only the later target is free again.
+        CHECK(pool.acquire(16, 16, TextureFormat::Rgba8) == late);
+        pool.releaseAfter(checkpoint);
+        pool.endFrame();
+        CHECK(pool.textureCount() == 2);
+
+        // The point 0 returns everything.
+        CHECK(pool.acquire(16, 16, TextureFormat::Rgba8) == early);
+        pool.releaseAfter(0);
+        CHECK(pool.acquire(16, 16, TextureFormat::Rgba8) == early);
+        pool.endFrame();
         CHECK(pool.textureCount() == 1);
     }
 }

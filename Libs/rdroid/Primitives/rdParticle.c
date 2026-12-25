@@ -8,6 +8,7 @@
 #include <rdroid/Math/rdMath.h>
 #include <rdroid/Math/rdMatrix.h>
 #include <rdroid/Math/rdVector.h>
+#include <rdroid/Primitives/rdParticleEffectDraw.h>
 #include <rdroid/Raster/rdCache.h>
 
 #include <sith/World/sithWorld.h>
@@ -66,6 +67,12 @@ int J3DAPI rdParticle_NewEntry(rdParticle* pParticle, size_t num, float size, rd
     pParticle->size          = size;
     pParticle->sizeHalf      = size / 2.0f;
     pParticle->radius        = 0.0f;
+    pParticle->bEffect       = false; // Added: per-particle effect fields start disabled and empty
+    memset(&pParticle->effectStyle, 0, sizeof(pParticle->effectStyle));
+    pParticle->effectSeed    = 0;
+    pParticle->secEffectAge  = 0.0f;
+    pParticle->secEffectLife = 0.0f;
+    pParticle->msecBorn      = 0;
 
     pParticle->aVerticies      = (rdVector3*)STDMALLOC(sizeof(rdVector3) * pParticle->numVertices);
     pParticle->aVertMatCelNums = (int*)STDMALLOC(sizeof(*pParticle->aVertMatCelNums) * pParticle->numVertices);
@@ -98,6 +105,12 @@ rdParticle* J3DAPI rdParticle_Duplicate(const rdParticle* pOriginal)
     memcpy(pParticle->aVerticies, pOriginal->aVerticies, sizeof(rdVector3) * pOriginal->numVertices);
     memcpy(pParticle->aVertMatCelNums, pOriginal->aVertMatCelNums, sizeof(*pParticle->aVertMatCelNums) * pOriginal->numVertices);
     memcpy(pParticle->aExtraLights, pOriginal->aExtraLights, sizeof(rdVector4) * pOriginal->numVertices);
+    pParticle->bEffect       = pOriginal->bEffect; // Added: per-particle effect fields follow the cloud
+    pParticle->effectStyle   = pOriginal->effectStyle;
+    pParticle->effectSeed    = pOriginal->effectSeed;
+    pParticle->secEffectAge  = pOriginal->secEffectAge;
+    pParticle->secEffectLife = pOriginal->secEffectLife;
+    pParticle->msecBorn      = pOriginal->msecBorn;
     return pParticle;
 }
 
@@ -160,6 +173,12 @@ int J3DAPI rdParticle_LoadEntry(const char* pFilename, rdParticle* pParticle)
 {
     const char* pName = stdFileFromPath(pFilename);
     STD_STRCPY(pParticle->aName, pName);
+    pParticle->bEffect       = false; // Added: per-particle effect fields start disabled and empty
+    memset(&pParticle->effectStyle, 0, sizeof(pParticle->effectStyle));
+    pParticle->effectSeed    = 0;
+    pParticle->secEffectAge  = 0.0f;
+    pParticle->secEffectLife = 0.0f;
+    pParticle->msecBorn      = 0;
 
     if ( !stdConffile_Open(pFilename) )
     {
@@ -339,6 +358,12 @@ int J3DAPI rdParticle_Draw(const rdThing* pParticle, const rdMatrix34* pOrient)
     if ( pParticle->frustumCull == RDFRUSTUMCULL_OUTSIDE )
     {
         return 0;
+    }
+
+    // Added: draw enhanced snow/per-particle clouds through the new path when the cloud is active.
+    if ( rdParticleEffect_IsActive(pParticle->data.pParticle) )
+    {
+        return rdParticleEffect_Draw(pParticle, pOrient);
     }
 
     rdParticle* prdParticle = pParticle->data.pParticle;

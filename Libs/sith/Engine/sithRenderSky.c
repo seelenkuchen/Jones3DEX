@@ -83,6 +83,18 @@ void J3DAPI sithRenderSky_HorizonFaceToPlane(rdCacheProcEntry* pPoly, const rdFa
     }
 }
 
+// Added: the mapping of sithRenderSky_HorizonFaceToPlane for one screen position.
+void J3DAPI sithRenderSky_GetHorizonTexCoord(const rdFace* pFace, float sx, float sy, rdVector2* pOut)
+{
+    float xFactor = (sx - rdCamera_g_pCurCamera->pCanvas->center.x) * horizonScale;
+    float yFactor = (sy - rdCamera_g_pCurCamera->pCanvas->center.y) * horizonScale;
+
+    pOut->x = xFactor * lookRollCos - yFactor * lookRollSin + lookYaw
+        + sithWorld_g_pCurrentWorld->horizonSkyOffset.x + pFace->texVertOffset.x;
+    pOut->y = xFactor * lookRollSin + yFactor * lookRollCos + lookPitch
+        + sithWorld_g_pCurrentWorld->horizonSkyOffset.y + pFace->texVertOffset.y;
+}
+
 void J3DAPI sithRenderSky_CeilingFaceToPlane(rdCacheProcEntry* pPoly, const rdFace* pFace, const rdVector3* aVerts, const rdVector3* aTransformedVerts, size_t numVerts)
 {
     if ( pFace->pMaterial )

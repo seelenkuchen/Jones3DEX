@@ -339,9 +339,8 @@ namespace
     babylon::ui::Screen BuildDisplayTab(const JonesUiDisplayModel& model,
         const JonesUiDisplayValues& values, JonesUiDisplayLayout& layout)
     {
-        // ADR-0028: the Display tab has no Performance row. The applied value is still read and
-        // written unchanged, so existing configs and savegames keep their level.
-        babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout, false);
+        // ADR-0048: the Display tab has no Performance row; the game always runs at level 4.
+        babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout);
         SetTabs(screen, kJonesOptionsDisplayTab);
         KeepChangesOnBack(screen, layout.ok, layout.back);
         layout.back = babylon::ui::kNoWidget;
@@ -389,16 +388,24 @@ namespace
             JonesUiText_Get("The lighter casts shadows. Needs Per-pixel lighting.");
         screen.help[layout.torchShadows] = JonesUiText_Get(
             "Wall torches and lamps cast character shadows. Needs Per-pixel lighting.");
+        screen.help[layout.firelightFlicker] =
+            JonesUiText_Get("The lighter and torches flicker like real flames.");
+        screen.help[layout.mineCarLamps] =
+            JonesUiText_Get("Minecar lamps get brighter with speed and flicker near top speed.");
         screen.help[layout.motionBlur] = JonesUiText_Get(
             "Blur when the camera moves fast. Higher is stronger. Takes effect after a restart.");
         screen.help[layout.lensFlare] = JonesUiText_Get(
             "Lens flare when looking toward the sun. Takes effect after a restart.");
+        screen.help[layout.starrySky] =
+            JonesUiText_Get("Real stars and shooting stars in the night sky.");
         screen.help[layout.vignette] = JonesUiText_Get(
             "Slightly darker screen edges. Takes effect after a restart.");
         screen.help[layout.filmGrain] =
             JonesUiText_Get("Subtle film grain. Takes effect after a restart.");
         screen.help[layout.waterRipples] =
             JonesUiText_Get("Moving ripples on water. Takes effect after a restart.");
+        screen.help[layout.particlesEnhanced] =
+            JonesUiText_Get("More natural snow and particle effects.");
         screen.help[layout.dofCutscenes] = JonesUiText_Get(
             "Blurs the background in cutscenes. Takes effect after a restart.");
         screen.help[layout.dofGameplay] = JonesUiText_Get(

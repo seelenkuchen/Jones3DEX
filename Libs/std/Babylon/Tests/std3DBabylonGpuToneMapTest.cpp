@@ -1,5 +1,6 @@
 // The std3DBabylonGpu tone mapping and colour grading tests.
 // Part of the std3D Babylon adapter tests; see std3DBabylonTest.cpp for the fixture overview.
+#include "std3DBabylonTestEffect.h"
 #include "std3DBabylonTestSupport.h"
 
 using namespace std3DBabylonTest;
@@ -57,9 +58,9 @@ TEST(std3DBabylonGpu, ToneMapOperatorsAndFloatIntermediates)
     const int doubleExposure = capture(0xFF404040u);
     TEST_ASSERT_INT_WITHIN(2, neutralHalf, doubleExposure);
 
-    // A post pass that doubles its input writes 2.0; the chain keeps it because its target is the
+    // An effect that doubles its input writes 2.0; the chain keeps it because its target is the
     // scene's Rgba16F format. Only an HDR intermediate preserves that value.
-    TEST_ASSERT_TRUE(stdRenderBabylon_AddPostPass(std3DBabylonTest::shaders::postDoubleFrag()));
+    TEST_ASSERT_TRUE(AddTestEffect(std3DBabylonTest::shaders::postDoubleFrag()));
     stdRenderBabylon_SetToneMap(StdRenderBabylonToneMap{ 1.0f, 1u });
     RenderScene([&] { draw(0xFFFFFFFFu); });
     TEST_ASSERT_EQUAL_size_t(64u * 64u * render::bytesPerTexel(stdRenderBabylon_GetColorFormat()),
@@ -299,7 +300,7 @@ TEST(std3DBabylonGpu, TheWindowedFramePresentsThroughThePostChain)
         TEST_IGNORE_MESSAGE("no SDL GPU device");
     }
 
-    // Two windowed frames through a two-pass chain: every command accepted, no warning.
+    // Two windowed frames through two effects and the tone map: every command accepted, no warning.
     std::vector<std::string> aWarnings;
     bool bOpened    = false;
     bool bAdded     = false;
@@ -307,8 +308,8 @@ TEST(std3DBabylonGpu, TheWindowedFramePresentsThroughThePostChain)
     {
         babylon::log::CaptureSink sink;
         bOpened = stdRenderBabylon_Open(std3DBabylonTest_pDevice.get()) && stdRenderBabylon_SetBackBufferSize(32u, 24u, nullptr);
-        bAdded  = bOpened && stdRenderBabylon_AddPostPass(std3DBabylonTest::shaders::postInvertFrag())
-            && stdRenderBabylon_AddPostPass(std3DBabylonTest::shaders::postNormalFrag());
+        bAdded  = bOpened && AddTestEffect(std3DBabylonTest::shaders::postInvertFrag())
+            && AddTestEffect(std3DBabylonTest::shaders::postNormalFrag());
         for ( int frame = 0; bAdded && frame < 2; ++frame )
         {
             render::ClearColor red{ 1.0f, 0.0f, 0.0f, 1.0f };

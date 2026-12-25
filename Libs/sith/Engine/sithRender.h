@@ -118,6 +118,9 @@ void J3DAPI sithRender_SetMaxLightCollectDistance(float distance); // New
 //!< Renders sithWorld_g_pCurrentWorld from position of sithCamera_g_pCurCamera
 void sithRender_RenderScene(void); // Added from debug
 
+// Added: returns true when pSector is in this frame's visible-thing sector list.
+bool J3DAPI sithRender_IsThingSectorVisible(const SithSector* pSector);
+
 // Added: M9.20 fixed simulation tick (ADR-0039). Runs the draw work that mutates simulation-visible
 // state once per tick instead of once per drawn frame: the default-FOV visibility marks (SEEN,
 // SIGHTED, AI wake, renderFrame), the AI waypoint lasers and the polyline updates that consume

@@ -1,5 +1,5 @@
-// Added: the ambient-occlusion pass of stdRenderBabylon's screen-space ambient occlusion stage
-// (M9.17b), used with present.vert.hlsl. Written for this project; the depth-reconstruction and
+// Added: the ambient-occlusion pass of stdRenderBabylon's screen-space ambient occlusion
+// (M9.17b), an HDR effect, used with present.vert.hlsl. Written for this project; the depth-reconstruction and
 // normal-oriented-hemisphere formulation is the standard screen-space ambient occlusion technique.
 // It runs at half the scene size and writes the ambient-occlusion term in red: 1 means no
 // occlusion. The following depth-aware blur removes the fixed 4 x 4 rotation pattern.

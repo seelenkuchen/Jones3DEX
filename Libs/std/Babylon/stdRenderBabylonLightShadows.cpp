@@ -269,7 +269,7 @@ namespace stdRenderBabylonInternal
                 aFocus[1] = stdRenderBabylon_state.focusTarget;
             }
             std3DLightShadowSlots::Update(&stdRenderBabylon_lightShadowSlots, aCandidates.data(),
-                numCandidates, aFocus, rdroidToWorld.m, stdRenderBabylon_state.shaftDeltaTime);
+                numCandidates, aFocus, rdroidToWorld.m, stdRenderBabylon_state.frameDeltaTime);
 
             // The characters are already in P; the shared batch flips them into T.
             const std::vector<float>& aSharedPositions =

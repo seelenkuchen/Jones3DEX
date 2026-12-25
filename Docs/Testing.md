@@ -30,6 +30,7 @@ builds in two columns: the Null column (non-Windows) and the Babylon column
     - [🎞️ Trace Tests](#trace-tests)
     - [🎥 Renderer Testing](#renderer-testing)
         - [🎥 Render Capture And Replay](#render-capture)
+        - [🔍 Comparing Rendered Pixels Before And After A Change](#pixel-dump)
         - [🧪 Babylon Render Contract Tests](#babylon-render-contract-tests)
         - [🧪 std3D And stdDisplay On Babylon Tests](#std3d-on-babylon-tests)
         - [🖼️ Screenshot Pages](#screenshot-pages)
@@ -515,12 +516,39 @@ The headless Babylon column can write screenshots of chosen presents without a w
 `<dir>/frame-<n>.bmp` after those presents (present counts, not engine frames), in the same format as
 the windowed build. The options need `--render gpu`; with the default Null device the run exits `1`.
 
+<a name="pixel-dump"></a>
+
+#### 🔍 Comparing Rendered Pixels Before And After A Change
+
+A renderer change that must not alter the picture is checked by comparing the images the GPU tests capture.
+With `J3D_TEST_PIXEL_DUMP_DIR` set to a directory, every image `CapturePresented()` returns in
+`std3DBabylonTests` is also written there as raw BGRA bytes, top row first, named
+`<test>-<number>-<width>x<height>.bgra`. The directory is made when it is missing, and a file that can't be
+written fails the test. Without the variable nothing is written. Run the suite before and after the change,
+each time into a new directory, then compare them; no output means every image is the same:
+
+```bash
+# before the change, then again after it with $PWD/build/dump/after
+J3D_TEST_PIXEL_DUMP_DIR=$PWD/build/dump/before BABYLON_REQUIRE_GPU=1 ctest --test-dir <build> --output-on-failure -R std3DOnBabylon
+diff -r build/dump/before build/dump/after
+```
+
+Use an absolute path, since CTest runs the suite in its own working directory, and the same machine and GPU
+driver for both runs. `-v` hides the test names from the dump, so it fails with it. A new, renamed or reordered
+capture shows up as a difference too. The `std3DBabylonGpuParity` suite adds the scenes that combine the
+effects: all scene effects over several frames, every combination of the output effects, two render scales with
+the HUD, repeated captures and a back buffer resize. It also checks that each effect changes the picture. The
+images come from the capture path (`stdRenderBabylon_RenderPresentToTexture`); the passes that write a window's
+swapchain are not compared.
+
 <a name="babylon-render-contract-tests"></a>
 
 #### 🧪 Babylon Render Contract Tests
 
-`Babylon/render/tests/RenderContractTest.cpp` runs the same `Device` contract against the Null device
-(also one without B4G4R4A4 support) and the headless SDL GPU device. `NullDeviceTest.cpp` covers the Null
+Four files in `Babylon/render/tests/` run the same `Device` contract against the Null device (also one
+without B4G4R4A4 support) and the headless SDL GPU device: `RenderContractTest.cpp` (device, present modes,
+command lists and submit), `TextureContractTest.cpp`, `BufferContractTest.cpp` (buffers and samplers) and
+`PassContractTest.cpp`. `RenderContractHelpers.h` lists the backends. `NullDeviceTest.cpp` covers the Null
 backend's record and `SdlGpuDeviceTest.cpp` the SDL GPU device's driver, formats and swapchain; CTest runs
 them as `babylon.render`. The SDL GPU cases need a Vulkan device: on Linux CI that is Mesa's lavapipe from
 the `mesa-vulkan-drivers` package, and `SDL_VIDEO_DRIVER=offscreen` (set by the test properties) lets SDL
@@ -535,9 +563,12 @@ pushed tint, and two overlapping quads with a `LESS` depth test. On the SDL GPU 
 Rgba8 target back and compares pixels: exact where the quad edges fall on pixel boundaries, with a small
 tolerance where rounding is possible, and only pixels well inside or outside the triangle. The Null device
 does not rasterize, so the same scenes check that it accepts the same pipelines and records exactly the
-same command stream, and that the target keeps its clear color. A draw whose shader declares a texture or
-uniform slot that was not filled earlier in the pass is dropped with one warning on every device. The SDL
-image checks skip on a host without a GPU device, as above; the Null cases always run.
+same command stream, and that the target keeps its clear color. `ShadowDrawTest.cpp` draws depth-only shadow
+casters on the SDL GPU device: a comparison sampler on a layered depth texture, depth bias and depth clip.
+`UnfilledSlotTest.cpp` checks that a draw whose shader declares a texture, uniform or storage buffer slot that
+was not filled earlier in the pass is dropped with one warning on every device. `ShaderDescTest.cpp` checks the
+resource counts and formats `babylon_add_shaders()` generates. The SDL image checks skip on a host without a
+GPU device, as above; the Null cases always run.
 
 `Babylon/uirender/tests/RenderPainterTest.cpp` covers the `uirender` module (ADR-0033). Against the Null
 device it checks that quads sharing a texture and clip become one `Draw`, that the clip stack sets the
@@ -566,12 +597,15 @@ needs shaders.
 against values derived from the DX9 backend's rules. The GPU group repeats the texture readback and renders
 synthetic scenes on the SDL GPU device, comparing back-buffer pixels for formats, alpha test and blending, Z,
 fog, lines, points and perspective; it also checks the windowed present and that the replay writes BMP frames.
-Since M6.9a both groups cover the normal target and the post-processing chain: the Null group checks the scene
-pass's two color targets and the normal target's clears, and the command stream with the chain empty, with one
-pass and with three chained passes reading the normal and depth targets; the GPU group checks the constant
-normal where Z is written and the clear elsewhere, that a test pass (`Tests/Shaders/post_invert.frag.hlsl`)
-changes the presented image but not the back buffer that `stdRenderBabylon_ReadBackBuffer` returns, that a
-pass reads the normal target, and the windowed present through the chain.
+Since M6.9a both groups cover the normal target and the output chain: the Null group checks the scene pass's two
+color targets and the normal target's clears, and the command stream without an effect and with an added HDR
+effect; the GPU group checks the constant normal where Z is written and the clear elsewhere, that an HDR effect
+added by the test (`Tests/Shaders/post_invert.frag.hlsl`) changes the presented image but not the back buffer that
+`stdRenderBabylon_ReadBackBuffer` returns, that such an effect reads the normal target, and the windowed present
+through the chain. The `std3DBabylonPresentPath` group records the frame for the window with every combination of
+the output effects and with combinations of the HDR effects, on a Null device that reports a swapchain; the
+`std3DBabylonOutputEffects` and `std3DBabylonOutputScene` groups check failures and captures. The
+[order of a frame](arc42/05-building-blocks/Rendering-And-Visibility.md#the-order-of-a-frame) is in the arc42 docs.
 Since M6.9b both groups also cover lit draws (`std3D_DrawRenderListLit`): the Null group checks their pipeline
 (the lit shaders, the 56-byte `StdVertexLit` layout), their own vertex buffer and their place in the command
 stream next to a classic draw; the GPU group draws a quad with per-vertex normals and compares the normal
@@ -604,6 +638,10 @@ The GPU group draws a 3D frame with `std3D`, writes 2D pixels into it through th
 both layers back, so the CPU pixels lie between the frame's draws. The GPU cases use the same device and skip
 rule as the render contract tests. CTest runs the suite as `std.std3DOnBabylon` with `SDL_VIDEO_DRIVER=offscreen`
 (`dummy` on macOS).
+
+Unity runs only the tests a group runner names. `std.BabylonTestsRegistered` runs `CheckTestsRegistered.cmake`
+over `Libs/std/Babylon/Tests` and fails for a `TEST` without a `RUN_TEST_CASE` or a group nothing runs. The
+`std3DBabylonGpu` group, defined in several files, is registered in `std3DBabylonGpuRunner.cpp`.
 
 <a name="screenshot-pages"></a>
 
@@ -687,7 +725,8 @@ SDL's offscreen video driver, so it needs no display.
   its `NullPainter` records draw calls for the screen tests.
 
 The audio tests cover the interface and both backends. `babylon.audio` runs the same `Device` contract in
-`AudioContractTest.cpp` on the `NullDevice` and on the miniaudio backend with its null output
+`AudioContractTest.cpp` (the output), `SoundContractTest.cpp`, `VoiceContractTest.cpp` and
+`StreamContractTest.cpp` on the `NullDevice` and on the miniaudio backend with its null output
 (`MiniaudioOptions::useNullBackend`, `ma_backend_null`), so the suite needs no sound card. The Null backend
 advances playback through `advanceFrames()`; miniaudio has no controllable clock, so the clock-stepping cases
 report a skip there, and `MiniaudioDeviceTest.cpp` covers play-to-end and stream underrun on the host clock

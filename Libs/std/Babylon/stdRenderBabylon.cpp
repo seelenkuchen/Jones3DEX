@@ -6,15 +6,14 @@
 // swapchain (its null handle means the swapchain only as a pass attachment), so a pass is the only
 // way the render interface offers to put an offscreen target on the screen.
 //
-// A presenting submit runs the post-processing chain first: each pass draws the same full-screen
-// triangle with its own fragment shader into one of two targets the chain owns, in the scene color
-// format, so an Rgba16F scene keeps HDR values through the passes, reading the output of the pass
-// before (the back buffer color for the first) and, as its shader declares, the normal and depth
-// targets. The final tone-map pass then samples the last output instead of the back buffer and
-// writes the frame (the swapchain, or the target of RenderPresentToTexture). Its shader and
-// present.vert are the plain present pass plus exposure and the operator (0 clamp, 1 PBR Neutral,
-// 2 ACES fitted); at exposure 1 and operator 0 it clamps to 0..1 and presents the same image as the
-// pre-M9.3 present. The back buffer itself is never written by the chain or the final pass.
+// A presenting submit records the shadow maps first and then runs the output chain
+// (stdRenderBabylonOutput.h): each effect draws the same full-screen triangle with its own fragment
+// shader. The Hdr effects read the back buffer color and write targets in the scene color format, so an
+// Rgba16F scene keeps HDR values through them. The final tone-map pass, SMAA, sharpening, the vignette
+// and the film grain then write the frame: the swapchain, or the target of RenderPresentToTexture. The
+// tone map and present.vert are the plain present pass plus exposure and the operator (0 clamp, 1 PBR
+// Neutral, 2 ACES fitted); at exposure 1 and operator 0 it clamps to 0..1 and presents the same image as
+// the pre-M9.3 present. The chain never writes the back buffer itself.
 //
 // The scene color target is Rgba16F on a device that can render and sample it, else Bgra8, so
 // shaders may write values outside 0..1 for a later tone map. ReadBackBuffer and WriteBackBuffer
@@ -217,14 +216,6 @@ namespace stdRenderBabylonInternal
         return (uint8_t)std::lround(clamped * 255.0f);
     }
 
-    // The final pass's fragment shader: the tone map, or the plain present when a test forces the
-    // pre-M9.3 path.
-    const render::ShaderDesc& stdRenderBabylon_FinalFrag()
-    {
-        return stdRenderBabylon_state.bToneMap ? stdBabylon::shaders::tonemapFrag()
-                                               : stdBabylon::shaders::presentFrag();
-    }
-
     void stdRenderBabylon_DestroyDeferred()
     {
         for ( const render::TextureHandle texture : stdRenderBabylon_state.aDeferredTextures )
@@ -242,7 +233,7 @@ namespace stdRenderBabylonInternal
         stdRenderBabylon_state.aDeferredBuffers.clear();
     }
 
-    // The nearest-filtering, clamping sampler of the present and post passes, made on first use.
+    // The nearest-filtering, clamping sampler of the HUD composite at render scale 1, made on first use.
     bool stdRenderBabylon_EnsurePresentSampler()
     {
         if ( !stdRenderBabylon_state.presentSampler.isNull() )
@@ -259,7 +250,8 @@ namespace stdRenderBabylonInternal
         return !stdRenderBabylon_state.presentSampler.isNull();
     }
 
-    // The linear, clamping sampler of the final pass at a render scale other than 1, made on first use.
+    // The linear, clamping sampler of the HUD composite at a render scale other than 1, made on first
+    // use. The final pass samples with the same settings from the postfx objects.
     bool stdRenderBabylon_EnsureFinalSampler()
     {
         if ( !stdRenderBabylon_state.finalSampler.isNull() )
@@ -534,37 +526,27 @@ bool stdRenderBabylon_Open(render::Device* pDevice)
         ? render::TextureFormat::R10G10B10A2
         : render::TextureFormat::Rgba8;
 
+    // Added: the chain that presents, with its effects. Without it, which is logged there, nothing could
+    // be presented.
+    if ( !stdRenderBabylon_OpenOutput() )
+    {
+        stdRenderBabylon_Close();
+        return false;
+    }
+    stdRenderBabylon_OpenShadowMaps();
+
     const render::DeviceInfo& info = pDevice->info();
     if ( info.hasSwapchain )
     {
-        render::PipelineDesc desc;
-        desc.vertexShader   = stdBabylon::shaders::presentVert();
-        desc.fragmentShader = stdRenderBabylon_FinalFrag();
-        desc.primitive      = render::PrimitiveType::TriangleList;
-        desc.colorTargets   = { render::ColorTargetDesc{ info.swapchainFormat, {} } };
-
-        stdRenderBabylon_state.presentPipeline = pDevice->createPipeline(desc);
-        if ( !stdRenderBabylon_state.presentPipeline.isNull() )
-        {
-            stdRenderBabylon_state.hudPipeline =
-                stdRenderBabylon_CreateHudPipeline(info.swapchainFormat);
-        }
-        if ( stdRenderBabylon_state.presentPipeline.isNull() || stdRenderBabylon_state.hudPipeline.isNull()
+        stdRenderBabylon_state.hudPipeline = stdRenderBabylon_CreateHudPipeline(info.swapchainFormat);
+        if ( stdRenderBabylon_state.hudPipeline.isNull()
             || !stdRenderBabylon_EnsurePresentSampler() || !stdRenderBabylon_EnsureFinalSampler() )
         {
             STDLOG_ERROR("stdRenderBabylon_Open: could not create the final pass pipeline.\n");
-            pDevice->destroyPipeline(stdRenderBabylon_state.presentPipeline);
-            pDevice->destroyPipeline(stdRenderBabylon_state.hudPipeline);
-            pDevice->destroySampler(stdRenderBabylon_state.presentSampler);
-            pDevice->destroySampler(stdRenderBabylon_state.finalSampler);
-            stdRenderBabylon_state = StdRenderBabylonState{};
+            stdRenderBabylon_Close();
             return false;
         }
     }
-
-    // Added: the Babylon postfx objects the vignette and film grain draw with. A failure logs and
-    // leaves the effects unavailable; it does not fail the open.
-    static_cast<void>(stdRenderBabylon_OpenPostfx());
 
     return true;
 }
@@ -576,51 +558,20 @@ void stdRenderBabylon_Close()
         return;
     }
 
-    // Added: release the camera effects' postfx objects before the device goes.
-    stdRenderBabylon_ClosePostfx();
+    // Added: release the effects and the shadow maps before the device goes.
+    stdRenderBabylon_CloseOutput();
+    stdRenderBabylon_CloseShadowMaps();
     // Added: M11.4. The point-light shadow maps and their grid go with the device.
     stdRenderBabylon_CloseLightShadows();
 
     stdRenderBabylon_state.frame.reset();
-    stdRenderBabylon_ClearPostPasses();
     stdRenderBabylon_FreeBackBuffer();
     stdRenderBabylon_DestroyDeferred();
 
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.presentPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.capturePipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.hudPipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.hudCapturePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.smaaToneMapPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.smaaEdgePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.smaaWeightsPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.smaaBlendPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.smaaBlendCapturePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.smaaBlendCasPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.casToneMapPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.casPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.casCapturePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.bloomPrefilterPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.bloomDownsamplePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.bloomUpsamplePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.bloomCompositePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.dofGatherPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.dofCompositePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shaftMaskPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shaftReducePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shaftStrengthPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shaftBlurPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shaftCompositePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.flarePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.fxToneMapPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.waterRipplesPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.ssaoPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.ssaoBlurPipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.ssaoCompositePipeline);
-    stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.motionBlurPipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shadowMaskPipeline);
     stdRenderBabylon_state.pDevice->destroyPipeline(stdRenderBabylon_state.shadowMaskLitPipeline);
-    stdRenderBabylon_state.pDevice->destroyTexture(stdRenderBabylon_state.smaaAreaTexture);
-    stdRenderBabylon_state.pDevice->destroyTexture(stdRenderBabylon_state.smaaSearchTexture);
     stdRenderBabylon_state.pDevice->destroyTexture(stdRenderBabylon_state.colorGradingLut);
     stdRenderBabylon_state.pDevice->destroySampler(stdRenderBabylon_state.presentSampler);
     stdRenderBabylon_state.pDevice->destroySampler(stdRenderBabylon_state.finalSampler);
@@ -639,25 +590,14 @@ render::Device* stdRenderBabylon_GetDevice()
 
 void stdRenderBabylon_FreeBackBuffer()
 {
+    stdRenderBabylon_RestartOutput(); // it still reads the targets
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.colorTarget);
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.depthTarget);
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.normalTarget);
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.hudColorTarget);
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.hudNormalTarget);
     stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.hudDepthTarget);
-    stdRenderBabylon_FreePostTargets();
-    stdRenderBabylon_FreeSmaaTargets();
-    stdRenderBabylon_FreeCasTarget();
-    stdRenderBabylon_FreeBloomTargets();
-    stdRenderBabylon_FreeDoFTargets();
-    stdRenderBabylon_FreeWaterTargets();
-    stdRenderBabylon_FreeContactShadowTargets();
-    stdRenderBabylon_FreeShadowTargets();
-    stdRenderBabylon_FreeSsaoTargets();
-    stdRenderBabylon_FreeMotionBlurTarget();
-    stdRenderBabylon_FreeShaftTargets();
-    stdRenderBabylon_FreeFlareTargets();
-    stdRenderBabylon_FreeFxTarget();
+    stdRenderBabylon_FreeShadowMaskTarget();
     stdRenderBabylon_state.colorTarget     = {};
     stdRenderBabylon_state.depthTarget     = {};
     stdRenderBabylon_state.normalTarget    = {};
@@ -1006,7 +946,7 @@ void stdRenderBabylon_SetCameraTransform(const float aMatrix[12], bool bCut)
     stdRenderBabylon_ToShaderCamera(aMatrix, aNew);
 
     bool bReset = bCut || !stdRenderBabylon_state.bHasCameraTransform
-        || stdRenderBabylon_state.shaftDeltaTime <= 0.0f;
+        || stdRenderBabylon_state.frameDeltaTime <= 0.0f;
     if ( !bReset )
     {
         const float dx = aNew[3] - stdRenderBabylon_state.aLastCameraMatrix[3];
@@ -1083,7 +1023,7 @@ void stdRenderBabylon_SetFrameTime(float deltaTime)
     // presentation only. A long step (loading, a stalled frame) still settles within the fade time;
     // the growth is clamped so it cannot overflow the exponential.
     const float step = std::clamp(deltaTime, 0.0f, 0.25f);
-    stdRenderBabylon_state.shaftDeltaTime = step;
+    stdRenderBabylon_state.frameDeltaTime = step;
 
     // Added: accumulate the water phase in game time, so it pauses with the game and never runs on
     // wall-clock time. Wrapped to keep the float precise over a long session.

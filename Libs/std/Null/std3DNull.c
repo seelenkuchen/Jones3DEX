@@ -639,6 +639,12 @@ void J3DAPI std3D_SetFocus(float distance, bool bCutscene, float deltaTime)
     J3D_UNUSED(deltaTime);
 }
 
+void J3DAPI std3D_SetSharpSky(bool bSharp)
+{
+    // Added: depth of field is a Babylon presentation stage; the Null column draws nothing.
+    J3D_UNUSED(bSharp);
+}
+
 void J3DAPI std3D_SetFrameTime(float deltaTime)
 {
     // Added: light shafts are a Babylon presentation stage; the Null column draws nothing.

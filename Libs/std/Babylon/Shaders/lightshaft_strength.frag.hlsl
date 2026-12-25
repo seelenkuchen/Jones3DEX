@@ -1,4 +1,4 @@
-// Added: the strength pass of stdRenderBabylon's light-shaft stage (M9.16), used with
+// Added: the strength pass of stdRenderBabylon's sky light (M9.16), used with
 // present.vert.hlsl. Written for this project. It turns the 1 x 1 centroid's mean mask weight into
 // a strength (0 with no sky visible, 1 from the full-coverage threshold up) and smooths it against
 // the previous frame over about 0.3 s of game time, so the shafts fade instead of popping as the

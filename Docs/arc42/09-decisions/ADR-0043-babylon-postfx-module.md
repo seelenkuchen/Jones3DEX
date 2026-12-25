@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-25
 - **Relates to:** [ADR-0015](ADR-0015-babylon-modules-as-cmake-targets.md), [ADR-0041](ADR-0041-shadows.md),
-  [ADR-0042](ADR-0042-babylon-second-game.md)
+  [ADR-0042](ADR-0042-babylon-second-game.md), [ADR-0046](ADR-0046-hdr-once-per-frame-ldr-per-output.md)
 
 ## Context
 
@@ -47,5 +47,7 @@ of it (`babylon_add_shaders`).
   more effects are written; the M11.1 contact shadows are then a Babylon `Hdr` effect that needs depth.
 - An effect's look may differ slightly from the adapter's version; the switch happens only after the
   screenshot comparison of ADR-0042 item 4.
-- Until all generic effects have moved, the adapter keeps its own pass order and calls Babylon effects one by
-  one (item 4); adopting the whole chain in the adapter is a later step.
+- The adapter has moved onto the chain (2026-12-24): all full-screen effects of Jones3D EX run through one chain,
+  for the window and for captures. The adapter orders none itself; in front of the chain it records only the
+  shadow maps and the caster mask. The order is in
+  [Rendering-And-Visibility](../05-building-blocks/Rendering-And-Visibility.md#the-order-of-a-frame).

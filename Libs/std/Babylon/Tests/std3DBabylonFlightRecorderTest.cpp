@@ -6,8 +6,7 @@
 // file as the output directory. The shared main turns the recorder off for the other display
 // suites; each case here sets what it needs.
 #include "std3DBabylonTestSupport.h"
-
-#include "../stdRenderBabylonInternal.h"
+#include "std3DBabylonSwapchainDevice.h"
 
 #include <std/Babylon/stdBabylonEvents.h>
 #include <std/Babylon/stdDisplayBabylonInternal.h>
@@ -162,6 +161,67 @@ namespace
         stdRenderBabylon_SetMotionBlur(0);
         stdRenderBabylon_SetDepthOfField(false, false, 1.0f);
         stdRenderBabylon_SetToneMap(StdRenderBabylonToneMap{ 1.0f, 0u, 1.0f, 0u });
+    }
+
+    // The display at 64 x 48 with the recorder on and the output effects that need scratch targets.
+    void OpenRecordingWithOutputEffects()
+    {
+        OpenHeadless(64u, 48u);
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetAntiAliasing(true));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetSharpening(0.3f));
+        TEST_ASSERT_TRUE(stdRenderBabylon_SetVignette(true));
+        stdDisplayBabylonInternal::stdDisplay_FlightRecorderSetEnabledForTest(true);
+    }
+
+    // Presents and records ten frames on device, whose ring is 480 wide (480 x 360 here). The first
+    // makes every texture; the others make and destroy none. The effects draw at the window's size
+    // only: their Rgba8 targets are the only ones of that format.
+    void AssertRecordingMakesNoTexturePerFrame(SwapchainDevice& device)
+    {
+        OpenRecordingWithOutputEffects();
+        TEST_ASSERT_EQUAL_INT(0, stdDisplay_Update());
+        const size_t numAsked = device.numTexturesAsked;
+        const size_t numLive  = device.GetTextureCount();
+
+        for ( int i = 0; i < 9; ++i )
+        {
+            device.aFrames.clear();
+            TEST_ASSERT_EQUAL_INT(0, stdDisplay_Update());
+            TEST_ASSERT_EQUAL_size_t(numAsked, device.numTexturesAsked);
+            TEST_ASSERT_EQUAL_size_t(numLive, device.GetTextureCount());
+
+            size_t numEffectTargets = 0;
+            for ( const std::vector<render::Command>& aFrame : device.aFrames )
+            {
+                for ( const render::Command& command : aFrame )
+                {
+                    const render::BeginPass* pBegin = std::get_if<render::BeginPass>(&command);
+                    const render::TextureDesc* pDesc = pBegin && !pBegin->desc.colorTargets.empty()
+                        ? device.GetTextureDesc(pBegin->desc.colorTargets[0].target) : nullptr;
+                    if ( pDesc && pDesc->format == render::TextureFormat::Rgba8 )
+                    {
+                        TEST_ASSERT_EQUAL_UINT32(64u, pDesc->width);
+                        TEST_ASSERT_EQUAL_UINT32(48u, pDesc->height);
+                        ++numEffectTargets;
+                    }
+                }
+            }
+            // For each output: the tone map, SMAA's edges, weights and blend, and the sharpening.
+            const size_t numOutputs = device.info().hasSwapchain ? 2u : 1u;
+            TEST_ASSERT_EQUAL_size_t(5u * numOutputs, numEffectTargets);
+        }
+
+        TEST_ASSERT_EQUAL_size_t(stdDisplayBabylonInternal::stdDisplay_kFlightRecorderFrames,
+            stdDisplayBabylonInternal::stdDisplay_FlightRecorderGetTextureCountForTest());
+    }
+
+    SwapchainDevice& UseCountingDevice(bool bSwapchain)
+    {
+        std::unique_ptr<SwapchainDevice> pOwned = std::make_unique<SwapchainDevice>(
+            render::TextureFormat::Bgra8, bSwapchain);
+        SwapchainDevice* const pDevice = pOwned.get();
+        UseDevice(std::move(pOwned));
+        return *pDevice;
     }
 }
 
@@ -320,49 +380,15 @@ TEST(std3DBabylonFlightRecorder, SaveFailsAndLogsForAnUnwritableDirectory)
 
 TEST(std3DBabylonFlightRecorder, CapturingDoesNotResizeTheSharedPresentTargets)
 {
-    // The display is 64 x 48 while the recorder's ring is 480 wide (480 x 360 here). Before
-    // M11.7d's fix the capture asked for the ring size too and recreated the shared SMAA,
-    // sharpening and camera-effect targets every frame; that destroy/create racing the GPU is what
-    // crashed. The present-sized scratch keeps them at 64 x 48 and stable over the following
-    // frames.
-    OpenHeadless(64u, 48u);
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetAntiAliasing(true));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetSharpening(0.3f));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetVignette(true));
+    // Before M11.7d's fix the capture asked for the ring's size too and recreated the output effects'
+    // targets every frame; that destroy and create racing the GPU is what crashed.
+    AssertRecordingMakesNoTexturePerFrame(UseCountingDevice(false));
+}
 
-    using namespace stdRenderBabylonInternal;
-    stdDisplayBabylonInternal::stdDisplay_FlightRecorderSetEnabledForTest(true);
-    TEST_ASSERT_EQUAL_INT(0, stdDisplay_Update());
-
-    const render::TextureHandle casTarget  = stdRenderBabylon_state.casSourceTarget;
-    const render::TextureHandle fxTarget   = stdRenderBabylon_state.fxSourceTarget;
-    const render::TextureHandle smaaTarget = stdRenderBabylon_state.smaaColorTarget;
-    TEST_ASSERT_FALSE(casTarget.isNull());
-    TEST_ASSERT_FALSE(fxTarget.isNull());
-    TEST_ASSERT_FALSE(smaaTarget.isNull());
-    TEST_ASSERT_EQUAL_UINT32(64u, stdRenderBabylon_state.casWidth);
-    TEST_ASSERT_EQUAL_UINT32(48u, stdRenderBabylon_state.casHeight);
-    TEST_ASSERT_EQUAL_UINT32(64u, stdRenderBabylon_state.fxWidth);
-    TEST_ASSERT_EQUAL_UINT32(48u, stdRenderBabylon_state.fxHeight);
-    TEST_ASSERT_EQUAL_UINT32(64u, stdRenderBabylon_state.smaaWidth);
-    TEST_ASSERT_EQUAL_UINT32(48u, stdRenderBabylon_state.smaaHeight);
-
-    for ( int i = 0; i < 9; ++i )
-    {
-        TEST_ASSERT_EQUAL_INT(0, stdDisplay_Update());
-        TEST_ASSERT_TRUE(stdRenderBabylon_state.casSourceTarget == casTarget);
-        TEST_ASSERT_TRUE(stdRenderBabylon_state.fxSourceTarget == fxTarget);
-        TEST_ASSERT_TRUE(stdRenderBabylon_state.smaaColorTarget == smaaTarget);
-        TEST_ASSERT_EQUAL_UINT32(64u, stdRenderBabylon_state.casWidth);
-        TEST_ASSERT_EQUAL_UINT32(48u, stdRenderBabylon_state.casHeight);
-        TEST_ASSERT_EQUAL_UINT32(64u, stdRenderBabylon_state.fxWidth);
-        TEST_ASSERT_EQUAL_UINT32(48u, stdRenderBabylon_state.fxHeight);
-        TEST_ASSERT_EQUAL_UINT32(64u, stdRenderBabylon_state.smaaWidth);
-        TEST_ASSERT_EQUAL_UINT32(48u, stdRenderBabylon_state.smaaHeight);
-    }
-
-    TEST_ASSERT_EQUAL_size_t(stdDisplayBabylonInternal::stdDisplay_kFlightRecorderFrames,
-        stdDisplayBabylonInternal::stdDisplay_FlightRecorderGetTextureCountForTest());
+TEST(std3DBabylonFlightRecorder, WindowCapturesDoNotResizeTheSharedPresentTargets)
+{
+    // The same with a window: a normal present and the capture share the targets.
+    AssertRecordingMakesNoTexturePerFrame(UseCountingDevice(true));
 }
 
 TEST(std3DBabylonFlightRecorder, SaveScreenDoesNotWriteTheRecorder)
@@ -386,8 +412,8 @@ TEST(std3DBabylonFlightRecorder, SaveScreenDoesNotWriteTheRecorder)
 
 TEST(std3DBabylonFlightRecorder, GpuWindowCapturesKeepTheSharedPresentSize)
 {
-    // The same check with a real swapchain: a normal present and the capture both run at the
-    // window's 64 x 48, while the ring is 480 wide (480 x 360 here).
+    // The same frames with a real swapchain, where a target destroyed too early or made anew in every
+    // frame is what crashed. The device takes all of them without a warning.
     std3DBabylonGpuTest_pPlatform = babylon::platform::createSdlPlatform();
     if ( !std3DBabylonGpuTest_pPlatform )
     {
@@ -412,40 +438,23 @@ TEST(std3DBabylonFlightRecorder, GpuWindowCapturesKeepTheSharedPresentSize)
     TEST_ASSERT_NOT_NULL(pContext);
     pContext->pWindow = std3DBabylonGpuTest_pWindow.get();
 
-    OpenHeadless(64u, 48u);
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetAntiAliasing(true));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetSharpening(0.3f));
-    TEST_ASSERT_TRUE(stdRenderBabylon_SetVignette(true));
-    stdDisplayBabylonInternal::stdDisplay_FlightRecorderSetEnabledForTest(true);
-    TEST_ASSERT_EQUAL_INT(0, stdDisplay_Update());
+    OpenRecordingWithOutputEffects();
 
-    using namespace stdRenderBabylonInternal;
-    const render::TextureHandle casTarget  = stdRenderBabylon_state.casSourceTarget;
-    const render::TextureHandle fxTarget   = stdRenderBabylon_state.fxSourceTarget;
-    const render::TextureHandle smaaTarget = stdRenderBabylon_state.smaaColorTarget;
-    TEST_ASSERT_FALSE(casTarget.isNull());
-    TEST_ASSERT_FALSE(fxTarget.isNull());
-    TEST_ASSERT_FALSE(smaaTarget.isNull());
-    TEST_ASSERT_EQUAL_UINT32(64u, stdRenderBabylon_state.casWidth);
-    TEST_ASSERT_EQUAL_UINT32(48u, stdRenderBabylon_state.casHeight);
-    TEST_ASSERT_EQUAL_UINT32(64u, stdRenderBabylon_state.fxWidth);
-    TEST_ASSERT_EQUAL_UINT32(48u, stdRenderBabylon_state.fxHeight);
-    TEST_ASSERT_EQUAL_UINT32(64u, stdRenderBabylon_state.smaaWidth);
-    TEST_ASSERT_EQUAL_UINT32(48u, stdRenderBabylon_state.smaaHeight);
-
-    for ( int i = 0; i < 9; ++i )
+    int result = 0;
+    std::string warnings;
     {
-        TEST_ASSERT_EQUAL_INT(0, stdDisplay_Update());
-        TEST_ASSERT_TRUE(stdRenderBabylon_state.casSourceTarget == casTarget);
-        TEST_ASSERT_TRUE(stdRenderBabylon_state.fxSourceTarget == fxTarget);
-        TEST_ASSERT_TRUE(stdRenderBabylon_state.smaaColorTarget == smaaTarget);
-        TEST_ASSERT_EQUAL_UINT32(64u, stdRenderBabylon_state.casWidth);
-        TEST_ASSERT_EQUAL_UINT32(48u, stdRenderBabylon_state.casHeight);
-        TEST_ASSERT_EQUAL_UINT32(64u, stdRenderBabylon_state.fxWidth);
-        TEST_ASSERT_EQUAL_UINT32(48u, stdRenderBabylon_state.fxHeight);
-        TEST_ASSERT_EQUAL_UINT32(64u, stdRenderBabylon_state.smaaWidth);
-        TEST_ASSERT_EQUAL_UINT32(48u, stdRenderBabylon_state.smaaHeight);
+        babylon::log::CaptureSink sink;
+        for ( int i = 0; i < 10; ++i )
+        {
+            result |= stdDisplay_Update();
+        }
+        for ( const babylon::log::CapturedRecord& record : sink.records() )
+        {
+            warnings += record.message + "\n";
+        }
     }
+    TEST_ASSERT_EQUAL_INT(0, result);
+    TEST_ASSERT_EQUAL_STRING("", warnings.c_str());
 }
 
 TEST(std3DBabylonFlightRecorder, GpuWritesThePresentedColoursInOrder)
@@ -509,6 +518,7 @@ TEST_GROUP_RUNNER(std3DBabylonFlightRecorder)
     RUN_TEST_CASE(std3DBabylonFlightRecorder, ConfigReadsTheKeyWhenTheDisplayOpens);
     RUN_TEST_CASE(std3DBabylonFlightRecorder, SaveFailsAndLogsForAnUnwritableDirectory);
     RUN_TEST_CASE(std3DBabylonFlightRecorder, CapturingDoesNotResizeTheSharedPresentTargets);
+    RUN_TEST_CASE(std3DBabylonFlightRecorder, WindowCapturesDoNotResizeTheSharedPresentTargets);
     RUN_TEST_CASE(std3DBabylonFlightRecorder, SaveScreenDoesNotWriteTheRecorder);
     RUN_TEST_CASE(std3DBabylonFlightRecorder, GpuWindowCapturesKeepTheSharedPresentSize);
     RUN_TEST_CASE(std3DBabylonFlightRecorder, GpuWritesThePresentedColoursInOrder);

@@ -61,7 +61,6 @@ struct JonesUiDisplayValues
     std::size_t filter = 0;
     bool bFog = false;
     double fogDensity = 1.0;
-    std::size_t performance = 0;
     bool bHiPoly = false;
     bool bLitFaces = false;
     // Added: M10.2 Lighting: Classic (false) or Per-pixel (true).
@@ -87,16 +86,24 @@ struct JonesUiDisplayValues
     bool bLightShadows = true;
     // Added: M11.4b torch shadows, a toggle (on in Enhanced, off in Retail/QOL-off).
     bool bTorchShadows = true;
+    // Added: lighter flame flicker, a toggle (on in Enhanced, off in Retail/QOL-off).
+    bool bFirelightFlicker = true;
+    // Added: minecar lamps that react to speed, a toggle (on in Enhanced, off in Retail/QOL-off).
+    bool bMineCarLamps = true;
     // Added: index into the camera motion-blur choices (Off, Low, Medium, High; Low at index 1 in
     // Enhanced).
     std::size_t motionBlur = 1;
     // Added: lens flare, a toggle (on in Enhanced, off in Retail/QOL-off).
     bool bLensFlare = true;
+    // Added: starry night sky, a toggle (on in Enhanced, off in Retail/QOL-off).
+    bool bStarrySky = true;
     // Added: vignette and film grain, toggles (off in every build).
     bool bVignette = false;
     bool bFilmGrain = false;
     // Added: water ripples, a toggle (on in Enhanced, off in Retail/QOL-off).
     bool bWaterRipples = true;
+    // Added: enhanced particles, a toggle (on in Enhanced, off in Retail/QOL-off).
+    bool bParticlesEnhanced = true;
     // Added: depth of field, a toggle for cutscene cameras and one for gameplay cameras.
     bool bDofCutscenes = true;
     bool bDofGameplay = true;
@@ -136,7 +143,6 @@ struct JonesUiDisplayLayout
     std::size_t filter = 0;
     std::size_t fog = 0;
     std::size_t fogDensity = 0;
-    std::size_t performance = 0;
     std::size_t hiPoly = 0;
     std::size_t litFaces = 0;
     std::size_t lighting = 0; // Added: M10.2 Lighting: Classic / Per-pixel
@@ -150,11 +156,15 @@ struct JonesUiDisplayLayout
     std::size_t contactShadows = 0; // Added: M11.5 contact shadows toggle
     std::size_t lightShadows = 0; // Added: M11.4 light shadows toggle
     std::size_t torchShadows = 0; // Added: M11.4b torch shadows toggle
+    std::size_t firelightFlicker = 0; // Added: lighter flame flicker toggle
+    std::size_t mineCarLamps = 0; // Added: minecar lamps toggle
     std::size_t motionBlur = 0; // Added: M9.19 camera motion-blur level
     std::size_t lensFlare = 0; // Added: M9.18 lens flare toggle
+    std::size_t starrySky = 0; // Added: starry night sky toggle
     std::size_t vignette = 0; // Added: M9.18 vignette toggle
     std::size_t filmGrain = 0; // Added: M9.18 film grain toggle
     std::size_t waterRipples = 0; // Added: M9.17 water ripples toggle
+    std::size_t particlesEnhanced = 0; // Added: enhanced particles toggle
     std::size_t dofCutscenes = 0; // Added: M9.14 depth of field in cutscenes
     std::size_t dofGameplay = 0; // Added: M9.14 depth of field in gameplay
     std::size_t sharpening = 0; // Added
@@ -182,7 +192,6 @@ struct JonesUiDisplayModel
     int curBpp = 0;
     std::size_t curBitDepth = 0;
     std::size_t curResolution = 0;
-    int perfLevel = 4;
     bool bHiPoly = false;
     bool bLitFaces = false;
     bool bPerPixelLighting = false; // Added: engine.renderer.perPixelLighting
@@ -196,11 +205,15 @@ struct JonesUiDisplayModel
     bool bContactShadows = true; // Added: engine.renderer.contactShadows
     bool bLightShadows = true;   // Added: engine.renderer.lightShadows
     bool bTorchShadows = true;   // Added: engine.renderer.torchShadows
+    bool bFirelightFlicker = true; // Added: engine.renderer.firelight.flicker
+    bool bMineCarLamps = true;  // Added: engine.renderer.minecarLamps
     int motionBlur = 1;         // Added: engine.renderer.motionBlur, 0 off / 1 low / 2 medium / 3 high
     bool bLensFlare = true;     // Added: engine.renderer.lensFlare
+    bool bStarrySky = true;     // Added: engine.renderer.starrySky
     bool bVignette = false;     // Added: engine.renderer.vignette
     bool bFilmGrain = false;    // Added: engine.renderer.filmGrain
     bool bWaterRipples = true;  // Added: engine.renderer.water.ripples
+    bool bParticlesEnhanced = true; // Added: engine.renderer.particles.enhanced
     bool bDofCutscenes = true;  // Added: engine.renderer.dof.cutscenes
     bool bDofGameplay = true;   // Added: engine.renderer.dof.gameplay
     float sharpening = 0.3f;    // Added: engine.renderer.sharpening, 0..1
@@ -216,11 +229,9 @@ struct JonesUiDisplayModel
 JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDisplayEnv,
     JonesDisplaySettings* pSettings, JonesUiDisplayValues& values);
 
-// Builds the rows from values. bShowPerformance is false for the Options
-// Display tab, which drops the Performance row while the apply path still
-// writes the stored level unchanged.
+// Builds the rows from values. There is no Performance row (ADR-0048).
 babylon::ui::Screen JonesUiDisplay_BuildScreen(const JonesUiDisplayModel& model,
-    const JonesUiDisplayValues& values, JonesUiDisplayLayout& layout, bool bShowPerformance);
+    const JonesUiDisplayValues& values, JonesUiDisplayLayout& layout);
 
 // Reads the current widget values while screen is open.
 void JonesUiDisplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId screen,

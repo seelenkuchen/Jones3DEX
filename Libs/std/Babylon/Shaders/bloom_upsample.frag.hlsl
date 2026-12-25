@@ -1,4 +1,4 @@
-// Added: one upsample step of stdRenderBabylon's built-in bloom stage, used with present.vert.hlsl.
+// Added: one upsample step of stdRenderBabylon's bloom, an HDR effect, used with present.vert.hlsl.
 // A separable 3 x 3 tent filter widens the smaller bloom target and the pass blends its result into
 // the next larger target with additive blending, which still holds that level's downsampled image.
 // gUpsample.xy is the source texel size; running from 1/32 back to 1/2 accumulates the falloff.

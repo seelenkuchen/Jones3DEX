@@ -1,127 +1,73 @@
-// The bloom stage of the Babylon render adapter.
+// The bloom of the Babylon render adapter: its effect and its option.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
+#include "stdRenderBabylonBloom.h"
+
+#include <babylon/postfx/Resources.h>
+#include <babylon/postfx/TargetPool.h>
 #include <babylon/render/CommandList.h>
 #include <babylon/render/Device.h>
 #include <babylon/render/Handle.h>
 #include <babylon/render/Pipeline.h>
-#include <babylon/render/Sampler.h>
 #include <babylon/render/Texture.h>
 #include <babylon/shaders/stdBabylonShaders.h>
-#include <babylon/platform/Window.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
-#include <cstring>
-#include <optional>
-#include <span>
-#include <variant>
-#include <vector>
 
 #include <std/General/std.h>
-#include <std/General/stdConfig.h>
 
-#include "stdBabylon.h"
 #include "stdRenderBabylon.h"
+#include "stdRenderBabylonFullscreenPass.h"
 #include "stdRenderBabylonInternal.h"
 
 namespace render = babylon::render;
+namespace postfx = babylon::postfx;
 using namespace stdRenderBabylonInternal;
 
 namespace
 {
     constexpr float stdRenderBabylon_kBloomThreshold = 0.6f;
     constexpr float stdRenderBabylon_kBloomKnee      = 0.3f;
+    constexpr int stdRenderBabylon_kBloomLevels      = 5; // half, quarter, eighth, sixteenth, 1/32
 
-    // Added: a bloom target dimension at level 1 (half) to 5 (1/32), rounded to nearest and at least
-    // one texel so a tiny scene still has every level.
+    // A bloom target dimension at level 1 (half) to 5 (1/32), rounded to nearest and at least one
+    // texel so a tiny scene still has every level.
     uint32_t stdRenderBabylon_BloomDimension(uint32_t size, int level)
     {
         return std::max(1u, (size + (1u << (level - 1))) >> level);
     }
+}
 
-    // Added: the bloom stage's half, quarter, eighth, sixteenth, 1/32 and scene-size composite
-    // targets, made when their size changes. False, logging why, when one can't be created.
-    bool stdRenderBabylon_EnsureBloomTargets(uint32_t width, uint32_t height)
+namespace stdRenderBabylonInternal
+{
+    StdRenderBabylonBloomEffect::StdRenderBabylonBloomEffect(render::TextureFormat sceneFormat)
+        : m_sceneFormat(sceneFormat)
     {
-        if ( width == 0 || height == 0 )
-        {
-            return false;
-        }
-
-        if ( !stdRenderBabylon_state.aBloomTargets[0].isNull()
-            && stdRenderBabylon_state.bloomWidth == width
-            && stdRenderBabylon_state.bloomHeight == height )
-        {
-            return true;
-        }
-
-        stdRenderBabylon_FreeBloomTargets();
-
-        render::TextureDesc desc;
-        desc.mipLevels = 1;
-        desc.format    = stdRenderBabylon_state.colorFormat;
-        desc.usage     = render::TextureUsage::ColorTarget | render::TextureUsage::Sampled;
-
-        for ( int level = 1; level <= stdRenderBabylon_kBloomLevels; ++level )
-        {
-            desc.width  = stdRenderBabylon_BloomDimension(width, level);
-            desc.height = stdRenderBabylon_BloomDimension(height, level);
-            const render::TextureHandle target = stdRenderBabylon_state.pDevice->createTexture(desc);
-            if ( target.isNull() )
-            {
-                STDLOG_ERROR("stdRenderBabylon: could not create the %ux%u bloom target.\n",
-                    desc.width, desc.height);
-                stdRenderBabylon_FreeBloomTargets();
-                return false;
-            }
-            stdRenderBabylon_state.aBloomTargets[level - 1] = target;
-        }
-
-        desc.width  = width;
-        desc.height = height;
-        const render::TextureHandle composite = stdRenderBabylon_state.pDevice->createTexture(desc);
-        if ( composite.isNull() )
-        {
-            STDLOG_ERROR("stdRenderBabylon: could not create the %ux%u bloom composite.\n", width, height);
-            stdRenderBabylon_FreeBloomTargets();
-            return false;
-        }
-
-        stdRenderBabylon_state.bloomCompositeTarget = composite;
-        stdRenderBabylon_state.bloomWidth           = width;
-        stdRenderBabylon_state.bloomHeight          = height;
-        return true;
     }
 
-    // Added: the bloom stage's pipelines, made on first use. The upsample pipeline blends additively
-    // into the next larger target, which still holds its downsampled image.
-    bool stdRenderBabylon_EnsureBloomResources()
+    void StdRenderBabylonBloomEffect::setStrength(float strength)
     {
-        if ( stdRenderBabylon_state.bBloomSetupFailed )
-        {
-            return false;
-        }
+        m_strength = strength;
+    }
 
-        render::PipelineDesc desc;
-        desc.vertexShader = stdBabylon::shaders::presentVert();
-        desc.primitive    = render::PrimitiveType::TriangleList;
-        desc.colorTargets = { render::ColorTargetDesc{ stdRenderBabylon_state.colorFormat, {} } };
-
-        if ( stdRenderBabylon_state.bloomPrefilterPipeline.isNull() )
+    bool StdRenderBabylonBloomEffect::prepare(render::Device& device)
+    {
+        m_pDevice = &device;
+        if ( m_prefilterPipeline.isNull() )
         {
-            desc.fragmentShader = stdBabylon::shaders::bloomPrefilterFrag();
-            stdRenderBabylon_state.bloomPrefilterPipeline =
-                stdRenderBabylon_state.pDevice->createPipeline(desc);
+            m_prefilterPipeline = stdRenderBabylon_CreateFullscreenPipeline(device,
+                stdBabylon::shaders::bloomPrefilterFrag(), m_sceneFormat);
         }
-        if ( stdRenderBabylon_state.bloomDownsamplePipeline.isNull() )
+        if ( m_downsamplePipeline.isNull() )
         {
-            desc.fragmentShader = stdBabylon::shaders::bloomDownsampleFrag();
-            stdRenderBabylon_state.bloomDownsamplePipeline =
-                stdRenderBabylon_state.pDevice->createPipeline(desc);
+            m_downsamplePipeline = stdRenderBabylon_CreateFullscreenPipeline(device,
+                stdBabylon::shaders::bloomDownsampleFrag(), m_sceneFormat);
         }
-        if ( stdRenderBabylon_state.bloomUpsamplePipeline.isNull() )
+        if ( m_upsamplePipeline.isNull() )
         {
+            // Adds to the next larger level, which still holds its downsampled image.
             render::BlendState blend;
             blend.enabled  = true;
             blend.srcColor = render::BlendFactor::One;
@@ -130,179 +76,142 @@ namespace
             blend.srcAlpha = render::BlendFactor::One;
             blend.dstAlpha = render::BlendFactor::One;
             blend.alphaOp  = render::BlendOp::Add;
-            desc.fragmentShader = stdBabylon::shaders::bloomUpsampleFrag();
-            desc.colorTargets   = { render::ColorTargetDesc{ stdRenderBabylon_state.colorFormat, blend } };
-            stdRenderBabylon_state.bloomUpsamplePipeline =
-                stdRenderBabylon_state.pDevice->createPipeline(desc);
-            desc.colorTargets = { render::ColorTargetDesc{ stdRenderBabylon_state.colorFormat, {} } };
+            m_upsamplePipeline = stdRenderBabylon_CreateFullscreenPipeline(device,
+                stdBabylon::shaders::bloomUpsampleFrag(), m_sceneFormat, blend);
         }
-        if ( stdRenderBabylon_state.bloomCompositePipeline.isNull() )
+        if ( m_compositePipeline.isNull() )
         {
-            desc.fragmentShader = stdBabylon::shaders::bloomCompositeFrag();
-            stdRenderBabylon_state.bloomCompositePipeline =
-                stdRenderBabylon_state.pDevice->createPipeline(desc);
+            m_compositePipeline = stdRenderBabylon_CreateFullscreenPipeline(device,
+                stdBabylon::shaders::bloomCompositeFrag(), m_sceneFormat);
         }
 
-        if ( stdRenderBabylon_state.bloomPrefilterPipeline.isNull()
-            || stdRenderBabylon_state.bloomDownsamplePipeline.isNull()
-            || stdRenderBabylon_state.bloomUpsamplePipeline.isNull()
-            || stdRenderBabylon_state.bloomCompositePipeline.isNull()
-            || !stdRenderBabylon_EnsurePresentSampler()
-            || !stdRenderBabylon_EnsureFinalSampler() )
+        if ( m_prefilterPipeline.isNull() || m_downsamplePipeline.isNull()
+            || m_upsamplePipeline.isNull() || m_compositePipeline.isNull() )
         {
             STDLOG_ERROR("stdRenderBabylon: could not create the bloom passes.\n");
-            stdRenderBabylon_state.bBloomSetupFailed = true;
             return false;
         }
 
         return true;
     }
 
-    // Added: records one bloom pass that samples input in fragment slot 0 and writes output. False,
-    // having logged nothing, when the pass can't be started or ended; the caller abandons bloom.
-    bool stdRenderBabylon_RecordBloomPass(render::CommandList& list, render::PipelineHandle pipeline,
-        render::TextureHandle input, render::SamplerHandle sampler, render::TextureHandle output,
-        render::LoadOp load, const float* pParams)
+    std::string_view StdRenderBabylonBloomEffect::name() const
     {
-        render::PassDesc pass;
-        pass.colorTargets.push_back(render::ColorAttachment{ output, 0, load,
-            render::StoreOp::Store, {} });
-        if ( !list.beginPass(pass) )
-        {
-            return false;
-        }
-
-        list.setPipeline(pipeline);
-        list.bindTexture(render::ShaderStage::Fragment, 0, input, sampler);
-        list.pushUniforms(render::ShaderStage::Fragment, 0,
-            std::as_bytes(std::span<const float>(pParams, 4u)));
-        list.draw(3);
-        return list.endPass();
+        return "bloom";
     }
 
-}
-
-namespace stdRenderBabylonInternal
-{
-    // Added: frees the bloom stage's targets. Recreated by the next present with bloom on after a
-    // scene size or render scale change.
-    void stdRenderBabylon_FreeBloomTargets()
+    postfx::Stage StdRenderBabylonBloomEffect::stage() const
     {
-        for ( render::TextureHandle& target : stdRenderBabylon_state.aBloomTargets )
-        {
-            stdRenderBabylon_DestroyTexture(target);
-            target = {};
-        }
-
-        stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.bloomCompositeTarget);
-        stdRenderBabylon_state.bloomCompositeTarget = {};
-        stdRenderBabylon_state.bloomWidth           = 0;
-        stdRenderBabylon_state.bloomHeight          = 0;
-        stdRenderBabylon_state.bBloomRan            = false;
+        return postfx::Stage::Hdr;
     }
 
-    // Added: the bloom stage over the scene source (the post chain's output, or the back buffer).
-    // It prefilters at half size, downsamples to 1/32, upsamples additively back to 1/2 and adds the
-    // result times the strength to the scene in bloomCompositeTarget. bBloomRan is set afterwards so
-    // the tone map reads the composite. False, having logged nothing, when a resource or pass fails.
-    bool stdRenderBabylon_RecordBloom(render::CommandList& list)
+    bool StdRenderBabylonBloomEffect::active() const
     {
-        if ( stdRenderBabylon_state.bloom <= 0.0f || stdRenderBabylon_state.colorTarget.isNull() )
+        return m_strength > 0.0f;
+    }
+
+    void StdRenderBabylonBloomEffect::releaseResources()
+    {
+        if ( !m_pDevice )
+        {
+            return;
+        }
+
+        m_pDevice->destroyPipeline(m_prefilterPipeline);
+        m_pDevice->destroyPipeline(m_downsamplePipeline);
+        m_pDevice->destroyPipeline(m_upsamplePipeline);
+        m_pDevice->destroyPipeline(m_compositePipeline);
+        m_prefilterPipeline  = {};
+        m_downsamplePipeline = {};
+        m_upsamplePipeline   = {};
+        m_compositePipeline  = {};
+        m_pDevice = nullptr;
+    }
+
+    bool StdRenderBabylonBloomEffect::doRecord(postfx::PassContext& ctx)
+    {
+        if ( !prepare(ctx.resources.device()) )
         {
             return false;
         }
 
-        if ( !stdRenderBabylon_EnsureBloomResources()
-            || !stdRenderBabylon_EnsureBloomTargets(stdRenderBabylon_state.width,
-                stdRenderBabylon_state.height) )
+        // The upsamples add to what the downsamples left in the levels, so all five stay acquired: the
+        // pool must not hand one out again in between.
+        struct Level
+        {
+            render::TextureHandle texture;
+            uint32_t width  = 0;
+            uint32_t height = 0;
+        };
+        Level aLevels[stdRenderBabylon_kBloomLevels];
+        for ( int i = 0; i < stdRenderBabylon_kBloomLevels; ++i )
+        {
+            Level& level  = aLevels[i];
+            level.width   = stdRenderBabylon_BloomDimension(ctx.inputWidth, i + 1);
+            level.height  = stdRenderBabylon_BloomDimension(ctx.inputHeight, i + 1);
+            level.texture = ctx.targets.acquire(level.width, level.height, m_sceneFormat);
+            if ( level.texture.isNull() )
+            {
+                STDLOG_ERROR("stdRenderBabylon: could not create the %ux%u bloom target.\n",
+                    level.width, level.height);
+                return false;
+            }
+        }
+
+        const render::SamplerHandle linear = ctx.resources.linearClamp();
+
+        const StdRenderBabylonPassInput aScene[] = { { ctx.input, linear } };
+        const float aPrefilter[4] = { stdRenderBabylon_kBloomThreshold, stdRenderBabylon_kBloomKnee,
+            1.0f / (float)ctx.inputWidth, 1.0f / (float)ctx.inputHeight };
+        if ( !stdRenderBabylon_RecordFullscreenPass(ctx.list, m_prefilterPipeline, aScene, aLevels[0].texture,
+            aPrefilter) )
         {
             return false;
         }
 
-        // Added: one line per open (or strength change) so a windowed run's log shows that the
-        // stage runs and at what sizes, not only that the option was read.
-        if ( !stdRenderBabylon_state.bBloomLogged )
+        // Both chains sample one level into its neighbour, with the texel size of the one they read.
+        const auto recordStep = [&ctx, &aLevels, linear](render::PipelineHandle pipeline, int from, int to,
+            render::LoadOp load)
         {
-            const uint32_t width  = stdRenderBabylon_state.width;
-            const uint32_t height = stdRenderBabylon_state.height;
-            STDLOG_STATUS("stdRenderBabylon: bloom on, strength %g; targets %ux%u, %ux%u, %ux%u, %ux%u, %ux%u, composite %ux%u.\n",
-                (double)stdRenderBabylon_state.bloom,
-                stdRenderBabylon_BloomDimension(width, 1), stdRenderBabylon_BloomDimension(height, 1),
-                stdRenderBabylon_BloomDimension(width, 2), stdRenderBabylon_BloomDimension(height, 2),
-                stdRenderBabylon_BloomDimension(width, 3), stdRenderBabylon_BloomDimension(height, 3),
-                stdRenderBabylon_BloomDimension(width, 4), stdRenderBabylon_BloomDimension(height, 4),
-                stdRenderBabylon_BloomDimension(width, 5), stdRenderBabylon_BloomDimension(height, 5),
-                width, height);
-            stdRenderBabylon_state.bBloomLogged = true;
+            const Level& source = aLevels[from];
+            const StdRenderBabylonPassInput aInputs[] = { { source.texture, linear } };
+            const float aParams[4] = { 1.0f / (float)source.width, 1.0f / (float)source.height, 0.0f, 0.0f };
+            return stdRenderBabylon_RecordFullscreenPass(ctx.list, pipeline, aInputs, aLevels[to].texture,
+                aParams, load);
+        };
+        for ( int i = 1; i < stdRenderBabylon_kBloomLevels; ++i )
+        {
+            if ( !recordStep(m_downsamplePipeline, i - 1, i, render::LoadOp::DontCare) )
+            {
+                return false;
+            }
         }
-
-        const render::TextureHandle scene = stdRenderBabylon_SceneSource();
-        const float aPrefilter[4] = { stdRenderBabylon_kBloomThreshold,
-            stdRenderBabylon_kBloomKnee, 1.0f / (float)stdRenderBabylon_state.width,
-            1.0f / (float)stdRenderBabylon_state.height };
-        if ( !stdRenderBabylon_RecordBloomPass(list, stdRenderBabylon_state.bloomPrefilterPipeline,
-            scene, stdRenderBabylon_state.finalSampler, stdRenderBabylon_state.aBloomTargets[0],
-            render::LoadOp::DontCare, aPrefilter) )
+        for ( int i = stdRenderBabylon_kBloomLevels - 1; i > 0; --i )
         {
-            return false;
-        }
-
-        for ( int level = 2; level <= stdRenderBabylon_kBloomLevels; ++level )
-        {
-            const uint32_t sourceWidth = stdRenderBabylon_BloomDimension(
-                stdRenderBabylon_state.width, level - 1);
-            const uint32_t sourceHeight = stdRenderBabylon_BloomDimension(
-                stdRenderBabylon_state.height, level - 1);
-            const float aParams[4] = { 1.0f / (float)sourceWidth, 1.0f / (float)sourceHeight, 0.0f, 0.0f };
-            if ( !stdRenderBabylon_RecordBloomPass(list, stdRenderBabylon_state.bloomDownsamplePipeline,
-                stdRenderBabylon_state.aBloomTargets[level - 2], stdRenderBabylon_state.finalSampler,
-                stdRenderBabylon_state.aBloomTargets[level - 1], render::LoadOp::DontCare, aParams) )
+            if ( !recordStep(m_upsamplePipeline, i, i - 1, render::LoadOp::Load) )
             {
                 return false;
             }
         }
 
-        for ( int level = stdRenderBabylon_kBloomLevels - 1; level >= 1; --level )
-        {
-            const uint32_t sourceWidth = stdRenderBabylon_BloomDimension(
-                stdRenderBabylon_state.width, level + 1);
-            const uint32_t sourceHeight = stdRenderBabylon_BloomDimension(
-                stdRenderBabylon_state.height, level + 1);
-            const float aParams[4] = { 1.0f / (float)sourceWidth, 1.0f / (float)sourceHeight, 0.0f, 0.0f };
-            if ( !stdRenderBabylon_RecordBloomPass(list, stdRenderBabylon_state.bloomUpsamplePipeline,
-                stdRenderBabylon_state.aBloomTargets[level], stdRenderBabylon_state.finalSampler,
-                stdRenderBabylon_state.aBloomTargets[level - 1], render::LoadOp::Load, aParams) )
-            {
-                return false;
-            }
-        }
-
-        const float aComposite[4] = { stdRenderBabylon_state.bloom, 0.0f, 0.0f, 0.0f };
-        render::PassDesc pass;
-        pass.colorTargets.push_back(render::ColorAttachment{
-            stdRenderBabylon_state.bloomCompositeTarget, 0, render::LoadOp::DontCare,
-            render::StoreOp::Store, {} });
-        if ( !list.beginPass(pass) )
-        {
-            return false;
-        }
-        list.setPipeline(stdRenderBabylon_state.bloomCompositePipeline);
-        list.bindTexture(render::ShaderStage::Fragment, 0, scene,
-            stdRenderBabylon_state.presentSampler);
-        list.bindTexture(render::ShaderStage::Fragment, 1, stdRenderBabylon_state.aBloomTargets[0],
-            stdRenderBabylon_state.finalSampler);
-        list.pushUniforms(render::ShaderStage::Fragment, 0,
-            std::as_bytes(std::span<const float>(aComposite)));
-        list.draw(3);
-        if ( !list.endPass() )
-        {
-            return false;
-        }
-
-        stdRenderBabylon_state.bBloomRan = true;
-        return true;
+        const StdRenderBabylonPassInput aComposited[] = { { ctx.input, ctx.resources.nearestClamp() },
+            { aLevels[0].texture, linear } };
+        const float aComposite[4] = { m_strength, 0.0f, 0.0f, 0.0f };
+        return stdRenderBabylon_RecordFullscreenPass(ctx.list, m_compositePipeline, aComposited, ctx.output,
+            aComposite);
     }
 
+    void stdRenderBabylon_LogBloom(float strength, uint32_t width, uint32_t height)
+    {
+        STDLOG_STATUS("stdRenderBabylon: bloom on, strength %g; targets %ux%u, %ux%u, %ux%u, %ux%u, %ux%u, composite %ux%u.\n",
+            (double)strength,
+            stdRenderBabylon_BloomDimension(width, 1), stdRenderBabylon_BloomDimension(height, 1),
+            stdRenderBabylon_BloomDimension(width, 2), stdRenderBabylon_BloomDimension(height, 2),
+            stdRenderBabylon_BloomDimension(width, 3), stdRenderBabylon_BloomDimension(height, 3),
+            stdRenderBabylon_BloomDimension(width, 4), stdRenderBabylon_BloomDimension(height, 4),
+            stdRenderBabylon_BloomDimension(width, 5), stdRenderBabylon_BloomDimension(height, 5),
+            width, height);
+    }
 }
 
 bool stdRenderBabylon_SetBloom(float strength)
@@ -329,7 +238,6 @@ bool stdRenderBabylon_SetBloom(float strength)
 
     stdRenderBabylon_state.bloom             = clamped;
     stdRenderBabylon_state.bBloomSetupFailed = false;
-    stdRenderBabylon_state.bBloomRan         = false;
     stdRenderBabylon_state.bBloomLogged      = false;
     return true;
 }

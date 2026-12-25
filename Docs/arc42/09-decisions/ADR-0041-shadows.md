@@ -76,8 +76,8 @@ profile and QOL-off builds keep the original blob shadow.
   do not cast yet. `STD3D_RS_SHADOW_CASTER` stays for M11.3's receiver mask, and `std3D_DrawsThingShadows` tells
   sithRender to skip the blob; Retail and QOL-off keep the blob.
 - **Where the code lives:** `babylon::shadow::DirectionalShadowMap` and `babylon::postfx::ContactShadowEffect` /
-  `ShadowReceiveEffect` (ADR-0043); the adapter collects casters and orders the stages (water, contact shadows,
-  character shadows, SSAO).
+  `ShadowReceiveEffect` (ADR-0043); the adapter collects casters, records the maps and the caster mask, and orders the effects
+  (contact shadows, character shadows, SSAO) in its output chain, after the water ripples.
 - **Characters cast but do not receive (M11.2g).** After the scene pass and before the receive pass, the adapter
   re-draws the frame's scene draws marked `STD3D_RS_SHADOW_CASTER` with their own vertex and index buffers,
   ranges and vertex shaders against the scene depth target, read-only, into a scene-sized mask cleared to 0. A
@@ -124,8 +124,9 @@ profile and QOL-off builds keep the original blob shadow.
   already baked) receive the level map. It runs before the character receive, which reads its output as the
   scene source; the two passes touch disjoint pixels.
 - **Order and freeing.** The level map is recorded after the caster mask and before the contact shadows; the
-  level receive runs just before the character receive. The level target, map, set and effect are freed with
-  the character-shadow ones on close and on a scene-size change; turning the option off stops every pass.
+  level receive runs just before the character receive. The level map and set are freed with the
+  character map; the receive effects are part of the output chain and write its scratch targets. Turning the
+  option off stops every pass.
 - **Contact ray (M11.7c).** The contact-shadow ray is narrowed to `0.04` view units with a `0.02`-unit
   sample thickness, down from Babylon's `0.2` and `0.04` defaults, which reached a whole character height and
   made large, view-dependent patches.

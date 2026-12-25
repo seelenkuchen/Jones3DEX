@@ -1,7 +1,8 @@
-// Added: the built-in final tone-map pass of stdRenderBabylon.cpp, used with present.vert.hlsl. It
-// samples the post-processing chain's output (the back buffer color for the first pass) in fragment
-// texture slot 0 and writes the presented frame: the swapchain, or the target of
-// stdRenderBabylon_RenderPresentToTexture. The color is display-referred, as the scene writes it
+// Added: the final tone-map pass of stdRenderBabylon's output chain, used with present.vert.hlsl. It
+// samples the output of the last HDR effect that ran (the back buffer color without one) in fragment
+// texture slot 0 and writes the image at the presented size: the swapchain, the target of
+// stdRenderBabylon_RenderPresentToTexture, or what the output effects after it (SMAA, sharpening,
+// vignette, film grain) read. The color is display-referred, as the scene writes it
 // today, so there is no transfer function: output gamma is exactly the plain present pass's. The
 // parameters are exposure (multiplied in before the operator), the operator, brightness and color
 // grading in fragment uniform block 0: operator 0 clamp, 1 Khronos PBR Neutral, 2 ACES fitted;

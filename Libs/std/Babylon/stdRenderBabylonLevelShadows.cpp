@@ -1,23 +1,17 @@
-// The level-shadow stage of the Babylon render adapter (M11.3): the level's static geometry casts onto the
-// characters through a second shadow map, applied only where the caster mask marks a character.
+// The level shadows of the Babylon render adapter (M11.3): the level's static geometry casts onto the characters
+// through a second shadow map, applied only where the caster mask marks a character. Babylon's receive effect,
+// a second instance beside the character shadows', applies it in the output chain.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
-#include <babylon/postfx/Effect.h>
-#include <babylon/postfx/FrameInputs.h>
-#include <babylon/postfx/Resources.h>
 #include <babylon/postfx/ShadowReceiveEffect.h>
-#include <babylon/postfx/TargetPool.h>
 #include <babylon/render/CommandList.h>
-#include <babylon/render/Device.h>
-#include <babylon/render/Handle.h>
-#include <babylon/render/Texture.h>
 #include <babylon/shadow/DirectionalShadowMap.h>
 #include <babylon/shadow/StaticCasterSet.h>
 
-#include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <cstring>
+#include <memory>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include <std/General/std.h>
@@ -55,45 +49,6 @@ namespace
     // prove it uploads once and only again after new casters arrive.
     std::size_t stdRenderBabylon_numLevelStaticCasterUploads = 0;
 #endif
-
-    // Added: the level-shadow receive pass's scene-sized target, recreated when the size changes. It is
-    // freed with the character-shadow targets because both stages share the scene size.
-    bool stdRenderBabylon_EnsureLevelShadowTarget(uint32_t width, uint32_t height)
-    {
-        if ( width == 0 || height == 0 )
-        {
-            return false;
-        }
-
-        if ( !stdRenderBabylon_state.levelShadowColorTarget.isNull()
-            && stdRenderBabylon_state.levelShadowWidth == width
-            && stdRenderBabylon_state.levelShadowHeight == height )
-        {
-            return true;
-        }
-
-        stdRenderBabylon_FreeLevelShadowTargets();
-
-        render::TextureDesc desc;
-        desc.width     = width;
-        desc.height    = height;
-        desc.mipLevels = 1;
-        desc.format    = stdRenderBabylon_state.colorFormat;
-        desc.usage     = render::TextureUsage::ColorTarget | render::TextureUsage::Sampled;
-
-        const render::TextureHandle target = stdRenderBabylon_state.pDevice->createTexture(desc);
-        if ( target.isNull() )
-        {
-            STDLOG_ERROR("stdRenderBabylon: could not create the %ux%u level-shadow target.\n",
-                width, height);
-            return false;
-        }
-
-        stdRenderBabylon_state.levelShadowColorTarget = target;
-        stdRenderBabylon_state.levelShadowWidth       = width;
-        stdRenderBabylon_state.levelShadowHeight      = height;
-        return true;
-    }
 
     // Added: opens the level-shadow map on first use. A build or test with the stage off never allocates
     // it. False, having logged once, when it can't be made.
@@ -215,18 +170,6 @@ namespace stdRenderBabylonInternal
         pOut->m[15] = 1.0f;
     }
 
-    // Added: frees the level-shadow receive target. Called with the character-shadow targets when the
-    // scene size changes and when the back buffer goes.
-    void stdRenderBabylon_FreeLevelShadowTargets()
-    {
-        stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.levelShadowColorTarget);
-        stdRenderBabylon_state.levelShadowColorTarget = {};
-        stdRenderBabylon_state.levelShadowWidth       = 0;
-        stdRenderBabylon_state.levelShadowHeight      = 0;
-        stdRenderBabylon_state.bLevelMapRecorded      = false;
-        stdRenderBabylon_state.bLevelShadowsRan       = false;
-    }
-
     // Added: records the level-shadow map. It draws only the static level set, transformed from world
     // space, and fits the light around the same character casters the character map used through a
     // fit-only batch, so both maps share one light and one footprint. False, logging nothing, when the
@@ -286,49 +229,15 @@ namespace stdRenderBabylonInternal
         return true;
     }
 
-    // Added: the level-shadow receive pass over the same scene source the character receive would read.
-    // It applies the level map only to the caster mask's pixels (include mode), so level geometry shadows
-    // the characters and nothing else. It runs just before the character receive, which then reads its
-    // output as the scene source. False, logging nothing, when the frame has no level map or mask, a
-    // resource is missing, or the pass fails.
-    bool stdRenderBabylon_RecordLevelShadowReceive(render::CommandList& list)
+    // The effect applies the level map only to the caster mask's pixels (include mode), so level geometry
+    // shadows the characters and nothing else.
+    void stdRenderBabylon_SetLevelShadowReceiveSettings(postfx::ShadowReceiveEffect& effect, bool bEnabled)
     {
-        if ( !stdRenderBabylon_state.bShadows
-            || !stdRenderBabylon_state.bLevelMapRecorded
-            || !stdRenderBabylon_state.bShadowMaskRan
-            || stdRenderBabylon_state.shadowMaskTarget.isNull()
-            || stdRenderBabylon_state.colorTarget.isNull()
-            || stdRenderBabylon_state.depthTarget.isNull()
-            || stdRenderBabylon_state.normalTarget.isNull()
-            || !stdRenderBabylon_state.bDepthSampled
-            || !stdRenderBabylon_state.bHasCameraTransform
-            || !stdRenderBabylon_state.pLevelShadowMap
-            || !stdRenderBabylon_state.pLevelShadowMap->isOpen()
-            || !stdRenderBabylon_state.pPostfxResources
-            || !stdRenderBabylon_state.pPostfxTargets
-            || !stdRenderBabylon_state.pPostfxLevelShadowReceive )
+        if ( !bEnabled )
         {
-            return false;
+            effect.clearShadowMap();
+            return;
         }
-
-        const uint32_t width  = stdRenderBabylon_state.width;
-        const uint32_t height = stdRenderBabylon_state.height;
-        if ( !stdRenderBabylon_EnsureLevelShadowTarget(width, height) )
-        {
-            return false;
-        }
-
-        const render::TextureHandle scene = stdRenderBabylon_state.bContactShadowsRan
-            ? stdRenderBabylon_state.contactShadowColorTarget
-            : (stdRenderBabylon_state.bWaterRan
-                ? stdRenderBabylon_state.waterColorTarget : stdRenderBabylon_ChainSource());
-
-        float tanHalfX = 0.0f;
-        float tanHalfY = 0.0f;
-        stdRenderBabylon_SsaoProjection(width, height, &tanHalfX, &tanHalfY);
-        const float nearPlane = std::max(stdRenderBabylon_state.projectionNearPlane, 1.0e-5f);
-        const float farPlane  = std::max(stdRenderBabylon_state.projectionFarPlane,
-            nearPlane + 1.0e-3f);
 
         postfx::ShadowReceiveSettings settings;
         settings.strength            = stdRenderBabylon_kLevelShadowStrength;
@@ -339,7 +248,7 @@ namespace stdRenderBabylonInternal
         settings.minLight            = stdRenderBabylon_kLevelShadowMinLight;
         settings.fullLight           = stdRenderBabylon_kLevelShadowFullLight;
         settings.receiverClasses     = 0x8; // only ordinary surfaces, class 3 of the surface tags
-        stdRenderBabylon_state.pPostfxLevelShadowReceive->setSettings(settings);
+        effect.setSettings(settings);
 
         postfx::ShadowMapInput shadowMap;
         shadowMap.texture        = stdRenderBabylon_state.pLevelShadowMap->texture();
@@ -353,34 +262,7 @@ namespace stdRenderBabylonInternal
         shadowMap.towardLight[2] = stdRenderBabylon_state.aShadowLightDirection[2];
         shadowMap.excludeMask    = stdRenderBabylon_state.shadowMaskTarget;
         shadowMap.maskMode       = postfx::MaskMode::Include;
-        stdRenderBabylon_state.pPostfxLevelShadowReceive->setShadowMap(shadowMap);
-
-        postfx::FrameInputs frame;
-        frame.color       = scene;
-        frame.colorFormat = stdRenderBabylon_state.colorFormat;
-        frame.depth       = stdRenderBabylon_state.depthTarget;
-        frame.normals     = stdRenderBabylon_state.normalTarget;
-        frame.width       = width;
-        frame.height      = height;
-        frame.projection.nearPlane   = nearPlane;
-        frame.projection.farPlane    = farPlane;
-        frame.projection.tanHalfFovX = tanHalfX;
-        frame.projection.tanHalfFovY = tanHalfY;
-        frame.projection.depthNear   = 0.1f;
-        frame.projection.depthFar    = 1.0f;
-
-        postfx::PassContext pass{ list, *stdRenderBabylon_state.pPostfxResources,
-            *stdRenderBabylon_state.pPostfxTargets, frame, scene,
-            stdRenderBabylon_state.colorFormat, width, height,
-            stdRenderBabylon_state.levelShadowColorTarget,
-            stdRenderBabylon_state.colorFormat, width, height };
-        if ( !stdRenderBabylon_state.pPostfxLevelShadowReceive->record(pass) )
-        {
-            return false;
-        }
-
-        stdRenderBabylon_state.bLevelShadowsRan = true;
-        return true;
+        effect.setShadowMap(shadowMap);
     }
 }
 
@@ -404,13 +286,13 @@ namespace stdRenderBabylonInternal
     bool stdRenderBabylon_GetLevelShadowReceiveSettingsForTest(
         postfx::ShadowReceiveSettings* pSettings)
     {
-        if ( !stdRenderBabylon_state.pPostfxLevelShadowReceive )
+        if ( !stdRenderBabylon_state.pOutput )
         {
             return false;
         }
         if ( pSettings )
         {
-            *pSettings = stdRenderBabylon_state.pPostfxLevelShadowReceive->settings();
+            *pSettings = stdRenderBabylon_state.pOutput->levelShadows.settings();
         }
         return true;
     }

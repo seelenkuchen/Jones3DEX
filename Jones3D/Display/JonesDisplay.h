@@ -19,7 +19,6 @@ J3D_EXTERN_C_START
 #define JONESDISPLAY_CFG_GRAPHICS_HEIGHT           "graphics.height"
 #define JONESDISPLAY_CFG_GRAPHICS_BPP              "graphics.bpp"
 #define JONESDISPLAY_CFG_GRAPHICS_REFRESHRATE      "graphics.refreshRate"
-#define JONESDISPLAY_CFG_GRAPHICS_PERFORMANCELEVEL "graphics.performanceLevel"
 
 #define JONESDISPLAY_CFG_ENGINE_RENDER_HIPOLY                    "engine.renderer.hipoly"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_FOV                       "engine.renderer.fov" // Added: Options > Display, Field of view
@@ -45,13 +44,17 @@ J3D_EXTERN_C_START
 #define JONESDISPLAY_CFG_ENGINE_RENDER_SSAO                      "engine.renderer.ssao" // Added: M9.17b ambient-occlusion level
 #define JONESDISPLAY_CFG_ENGINE_RENDER_MOTIONBLUR                "engine.renderer.motionBlur" // Added: M9.19 camera motion-blur level
 #define JONESDISPLAY_CFG_ENGINE_RENDER_LENSFLARE                 "engine.renderer.lensFlare" // Added: M9.18 lens flare
+#define JONESDISPLAY_CFG_ENGINE_RENDER_STARRYSKY                 "engine.renderer.starrySky" // Added: Options > Display, "Starry sky"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_SHADOWS                   "engine.renderer.shadows" // Added: M11.5 Options > Display, "Shadows"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_CONTACTSHADOWS            "engine.renderer.contactShadows" // Added: M11.5 Options > Display, "Contact shadows"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTSHADOWS              "engine.renderer.lightShadows" // Added: M11.4 Options > Display, "Light shadows"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_TORCHSHADOWS              "engine.renderer.torchShadows" // Added: M11.4b Options > Display, "Torch shadows"
+#define JONESDISPLAY_CFG_ENGINE_RENDER_FIRELIGHTFLICKER          "engine.renderer.firelight.flicker" // Added: Options > Display, "Flickering firelight"
+#define JONESDISPLAY_CFG_ENGINE_RENDER_MINECARLAMPS              "engine.renderer.minecarLamps" // Added: Options > Display, "Minecar lamps"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_VIGNETTE                  "engine.renderer.vignette" // Added: M9.18 vignette
 #define JONESDISPLAY_CFG_ENGINE_RENDER_FILMGRAIN                 "engine.renderer.filmGrain" // Added: M9.18 film grain
 #define JONESDISPLAY_CFG_ENGINE_RENDER_WATER_RIPPLES             "engine.renderer.water.ripples" // Added: M9.17 water ripples
+#define JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED        "engine.renderer.particles.enhanced" // Added: Options > Display, "Enhanced particles"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_COLORGRADING              "engine.renderer.colorGrading" // Added: M9.13 color-grading preset
 #define JONESDISPLAY_CFG_ENGINE_RENDER_DOF_CUTSCENES             "engine.renderer.dof.cutscenes" // Added: M9.14 depth of field in cutscenes
 #define JONESDISPLAY_CFG_ENGINE_RENDER_DOF_GAMEPLAY              "engine.renderer.dof.gameplay" // Added: M9.14 depth of field in gameplay

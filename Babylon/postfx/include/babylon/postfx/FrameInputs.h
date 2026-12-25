@@ -31,9 +31,10 @@ namespace babylon::postfx
     };
 
     // What one frame gives the chain. color is the rendered scene, sampled and never written by
-    // the chain. depth and normals are optional (null handles); an effect that needs one is
-    // skipped when it is missing. Time comes from the game's clock, never the wall clock, so a
-    // replayed frame looks the same.
+    // the chain, unless the caller names it as an output (Chain::recordOutput() says when it may).
+    // depth and normals are optional (null handles); an effect that needs one is skipped when it is
+    // missing. Time comes from the game's clock, never the wall clock, so a replayed frame looks
+    // the same.
     struct FrameInputs
     {
         render::TextureHandle color;
@@ -48,9 +49,11 @@ namespace babylon::postfx
         std::uint64_t frameIndex = 0;
     };
 
-    // Where the chain's result goes. A null texture names the device's swapchain; format is then
-    // ignored and the device's swapchain format is used. width and height are the output size,
-    // which may differ from the scene size (render scale): the Resolve effect scales.
+    // Where the chain's result goes. texture must not be the image the output is made from
+    // (Chain::recordOutput() and Chain::record() refuse it). A null texture names the device's
+    // swapchain; format is then ignored and the device's swapchain format is used. width and height
+    // are the output size, which may differ from the scene size (render scale): the Resolve effect
+    // scales.
     struct OutputTarget
     {
         render::TextureHandle texture;

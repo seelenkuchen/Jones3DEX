@@ -1,4 +1,4 @@
-// Added: the prefilter of stdRenderBabylon's built-in bloom stage, used with present.vert.hlsl. It
+// Added: the prefilter of stdRenderBabylon's bloom, an HDR effect, used with present.vert.hlsl. It
 // downsamples the scene source to half size with a four-tap box and keeps the bright parts above a
 // soft-knee luminance threshold. The game's colours are display referred (0..1), so the knee lets
 // highlights below 1.0 glow while the threshold stays near white. It writes the half-size target;

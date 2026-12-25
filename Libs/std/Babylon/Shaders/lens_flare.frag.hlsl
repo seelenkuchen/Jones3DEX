@@ -1,7 +1,7 @@
 // Added: the lens-flare composite of stdRenderBabylon's M9.18 camera effects, used with
-// present.vert.hlsl. Written for this project. It runs on the HDR scene after the light-shaft
-// stage and before bloom, so the flare blooms with the rest of the bright image. The light
-// position is the light-shaft stage's GPU-reduced 1 x 1 sky centroid (mean weight and weighted
+// present.vert.hlsl. Written for this project. It is an HDR effect, after the light
+// shafts and before bloom, so the flare blooms with the rest of the bright image. The light
+// position is the sky light's GPU-reduced 1 x 1 sky centroid (mean weight and weighted
 // position); the smoothed visible-sky strength is the strength target's red and the smoothed
 // sky-mask visibility is its green, so nothing is read back to the CPU. The visibility already
 // averages the half-res sky mask around the light position and fades over about 0.3 s, so two

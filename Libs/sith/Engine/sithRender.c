@@ -11,6 +11,7 @@
 #include <rdroid/Math/rdMatrix.h>
 #include <rdroid/Math/rdVector.h>
 #include <rdroid/Primitives/rdModel3.h>
+#include <rdroid/Primitives/rdParticleEffectDraw.h>
 #include <rdroid/Primitives/rdPrimit3.h>
 #include <rdroid/Raster/rdCache.h>
 #include <rdroid/Raster/rdFace.h>
@@ -19,11 +20,17 @@
 #include <sith/Cog/sithCog.h>
 #include <sith/Devices/sithConsole.h>
 #include <sith/Engine/sithCamera.h>
+#include <sith/Engine/sithExplosionRing.h>
+#include <sith/Engine/sithFirelight.h> // Added: lighter flame flicker on the drawn light copy
+#include <sith/Engine/sithFirelightFlame.h> // Added: flame pose and glow scale for the drawn thing
+#include <sith/Engine/sithMineCarLamps.h> // Added: speed-dependent lamps on the drawn light copy
+#include <sith/Engine/sithParticleClouds.h>
 #include <sith/Engine/sithPuppet.h>
 #include <sith/Engine/sithRenderFadePlate.h>
 #include <sith/Engine/sithRenderSky.h>
 #include <sith/Engine/sithRenderShadowEmitters.h>
 #include <sith/Engine/sithShadow.h>
+#include <sith/Engine/sithStarrySky.h> // Added: stars and shooting stars on the night sky
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithTime.h>
 #include <sith/World/sithMaterial.h>
@@ -226,6 +233,25 @@ void sithRender_ResetGlobals(void)
     sithRender_bMotionBlurCut      = true;
     sithRender_pMotionBlurCamera   = NULL;
     sithRender_bMotionBlurCutscene = false;
+    sithExplosionRing_Clear(); // Added: clear presentation rings with the renderer globals.
+}
+
+// Added: query for presentation code that draws clouds from sectors outside the visible thing list.
+bool J3DAPI sithRender_IsThingSectorVisible(const SithSector* pSector)
+{
+    if ( !pSector )
+    {
+        return false;
+    }
+
+    for ( size_t i = 0; i < sithRender_numVisibleThingSectors; ++i )
+    {
+        if ( sithRender_aVisibleThingSectors[i] == pSector )
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 int sithRender_Startup(void)
@@ -271,6 +297,10 @@ int sithRender_Open(void)
     sithRender_bMotionBlurCut      = true;
     sithRender_pMotionBlurCamera   = NULL;
     sithRender_bMotionBlurCutscene = false;
+    sithExplosionRing_Clear(); // Added: a newly opened level or loaded save starts with no rings.
+
+    // Added: finds the level's night sky and prepares its stars. A failure only means no stars.
+    sithStarrySky_Open(sithWorld_g_pCurrentWorld);
 
     sithRender_bResetCameraAspect = false;
 
@@ -288,6 +318,8 @@ void sithRender_Close(void)
     }
 
     sithRender_aAdjoinTable = NULL;
+    sithExplosionRing_Clear(); // Added: level close drops the presentation rings.
+    sithStarrySky_Close(); // Added
     sithRender_FreeSmoothNormals(); // Added
     // Added: M11.3. Drop the level's static shadow casters with the level.
     std3D_SetStaticShadowCasters(NULL, 0);
@@ -593,6 +625,9 @@ void sithRender_Draw(void)
         const float focusDistance = rdVector_Dist3(&sithCamera_g_pCurCamera->lookPos, &pFocusThing->pos);
         std3D_SetFocus(focusDistance, sithCamera_IsCutsceneCamera(sithCamera_g_pCurCamera), sithTime_g_frameTimeFlex);
     }
+
+    // Added: the depth of field would wash the stars out, so it leaves a starry sky alone.
+    std3D_SetSharpSky(sithStarrySky_IsShown());
 
     // Added: the motion-blur stage's per-frame camera input (M9.19, presentation only). It passes
     // the camera's world transform read-only and marks a camera cut when the current camera
@@ -983,7 +1018,12 @@ void J3DAPI sithRender_BuildVisibleSector(SithSector* pSector, const rdClipFrust
                 sithRender_aThingLights[sithRender_numThingLights].minRadius = pThing->light.minRadius;
                 sithRender_aThingLights[sithRender_numThingLights].maxRadius = pThing->light.maxRadius;
 
-                rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[sithRender_numThingLights], &pThing->pos);
+                // Added: flicker only the drawn light copy and position, never pThing itself.
+                rdVector3 lightPos = pThing->pos;
+                sithFirelight_Apply(pThing, &sithRender_aThingLights[sithRender_numThingLights], &lightPos);
+                sithMineCarLamps_ApplyRearLight(pThing, &sithRender_aThingLights[sithRender_numThingLights]); // Added
+
+                rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[sithRender_numThingLights], &lightPos);
                 ++sithRender_numThingLights;
             }
 
@@ -998,6 +1038,7 @@ void J3DAPI sithRender_BuildVisibleSector(SithSector* pSector, const rdClipFrust
                 sithRender_aThingLights[sithRender_numThingLights].color     = pThing->thingInfo.actorInfo.headLightIntensity;
                 sithRender_aThingLights[sithRender_numThingLights].minRadius = pThing->thingInfo.actorInfo.headLightIntensity.alpha;
                 sithRender_aThingLights[sithRender_numThingLights].maxRadius = pThing->thingInfo.actorInfo.headLightIntensity.alpha;
+                sithMineCarLamps_ApplyHeadLight(pThing, &sithRender_aThingLights[sithRender_numThingLights]); // Added
 
                 rdVector3 lightPos;
                 rdMatrix_TransformVector34(&lightPos, &pThing->thingInfo.actorInfo.lightOffset, &pThing->orient); // Fixed: Replaced clall to rdMatrix_TransformPoint34 with rdMatrix_TransformVector34
@@ -1108,6 +1149,8 @@ void sithRender_RenderSectors(void)
                     if ( (pSurf->flags & SITH_SURFACE_HORIZONSKY) != 0 )
                     {
                         sithRenderSky_HorizonFaceToPlane(pPoly, &pSurf->face, sithRender_aSurfaceTransformedVertices, sithRender_clipFaceView.numVertices);
+                        pPoly->pMaterial = sithStarrySky_GetSkyMaterial(pSurf->face.pMaterial); // Added: the same material unless a night sky with the option on
+                        sithStarrySky_AddSkyFace(&pSurf->face, pPoly->aVertices, sithRender_clipFaceView.numVertices); // Added: no-op unless a night sky with the option on
                     }
                     else if ( (pSurf->flags & SITH_SURFACE_CEILINGSKY) != 0 )
                     {
@@ -1167,6 +1210,7 @@ void sithRender_RenderSectors(void)
     }
 
     rdCache_Flush();
+    sithStarrySky_Draw(); // Added: after the sky and the level are drawn, before things and water
 }
 
 void sithRender_BuildVisibleThingSectorList(void)
@@ -1379,7 +1423,12 @@ void sithRender_CollectThingLights(const SithThing* pThing)
             sithRender_aThingLights[sithRender_numThingLights].minRadius = pThing->light.minRadius;
             sithRender_aThingLights[sithRender_numThingLights].maxRadius = pThing->light.maxRadius;
 
-            rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[sithRender_numThingLights], &pThing->pos);
+            // Added: flicker only the drawn light copy and position, never pThing itself.
+            rdVector3 lightPos = pThing->pos;
+            sithFirelight_Apply(pThing, &sithRender_aThingLights[sithRender_numThingLights], &lightPos);
+            sithMineCarLamps_ApplyRearLight(pThing, &sithRender_aThingLights[sithRender_numThingLights]); // Added
+
+            rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[sithRender_numThingLights], &lightPos);
             ++sithRender_numThingLights;
         }
 
@@ -1394,6 +1443,7 @@ void sithRender_CollectThingLights(const SithThing* pThing)
             sithRender_aThingLights[sithRender_numThingLights].color     = pThing->thingInfo.actorInfo.headLightIntensity;
             sithRender_aThingLights[sithRender_numThingLights].minRadius = pThing->thingInfo.actorInfo.headLightIntensity.alpha; // Fixed: Replaced assigning pThing->light.minRadius with headLightIntensity.alpha to match code in sithRender_BuildVisibleSector
             sithRender_aThingLights[sithRender_numThingLights].maxRadius = pThing->thingInfo.actorInfo.headLightIntensity.alpha; // Fixed: Replaced assigning pThing->light.maxRadius with headLightIntensity.alpha to match code in sithRender_BuildVisibleSector
+            sithMineCarLamps_ApplyHeadLight(pThing, &sithRender_aThingLights[sithRender_numThingLights]); // Added
 
             rdVector3 lightPos;
             rdMatrix_TransformVector34(&lightPos, &pThing->thingInfo.actorInfo.lightOffset, &pThing->orient); // Fixed: Replaced clall to rdMatrix_TransformPoint34 with rdMatrix_TransformVector34
@@ -1544,7 +1594,10 @@ void sithRender_RenderThings(void)
                         break;
 
                     case RD_THING_PARTICLE:
-                        radius = prdThing->data.pParticle->radius;
+                        // Added: on a real fixed-tick draw cull against the enhanced draw radius.
+                        radius = !sithRender_bMarkSimulationOnly && sithTime_g_bFixedStep
+                            ? rdParticleEffect_GetDrawRadius(prdThing->data.pParticle)
+                            : prdThing->data.pParticle->radius;
                         break;
 
                     case RD_THING_POLYLINE:
@@ -1617,6 +1670,8 @@ void sithRender_RenderThings(void)
     if ( !sithRender_bMarkSimulationOnly )
     {
         rdModel3_EnableFogRendering(0);
+        sithParticleClouds_DrawUnseen(); // Added: draw near-field clouds outside the visible thing sectors.
+        sithExplosionRing_Draw(); // Added: draw the live explosion ember rings before the flush.
         rdCache_Flush();
     }
 
@@ -1679,7 +1734,9 @@ int J3DAPI sithRender_RenderThing(SithThing* pThing)
     // Added: widescreen: fade plates sized for 4:3 left the sides and nearer objects uncovered.
     rdMatrix34 savedFadePlateOrient;
     bool bFittedFadePlate = sithRenderFadePlate_FitThingToView(pThing, sithCamera_g_pCurCamera, &savedFadePlateOrient);
+    sithFirelightFlame_BeginDraw(pThing); // Added: flame pose or glow scale for this thing's draw
     int drawResult = sithThing_Draw(pThing);
+    sithFirelightFlame_EndDraw(); // Added: clear the flame pose and reset the glow scale
     if ( bFittedFadePlate )
     {
         rdMatrix_Copy34(&pThing->orient, &savedFadePlateOrient);

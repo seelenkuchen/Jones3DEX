@@ -22,6 +22,12 @@ rdParticle* J3DAPI sithParticle_Load(SithWorld* pWorld, const char* pName);
 int J3DAPI sithParticle_ParseArg(const StdConffileArg* pArg, SithThing* pThing, int adjNum);
 void J3DAPI sithParticle_Update(SithThing* pThing, float secDeltaTime);
 void J3DAPI sithParticle_Initalize(SithThing* pThing);
+// Added: rebuild the drawing-only enhanced particle fields after a caller finalizes signature,
+// name or life.
+void J3DAPI sithParticle_SetupEffect(SithThing* pThing);
+// Added: age in seconds of the cloud's enhanced effect at msecGameTime; 0 if pParticle is NULL or
+// its birth time is later than the given game time.
+float J3DAPI sithParticle_GetEffectAge(const rdParticle* pParticle, uint32_t msecGameTime);
 void J3DAPI sithParticle_DestroyParticle(SithThing* pThing);
 void J3DAPI sithParticle_Free(SithThing* pThing);
 

@@ -1,18 +1,10 @@
-// The screen-space contact-shadow stage of the Babylon render adapter.
+// The screen-space contact shadows of the Babylon render adapter: the settings of Babylon's effect, which runs in
+// the output chain, and their option.
 // Part of the Babylon column's render frame owner; see stdRenderBabylon.cpp for the overview. Adapter code: no Fixed/Added markers inside.
 #include <babylon/postfx/ContactShadowEffect.h>
-#include <babylon/postfx/Effect.h>
-#include <babylon/postfx/FrameInputs.h>
-#include <babylon/postfx/Resources.h>
-#include <babylon/postfx/TargetPool.h>
-#include <babylon/render/CommandList.h>
-#include <babylon/render/Device.h>
 #include <babylon/render/Handle.h>
-#include <babylon/render/Texture.h>
 
-#include <algorithm>
 #include <cmath>
-#include <cstdint>
 
 #include <std/General/std.h>
 
@@ -94,73 +86,6 @@ namespace
             aOut[row * 4 + 3] = currentToPrevious.m[row * 4 + 3];
         }
     }
-
-    // Added: the contact-shadow stage's scene-sized target, made when its size changes. False,
-    // logging why, when it can't be created.
-    bool stdRenderBabylon_EnsureContactShadowTargets(uint32_t width, uint32_t height)
-    {
-        if ( width == 0 || height == 0 )
-        {
-            return false;
-        }
-
-        if ( !stdRenderBabylon_state.contactShadowColorTarget.isNull()
-            && stdRenderBabylon_state.contactShadowWidth == width
-            && stdRenderBabylon_state.contactShadowHeight == height )
-        {
-            return true;
-        }
-
-        stdRenderBabylon_FreeContactShadowTargets();
-
-        render::TextureDesc desc;
-        desc.width     = width;
-        desc.height    = height;
-        desc.mipLevels = 1;
-        desc.format    = stdRenderBabylon_state.colorFormat;
-        desc.usage     = render::TextureUsage::ColorTarget | render::TextureUsage::Sampled;
-
-        const render::TextureHandle target = stdRenderBabylon_state.pDevice->createTexture(desc);
-        if ( target.isNull() )
-        {
-            STDLOG_ERROR("stdRenderBabylon: could not create the %ux%u contact-shadow target.\n",
-                width, height);
-            return false;
-        }
-
-        stdRenderBabylon_state.contactShadowColorTarget = target;
-        stdRenderBabylon_state.contactShadowWidth       = width;
-        stdRenderBabylon_state.contactShadowHeight      = height;
-        // A new scene size starts a fresh mask history.
-        if ( stdRenderBabylon_state.pPostfxContactShadows )
-        {
-            stdRenderBabylon_state.pPostfxContactShadows->resetHistory();
-        }
-        return true;
-    }
-
-    // Added: the contact-shadow stage's resources: the Babylon postfx objects the camera effects
-    // already own, made when the frame owner opens. False, logging nothing again, when they are
-    // unavailable or the setup already failed.
-    bool stdRenderBabylon_EnsureContactShadowResources()
-    {
-        if ( stdRenderBabylon_state.bContactShadowsSetupFailed )
-        {
-            return false;
-        }
-
-        if ( !stdRenderBabylon_state.pPostfxResources
-            || !stdRenderBabylon_state.pPostfxTargets
-            || !stdRenderBabylon_state.pPostfxContactShadows )
-        {
-            STDLOG_ERROR("stdRenderBabylon: could not set up the contact-shadow stage; the postfx objects are unavailable.\n");
-            stdRenderBabylon_state.bContactShadowsSetupFailed = true;
-            return false;
-        }
-
-        return true;
-    }
-
 }
 
 namespace stdRenderBabylonInternal
@@ -184,78 +109,33 @@ namespace stdRenderBabylonInternal
         aDirection[2] = pForward[0] * aWorld[0] + pForward[1] * aWorld[1] + pForward[2] * aWorld[2];
     }
 
-    // Added: frees the contact-shadow stage's target. Recreated by the next present with the stage
-    // on after a scene size or render scale change.
-    void stdRenderBabylon_FreeContactShadowTargets()
+    // The effect marches a short ray through the depth toward the fixed overhead light and darkens
+    // ordinary surfaces whose path is blocked; sky, water, empty pixels and the first-person overlay
+    // stay unchanged. With character shadows on, this frame's caster mask keeps the characters from
+    // casting or receiving contact shadows, since the character shadows draw theirs.
+    void stdRenderBabylon_SetContactShadowSettings(postfx::ContactShadowEffect& effect, bool bEnabled)
     {
-        stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.contactShadowColorTarget);
-        stdRenderBabylon_state.contactShadowColorTarget = {};
-        stdRenderBabylon_state.contactShadowWidth       = 0;
-        stdRenderBabylon_state.contactShadowHeight      = 0;
-        stdRenderBabylon_state.bContactShadowsRan       = false;
-    }
-
-    // Added: the contact-shadow stage over the scene source (the water-ripple output or the post
-    // chain's). It marches a short ray through the depth target toward the fixed overhead light
-    // and darkens ordinary surfaces whose path is blocked; sky, water, empty pixels and the
-    // first-person overlay stay unchanged. With character shadows on, this frame's caster mask
-    // keeps the characters from casting or receiving contact shadows, since the character-shadow
-    // stage draws theirs. Without a camera transform yet the light direction is unknown, so the
-    // stage is skipped. bContactShadowsRan is set afterwards so ambient occlusion reads the
-    // result. False, having logged nothing, when a resource or pass fails.
-    bool stdRenderBabylon_RecordContactShadows(render::CommandList& list)
-    {
-        if ( !stdRenderBabylon_state.bContactShadows
-            || stdRenderBabylon_state.colorTarget.isNull()
-            || stdRenderBabylon_state.depthTarget.isNull()
-            || stdRenderBabylon_state.normalTarget.isNull()
-            || !stdRenderBabylon_state.bDepthSampled
-            || !stdRenderBabylon_state.bHasCameraTransform )
-        {
-            return false;
-        }
-
-        const uint32_t width  = stdRenderBabylon_state.width;
-        const uint32_t height = stdRenderBabylon_state.height;
-        if ( !stdRenderBabylon_EnsureContactShadowTargets(width, height)
-            || !stdRenderBabylon_EnsureContactShadowResources() )
-        {
-            return false;
-        }
-
-        const render::TextureHandle scene = stdRenderBabylon_state.bWaterRan
-            ? stdRenderBabylon_state.waterColorTarget : stdRenderBabylon_ChainSource();
-
-        // The rdCamera's fov is horizontal at the 4:3 reference aspect; the helper gives the
-        // vertical tangent first and the horizontal one for this scene's real aspect.
-        float tanHalfX = 0.0f;
-        float tanHalfY = 0.0f;
-        stdRenderBabylon_SsaoProjection(width, height, &tanHalfX, &tanHalfY);
-        const float nearPlane = std::max(stdRenderBabylon_state.projectionNearPlane, 1.0e-5f);
-        const float farPlane  = std::max(stdRenderBabylon_state.projectionFarPlane,
-            nearPlane + 1.0e-3f);
-
         postfx::ContactShadowSettings settings;
-        settings.strength        = stdRenderBabylon_kContactShadowStrength;
+        settings.strength        = bEnabled ? stdRenderBabylon_kContactShadowStrength : 0.0f;
         settings.length          = stdRenderBabylon_kContactShadowLength;
         settings.thickness       = stdRenderBabylon_kContactShadowThickness;
         settings.fadeStart       = stdRenderBabylon_kContactShadowFadeStart;
         settings.fadeEnd         = stdRenderBabylon_kContactShadowFadeEnd;
         settings.receiverClasses = 0x8; // only ordinary surfaces, class 3 of the surface tags
         settings.historyHalfLife = stdRenderBabylon_kContactShadowHistoryHalfLife;
-        stdRenderBabylon_state.pPostfxContactShadows->setSettings(settings);
+        effect.setSettings(settings);
 
-        // Added: when this frame ran the caster mask, the characters take no part in the contact
-        // shadows; the character shadows draw theirs. Always set it, so a frame without the mask
-        // never reuses a stale handle.
-        stdRenderBabylon_state.pPostfxContactShadows->setIgnoreMask(
-            stdRenderBabylon_state.bShadowMaskRan
-                ? stdRenderBabylon_state.shadowMaskTarget : render::TextureHandle{});
+        // A frame without the mask must not reuse the handle of an earlier one.
+        effect.setIgnoreMask(bEnabled && stdRenderBabylon_state.bShadowMaskRan
+            ? stdRenderBabylon_state.shadowMaskTarget : render::TextureHandle{});
+        if ( !bEnabled )
+        {
+            return;
+        }
 
         float aLight[3];
         stdRenderBabylon_ContactLightDirection(stdRenderBabylon_state.aLastCameraMatrix, aLight);
-        stdRenderBabylon_state.pPostfxContactShadows->setLightDirection(aLight[0], aLight[1],
-            aLight[2]);
+        effect.setLightDirection(aLight[0], aLight[1], aLight[2]);
 
         // The mask history reprojects through the camera motion since the previous frame.
         // bMotionBlurActive is false on a cut, a teleport, a snap or the first frame, so the
@@ -268,40 +148,8 @@ namespace stdRenderBabylonInternal
                 stdRenderBabylon_state.aMotionBlurPrevious, motion.currentToPrevious);
             motion.valid = true;
         }
-        stdRenderBabylon_state.pPostfxContactShadows->setCameraMotion(motion);
-
-        postfx::FrameInputs frame;
-        frame.color       = scene;
-        frame.colorFormat = stdRenderBabylon_state.colorFormat;
-        frame.depth       = stdRenderBabylon_state.depthTarget;
-        frame.normals     = stdRenderBabylon_state.normalTarget;
-        frame.width       = width;
-        frame.height      = height;
-        // The frame's game time, the same delta the light shafts and water ripples use.
-        frame.deltaSeconds = stdRenderBabylon_state.shaftDeltaTime;
-        frame.projection.nearPlane   = nearPlane;
-        frame.projection.farPlane    = farPlane;
-        frame.projection.tanHalfFovX = tanHalfX;
-        frame.projection.tanHalfFovY = tanHalfY;
-        // rdCamera's scene depth is 0.1 at the near plane and 1.0 at the far plane; below 0.1 is
-        // the first-person overlay and no scene surface.
-        frame.projection.depthNear = 0.1f;
-        frame.projection.depthFar  = 1.0f;
-
-        postfx::PassContext pass{ list, *stdRenderBabylon_state.pPostfxResources,
-            *stdRenderBabylon_state.pPostfxTargets, frame, scene,
-            stdRenderBabylon_state.colorFormat, width, height,
-            stdRenderBabylon_state.contactShadowColorTarget,
-            stdRenderBabylon_state.colorFormat, width, height };
-        if ( !stdRenderBabylon_state.pPostfxContactShadows->record(pass) )
-        {
-            return false;
-        }
-
-        stdRenderBabylon_state.bContactShadowsRan = true;
-        return true;
+        effect.setCameraMotion(motion);
     }
-
 }
 
 bool stdRenderBabylon_SetContactShadows(bool bEnabled)
@@ -314,11 +162,11 @@ bool stdRenderBabylon_SetContactShadows(bool bEnabled)
 
     stdRenderBabylon_state.bContactShadows            = bEnabled;
     stdRenderBabylon_state.bContactShadowsSetupFailed = false;
-    stdRenderBabylon_state.bContactShadowsRan         = false;
-    // Switching the stage on starts a fresh mask history.
-    if ( bEnabled && stdRenderBabylon_state.pPostfxContactShadows )
+    stdRenderBabylon_state.bContactShadowsLogged      = false;
+    // Switching the effect on starts a fresh mask history.
+    if ( bEnabled )
     {
-        stdRenderBabylon_state.pPostfxContactShadows->resetHistory();
+        stdRenderBabylon_state.pOutput->contactShadows.resetHistory();
     }
     return true;
 }
@@ -356,13 +204,13 @@ bool stdRenderBabylon_GetContactLightDirectionForTest(const float aCamera[12], f
 
 bool stdRenderBabylon_GetContactShadowSettingsForTest(postfx::ContactShadowSettings* pSettings)
 {
-    if ( !stdRenderBabylon_state.pPostfxContactShadows )
+    if ( !stdRenderBabylon_state.pOutput )
     {
         return false;
     }
     if ( pSettings )
     {
-        *pSettings = stdRenderBabylon_state.pPostfxContactShadows->settings();
+        *pSettings = stdRenderBabylon_state.pOutput->contactShadows.settings();
     }
     return true;
 }

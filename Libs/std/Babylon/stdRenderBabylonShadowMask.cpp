@@ -50,9 +50,8 @@ namespace
         return smallest;
     }
 
-    // Added: the caster mask's scene-sized target, made when its size changes. The scene-sized
-    // colour target it is paired with is made first, so freeing either never leaves the other
-    // behind; false, logging why, when it can't be created.
+    // Added: the caster mask's scene-sized target, made when its size changes. False, logging why,
+    // when it can't be created.
     bool stdRenderBabylon_EnsureShadowMaskTarget(uint32_t width, uint32_t height)
     {
         if ( width == 0 || height == 0 )
@@ -67,11 +66,7 @@ namespace
             return true;
         }
 
-        stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.shadowMaskTarget);
-        stdRenderBabylon_state.shadowMaskTarget = {};
-        stdRenderBabylon_state.shadowMaskWidth  = 0;
-        stdRenderBabylon_state.shadowMaskHeight = 0;
-        stdRenderBabylon_state.bShadowMaskRan   = false;
+        stdRenderBabylon_FreeShadowMaskTarget();
 
         stdRenderBabylon_state.shadowMaskFormat =
             stdRenderBabylon_ChooseShadowMaskFormat(stdRenderBabylon_state.pDevice);
@@ -160,12 +155,21 @@ namespace
 
 namespace stdRenderBabylonInternal
 {
-    // Added: records the caster mask after the scene and before the character-shadow receive pass.
+    void stdRenderBabylon_FreeShadowMaskTarget()
+    {
+        stdRenderBabylon_DestroyTexture(stdRenderBabylon_state.shadowMaskTarget);
+        stdRenderBabylon_state.shadowMaskTarget = {};
+        stdRenderBabylon_state.shadowMaskWidth  = 0;
+        stdRenderBabylon_state.shadowMaskHeight = 0;
+        stdRenderBabylon_state.bShadowMaskRan   = false;
+    }
+
+    // Added: records the caster mask after the scene and before the output chain, whose shadow effects read it.
     // It re-draws exactly this frame's caster draws with the scene's own vertex and index buffers,
     // ranges and vertex shaders, against the scene depth target read-only, into a scene-sized target
     // cleared to 0. False, logging nothing, when the frame's map was not recorded, no caster draw was
     // collected, or a target, pipeline or pass can't be made; bShadowMaskRan stays false then and the
-    // receive pass gets no mask.
+    // effects get no mask.
     bool stdRenderBabylon_RecordShadowMask(render::CommandList& list)
     {
         if ( !stdRenderBabylon_state.bShadowMapRecorded )
@@ -186,8 +190,7 @@ namespace stdRenderBabylonInternal
         // mask is drawn against it directly, with no resolve or copy in between.
         const uint32_t width  = stdRenderBabylon_state.width;
         const uint32_t height = stdRenderBabylon_state.height;
-        if ( !stdRenderBabylon_EnsureShadowTargets(width, height)
-            || !stdRenderBabylon_EnsureShadowMaskTarget(width, height)
+        if ( !stdRenderBabylon_EnsureShadowMaskTarget(width, height)
             || !stdRenderBabylon_EnsureShadowMaskPipelines() )
         {
             return false;

@@ -11,7 +11,7 @@
 //   graphics.refreshRate, engine.renderer.fog.density, engine.renderer.fog.enabled,
 //   graphics.buffering and graphics.mipmapFilter keys, then applies fog to the world.
 // - The Advanced Display dialog's OK (line 7845) writes pSettings->bFog and fogDensity,
-//   pSettings->filter, graphics.performanceLevel, the high-poly setting and its key; MSAA,
+//   pSettings->filter and the high-poly setting and its key; MSAA,
 //   automatic mipmap generation and anisotropic filtering were only offered when the removed DX9
 //   backend supported them and have no effect now. The Babylon display ignores buffering, and its
 //   one display device and one device make the device and rasterizer choices meaningless, so those
@@ -20,6 +20,9 @@
 //   row here, as the original shared one row across bit depths; the bit depth is its own choice
 //   when the column offers more than one.
 //
+// The performance level is gone (ADR-0048). The screen has no Performance row and the
+// apply path does not write graphics.performanceLevel, so an old stored value is left untouched.
+//
 // Options added for the Babylon column: window mode maps to pSettings->bWindowMode and
 // graphics.window, and engine.renderer.litFaces.enabled is a presentation toggle read when the
 // display opens (Docs/Jones.cfg.md).
@@ -27,7 +30,6 @@
 
 #include <Jones3D/Display/JonesDisplay.h>
 #include <Jones3D/Display/jonesConfig.h>
-#include <Jones3D/Main/JonesMain.h>
 #include <Jones3D/Main/jonesString.h>
 #include <Jones3D/Platform/Babylon/JonesUiBrightnessCalibration.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
@@ -35,11 +37,15 @@
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <sith/Engine/sithCamera.h>
+#include <sith/Engine/sithFirelight.h> // Added: lighter flame flicker option
+#include <sith/Engine/sithMineCarLamps.h> // Added: minecar lamps option
+#include <sith/Engine/sithStarrySky.h> // Added: starry night sky option
 #include <sith/Engine/sithRender.h>
 #include <sith/World/sithModel.h>
 #include <sith/World/sithWorld.h>
 
 #include <rdroid/Main/rdroid.h>
+#include <rdroid/Primitives/rdParticleEffectDraw.h>
 
 #include <std/Babylon/stdBabylon.h>
 #include <std/Babylon/std3DBabylon.h>
@@ -124,19 +130,6 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
         }
     }
 
-    model.perfLevel = JonesUiDisplay_ReadConfigInt(
-        JONESDISPLAY_CFG_GRAPHICS_PERFORMANCELEVEL, 4);
-    // Anything outside the original radio values keeps its "very fast" default (4).
-    int performance = (int)STD_ARRAYLEN(kJonesDisplayPerformanceValues) - 1;
-    for ( std::size_t cur = 0; cur < STD_ARRAYLEN(kJonesDisplayPerformanceValues); ++cur )
-    {
-        if ( kJonesDisplayPerformanceValues[cur] == model.perfLevel )
-        {
-            performance = (int)cur;
-            break;
-        }
-    }
-
     // The original Advanced Display init showed the runtime high-poly state, not the config key.
     model.bHiPoly = sithModel_IsHiPolyEnabled();
     model.bLitFaces = JonesUiDisplay_ReadConfigBool(
@@ -170,17 +163,28 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
     model.bTorchShadows = J3D_QOL_VALUE(JonesUiDisplay_ReadConfigBool(
         JONESDISPLAY_CFG_ENGINE_RENDER_TORCHSHADOWS, kJonesDisplayTorchShadowsDefault) != 0,
         0) != 0;
+    model.bFirelightFlicker = J3D_QOL_VALUE(JonesUiDisplay_ReadConfigBool(
+        JONESDISPLAY_CFG_ENGINE_RENDER_FIRELIGHTFLICKER,
+        kJonesDisplayFirelightFlickerDefault) != 0, 0) != 0;
+    model.bMineCarLamps = J3D_QOL_VALUE(JonesUiDisplay_ReadConfigBool(
+        JONESDISPLAY_CFG_ENGINE_RENDER_MINECARLAMPS, kJonesDisplayMineCarLampsDefault) != 0,
+        0) != 0;
     model.motionBlur = std::clamp(JonesUiDisplay_ReadConfigInt(
         JONESDISPLAY_CFG_ENGINE_RENDER_MOTIONBLUR, J3D_QOL_VALUE(1, 0)), 0,
         (int)STD_ARRAYLEN(kJonesDisplayMotionBlurValues) - 1);
     model.bLensFlare = JonesUiDisplay_ReadConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_LENSFLARE,
         kJonesDisplayLensFlareDefault);
+    model.bStarrySky = J3D_QOL_VALUE(JonesUiDisplay_ReadConfigBool(
+        JONESDISPLAY_CFG_ENGINE_RENDER_STARRYSKY, kJonesDisplayStarrySkyDefault) != 0, 0) != 0;
     model.bVignette = JonesUiDisplay_ReadConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_VIGNETTE,
         kJonesDisplayVignetteDefault);
     model.bFilmGrain = JonesUiDisplay_ReadConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_FILMGRAIN,
         kJonesDisplayFilmGrainDefault);
     model.bWaterRipples = JonesUiDisplay_ReadConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_WATER_RIPPLES,
         kJonesDisplayWaterRipplesDefault);
+    model.bParticlesEnhanced = J3D_QOL_VALUE(JonesUiDisplay_ReadConfigBool(
+        JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED, kJonesDisplayParticlesEnhancedDefault) != 0,
+        0) != 0;
     model.bDofCutscenes = JonesUiDisplay_ReadConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_DOF_CUTSCENES,
         kJonesDisplayDofCutscenesDefault);
     model.bDofGameplay = JonesUiDisplay_ReadConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_DOF_GAMEPLAY,
@@ -208,7 +212,6 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
     values.filter      = (std::size_t)std::clamp((int)pSettings->filter, 0, 2);
     values.bFog        = pSettings->bFog != 0;
     values.fogDensity  = (double)std::clamp(pSettings->fogDensity, 0.0f, 1.0f);
-    values.performance = (std::size_t)performance;
     values.bHiPoly     = model.bHiPoly;
     values.bLitFaces   = model.bLitFaces;
     values.bPerPixelLighting = model.bPerPixelLighting;
@@ -222,11 +225,15 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
     values.bContactShadows = model.bContactShadows;
     values.bLightShadows = model.bLightShadows;
     values.bTorchShadows = model.bTorchShadows;
+    values.bFirelightFlicker = model.bFirelightFlicker;
+    values.bMineCarLamps = model.bMineCarLamps;
     values.motionBlur = JonesUiDisplay_MotionBlurIndex(model.motionBlur);
     values.bLensFlare = model.bLensFlare;
+    values.bStarrySky = model.bStarrySky;
     values.bVignette = model.bVignette;
     values.bFilmGrain = model.bFilmGrain;
     values.bWaterRipples = model.bWaterRipples;
+    values.bParticlesEnhanced = model.bParticlesEnhanced;
     values.bDofCutscenes = model.bDofCutscenes;
     values.bDofGameplay = model.bDofGameplay;
     values.sharpening = JonesUiDisplay_SharpeningIndex(model.sharpening);
@@ -350,21 +357,6 @@ int JonesUiDisplay_Apply(const JonesUiDisplayModel& model,
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_GRAPHICS_WINDOW,
         pSettings->bWindowMode != 0);
 
-    const int newPerf = kJonesDisplayPerformanceValues[
-        std::min(values.performance, STD_ARRAYLEN(kJonesDisplayPerformanceValues) - 1)];
-    JonesUiDisplay_SetConfigInt(JONESDISPLAY_CFG_GRAPHICS_PERFORMANCELEVEL, newPerf);
-    if ( JonesMain_HasStarted() && newPerf != model.perfLevel )
-    {
-        const char* pMessage = jonesString_GetString("JONES_STR_PERFORMANCE");
-        if ( pMessage )
-        {
-            // The table's text is Latin-1; the ui reads UTF-8.
-            const std::string message = JonesUiContext_Latin1ToUtf8(pMessage);
-            static_cast<void>(jonesConfig_ShowMessageDialog(nullptr, "JONES_STR_DPLY_OPTS",
-                message.c_str(), 136));
-        }
-    }
-
     const bool bWasHiPoly = sithModel_IsHiPolyEnabled();
     sithModel_EnableHiPoly(values.bHiPoly ? 1 : 0);
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_HIPOLY, values.bHiPoly);
@@ -445,6 +437,19 @@ int JonesUiDisplay_Apply(const JonesUiDisplayModel& model,
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTSHADOWS, bLightShadows);
     const bool bTorchShadows = J3D_QOL_VALUE(values.bTorchShadows ? 1 : 0, 0) != 0;
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_TORCHSHADOWS, bTorchShadows);
+    // Added: lighter flame flicker, applied at once through the sith render hook.
+    const bool bFirelightFlicker = J3D_QOL_VALUE(values.bFirelightFlicker ? 1 : 0, 0) != 0;
+    JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_FIRELIGHTFLICKER,
+        bFirelightFlicker);
+    sithFirelight_SetEnabled(bFirelightFlicker);
+    // Added: minecar lamps, applied at once the same way.
+    const bool bMineCarLamps = J3D_QOL_VALUE(values.bMineCarLamps ? 1 : 0, 0) != 0;
+    JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_MINECARLAMPS, bMineCarLamps);
+    sithMineCarLamps_SetEnabled(bMineCarLamps);
+    // Added: starry night sky, applied at once the same way.
+    const bool bStarrySky = J3D_QOL_VALUE(values.bStarrySky ? 1 : 0, 0) != 0;
+    JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_STARRYSKY, bStarrySky);
+    sithStarrySky_SetEnabled(bStarrySky);
     if ( stdRenderBabylon_IsOpen() )
     {
         static_cast<void>(stdRenderBabylon_SetShadows(bShadows));
@@ -470,6 +475,13 @@ int JonesUiDisplay_Apply(const JonesUiDisplayModel& model,
     // Added: M9.17. Read when the frame owner opens, like bloom.
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_WATER_RIPPLES,
         values.bWaterRipples);
+
+    // Added: enhanced particles are applied at once through the rdroid setter; the stored value
+    // is forced off in Retail/QOL-off builds like the other presentation toggles.
+    const bool bParticlesEnhanced = J3D_QOL_VALUE(values.bParticlesEnhanced ? 1 : 0, 0) != 0;
+    JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_PARTICLES_ENHANCED,
+        bParticlesEnhanced);
+    rdParticle_SetEffectEnabled(bParticlesEnhanced);
 
     // Added: M9.14. Read when the frame owner opens, like bloom. The strength key is only read
     // there, so this screen leaves it unchanged.
@@ -530,8 +542,7 @@ int JonesUiDisplay_RunDisplayScreen(babylon::ui::Ui& ui, babylon::ui::Painter* p
     const JonesUiDisplayModel model = JonesUiDisplay_LoadModel(pDisplayEnv, pSettings, values);
 
     JonesUiDisplayLayout layout;
-    const babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout,
-        true);
+    const babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout);
 
     bool bApply = false;
     const JonesUiModalEventHandler handler = [&](babylon::ui::Ui& uiRef,
@@ -612,6 +623,6 @@ void JonesUiDisplay_AppendScreensForTest(std::vector<babylon::ui::Screen>& scree
     JonesUiDisplayValues values;
     const JonesUiDisplayModel model = JonesUiDisplay_LoadModel(nullptr, &settings, values);
     JonesUiDisplayLayout layout;
-    screens.push_back(JonesUiDisplay_BuildScreen(model, values, layout, true));
+    screens.push_back(JonesUiDisplay_BuildScreen(model, values, layout));
 }
 #endif

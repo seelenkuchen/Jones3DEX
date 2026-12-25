@@ -258,8 +258,58 @@ namespace std3DBabylonTest
         }
     }
 
+    // The directory of J3D_TEST_PIXEL_DUMP_DIR, or nullptr when the variable is unset or empty.
+    static const char* PixelDumpDir()
+    {
+        const char* pDir = SDL_getenv("J3D_TEST_PIXEL_DUMP_DIR");
+        return pDir && pDir[0] ? pDir : nullptr;
+    }
+
+    // Writes one captured image to pDir as <test>-<number>-<width>x<height>.bgra: the raw Bgra8 bytes,
+    // rows top first. The number counts the images of the running test from 1, so the names are the
+    // same in every run. The directory is made when it is missing. Fails the test when the image is
+    // incomplete or can't be written.
+    static void DumpPixels(const char* pDir, const std::vector<std::byte>& bytes, uint32_t width, uint32_t height)
+    {
+        static UNITY_COUNTER_TYPE curTest = 0;
+        static unsigned numImages = 0;
+        if ( curTest != Unity.NumberOfTests )
+        {
+            curTest   = Unity.NumberOfTests;
+            numImages = 0;
+        }
+        ++numImages;
+
+        // Unity Fixture names a test "TEST(group, name)"; the file gets the name alone. With -v it
+        // clears the name before the test runs.
+        const char* pName = Unity.CurrentTestName ? std::strstr(Unity.CurrentTestName, ", ") : nullptr;
+        TEST_ASSERT_NOT_NULL_MESSAGE(pName, "J3D_TEST_PIXEL_DUMP_DIR: no test name for the image files; run the tests without -v");
+        pName += 2;
+
+        char aMessage[1024];
+        bool bWritten = false;
+        {
+            char aFile[192];
+            std::snprintf(aFile, sizeof(aFile), "%.*s-%02u-%ux%u.bgra", (int)std::strcspn(pName, ")"), pName, numImages,
+                width, height);
+            const std::filesystem::path path = std::filesystem::path(pDir) / aFile;
+            const size_t numExpected         = (size_t)width * height * 4u;
+            std::snprintf(aMessage, sizeof(aMessage), "J3D_TEST_PIXEL_DUMP_DIR: could not write %s (%zu of %zu bytes captured)",
+                path.string().c_str(), bytes.size(), numExpected);
+
+            std::error_code error;
+            std::filesystem::create_directories(pDir, error); // the write below fails without the directory
+            std::ofstream file(path, std::ios::binary | std::ios::trunc);
+            file.write(reinterpret_cast<const char*>(bytes.data()), (std::streamsize)bytes.size());
+            file.close();
+            bWritten = !file.fail() && bytes.size() == numExpected;
+        }
+        TEST_ASSERT_TRUE_MESSAGE(bWritten, aMessage);
+    }
+
     // Runs the final pass (with its tone map at the current parameters) over the last presented
-    // source into an offscreen Bgra8 target and returns its pixels, rows top first.
+    // source into an offscreen Bgra8 target and returns its pixels, rows top first. With
+    // J3D_TEST_PIXEL_DUMP_DIR set the image is also written there (see DumpPixels).
     std::vector<std::byte> CapturePresented(uint32_t width, uint32_t height)
     {
         const render::TextureHandle target = std3DBabylonTest_pDevice->createTexture(
@@ -269,6 +319,10 @@ namespace std3DBabylonTest
         TEST_ASSERT_TRUE(stdRenderBabylon_RenderPresentToTexture(target, width, height));
         std::vector<std::byte> bytes = std3DBabylonTest_pDevice->readTexture(target, 0);
         std3DBabylonTest_pDevice->destroyTexture(target);
+        if ( const char* pDumpDir = PixelDumpDir() )
+        {
+            DumpPixels(pDumpDir, bytes, width, height);
+        }
         return bytes;
     }
 

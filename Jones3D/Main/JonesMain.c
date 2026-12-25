@@ -650,9 +650,6 @@ int J3DAPI JonesMain_Startup(const char* lpCmdLine)
         return 1;
     }
 
-    // Set performance level
-    sithSetPerformanceLevel(JonesMain_state.performanceLevel);
-
     // Init debug flags
     sithMain_g_sith_mode.debugModeFlags = 0;
     if ( JonesMain_state.bDevMode )
@@ -2277,9 +2274,9 @@ int JonesMain_PlayIntroMovie(void)
     }
 
     // Set video filename base on screen resolution
+    // Altered: always the full-size intro movie; the smaller one was tied to the removed performance
+    // level (ADR-0048).
     const char aJonesopn_640x480[16] = "jonesopn.snm";
-    const char aJonesopn_320x240[16] = "jonesopn_3.snm";
-    const char aJonesopn_400x300[16] = "jonesopn_4.snm";
     const char aJonesopn_512x384[16] = "jonesopn_5.snm";
     const char aJonesopn_800x600[16] = "jonesopn_8.snm";
 
@@ -2291,21 +2288,10 @@ int JonesMain_PlayIntroMovie(void)
     else if ( videoMode.rasterInfo.width != 640 )
     {
         STD_STRCPY(aFilename, aJonesopn_800x600); // Changed: Changed to use aJonesopn_800x600 by default, was aJonesopn_640x480
-        if ( videoMode.rasterInfo.width == 800 )
-        {
-            if ( JonesMain_state.performanceLevel < 3 )
-            {
-                STD_STRCPY(aFilename, aJonesopn_400x300);
-            }
-        }
     }
     else // 640 x 480
     {
-        STD_STRCPY(aFilename, aJonesopn_320x240);
-        if ( JonesMain_state.performanceLevel >= 3 )
-        {
-            STD_STRCPY(aFilename, aJonesopn_640x480);
-        }
+        STD_STRCPY(aFilename, aJonesopn_640x480);
     }
 
     char aPath[JONES_MAX_DATAPATH] = { 0 }; // Altered: room for long data paths (M8 wizard)
@@ -2936,7 +2922,6 @@ void J3DAPI JonesMain_LoadSettings(StdDisplayEnvironment* pDisplayEnv, JonesStat
 
     pConfig->outputMode = stdConfig_GetInt(JONESCONFIG_CFG_LOG_MODE, JONES_OUTPUTMODE_NONE);
     pConfig->logLevel   = stdConfig_GetInt(JONESCONFIG_CFG_LOG_LEVEL, JONES_LOGLEVEL_NORMAL);
-    pConfig->performanceLevel = stdConfig_GetInt(JONESDISPLAY_CFG_GRAPHICS_PERFORMANCELEVEL, 4);
 
     pConfig->displaySettings.geoMode   = stdConfig_GetInt(JONESDISPLAY_CFG_ENGINE_RENDER_GEOMETRYMODE, RD_GEOMETRY_FULL);
     pConfig->displaySettings.lightMode = stdConfig_GetInt(JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTINGMODE, RD_LIGHTING_GOURAUD);

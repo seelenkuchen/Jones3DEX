@@ -1,4 +1,4 @@
-// Added: the half-resolution gather pass of stdRenderBabylon's depth-of-field stage (M9.14),
+// Added: the half-resolution gather pass of stdRenderBabylon's depth of field (M9.14), an HDR effect,
 // used with present.vert.hlsl. Written for this project; the circle-of-confusion and disc-gather
 // technique is the standard depth-of-field formulation. It samples the HDR scene in fragment
 // texture slot 0 and the scene depth target in slot 1 with the nearest, clamping sampler.
@@ -9,10 +9,10 @@
 // one half-resolution texel. gDofShape holds the ramp the host worked out from the same constants:
 // where the blur starts (gameplay) or how wide the dead zone is (cutscene) in x, its span in y.
 //
-// Gameplay mode keeps everything nearer than four times the focus distance (at least 1 world unit)
-// sharp and ramps the blur in over the next twelve times that (at least 3 units), so only the far
-// scene softens. Cutscene mode ramps
-// from a small dead zone on either side of the focus, blurring both nearer and farther geometry.
+// Gameplay mode keeps everything nearer than six times the focus distance (at least 1.5 world
+// units) sharp and ramps the blur in over the next twenty-four times the focus distance (at least
+// 6 units), so only the far scene softens. Cutscene mode ramps from a small dead zone on either
+// side of the focus, blurring both nearer and farther geometry.
 // Each tap is weighted by its own circle of confusion, so a sharp foreground sample never bleeds
 // into a blurred background.
 

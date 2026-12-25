@@ -27,8 +27,7 @@ using namespace JonesUiDisplaySettingsInternal;
 namespace
 {
     babylon::ui::Screen BuildDisplayScreen(const JonesUiDisplayModel& model,
-        const JonesUiDisplayValues& values, JonesUiDisplayLayout& layout,
-        bool bShowPerformance)
+        const JonesUiDisplayValues& values, JonesUiDisplayLayout& layout)
     {
         babylon::ui::Screen screen;
         screen.title = JonesUiDisplay_ResolveLabel("JONES_STR_DPLY_OPTS");
@@ -90,21 +89,6 @@ namespace
         screen.widgets.emplace_back(babylon::ui::Slider{
             JonesUiDisplay_ResolveLabel(kJonesDisplayFogDensityText), std::string(), 0.0, 1.0,
             0.01, true, values.fogDensity });
-
-        // The Options Display tab drops the Performance row (ADR-0028); the value is still
-        // written back unchanged by the apply path.
-        if ( bShowPerformance )
-        {
-            std::vector<std::string> performanceOptions = {
-                JonesUiDisplay_ResolveLabel("Average"),   // TODO: [COMPAT]
-                JonesUiDisplay_ResolveLabel("Fast"),      // TODO: [COMPAT]
-                JonesUiDisplay_ResolveLabel("Very fast"), // TODO: [COMPAT]
-            };
-            layout.performance = screen.widgets.size();
-            screen.widgets.emplace_back(babylon::ui::Choice{
-                JonesUiDisplay_ResolveLabel(kJonesDisplayPerformanceText), std::string(),
-                std::move(performanceOptions), true, values.performance });
-        }
 
         layout.hiPoly = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
@@ -234,6 +218,18 @@ namespace
             JonesUiDisplay_ResolveLabel(kJonesDisplayTorchShadowsText), std::string(), true,
             values.bTorchShadows });
 
+        // Added: the lighter's flame flickers like a real one; only the drawn light changes.
+        layout.firelightFlicker = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Toggle{
+            JonesUiDisplay_ResolveLabel(kJonesDisplayFirelightFlickerText), std::string(), true,
+            values.bFirelightFlicker });
+
+        // Added: the minecar's lamps react to its speed; only the drawn lights change.
+        layout.mineCarLamps = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Toggle{
+            JonesUiDisplay_ResolveLabel(kJonesDisplayMineCarLampsText), std::string(), true,
+            values.bMineCarLamps });
+
         // Added: M9.19. Motion blur smears moving parts of the 3D scene along the camera's motion;
         // the HUD, menus and prompts are never blurred.
         std::vector<std::string> motionBlurOptions;
@@ -255,6 +251,12 @@ namespace
             JonesUiDisplay_ResolveLabel(kJonesDisplayLensFlareText), std::string(), true,
             values.bLensFlare });
 
+        // Added: stars and shooting stars on the night sky; other levels look the same either way.
+        layout.starrySky = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Toggle{
+            JonesUiDisplay_ResolveLabel(kJonesDisplayStarrySkyText), std::string(), true,
+            values.bStarrySky });
+
         // Added: M9.18. The vignette darkens the corners of the 3D scene.
         layout.vignette = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
@@ -273,6 +275,12 @@ namespace
         screen.widgets.emplace_back(babylon::ui::Toggle{
             JonesUiDisplay_ResolveLabel(kJonesDisplayWaterRipplesText), std::string(), true,
             values.bWaterRipples });
+
+        // Added: enhanced particles draw snow clouds as many separate fading flakes.
+        layout.particlesEnhanced = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Toggle{
+            JonesUiDisplay_ResolveLabel(kJonesDisplayParticlesEnhancedText), std::string(), true,
+            values.bParticlesEnhanced });
 
         // Added: M9.14. Depth of field softens the background; cutscenes blur both sides of the
         // focus. The HUD, menus and prompts are never blurred.
@@ -435,9 +443,9 @@ namespace
 }
 
 babylon::ui::Screen JonesUiDisplay_BuildScreen(const JonesUiDisplayModel& model,
-    const JonesUiDisplayValues& values, JonesUiDisplayLayout& layout, bool bShowPerformance)
+    const JonesUiDisplayValues& values, JonesUiDisplayLayout& layout)
 {
-    return BuildDisplayScreen(model, values, layout, bShowPerformance);
+    return BuildDisplayScreen(model, values, layout);
 }
 
 void JonesUiDisplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId screen,
@@ -461,11 +469,6 @@ void JonesUiDisplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId 
         values.bFog));
     static_cast<void>(JonesUiDisplay_ReadSlider(ui, screen, layout.fogDensity,
         values.fogDensity));
-    if ( layout.performance )
-    {
-        static_cast<void>(JonesUiDisplay_ReadChoice(ui, screen, layout.performance,
-            values.performance));
-    }
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.hiPoly,
         values.bHiPoly));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.litFaces,
@@ -495,16 +498,24 @@ void JonesUiDisplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId 
         values.bLightShadows));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.torchShadows,
         values.bTorchShadows));
+    static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.firelightFlicker,
+        values.bFirelightFlicker));
+    static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.mineCarLamps,
+        values.bMineCarLamps));
     static_cast<void>(JonesUiDisplay_ReadChoice(ui, screen, layout.motionBlur,
         values.motionBlur));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.lensFlare,
         values.bLensFlare));
+    static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.starrySky,
+        values.bStarrySky));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.vignette,
         values.bVignette));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.filmGrain,
         values.bFilmGrain));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.waterRipples,
         values.bWaterRipples));
+    static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.particlesEnhanced,
+        values.bParticlesEnhanced));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.dofCutscenes,
         values.bDofCutscenes));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.dofGameplay,
