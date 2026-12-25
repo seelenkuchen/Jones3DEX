@@ -1,7 +1,7 @@
 // Added: the Babylon platform's weapon wheel input reader. It reads the live input state of the
 // last pumped platform events, so the wheel runs on rendered frames without waiting for a tick.
 // The button is held when any joystick control bound to WEAPONTOGGLE (a button, a D-pad
-// direction or a trigger/axis) is active on any connected pad; the stick comes from the pad
+// direction or a trigger/axis) is active on any connected pad; the left stick comes from the pad
 // whose bound control is held, else the first connected pad. Focus is the game's own activation
 // state, the one JonesBabylon.c hands to JonesMain_OnAppActivate.
 #include <Jones3D/Display/JonesWeaponWheel.h>
@@ -206,11 +206,12 @@ extern "C" void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut)
     if ( numPads > 0 )
     {
         // The pad that held the button is the one the player is using; otherwise the first pad
-        // supplies the resting stick position, which reads as centred anyway.
+        // supplies the resting left stick position, which reads as centred anyway. The right
+        // stick stays free for the camera.
         const size_t stickPad = heldPad != kNoPad ? heldPad : 0u;
         pOut->stickX = std::clamp(rInput.gamepadAxis(rPads[stickPad],
-            babylon::platform::GamepadAxis::RightX), -1.0f, 1.0f);
+            babylon::platform::GamepadAxis::LeftX), -1.0f, 1.0f);
         pOut->stickY = -std::clamp(rInput.gamepadAxis(rPads[stickPad],
-            babylon::platform::GamepadAxis::RightY), -1.0f, 1.0f);
+            babylon::platform::GamepadAxis::LeftY), -1.0f, 1.0f);
     }
 }

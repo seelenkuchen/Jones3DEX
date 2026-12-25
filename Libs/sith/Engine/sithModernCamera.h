@@ -53,8 +53,9 @@ bool J3DAPI sithModernCamera_Update(const SithCamera* pCamera, const SithThing* 
 // unit tests and kept separate from the collision and interpolation path.
 void J3DAPI sithModernCamera_ComputeEyePosition(rdVector3* pPos, const rdVector3* pFocus, const rdVector3* pOffset, float yaw, float pitch);
 
-// Added: while held, the right stick and the mouse axes read as zero so the camera neither
-// orbits nor pitches from them. Target lock, snapping and following stay on. Reset turns it off.
+// Added: while held, the stick and the mouse axes read as zero so the camera neither orbits nor
+// pitches from them. Target lock, snapping and following stay on. Reset turns it off. The pad
+// weapon wheel no longer calls this; its mouse part will.
 void J3DAPI sithModernCamera_HoldLook(bool bHold);
 
 J3D_EXTERN_C_END

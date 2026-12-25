@@ -217,6 +217,12 @@ float J3DAPI stdControl_ReadAxis(size_t axis);
 int J3DAPI stdControl_ReadAxisRaw(size_t axis);
 float J3DAPI stdControl_ReadKeyAsAxis(size_t keyId);
 
+// Added: holds one axis at 0 for every reader until released. The id may carry axis flags; the
+// base axis id is held. Device state is untouched and releasing returns the live value. Default
+// off; cleared when stdControl opens, closes or resets. Out-of-range ids are ignored. It affects
+// only axis reads, not keys or other axes.
+void stdControl_SetAxisHeld(size_t axisId, bool bHeld);
+
 /**
  * @brief Emulates a key press from a joystick/gamepad axis.
  *

@@ -32,6 +32,7 @@ static int        sithPlayerControls_g_bCutsceneMode;
 static SithCameraState sithCamera_g_stateFlags;
 static int        JonesConsole_g_bVisible;
 static float      sithTime_g_secGameTime;
+bool JonesWeaponWheelGameTest_IsMovementHeld(void);
 
 static SithThing JonesWeaponWheelGameTest_playerThing;
 static SithPlayer JonesWeaponWheelGameTest_player;
@@ -515,34 +516,34 @@ TEST(JonesWeaponWheelGame, TapQueuesToggleOnReleaseAndPickQueuesTheSelectKey)
     TEST_ASSERT_EQUAL_INT(SITHCONTROL_WSELECT3, (int)JonesWeaponWheelGameTest_aQueued[0]);
 }
 
-TEST(JonesWeaponWheelGame, OpenFrameHoldsLookAndRequestsSlowMotionEveryFrame)
+TEST(JonesWeaponWheelGame, OpenFrameHoldsMovementAndRequestsSlowMotionEveryFrame)
 {
     JonesWeaponWheelGameTest_SetupActive();
     JonesWeaponWheelGameTest_bButtonHeld = true;
     JonesWeaponWheelGameTest_msecNow     = 1000u;
     JonesWeaponWheelGameTest_Step();
-    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_IsMovementHeld());
     TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelGameTest_numTimeScaleCalls);
 
     JonesWeaponWheelGameTest_msecNow = 1200u;
     JonesWeaponWheelGameTest_Step();
-    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_IsMovementHeld());
     TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponWheelGameTest_numTimeScaleCalls);
     TEST_ASSERT_EQUAL_FLOAT(0.25f, JonesWeaponWheelGameTest_lastTimeScale);
 
     JonesWeaponWheelGameTest_msecNow = 1210u;
     JonesWeaponWheelGameTest_Step();
-    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_IsMovementHeld());
     TEST_ASSERT_EQUAL_INT(2, (int)JonesWeaponWheelGameTest_numTimeScaleCalls);
     TEST_ASSERT_EQUAL_FLOAT(0.25f, JonesWeaponWheelGameTest_lastTimeScale);
 
     JonesWeaponWheelGameTest_bButtonHeld = false;
     JonesWeaponWheelGameTest_msecNow     = 1220u;
     JonesWeaponWheelGameTest_Step();
-    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_IsMovementHeld());
     TEST_ASSERT_EQUAL_INT(2, (int)JonesWeaponWheelGameTest_numTimeScaleCalls);
 
-    // Slow motion switched off: the wheel still opens and holds look, never asks for the scale.
+    // Slow motion switched off: the wheel still opens and holds movement, never asks for the scale.
     JonesWeaponWheelGameTest_SetupActive();
     JonesWeaponWheelGameTest_bConfigStarted = false;
     JonesWeaponWheelGame_SetSlowMotionEnabled(false);
@@ -553,7 +554,7 @@ TEST(JonesWeaponWheelGame, OpenFrameHoldsLookAndRequestsSlowMotionEveryFrame)
     JonesWeaponWheelGameTest_Step();
     JonesWeaponWheelGameTest_msecNow = 1210u;
     JonesWeaponWheelGameTest_Step();
-    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_IsMovementHeld());
     TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelGameTest_numTimeScaleCalls);
 }
 
@@ -699,7 +700,7 @@ TEST(JonesWeaponWheelGame, PlacesComeFromInventoryAndWeaponInHand)
     TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelGameTest_numQueued);
 }
 
-TEST(JonesWeaponWheelGame, ClosingWithStickPushedKeepsLookUntilStickIsCentred)
+TEST(JonesWeaponWheelGame, ClosingWithStickPushedKeepsMovementUntilStickIsCentred)
 {
     JonesWeaponWheelGameTest_SetupActive();
     JonesWeaponWheelGameTest_bButtonHeld = true;
@@ -715,18 +716,17 @@ TEST(JonesWeaponWheelGame, ClosingWithStickPushedKeepsLookUntilStickIsCentred)
     JonesWeaponWheelGameTest_msecNow     = 1210u;
     JonesWeaponWheelGameTest_Step();
     TEST_ASSERT_FALSE(JonesWeaponWheelGame_GetState()->bOpen);
-    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_IsMovementHeld());
     TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelGameTest_numTimeScaleCalls);
 
-    // Below 0.3 releases the look hold on the next frame.
+    // Below 0.3 releases the movement hold on the next frame.
     JonesWeaponWheelGameTest_stickX = 0.1f;
     JonesWeaponWheelGameTest_stickY = 0.1f;
     JonesWeaponWheelGameTest_msecNow += 10u;
     JonesWeaponWheelGameTest_Step();
-    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_bLookHeld);
-    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelGameTest_numTimeScaleCalls);
+    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_IsMovementHeld());
 
-    // Closing because the game stopped allowing the wheel (menu/overlay) keeps the same hold.
+    // Closing because the game stopped allowing the wheel (menu/overlay) releases at once.
     JonesWeaponWheelGameTest_SetupActive();
     JonesWeaponWheelGameTest_bButtonHeld = true;
     JonesWeaponWheelGameTest_msecNow     = 1000u;
@@ -742,11 +742,11 @@ TEST(JonesWeaponWheelGame, ClosingWithStickPushedKeepsLookUntilStickIsCentred)
     JonesWeaponWheelGameTest_msecNow += 10u;
     JonesWeaponWheelGameTest_Step();
     TEST_ASSERT_FALSE(JonesWeaponWheelGame_GetState()->bOpen);
-    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_IsMovementHeld());
     TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelGameTest_numTimeScaleCalls);
 }
 
-TEST(JonesWeaponWheelGame, PostCloseLookReleasesAfterFourHundredMilliseconds)
+TEST(JonesWeaponWheelGame, PostCloseMovementReleasesAfterFourHundredMilliseconds)
 {
     JonesWeaponWheelGameTest_SetupActive();
     JonesWeaponWheelGameTest_bButtonHeld = true;
@@ -762,20 +762,20 @@ TEST(JonesWeaponWheelGame, PostCloseLookReleasesAfterFourHundredMilliseconds)
     JonesWeaponWheelGameTest_msecNow     = 1210u;
     JonesWeaponWheelGameTest_Step();
     TEST_ASSERT_FALSE(JonesWeaponWheelGame_GetState()->bOpen);
-    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_IsMovementHeld());
 
     JonesWeaponWheelGameTest_msecNow = 1210u + 399u;
     JonesWeaponWheelGameTest_Step();
-    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_IsMovementHeld());
     TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelGameTest_numTimeScaleCalls);
 
     JonesWeaponWheelGameTest_msecNow = 1210u + 400u;
     JonesWeaponWheelGameTest_Step();
-    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_IsMovementHeld());
     TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelGameTest_numTimeScaleCalls);
 }
 
-TEST(JonesWeaponWheelGame, TapNeverStartsThePostCloseLookHold)
+TEST(JonesWeaponWheelGame, TapNeverStartsThePostCloseMovementHold)
 {
     JonesWeaponWheelGameTest_SetupActive();
     JonesWeaponWheelGameTest_PointAtPlace(4);
@@ -789,15 +789,15 @@ TEST(JonesWeaponWheelGame, TapNeverStartsThePostCloseLookHold)
     TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponWheelGameTest_numQueued);
     TEST_ASSERT_EQUAL_INT(SITHCONTROL_WEAPONTOGGLE,
         (int)JonesWeaponWheelGameTest_aQueued[0]);
-    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_IsMovementHeld());
     TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelGameTest_numTimeScaleCalls);
 
     JonesWeaponWheelGameTest_msecNow += 10u;
     JonesWeaponWheelGameTest_Step();
-    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_IsMovementHeld());
 }
 
-TEST(JonesWeaponWheelGame, ResetAndInactiveDropThePostCloseLookHold)
+TEST(JonesWeaponWheelGame, ResetAndInactiveDropThePostCloseMovementHold)
 {
     JonesWeaponWheelGameTest_SetupActive();
     JonesWeaponWheelGameTest_bButtonHeld = true;
@@ -809,10 +809,10 @@ TEST(JonesWeaponWheelGame, ResetAndInactiveDropThePostCloseLookHold)
     JonesWeaponWheelGameTest_bButtonHeld = false;
     JonesWeaponWheelGameTest_msecNow     = 1210u;
     JonesWeaponWheelGameTest_Step();
-    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_IsMovementHeld());
 
     JonesWeaponWheelGame_Reset();
-    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_IsMovementHeld());
 
     // Closing again then becoming inactive releases it on the inactive frame too.
     JonesWeaponWheelGameTest_SetupActive();
@@ -825,12 +825,12 @@ TEST(JonesWeaponWheelGame, ResetAndInactiveDropThePostCloseLookHold)
     JonesWeaponWheelGameTest_bButtonHeld = false;
     JonesWeaponWheelGameTest_msecNow     = 1210u;
     JonesWeaponWheelGameTest_Step();
-    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_IsMovementHeld());
 
     JonesWeaponWheelGameTest_bModernGamepad = false;
     JonesWeaponWheelGameTest_msecNow += 10u;
     JonesWeaponWheelGameTest_Step();
-    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_bLookHeld);
+    TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_IsMovementHeld());
 }
 
 TEST(JonesWeaponWheelGame, ActiveQueryFollowsSettingStyleAndGamepad)
@@ -1030,14 +1030,14 @@ TEST_GROUP_RUNNER(JonesWeaponWheelGame)
     RUN_TEST_CASE(JonesWeaponWheelGame, AllowedExcludesEachInactiveGameState);
     RUN_TEST_CASE(JonesWeaponWheelGame, OpeningNeedsWeaponsUsableOrInTheAirAndJumpKeepsItOpen);
     RUN_TEST_CASE(JonesWeaponWheelGame, TapQueuesToggleOnReleaseAndPickQueuesTheSelectKey);
-    RUN_TEST_CASE(JonesWeaponWheelGame, OpenFrameHoldsLookAndRequestsSlowMotionEveryFrame);
+    RUN_TEST_CASE(JonesWeaponWheelGame, OpenFrameHoldsMovementAndRequestsSlowMotionEveryFrame);
     RUN_TEST_CASE(JonesWeaponWheelGame, WaitingTapQueuesWhenUsableAndDropsAfterOneGameSecond);
     RUN_TEST_CASE(JonesWeaponWheelGame, NewPressResetAndNotAllowedDropAWaitingAction);
     RUN_TEST_CASE(JonesWeaponWheelGame, PlacesComeFromInventoryAndWeaponInHand);
-    RUN_TEST_CASE(JonesWeaponWheelGame, ClosingWithStickPushedKeepsLookUntilStickIsCentred);
-    RUN_TEST_CASE(JonesWeaponWheelGame, PostCloseLookReleasesAfterFourHundredMilliseconds);
-    RUN_TEST_CASE(JonesWeaponWheelGame, TapNeverStartsThePostCloseLookHold);
-    RUN_TEST_CASE(JonesWeaponWheelGame, ResetAndInactiveDropThePostCloseLookHold);
+    RUN_TEST_CASE(JonesWeaponWheelGame, ClosingWithStickPushedKeepsMovementUntilStickIsCentred);
+    RUN_TEST_CASE(JonesWeaponWheelGame, PostCloseMovementReleasesAfterFourHundredMilliseconds);
+    RUN_TEST_CASE(JonesWeaponWheelGame, TapNeverStartsThePostCloseMovementHold);
+    RUN_TEST_CASE(JonesWeaponWheelGame, ResetAndInactiveDropThePostCloseMovementHold);
     RUN_TEST_CASE(JonesWeaponWheelGame, ActiveQueryFollowsSettingStyleAndGamepad);
     RUN_TEST_CASE(JonesWeaponWheelGame, SnapshotReflectsStatusesAndCountsWhileOpen);
 #endif

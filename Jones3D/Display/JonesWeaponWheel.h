@@ -25,8 +25,9 @@ typedef struct sJonesWeaponWheelPlace
     bool         bAvailable;
 } JonesWeaponWheelPlace;
 
-// Added: everything one rendered frame tells the wheel. stickX and stickY are -1..1 with X to
-// the right and Y up. bFocused is the game window's focus, bAllowed the game's allowed state.
+// Added: everything one rendered frame tells the wheel. stickX and stickY are the left stick,
+// -1..1 with X to the right and Y up. bFocused is the game window's focus, bAllowed the game's
+// allowed state.
 typedef struct sJonesWeaponWheelInput
 {
     uint32_t              msecNow; // real time, milliseconds
@@ -73,9 +74,12 @@ void JonesWeaponWheel_Reset(void);
 // Added: advances the state machine by one rendered frame. A press that begins outside
 // bAllowed/bFocused does nothing, also on release. A tap released within 200 ms returns TOGGLE;
 // a hold of 200 ms opens the wheel and a release picks the pointed place when it is owned,
-// available and not the weapon in hand. A time jump (clock going backwards or a frame long
-// enough that a closed press is released at 200 ms or more) never opens and picks in the same
-// frame. A NULL pInput changes nothing and returns NONE; pOutput may be NULL.
+// available and not the weapon in hand. A stick already deflected at opening does not point
+// until it has been below 0.5 once or turned more than 20 degrees from its opening direction;
+// until then the weapon in hand stays marked and a release picks nothing. A time jump (clock
+// going backwards or a frame long enough that a closed press is released at 200 ms or more)
+// never opens and picks in the same frame. A NULL pInput changes nothing and returns NONE;
+// pOutput may be NULL.
 JonesWeaponWheelResult JonesWeaponWheel_Update(const JonesWeaponWheelInput* pInput,
     JonesWeaponWheelOutput* pOutput);
 
@@ -84,10 +88,10 @@ const JonesWeaponWheelState* JonesWeaponWheel_GetState(void);
 bool JonesWeaponWheel_IsOpen(void);
 
 // Added: reads the pad for one rendered frame through the platform column. It writes msecNow,
-// bButtonHeld, stickX, stickY and bFocused and leaves bAllowed, aPlaces and weaponInHand as the
-// caller set them. Implemented in Platform/Null (no pad: released and centred) and
-// Platform/Babylon (the live InputState, the pad used last and every joystick control bound to
-// WEAPONTOGGLE).
+// bButtonHeld, stickX, stickY (the left stick) and bFocused and leaves bAllowed, aPlaces and
+// weaponInHand as the caller set them. Implemented in Platform/Null (no pad: released and
+// centred) and Platform/Babylon (the live InputState, the pad used last and every joystick
+// control bound to WEAPONTOGGLE).
 void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut);
 
 J3D_EXTERN_C_END

@@ -174,6 +174,7 @@ set_tests_properties(Jones3D.WeaponWheel PROPERTIES
 # simulation state and fixed tick. Both the connection and the pure state machine are compiled.
 add_executable(jonesWeaponWheelGameTests
     JonesWeaponWheelGameTest.c
+    JonesWeaponWheelGameTestSupport.c
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
@@ -206,10 +207,97 @@ set_target_properties(jonesWeaponWheelGameTests PROPERTIES
 
 source_group("Tests" FILES
     JonesWeaponWheelGameTest.c
+    JonesWeaponWheelGameTestSupport.c
 )
 
 add_test(NAME Jones3D.WeaponWheelGame COMMAND jonesWeaponWheelGameTests)
 set_tests_properties(Jones3D.WeaponWheelGame PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the weapon wheel's pointing rule for a stick already pushed at opening. The module is
+# pure, so the test compiles it directly and drives every frame and angle directly.
+add_executable(jonesWeaponWheelOpeningPointTests
+    JonesWeaponWheelOpeningPointTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
+)
+target_include_directories(jonesWeaponWheelOpeningPointTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesWeaponWheelOpeningPointTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_WEAPONWHEELOPENINGPOINT_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesWeaponWheelOpeningPointTests PRIVATE
+        ${JONES3D_WEAPONWHEELOPENINGPOINT_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesWeaponWheelOpeningPointTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_WEAPONWHEELOPENINGPOINT_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesWeaponWheelOpeningPointTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesWeaponWheelOpeningPointTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesWeaponWheelOpeningPointTest.c
+)
+
+add_test(NAME Jones3D.WeaponWheelOpeningPoint COMMAND jonesWeaponWheelOpeningPointTests)
+set_tests_properties(Jones3D.WeaponWheelOpeningPoint PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the weapon wheel's left-stick movement hold, right-stick freedom and hidden-HUD rule,
+# with stubs for the input reader, controls, HUD, simulation state and fixed tick.
+add_executable(jonesWeaponWheelMovementHoldTests
+    JonesWeaponWheelMovementHoldTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
+)
+target_include_directories(jonesWeaponWheelMovementHoldTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesWeaponWheelMovementHoldTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_WEAPONWHEELMOVEMENTHOLD_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesWeaponWheelMovementHoldTests PRIVATE
+        ${JONES3D_WEAPONWHEELMOVEMENTHOLD_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesWeaponWheelMovementHoldTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_WEAPONWHEELMOVEMENTHOLD_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesWeaponWheelMovementHoldTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesWeaponWheelMovementHoldTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesWeaponWheelMovementHoldTest.c
+)
+
+add_test(NAME Jones3D.WeaponWheelMovementHold COMMAND jonesWeaponWheelMovementHoldTests)
+set_tests_properties(Jones3D.WeaponWheelMovementHold PROPERTIES
     LABELS "unit;Jones3D"
     TIMEOUT 60
 )

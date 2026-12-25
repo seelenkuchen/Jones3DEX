@@ -1208,6 +1208,8 @@ was found, is usable (owned and available), is disabled and the stack count to s
 inventory menu's rule in [`JonesWeaponWheelCount.c`](../../../Jones3D/Display/JonesWeaponWheelCount.c): fists
 and machete show none, the whip only as the electric whip, the others when above 1, and a found weapon at 0
 shows 0. The snapshot is kept while the wheel fades out and cleared by a level change, a load or a reset.
+While the wheel is open the pad's left stick points at a place and holds Indy still; the right stick keeps
+turning the camera.
 
 The wheel is centred at (canvasWidth / 2, 233) in canvas units: the whole screen is dimmed black at 0.35, twelve
 ring segments (place 0 at the top, clockwise, 30 degrees each with a 0.8 degree gap at each side, inner radius
