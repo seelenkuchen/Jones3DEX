@@ -110,6 +110,8 @@ namespace
                 m_mouseY = moved.y;
                 m_mouseDeltaX += moved.dx;
                 m_mouseDeltaY += moved.dy;
+                m_mouseTravelX += moved.dx;
+                m_mouseTravelY += moved.dy;
             },
             [this](const platform::MouseWheelMoved& moved)
             {
@@ -234,6 +236,16 @@ namespace
     float InputState::mouseDeltaY() const
     {
         return m_mouseDeltaY;
+    }
+
+    double InputState::mouseTravelX() const
+    {
+        return m_mouseTravelX;
+    }
+
+    double InputState::mouseTravelY() const
+    {
+        return m_mouseTravelY;
     }
 
     float InputState::wheelX() const
