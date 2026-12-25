@@ -27,8 +27,9 @@ void JonesWeaponSlotsGame_Reset(void);
 
 // Added: runs one rendered frame, beside JonesWeaponWheelGame_UpdateFrame. While active it mutes
 // both pad bindings (previous and next weapon never act as themselves), assigns the marked wheel
-// weapon on a press edge while the wheel is open, and draws the assigned weapon on a press edge
-// while closed. Inactive frames leave the bindings and control reads as they were.
+// weapon on a press edge while the wheel is open, and on a press edge while closed draws the
+// assigned weapon or, when it is already in hand, puts it away through the weapon toggle. Inactive
+// frames leave the bindings and control reads as they were.
 void JonesWeaponSlotsGame_UpdateFrame(void);
 
 // Added: true while the pad feature applies: the weapon wheel setting is on, the gamepad style

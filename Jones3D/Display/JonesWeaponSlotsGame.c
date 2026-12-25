@@ -1,7 +1,8 @@
 // Added: the assigned weapon slots' game connection; see JonesWeaponSlotsGame.h. One rendered
 // frame reads the two pad controls, mutes their old previous/next meaning while active, assigns
-// the marked wheel place while the wheel is open and draws the assigned weapon while it is
-// closed. Safe with no player, no inventory, during level changes, cutscenes and death.
+// the marked wheel place while the wheel is open and, while it is closed, draws the assigned
+// weapon or puts it away when it is already in hand. Safe with no player, no inventory, during
+// level changes, cutscenes and death.
 #include "JonesWeaponSlotsGame.h"
 
 #include <Jones3D/Display/JonesWeaponPendingKey.h>
@@ -92,6 +93,7 @@ static void JonesWeaponSlotsGame_UseSlot(SithWeaponSlot slot, SithThing* pThing,
 
     if ( sithQuickSelect_GetWeaponInHand(pThing) == weaponId )
     {
+        JonesWeaponPendingKey_Submit(SITHCONTROL_WEAPONTOGGLE, bWeaponsUsable);
         return;
     }
 
