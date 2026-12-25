@@ -1,3 +1,16 @@
+## Unreleased
+  - Added: a D-pad display (Options > Gameplay). With a gamepad in the Modern style, a small cross in the corner
+    shows the lighter, the best health item, the two weapon slots and the weapon in hand. The slots show the
+    weapons assigned to them, or previous and next weapon with the wheel off; off in Retail.
+  - Added: a weapon wheel (Options > Gameplay). With a gamepad in the Modern style, hold Y and point at one of
+    twelve weapons with the left stick, or with the keyboard and mouse in the Modern style hold Q (when no
+    action is bound to it) and point with the mouse; release picks, and the game slows down while the wheel is
+    open. Press D-pad left or right while a weapon is marked to assign it to that slot, and the two slots
+    travel with your saves; both can be switched off and are off in Retail.
+  - Added: easier climbing (Options > Gameplay). Indy grabs ledges in the air and pushes or pulls blocks from a
+    less exact position and angle than before, and turns to face a block when he climbs it; off in Retail.
+  - Known issue: the ship level crashes with the software graphics driver.
+
 ## Jones3D EX 0.9.0
   - Fixed: water ripples now distort the water (rivers such as Tian Shan's, and the view under water); before,
     only a faint highlight moved over it.

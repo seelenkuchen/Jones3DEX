@@ -37,8 +37,29 @@ set(JONES3D_BABYLON_UI_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiSkin.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiPrompts.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiPrompts.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudPromptOverlay.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudPromptOverlay.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudOverlay.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudOverlay.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudWidget.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudItemNames.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudItemNames.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudPadIcons.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudPadIcons.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudPromptWidget.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudPromptWidget.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudDpadWidget.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudDpadWidget.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudShapes.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudShapes.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudWheelShapes.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudWheelShapes.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesWeaponWheelLayout.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesWeaponWheelLayout.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesWeaponWheelSlotsHint.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesWeaponWheelSlotsHint.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesWeaponWheelWidget.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesWeaponWheelWidget.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesWeaponWheelWidgetFade.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesWeaponWheelWidgetFade.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiModal.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiModal.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesWindowMode.cpp"
@@ -79,6 +100,10 @@ set(JONES3D_BABYLON_UI_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiButtonLayout.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiOptions.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiOptions.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiOptionsHelp.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiOptionsHelp.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiOptionsBackground.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiOptionsBackground.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesGogInstaller.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesGogInstaller.h"
 )
@@ -158,6 +183,26 @@ set(JONES3D_BABYLON_MAINSYS_SOURCE
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesBabylonMainSys.cpp"
 )
 
+# Added: the weapon wheel's platform input reader. The Null column uses the Null reader (no
+# pad); the Babylon column replaces it with the one reading stdBabylonEvents_InputState.
+set(JONES3D_NULL_WEAPONWHEELINPUT_SOURCE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Null/JonesWeaponWheelInput.c"
+)
+set(JONES3D_BABYLON_WEAPONWHEELINPUT_SOURCE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesWeaponWheelInput.cpp"
+)
+
+# Added: the weapon slots' platform input reader, swapped like the weapon wheel's reader.
+set(JONES3D_NULL_WEAPONSLOTSINPUT_SOURCE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Null/JonesWeaponSlotsInput.c"
+)
+set(JONES3D_BABYLON_WEAPONSLOTSINPUT_SOURCE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesWeaponSlotsInput.cpp"
+)
+set(JONES3D_BABYLON_PADCONTROL_SOURCE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesPadControl.cpp"
+)
+
 # Added: the Babylon column swaps the Null main() for the Platform/Babylon composition root.
 set(JONES3D_HEADLESS_SOURCES ${JONES3D_NULL_SOURCES})
 if (J3D_PLATFORM_BABYLON)
@@ -175,11 +220,16 @@ if (J3D_PLATFORM_BABYLON)
     list(REMOVE_ITEM JONES3D_HEADLESS_SOURCES "${JONES3D_NULL_CONFIG_SOURCE}")
     list(REMOVE_ITEM JONES3D_HEADLESS_SOURCES "${JONES3D_NULL_CONTROLOPTIONS_DIALOG_SOURCE}")
     list(REMOVE_ITEM JONES3D_HEADLESS_SOURCES "${JONES3D_NULL_MAINSYS_SOURCE}")
+    list(REMOVE_ITEM JONES3D_HEADLESS_SOURCES "${JONES3D_NULL_WEAPONWHEELINPUT_SOURCE}")
+    list(REMOVE_ITEM JONES3D_HEADLESS_SOURCES "${JONES3D_NULL_WEAPONSLOTSINPUT_SOURCE}")
     list(APPEND JONES3D_HEADLESS_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/main.cpp"
         ${JONES3D_BABYLON_UI_SOURCES}
         ${JONES3D_CONTROL_SCHEME_SOURCES}
         ${JONES3D_BABYLON_MAINSYS_SOURCE}
+        "${JONES3D_BABYLON_WEAPONWHEELINPUT_SOURCE}"
+        "${JONES3D_BABYLON_WEAPONSLOTSINPUT_SOURCE}"
+        "${JONES3D_BABYLON_PADCONTROL_SOURCE}"
     )
 endif()
 
@@ -256,10 +306,16 @@ if (J3D_PLATFORM_BABYLON)
             AND NOT JONES3D_NULL_SOURCE STREQUAL "${JONES3D_NULL_GAMEPLAY_DIALOG_SOURCE}"
             AND NOT JONES3D_NULL_SOURCE STREQUAL "${JONES3D_NULL_CONFIG_SOURCE}"
             AND NOT JONES3D_NULL_SOURCE STREQUAL "${JONES3D_NULL_CONTROLOPTIONS_DIALOG_SOURCE}"
-            AND NOT JONES3D_NULL_SOURCE STREQUAL "${JONES3D_NULL_MAINSYS_SOURCE}")
+            AND NOT JONES3D_NULL_SOURCE STREQUAL "${JONES3D_NULL_MAINSYS_SOURCE}"
+            AND NOT JONES3D_NULL_SOURCE STREQUAL "${JONES3D_NULL_WEAPONWHEELINPUT_SOURCE}"
+            AND NOT JONES3D_NULL_SOURCE STREQUAL "${JONES3D_NULL_WEAPONSLOTSINPUT_SOURCE}")
             list(APPEND JONES3D_WINDOWED_SOURCES ${JONES3D_NULL_SOURCE})
         endif()
     endforeach()
+    list(APPEND JONES3D_WINDOWED_SOURCES
+        "${JONES3D_BABYLON_WEAPONWHEELINPUT_SOURCE}"
+        "${JONES3D_BABYLON_WEAPONSLOTSINPUT_SOURCE}"
+        "${JONES3D_BABYLON_PADCONTROL_SOURCE}")
 
     # Added: on Windows this is a console-subsystem program with the plain main() of
     # mainWindowed.cpp: SDL3 needs no SDL_main on desktop Windows, so MinGW and MSVC link it

@@ -1,6 +1,9 @@
 // Added: the logic tests of the Babylon column's Gameplay settings screen and the headless settings wrappers.
 #include "JonesUiSettingsTestSupport.h"
 
+#include <Jones3D/Display/JonesHudDpad.h>
+#include <Jones3D/Display/JonesWeaponWheelGame.h>
+#include <sith/Gameplay/sithMoveAssist.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 namespace
@@ -24,6 +27,220 @@ TEST_CASE("loading a config without the interaction prompt key leaves it absent"
     REQUIRE(stdJSON_Startup());
     REQUIRE(stdConfig_Startup(kConfigPath));
     CHECK_FALSE(stdConfig_Contains(JONESHUD_CFG_HUD_INTERACTIONPROMPTS));
+}
+
+TEST_CASE("the d-pad display reads its config key")
+{
+    SettingsTestContext testContext;
+    ConfigTest config;
+
+    const JonesHudDpadMode defaultMode = J3D_QOL_VALUE(JONESHUD_DPADMODE_FADE,
+        JONESHUD_DPADMODE_OFF);
+    CHECK_FALSE(stdConfig_Contains(JONESHUD_CFG_HUD_DPADDISPLAY));
+    CHECK(JonesHudDpad_LoadConfig() == defaultMode);
+    CHECK_FALSE(stdConfig_Contains(JONESHUD_CFG_HUD_DPADDISPLAY));
+
+    // A normal run shutdown writes the config; a missing key must stay missing.
+    stdConfig_Shutdown();
+    stdJSON_Shutdown();
+    REQUIRE(stdJSON_Startup());
+    REQUIRE(stdConfig_Startup(kConfigPath));
+    CHECK_FALSE(stdConfig_Contains(JONESHUD_CFG_HUD_DPADDISPLAY));
+
+    REQUIRE(stdConfig_SetString(JONESHUD_CFG_HUD_DPADDISPLAY, "always"));
+    CHECK(JonesHudDpad_LoadConfig() == J3D_QOL_VALUE(JONESHUD_DPADMODE_ALWAYS,
+        JONESHUD_DPADMODE_OFF));
+    REQUIRE(stdConfig_SetString(JONESHUD_CFG_HUD_DPADDISPLAY, "off"));
+    CHECK(JonesHudDpad_LoadConfig() == JONESHUD_DPADMODE_OFF);
+    REQUIRE(stdConfig_SetString(JONESHUD_CFG_HUD_DPADDISPLAY, "fade"));
+    CHECK(JonesHudDpad_LoadConfig() == J3D_QOL_VALUE(JONESHUD_DPADMODE_FADE,
+        JONESHUD_DPADMODE_OFF));
+    // An unknown value is the default.
+    REQUIRE(stdConfig_SetString(JONESHUD_CFG_HUD_DPADDISPLAY, "sometimes"));
+    CHECK(JonesHudDpad_LoadConfig() == defaultMode);
+
+    // Only a change writes the key; Retail/QOL-off remains Off in every case.
+    REQUIRE(stdConfig_SetString(JONESHUD_CFG_HUD_DPADDISPLAY, "fade"));
+    REQUIRE(JonesHudDpad_LoadConfig() == J3D_QOL_VALUE(JONESHUD_DPADMODE_FADE,
+        JONESHUD_DPADMODE_OFF));
+    JonesHudDpad_SetMode(J3D_QOL_VALUE(JONESHUD_DPADMODE_FADE, JONESHUD_DPADMODE_FADE));
+    char aValue[16] = { 0 };
+    stdConfig_GetString(JONESHUD_CFG_HUD_DPADDISPLAY, aValue, sizeof(aValue), "");
+    CHECK(std::strcmp(aValue, "fade") == 0);
+
+    JonesHudDpad_SetMode(JONESHUD_DPADMODE_ALWAYS);
+    stdConfig_GetString(JONESHUD_CFG_HUD_DPADDISPLAY, aValue, sizeof(aValue), "");
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(JonesHudDpad_GetMode() == JONESHUD_DPADMODE_ALWAYS);
+    CHECK(std::strcmp(aValue, "always") == 0);
+#else
+    CHECK(JonesHudDpad_GetMode() == JONESHUD_DPADMODE_OFF);
+    CHECK(std::strcmp(aValue, "fade") == 0);
+#endif
+}
+
+TEST_CASE("the d-pad display row reads, writes and is locked in Retail")
+{
+    SettingsTestContext testContext;
+    ConfigTest config;
+
+    REQUIRE(stdConfig_SetString(JONESHUD_CFG_HUD_DPADDISPLAY, "always"));
+    const JonesHudDpadMode loaded = JonesHudDpad_LoadConfig();
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(loaded == JONESHUD_DPADMODE_ALWAYS);
+#else
+    CHECK(loaded == JONESHUD_DPADMODE_OFF);
+#endif
+
+    const JonesUiGameplayValues values = JonesUiGameplay_LoadValues(true);
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(values.dpadDisplay == (std::size_t)JONESHUD_DPADMODE_ALWAYS);
+#else
+    CHECK(values.dpadDisplay == (std::size_t)JONESHUD_DPADMODE_OFF);
+#endif
+
+    JonesUiGameplayLayout layout;
+    const babylon::ui::Screen screen = JonesUiGameplay_BuildScreen(true, values, layout);
+    REQUIRE(layout.dpadDisplay < screen.widgets.size());
+    const babylon::ui::Choice* pChoice =
+        std::get_if<babylon::ui::Choice>(&screen.widgets[layout.dpadDisplay]);
+    REQUIRE(pChoice != nullptr);
+    CHECK(pChoice->text == "D-pad display");
+    CHECK(pChoice->enabled);
+    REQUIRE(pChoice->options.size() == 3u);
+    CHECK(pChoice->options[0] == "Off");
+    CHECK(pChoice->options[1] == "Fade");
+    CHECK(pChoice->options[2] == "Always");
+
+    // German row and choice labels.
+    JonesUiText_SetLanguage(JonesUiLanguage::German);
+    const babylon::ui::Screen german = JonesUiGameplay_BuildScreen(true, values, layout);
+    JonesUiText_SetLanguage(JonesUiLanguage::English);
+    const babylon::ui::Choice* pGerman =
+        std::get_if<babylon::ui::Choice>(&german.widgets[layout.dpadDisplay]);
+    REQUIRE(pGerman != nullptr);
+    CHECK(pGerman->text == "Steuerkreuz-Anzeige");
+    REQUIRE(pGerman->options.size() == 3u);
+    CHECK(pGerman->options[0] == "Aus");
+    CHECK(pGerman->options[1] == "Ausblenden");
+    CHECK(pGerman->options[2] == "Immer");
+
+    // Retail hides it and reports Off whatever the file says.
+    const JonesUiGameplayValues retailValues = JonesUiGameplay_LoadValues(false);
+    CHECK(retailValues.dpadDisplay == (std::size_t)JONESHUD_DPADMODE_OFF);
+    JonesUiGameplayLayout retailLayout;
+    const babylon::ui::Screen retail = JonesUiGameplay_BuildScreen(false, retailValues,
+        retailLayout);
+    REQUIRE(retailLayout.dpadDisplay < retail.widgets.size());
+    const babylon::ui::Choice* pRetail =
+        std::get_if<babylon::ui::Choice>(&retail.widgets[retailLayout.dpadDisplay]);
+    REQUIRE(pRetail != nullptr);
+    CHECK_FALSE(pRetail->enabled);
+
+    // Applying the row writes the key and changes the mode at once.
+    JonesUiGameplayValues changed = values;
+    changed.dpadDisplay = (std::size_t)JONESHUD_DPADMODE_OFF;
+    static_cast<void>(JonesUiGameplay_Apply(changed, true));
+    CHECK(JonesHudDpad_GetMode() == J3D_QOL_VALUE(JONESHUD_DPADMODE_OFF,
+        JONESHUD_DPADMODE_OFF));
+    char aValue[16] = { 0 };
+    stdConfig_GetString(JONESHUD_CFG_HUD_DPADDISPLAY, aValue, sizeof(aValue), "");
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(std::strcmp(aValue, "off") == 0);
+#else
+    CHECK(std::strcmp(aValue, "always") == 0);
+#endif
+}
+
+TEST_CASE("the weapon wheel rows read, write and are locked in Retail")
+{
+    SettingsTestContext testContext;
+    ConfigTest config;
+
+    const bool bDefaultOn = J3D_QOL_VALUE(true, false);
+    CHECK_FALSE(stdConfig_Contains(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL));
+    CHECK_FALSE(stdConfig_Contains(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION));
+    JonesWeaponWheelGame_LoadConfig();
+    CHECK(JonesWeaponWheelGame_IsEnabled() == bDefaultOn);
+    CHECK(JonesWeaponWheelGame_IsSlowMotionEnabled() == bDefaultOn);
+    CHECK_FALSE(stdConfig_Contains(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL));
+    CHECK_FALSE(stdConfig_Contains(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION));
+
+    REQUIRE(stdConfig_SetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL, false));
+    REQUIRE(stdConfig_SetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION, false));
+    JonesWeaponWheelGame_LoadConfig();
+    CHECK_FALSE(JonesWeaponWheelGame_IsEnabled());
+    CHECK_FALSE(JonesWeaponWheelGame_IsSlowMotionEnabled());
+
+    REQUIRE(stdConfig_SetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL, true));
+    REQUIRE(stdConfig_SetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION, true));
+    JonesWeaponWheelGame_LoadConfig();
+    CHECK(JonesWeaponWheelGame_IsEnabled() == bDefaultOn);
+    CHECK(JonesWeaponWheelGame_IsSlowMotionEnabled() == bDefaultOn);
+
+    const JonesUiGameplayValues values = JonesUiGameplay_LoadValues(true);
+    CHECK(values.bWeaponWheel == bDefaultOn);
+    CHECK(values.bWeaponWheelSlowMotion == bDefaultOn);
+
+    JonesUiGameplayLayout layout;
+    const babylon::ui::Screen screen = JonesUiGameplay_BuildScreen(true, values, layout);
+    REQUIRE(layout.weaponWheel < screen.widgets.size());
+    REQUIRE(layout.weaponWheelSlowMotion < screen.widgets.size());
+    const babylon::ui::Toggle* pWheel =
+        std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.weaponWheel]);
+    const babylon::ui::Toggle* pSlow =
+        std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.weaponWheelSlowMotion]);
+    REQUIRE(pWheel != nullptr);
+    REQUIRE(pSlow != nullptr);
+    CHECK(pWheel->text == "Weapon wheel");
+    CHECK(pSlow->text == "Weapon wheel slow motion");
+    CHECK(pWheel->enabled);
+    CHECK(pSlow->enabled);
+    CHECK(pWheel->value == bDefaultOn);
+    CHECK(pSlow->value == bDefaultOn);
+
+    JonesUiText_SetLanguage(JonesUiLanguage::German);
+    const babylon::ui::Screen german = JonesUiGameplay_BuildScreen(true, values, layout);
+    JonesUiText_SetLanguage(JonesUiLanguage::English);
+    const babylon::ui::Toggle* pGermanWheel =
+        std::get_if<babylon::ui::Toggle>(&german.widgets[layout.weaponWheel]);
+    const babylon::ui::Toggle* pGermanSlow =
+        std::get_if<babylon::ui::Toggle>(&german.widgets[layout.weaponWheelSlowMotion]);
+    REQUIRE(pGermanWheel != nullptr);
+    REQUIRE(pGermanSlow != nullptr);
+    CHECK(pGermanWheel->text == "Waffenrad");
+    CHECK(pGermanSlow->text == "Zeitlupe im Waffenrad");
+
+    // Retail hides both and reports off.
+    const JonesUiGameplayValues retailValues = JonesUiGameplay_LoadValues(false);
+    CHECK_FALSE(retailValues.bWeaponWheel);
+    CHECK_FALSE(retailValues.bWeaponWheelSlowMotion);
+    JonesUiGameplayLayout retailLayout;
+    const babylon::ui::Screen retail = JonesUiGameplay_BuildScreen(false, retailValues,
+        retailLayout);
+    REQUIRE(retailLayout.weaponWheel < retail.widgets.size());
+    REQUIRE(retailLayout.weaponWheelSlowMotion < retail.widgets.size());
+    const babylon::ui::Toggle* pRetailWheel =
+        std::get_if<babylon::ui::Toggle>(&retail.widgets[retailLayout.weaponWheel]);
+    const babylon::ui::Toggle* pRetailSlow =
+        std::get_if<babylon::ui::Toggle>(&retail.widgets[retailLayout.weaponWheelSlowMotion]);
+    REQUIRE(pRetailWheel != nullptr);
+    REQUIRE(pRetailSlow != nullptr);
+    CHECK_FALSE(pRetailWheel->enabled);
+    CHECK_FALSE(pRetailSlow->enabled);
+
+    // Applying the rows changes the running state at once and writes the keys when QOL is on.
+    JonesUiGameplayValues changed = values;
+    changed.bWeaponWheel = false;
+    changed.bWeaponWheelSlowMotion = false;
+    static_cast<void>(JonesUiGameplay_Apply(changed, true));
+    CHECK_FALSE(JonesWeaponWheelGame_IsEnabled());
+    CHECK_FALSE(JonesWeaponWheelGame_IsSlowMotionEnabled());
+    CHECK_FALSE(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL, true));
+    CHECK_FALSE(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION, true));
+    static_cast<void>(JonesUiGameplay_Apply(values, false));
+    CHECK_FALSE(JonesWeaponWheelGame_IsEnabled());
+    CHECK_FALSE(JonesWeaponWheelGame_IsSlowMotionEnabled());
 }
 
 TEST_CASE("quick whip reads its config key")
@@ -152,6 +369,7 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     JonesReticle_Enable(false);
     sithWeapon_EnableBloodSplatter(false);
     sithWeapon_SetQuickWhipEnabled(true);
+    sithMoveAssist_LoadConfig(); // Added: the missing key starts at the build default
 
     // The simulation tick row reads the stored Off; Enter turns it on, which writes 50 Hz.
     REQUIRE(stdConfig_SetInt(JONESFIXEDTICK_CFG_ENGINE_SIM_FIXEDTICK, 0));
@@ -166,14 +384,21 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     REQUIRE(stdConfig_SetBool(SITHMATERIAL_CFG_CNDWORLDMATERIALS_LOADEXTERNAL, true));
     REQUIRE(stdConfig_SetBool(SITHPUPPET_CFG_CNDWORLDKEYFRAMES_LOADEXTERNAL, true));
     REQUIRE(stdConfig_SetBool(SITHWEAPON_CFG_GAMEPLAY_QUICKWHIP, true));
+    REQUIRE(JonesHudDpad_LoadConfig() == J3D_QOL_VALUE(JONESHUD_DPADMODE_FADE,
+        JONESHUD_DPADMODE_OFF));
+    CHECK_FALSE(stdConfig_Contains(JONESHUD_CFG_HUD_DPADDISPLAY));
+    REQUIRE(stdConfig_SetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL, true));
+    REQUIRE(stdConfig_SetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION, true));
+    JonesWeaponWheelGame_LoadConfig();
 
     ui::NullPainter painter;
     ui::Ui ui(painter, testContext.cvars);
 
     // 0 show text, 1 show hints, 2 rotate map, 3 difficulty, 4 default to run, 5 reticle,
     // 6 blood, 7 profile (disabled), 8 profile note, 9 enhancements heading,
-    // 10 interaction prompts, 11 quick whip, 12 fire flash, 13 external materials,
-    // 14 external keyframes, 15 simulation tick, 16 menu language, 17 OK, 18 back.
+    // 10 interaction prompts, 11 D-pad display, 12 weapon wheel, 13 weapon wheel slow motion,
+    // 14 quick whip, 15 easier climbing, 16 fire flash, 17 external materials,
+    // 18 external keyframes, 19 simulation tick, 20 menu language, 21 OK, 22 back.
     testContext.platform.PushKey(platform::Key::Enter); // show text on
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter); // show hints on
@@ -189,8 +414,16 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     testContext.platform.PushKey(platform::Key::Enter); // blood on
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter); // interaction prompts off
+    testContext.platform.PushKey(platform::Key::Down);  // D-pad display
+    testContext.platform.PushKey(platform::Key::Right); // Fade -> Always
+    testContext.platform.PushKey(platform::Key::Down);
+    testContext.platform.PushKey(platform::Key::Enter); // weapon wheel off
+    testContext.platform.PushKey(platform::Key::Down);
+    testContext.platform.PushKey(platform::Key::Enter); // weapon wheel slow motion off
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter); // quick whip off
+    testContext.platform.PushKey(platform::Key::Down);
+    testContext.platform.PushKey(platform::Key::Enter); // easier climbing off
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter); // fire flash off
     testContext.platform.PushKey(platform::Key::Down);
@@ -218,6 +451,24 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     CHECK(JonesReticle_IsEnabled());
     CHECK(sithWeapon_IsBloodSplatterEnabled());
     CHECK_FALSE(JonesHud_IsInteractionPromptsEnabled());
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(JonesHudDpad_GetMode() == JONESHUD_DPADMODE_ALWAYS);
+    char aDpad[16] = { 0 };
+    stdConfig_GetString(JONESHUD_CFG_HUD_DPADDISPLAY, aDpad, sizeof(aDpad), "");
+    CHECK(std::strcmp(aDpad, "always") == 0);
+#else
+    CHECK(JonesHudDpad_GetMode() == JONESHUD_DPADMODE_OFF);
+    CHECK_FALSE(stdConfig_Contains(JONESHUD_CFG_HUD_DPADDISPLAY));
+#endif
+    CHECK_FALSE(JonesWeaponWheelGame_IsEnabled());
+    CHECK_FALSE(JonesWeaponWheelGame_IsSlowMotionEnabled());
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK_FALSE(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL, true));
+    CHECK_FALSE(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION, true));
+#else
+    CHECK(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL, false));
+    CHECK(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION, false));
+#endif
     CHECK_FALSE(sithWeapon_IsQuickWhipEnabled());
 #ifdef J3D_QOL_IMPROVEMENTS
     CHECK_FALSE(stdConfig_GetBool(SITHWEAPON_CFG_GAMEPLAY_QUICKWHIP, true));
@@ -226,6 +477,8 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     // stored value on; this build only exercises the write path.
     CHECK(stdConfig_GetBool(SITHWEAPON_CFG_GAMEPLAY_QUICKWHIP, false));
 #endif
+    CHECK_FALSE(sithMoveAssist_IsEnabled());
+    CHECK_FALSE(stdConfig_GetBool(SITHMOVEASSIST_CFG_GAMEPLAY_EASIERMOVES, false));
     CHECK_FALSE(stdConfig_GetBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, true));
     CHECK_FALSE(stdConfig_GetBool(SITHMATERIAL_CFG_CNDWORLDMATERIALS_LOADEXTERNAL, true));
     CHECK_FALSE(stdConfig_GetBool(SITHPUPPET_CFG_CNDWORLDKEYFRAMES_LOADEXTERNAL, true));
@@ -307,6 +560,11 @@ TEST_CASE("the retail profile disables the enhancements and writes them off")
     REQUIRE(stdConfig_SetBool(SITHPUPPET_CFG_CNDWORLDKEYFRAMES_LOADEXTERNAL, true));
     REQUIRE(stdConfig_SetBool(SITHWEAPON_CFG_GAMEPLAY_QUICKWHIP, true));
     sithWeapon_SetQuickWhipEnabled(true);
+    REQUIRE(stdConfig_SetString(JONESHUD_CFG_HUD_DPADDISPLAY, "always"));
+    static_cast<void>(JonesHudDpad_LoadConfig());
+    REQUIRE(stdConfig_SetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL, true));
+    REQUIRE(stdConfig_SetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION, true));
+    JonesWeaponWheelGame_LoadConfig();
 
     ui::NullPainter painter;
     ui::Ui ui(painter, testContext.cvars);
@@ -319,6 +577,25 @@ TEST_CASE("the retail profile disables the enhancements and writes them off")
     REQUIRE(JonesUiGameplay_RunGameplayScreen(ui, &painter, false) == 1);
 
     CHECK_FALSE(JonesHud_IsInteractionPromptsEnabled());
+    CHECK(JonesHudDpad_GetMode() == JONESHUD_DPADMODE_OFF);
+    {
+        char aDpad[16] = { 0 };
+        stdConfig_GetString(JONESHUD_CFG_HUD_DPADDISPLAY, aDpad, sizeof(aDpad), "");
+#ifdef J3D_QOL_IMPROVEMENTS
+        CHECK(std::strcmp(aDpad, "off") == 0);
+#else
+        CHECK(std::strcmp(aDpad, "always") == 0);
+#endif
+    }
+    CHECK_FALSE(JonesWeaponWheelGame_IsEnabled());
+    CHECK_FALSE(JonesWeaponWheelGame_IsSlowMotionEnabled());
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK_FALSE(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL, true));
+    CHECK_FALSE(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION, true));
+#else
+    CHECK(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL, false));
+    CHECK(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION, false));
+#endif
     CHECK_FALSE(sithWeapon_IsQuickWhipEnabled());
     CHECK_FALSE(stdConfig_GetBool(SITHWEAPON_CFG_GAMEPLAY_QUICKWHIP, true));
     CHECK_FALSE(stdConfig_GetBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, true));

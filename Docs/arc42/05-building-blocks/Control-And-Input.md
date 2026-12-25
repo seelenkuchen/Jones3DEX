@@ -247,7 +247,8 @@ backpedal at that same locked sidestep ground speed, with the walk-back animatio
 the target, and release stops it at once. Quick select uses the scheme's D-pad bindings: up toggles
 the lighter, down uses the best health item (herbs, then small health pack, then big herbs, then big
 health pack, as the original HEALTH function does), and left/right remain previous and next owned
-weapon. Favourite weapons for left/right are deferred.
+weapon, except while the weapon wheel's pad feature is active: then they are the two assignable
+weapon slots of the weapon wheel, and the pad previous/next bindings are muted as previous/next.
 
 The Modern style pauses like the original: while the inventory or a pause menu holds the game
 paused, the Modern layer neither turns Indy nor produces movement keys. In the inventory, the
@@ -328,7 +329,7 @@ and the pad layout of the Classic default.
 | L3 | Crawl |
 | R3 | Snap the camera behind Indy |
 | D-pad up / down | Toggle light / health |
-| D-pad left / right | Previous / next weapon |
+| D-pad left / right | Previous / next weapon (or the two weapon wheel slots while the wheel's pad part is active) |
 | Back (View) | Interface (inventory) |
 
 

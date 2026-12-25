@@ -1,6 +1,8 @@
 set(SITH_TEST_SOURCES
     sithTestRunner.c
     sithGamesaveTest.c
+    sithGamesaveExtraTest.c
+    sithWeaponSlotsTest.c
     sithControlTest.c
     sithModernControlsTest.c
     ../Cog/Tests/sithCogTest.c
@@ -26,6 +28,7 @@ set(SITH_TEST_SOURCES
     ../World/Tests/sithTemplateTest.c
     ../World/Tests/sithThingTest.c
     ../World/Tests/sithVoiceTest.c
+    ../World/Tests/sithWeaponKeysTest.c
 )
 
 set(SITH_TESTED_SOURCES
@@ -277,6 +280,10 @@ target_link_libraries(sithInteractionTests PRIVATE
     w32util
 )
 
+# Added: the queued-key quick-whip case starts the real control read; the Babylon column needs
+# the adapter context for that read.
+std_use_babylon_test_main(sithInteractionTests "${CMAKE_CURRENT_SOURCE_DIR}/sithInteractionTestRunner.c")
+
 set_target_properties(sithInteractionTests PROPERTIES
     FOLDER "Tests/Libs/sith"
 )
@@ -288,6 +295,138 @@ source_group("Tests" FILES
 
 add_test(NAME sith.Interaction COMMAND sithInteractionTests)
 set_tests_properties(sith.Interaction PROPERTIES
+    LABELS "unit;sith"
+    TIMEOUT 60
+)
+
+# Added: the easier-moves option's push/pull and air ledge-grab tests. The suite compiles the
+# real player-action, player-control and collision modules with synthetic geometry.
+add_executable(sithMoveAssistTests
+    sithMoveAssistTestRunner.c
+    sithMoveAssistTest.c
+    sithMoveAssistTestSupport.c
+    sithMoveAssistTestSupport.h
+    sithClimbAlignTestSupport.c
+    sithClimbAlignTestSupport.h
+    sithMoveAssistPushTest.c
+    sithMoveAssistLedgeTest.c
+    sithClimbAlignTest.c
+    ../Engine/sithCollision.c
+    ../Gameplay/sithPlayerActions.c
+    ../Gameplay/sithPlayerControls.c
+)
+
+target_compile_definitions(sithMoveAssistTests PRIVATE J3D_TEST)
+target_link_libraries(sithMoveAssistTests PRIVATE
+    sith
+    sound
+    unity
+    w32util
+)
+
+std_use_babylon_test_main(sithMoveAssistTests "${CMAKE_CURRENT_SOURCE_DIR}/sithMoveAssistTestRunner.c")
+
+set_target_properties(sithMoveAssistTests PROPERTIES
+    FOLDER "Tests/Libs/sith"
+)
+
+source_group("Tests" FILES
+    sithMoveAssistTestRunner.c
+    sithMoveAssistTest.c
+    sithMoveAssistTestSupport.c
+    sithMoveAssistTestSupport.h
+    sithClimbAlignTestSupport.c
+    sithClimbAlignTestSupport.h
+    sithMoveAssistPushTest.c
+    sithMoveAssistLedgeTest.c
+    sithClimbAlignTest.c
+)
+
+add_test(NAME sith.MoveAssist COMMAND sithMoveAssistTests)
+set_tests_properties(sith.MoveAssist PROPERTIES
+    LABELS "unit;sith"
+    TIMEOUT 60
+)
+
+# Added: the HUD quick-select getters. The suite compiles the real player controls alone, with the
+# COG send renamed to a recorder, so the health getter and the real health key path are compared.
+add_library(sithQuickSelectControls OBJECT ../Gameplay/sithPlayerControls.c)
+target_compile_definitions(sithQuickSelectControls PRIVATE
+    J3D_TEST
+    sithCog_SendMessage=sithQuickSelectTest_SendMessage
+)
+target_link_libraries(sithQuickSelectControls PRIVATE sith)
+
+add_executable(sithQuickSelectTests
+    sithQuickSelectTestRunner.c
+    sithQuickSelectTest.c
+    $<TARGET_OBJECTS:sithQuickSelectControls>
+)
+
+target_compile_definitions(sithQuickSelectTests PRIVATE J3D_TEST)
+target_link_libraries(sithQuickSelectTests PRIVATE
+    sith
+    sound
+    unity
+    w32util
+)
+
+set_target_properties(sithQuickSelectTests PROPERTIES
+    FOLDER "Tests/Libs/sith"
+)
+
+source_group("Tests" FILES
+    sithQuickSelectTestRunner.c
+    sithQuickSelectTest.c
+)
+
+add_test(NAME sith.QuickSelect COMMAND sithQuickSelectTests)
+set_tests_properties(sith.QuickSelect PROPERTIES
+    LABELS "unit;sith"
+    TIMEOUT 60
+)
+
+# Added: the Modern camera's hold-look switch. sithModernCamera.c is compiled here with stubs
+# for the control and camera dependencies, so stick, mouse, target lock and Look snap inputs
+# are exact and need no platform device.
+add_executable(sithModernCameraHoldTests
+    sithModernCameraHoldTestRunner.c
+    ../Engine/Tests/sithModernCameraHoldTest.c
+    ../Engine/sithModernCamera.c
+)
+
+target_include_directories(sithModernCameraHoldTests PRIVATE
+    "${CMAKE_SOURCE_DIR}/Libs"
+    "${CMAKE_SOURCE_DIR}/Libs/std/Null"
+)
+target_compile_definitions(sithModernCameraHoldTests PRIVATE J3D_TEST)
+
+if (APPLE OR MSVC)
+    target_link_libraries(sithModernCameraHoldTests PRIVATE
+        j3dcore
+        unity
+    )
+else()
+    target_link_libraries(sithModernCameraHoldTests PRIVATE
+        -Wl,--start-group
+        j3dcore
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+
+set_target_properties(sithModernCameraHoldTests PROPERTIES
+    FOLDER "Tests/Libs/sith"
+)
+
+source_group("Tests" FILES
+    sithModernCameraHoldTestRunner.c
+    ../Engine/Tests/sithModernCameraHoldTest.c
+)
+
+add_test(NAME sith.ModernCameraHold COMMAND sithModernCameraHoldTests)
+set_tests_properties(sith.ModernCameraHold PROPERTIES
     LABELS "unit;sith"
     TIMEOUT 60
 )

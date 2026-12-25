@@ -15,6 +15,7 @@ add_executable(Jones3DUiPainterTests
     JonesUiDisplaySettingsTest.cpp
     JonesUiSoundSettingsTest.cpp
     JonesUiGameplaySettingsTest.cpp
+    JonesMoveAssistOptionTest.cpp
     JonesUiOptionsTest.cpp
     JonesUiBrightnessTest.cpp
     JonesUiPauseMenuTest.cpp
@@ -22,6 +23,13 @@ add_executable(Jones3DUiPainterTests
     JonesUiControlsTest.cpp
     JonesUiButtonLayoutTest.cpp
     JonesUiActionIdsTest.cpp
+    JonesHudOverlayTest.cpp
+    JonesHudDpadWidgetTest.cpp
+    JonesHudShapesTest.cpp
+    JonesHudWheelShapesTest.cpp
+    JonesPadControlTest.cpp
+    JonesWeaponWheelSlotsHintTest.cpp
+    JonesWeaponWheelWidgetTest.cpp
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiAssets.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiSkin.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiPrompts.cpp"
@@ -49,14 +57,38 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiButtonLayoutModel.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiButtonLayoutDraw.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiOptions.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiOptionsHelp.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiOptionsBackground.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesBabylonMainSys.cpp"
     # Added: the control-scheme module the Controls screen reads and writes (M7.17a). It is part of
     # the Babylon column, not of Jones3DGame, so the test compiles it itself.
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesControlSchemes.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudOverlay.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudPadIcons.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudPromptWidget.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudDpadWidget.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudItemNames.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudShapes.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudWheelShapes.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesPadControl.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelLayout.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelSlotsHint.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelWidget.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelWidgetFade.cpp"
     # Added: the two application-layer modules the Gameplay screen calls. The rest of the game
     # layer is not linked, so the test needs only what these two compile units use.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesReticle.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHudPrompt.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHudDpad.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHudIconImage.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheel.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponPendingKey.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponSlotsGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelAllowed.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelCount.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelOwner.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelPointer.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Play/jonesInventory.c"
     # Added: the release table the menu language detection reads through JonesMain_GetDataRelease;
     # the test stubs that getter, so only this table module is compiled in.
@@ -221,4 +253,32 @@ set_tests_properties(Jones3D.GogInstaller PROPERTIES
     LABELS "unit;Jones3D"
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     TIMEOUT 120
+)
+
+# Added: the Babylon weapon wheel input reader's Q and mouse reporting across simulation ticks.
+# The test supplies the shared event pump and game focus stubs, so only the reader and a real
+# InputState are exercised.
+add_executable(JonesWeaponWheelInputTests
+    JonesWeaponWheelInputTest.cpp
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelInput.cpp"
+)
+target_include_directories(JonesWeaponWheelInputTests PRIVATE
+    "${JONES3D_UI_TEST_ROOT}"
+)
+target_compile_definitions(JonesWeaponWheelInputTests PRIVATE J3D_TEST)
+
+target_link_libraries(JonesWeaponWheelInputTests PRIVATE
+    Libs
+    babylon::input
+    babylon_doctest_main
+)
+set_target_properties(JonesWeaponWheelInputTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+    LINKER_LANGUAGE CXX
+)
+
+add_test(NAME Jones3D.WeaponWheelInput COMMAND JonesWeaponWheelInputTests)
+set_tests_properties(Jones3D.WeaponWheelInput PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
 )

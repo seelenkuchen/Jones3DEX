@@ -25,6 +25,8 @@ static bool stdControl_bRumbleEnabled  = true;
 
 static StdControlAxis stdControl_aAxes[STDCONTROL_MAX_AXES] = { 0 };
 static int stdControl_aAxisStates[STDCONTROL_MAX_AXES]      = { 0 };
+// Added: the axes held at 0 by the game (the weapon wheel holds the left stick while open).
+static bool stdControl_aAxisHeld[STDCONTROL_MAX_AXES]       = { 0 };
 static int stdControl_aKeyInfo[STDCONTROL_MAX_KEYID]        = { 0 };
 static int stdControl_aKeyIdleTimes[STDCONTROL_MAX_KEYID]   = { 0 };
 static int stdControl_aKeyPressed[STDCONTROL_MAX_KEYID]     = { 0 };
@@ -116,6 +118,8 @@ int stdControl_Open(void)
         return 1;
     }
 
+    // Added: opening starts with no held axes.
+    memset(stdControl_aAxisHeld, 0, sizeof(stdControl_aAxisHeld));
     stdControl_bOpen = true;
     stdControl_SetActivation(1);
     return 0;
@@ -128,6 +132,8 @@ bool stdControl_IsOpen(void)
 
 void stdControl_Close(void)
 {
+    // Added: closing releases every held axis, even if the control was not open.
+    memset(stdControl_aAxisHeld, 0, sizeof(stdControl_aAxisHeld));
     if ( stdControl_bOpen )
     {
         stdControl_SetActivation(0);
@@ -140,6 +146,9 @@ void stdControl_Reset(void)
     stdControl_bControlsIdle            = false;
     stdControl_bReadMouse               = false;
     stdControl_bMouseSensitivityEnabled = false;
+
+    // Added: reset releases every held axis.
+    memset(stdControl_aAxisHeld, 0, sizeof(stdControl_aAxisHeld));
 
     for ( size_t i = 0; i < STDCONTROL_MAX_AXES; i++ )
     {
@@ -238,10 +247,25 @@ void J3DAPI stdControl_RegisterMouseAxesXY(float xrange, float yrange)
     }
 }
 
+void stdControl_SetAxisHeld(size_t axisId, bool bHeld)
+{
+    // Added: the device state is kept; only the reads report 0 while held.
+    size_t aid = STDCONTROL_GETAID(axisId);
+    if ( aid < STDCONTROL_MAX_AXES )
+    {
+        stdControl_aAxisHeld[aid] = bHeld;
+    }
+}
+
 float J3DAPI stdControl_ReadAxis(size_t axis)
 {
     size_t aid = STDCONTROL_GETAID(axis);
     if ( aid >= STDCONTROL_MAX_AXES )
+    {
+        return 0.0f;
+    }
+
+    if ( stdControl_aAxisHeld[aid] ) // Added: a held axis reads as 0
     {
         return 0.0f;
     }
@@ -293,6 +317,11 @@ int J3DAPI stdControl_ReadAxisRaw(size_t axis)
 {
     size_t aid = STDCONTROL_GETAID(axis);
     if ( aid >= STDCONTROL_MAX_AXES )
+    {
+        return 0;
+    }
+
+    if ( stdControl_aAxisHeld[aid] ) // Added: a held axis reads as 0
     {
         return 0;
     }
@@ -655,6 +684,7 @@ void stdControl_TestResetInputState(void)
 {
     // Added: Same Test-API invariant as stdControlDX9.c for the in-place regression tests.
     stdControl_bControlsIdle = false;
+    memset(stdControl_aAxisHeld, 0, sizeof(stdControl_aAxisHeld));
     memset(stdControl_aKeyInfo, 0, sizeof(stdControl_aKeyInfo));
     memset(stdControl_aKeyIdleTimes, 0, sizeof(stdControl_aKeyIdleTimes));
     memset(stdControl_aKeyPressed, 0, sizeof(stdControl_aKeyPressed));

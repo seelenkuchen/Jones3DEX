@@ -24,6 +24,7 @@ static float sithModernCamera_snapTargetYaw;
 static float sithModernCamera_snapDeltaYaw;
 static float sithModernCamera_snapStartPitch;
 static float sithModernCamera_snapTime;
+static bool  sithModernCamera_bHoldLook; // Added: the weapon wheel's mouse part holds the look inputs
 
 static float sithModernCamera_ReadStickAxis(size_t numJoysticks, size_t axisIndex)
 {
@@ -91,6 +92,13 @@ void sithModernCamera_ResetGlobals(void)
     sithModernCamera_snapDeltaYaw   = 0.0f;
     sithModernCamera_snapStartPitch = 0.0f;
     sithModernCamera_snapTime       = 0.0f;
+    sithModernCamera_bHoldLook      = false; // Added
+}
+
+// Added: hold or release the look inputs; reset turns the hold off.
+void J3DAPI sithModernCamera_HoldLook(bool bHold)
+{
+    sithModernCamera_bHoldLook = bHold;
 }
 
 float J3DAPI sithModernCamera_GetYaw(void)
@@ -282,8 +290,17 @@ bool J3DAPI sithModernCamera_Update(const SithCamera* pCamera, const SithThing* 
         return true;
     }
 
+    // Added: while the look is held, stick and mouse look read as zero; target lock above, the
+    // Look snap below and the camera follow still run.
     float mouseX = sithControl_GetAxis(SITHCONTROL_MOUSETURN);
     float mouseY = sithControl_GetAxis(SITHCONTROL_PITCH);
+    if ( sithModernCamera_bHoldLook ) // Added: weapon wheel holds the look inputs at zero
+    {
+        stickX = 0.0f;
+        stickY = 0.0f;
+        mouseX = 0.0f;
+        mouseY = 0.0f;
+    }
 
     int pressed = 0;
     if ( sithControl_GetKey(SITHCONTROL_LOOK, &pressed) && pressed )

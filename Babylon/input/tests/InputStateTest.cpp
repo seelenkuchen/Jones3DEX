@@ -213,6 +213,39 @@ TEST_CASE("Mouse motion and wheel sum per frame; the position carries over")
     CHECK(state.wheelY() == 0.0f);
 }
 
+TEST_CASE("Mouse travel sums every move and survives beginFrame")
+{
+    InputState state;
+    CHECK(state.mouseTravelX() == 0.0);
+    CHECK(state.mouseTravelY() == 0.0);
+
+    state.beginFrame();
+    state.apply(MouseMoved{kWindow, 10.0f, 20.0f, 3.0f, -4.0f});
+    state.apply(MouseMoved{kWindow, 12.0f, 18.0f, 1.5f, 2.0f});
+    CHECK(state.mouseDeltaX() == 4.5f);
+    CHECK(state.mouseDeltaY() == -2.0f);
+    CHECK(state.mouseTravelX() == 4.5);
+    CHECK(state.mouseTravelY() == -2.0);
+
+    // beginFrame clears the per-frame delta, not the total travel.
+    state.beginFrame();
+    CHECK(state.mouseDeltaX() == 0.0f);
+    CHECK(state.mouseDeltaY() == 0.0f);
+    CHECK(state.mouseTravelX() == 4.5);
+    CHECK(state.mouseTravelY() == -2.0);
+
+    state.apply(MouseMoved{kWindow, 15.0f, 16.0f, 2.5f, 1.0f});
+    CHECK(state.mouseDeltaX() == 2.5f);
+    CHECK(state.mouseDeltaY() == 1.0f);
+    CHECK(state.mouseTravelX() == 7.0);
+    CHECK(state.mouseTravelY() == -1.0);
+
+    // Focus loss releases held keys and buttons but keeps the mouse total.
+    state.apply(WindowFocusChanged{kWindow, false});
+    CHECK(state.mouseTravelX() == 7.0);
+    CHECK(state.mouseTravelY() == -1.0);
+}
+
 TEST_CASE("Gamepad connect, state, disconnect and the connection order")
 {
     InputState state;

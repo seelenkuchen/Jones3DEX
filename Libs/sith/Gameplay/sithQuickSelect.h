@@ -1,0 +1,38 @@
+#ifndef SITH_SITHQUICKSELECT_H
+#define SITH_SITHQUICKSELECT_H
+#include <j3dcore/j3d.h>
+#include <sith/types.h>
+
+J3D_EXTERN_C_START
+
+// Added: what the HUD quick-select buttons would do right now. Every function is read-only: it
+// changes no thing, inventory, global or COG state. A NULL thing or a thing that is not a player
+// is safe and returns 0, SITHWEAPON_NO_WEAPON or false.
+
+// Added: the inventory id the health button would use (39 small herbs, 49 small health pack,
+// 38 big herbs, 48 big health pack, in that order; the first owned and available one wins), or 0
+// when there is none. Changes no state.
+int J3DAPI sithQuickSelect_GetHealthItem(SithThing* pThing);
+
+// Added: the weapon id the next/previous weapon button would draw, SITHWEAPON_NO_WEAPON when the
+// press would put the current weapon away, or the current weapon's id when the press would change
+// nothing (nothing found, not owned, not available, already in hand). While a weapon change is in
+// progress the answer is as if that change had finished: the selected weapon is the one in hand
+// and a deselected player weapon is the last weapon. Changes no state.
+SithWeaponId J3DAPI sithQuickSelect_GetNextWeapon(SithThing* pThing);
+SithWeaponId J3DAPI sithQuickSelect_GetPreviousWeapon(SithThing* pThing);
+
+// Added: the weapon in hand once any weapon change in progress has finished: selectedWeaponID
+// while a change is in progress, otherwise curWeaponID. SITHWEAPON_NO_WEAPON for empty hands,
+// NULL and non-player things. Changes no state.
+SithWeaponId J3DAPI sithQuickSelect_GetWeaponInHand(const SithThing* pThing);
+
+// Added: true when the lighter is the effective weapon in hand. Changes no state.
+bool J3DAPI sithQuickSelect_IsLighterInHand(const SithThing* pThing);
+
+// Added: true when the lighter is owned and available, the same test sithWeapon_SelectWeapon
+// makes for SITHWEAPON_ZIPPO. Changes no state.
+bool J3DAPI sithQuickSelect_HasLighter(SithThing* pThing);
+
+J3D_EXTERN_C_END
+#endif // SITH_SITHQUICKSELECT_H

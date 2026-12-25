@@ -98,6 +98,8 @@ list(APPEND STD_GENERAL_TEST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/stdRenderCaptureForwardTest.c"
     # Added: the replay reads those captures back through the same Null forwarders.
     "${CMAKE_CURRENT_SOURCE_DIR}/stdRenderReplayTest.c"
+    # Added: stdControl's axis hold for the weapon wheel's left-stick movement.
+    "${CMAKE_CURRENT_SOURCE_DIR}/stdControlHoldTest.c"
 )
 set(STD_TESTED_SOURCES ${STD_GENERAL_TESTED_SOURCES} ${STD_NULL_TESTED_SOURCES})
 
@@ -272,6 +274,7 @@ if (J3D_PLATFORM_BABYLON)
         "${STD_BABYLON_SOURCE_DIR}/std3DBabylonLightShadowSlots.cpp"
         "${STD_BABYLON_SOURCE_DIR}/std3DBabylonSamplers.cpp"
         "${STD_BABYLON_SOURCE_DIR}/std3DBabylonScene.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/std3DBabylonHudRead.cpp"
         "${STD_BABYLON_SOURCE_DIR}/std3DBabylonTextures.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdDisplayBabylon.cpp"
         "${STD_BABYLON_SOURCE_DIR}/stdDisplayBabylonBackBuffer.cpp"
@@ -299,6 +302,7 @@ if (J3D_PLATFORM_BABYLON)
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuRunner.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuToneMapTest.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuHudReadTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuEffectsTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuContactShadowTest.cpp"
         "${STD_BABYLON_SOURCE_DIR}/Tests/std3DBabylonGpuShadowTest.cpp"

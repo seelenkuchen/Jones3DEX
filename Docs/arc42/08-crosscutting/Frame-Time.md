@@ -487,6 +487,16 @@ the drawn frame. Paused drawn frames still run the `sithUpdate` pause branch (so
 and never tick. `sithTime_Advance` is a no-op while the tick is on and `sithTime_g_clockTime` follows game
 time, so the simulation does not read the wall clock.
 
+**Time scale.** `JonesFixedTick_RequestTimeScale(scale)` asks for a slowed clock on the next
+`JonesFixedTick_BeginFrame` only: `scale` is clamped to 0.05..1 (NaN is 1), it scales the clamped
+measured delta before the accumulator adds it (`JonesFixedTickAccumulator.timeScale`, 1 after reset;
+a zeroed accumulator or a value outside (0, 1] is 1), and `BeginFrame` restores 1 afterwards. Each tick
+stays a normal 20 ms tick, so the simulation computes the same values later. A caller that wants slow
+motion asks again on every drawn frame, and a paused `BeginFrame` uses the request up too, so it cannot
+stay slowed after a load, death or cutscene; `JonesFixedTick_ResetGlobals` and `JonesFixedTick_Configure`
+drop a pending request, and it has no effect with the fixed tick off. The weapon wheel asks for
+a 0.25 scale on every drawn frame while it is open when `gameplay.weaponWheelSlowMotion` is on.
+
 **Interpolation.** Before and after every tick `JonesFixedTick` snapshots each active thing (`pos`, `orient`,
 `flags`, `renderFrame`, `signature`) and the camera (`pos`, `orient`, `fov`, `aspectRatio`). A drawn frame sets
 `prev + alpha * (cur - prev)` with `alpha = accumulator / step`, draws, then restores the exact post-tick

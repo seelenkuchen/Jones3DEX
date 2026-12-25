@@ -175,7 +175,12 @@ namespace std3DBabylonTest
 
     std::vector<std::byte> SwapchainDevice::doReadTexture(render::TextureHandle texture, std::uint32_t mip)
     {
-        return m_pInner->readTexture(texture, mip);
+        std::vector<std::byte> bytes = m_pInner->readTexture(texture, mip);
+        if ( bTruncateReads && !bytes.empty() )
+        {
+            bytes.pop_back();
+        }
+        return bytes;
     }
 
     render::BufferHandle SwapchainDevice::doCreateBuffer(const render::BufferDesc& desc)

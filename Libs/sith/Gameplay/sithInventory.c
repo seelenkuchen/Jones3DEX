@@ -3,6 +3,7 @@
 #include <sith/Cog/sithCog.h>
 #include <sith/Devices/sithComm.h>
 #include <sith/Dss/sithDSSThing.h>
+#include <sith/Gameplay/sithWeaponSlots.h> // Added: the wheel slots reset with a new game's inventory
 #include <sith/World/sithTemplate.h>
 #include <sith/World/sithThing.h>
 
@@ -532,6 +533,12 @@ void J3DAPI sithInventory_ResetInventory(SithThing* pThing)
     if ( sithInventory_g_bInitInventory || stdComm_IsGameActive() )
     {
         sithInventory_InitInventory(pThing);
+        // Added: only a new game's inventory initialisation clears the wheel slots; a normal
+        // level change carries them over and a loaded save restores them from its trailer.
+        if ( sithInventory_g_bInitInventory )
+        {
+            sithWeaponSlots_Reset();
+        }
         sithInventory_g_bInitInventory = 0;
     }
 

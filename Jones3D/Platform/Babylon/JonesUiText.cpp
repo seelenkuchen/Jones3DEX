@@ -52,10 +52,12 @@ namespace
             "Einstellen, bis das linke Symbol kaum noch sichtbar ist" },
         { "Adventure", "Abenteuer" },
         { "Aim Reticle", "Fadenkreuz" },
+        { "Always", "Immer" },
         { "Ambient occlusion", "Umgebungsverdeckung" },
         { "Anisotropic filtering", "Anisotrope Filterung" },
         { "Anti-aliasing", "Kantengl\xC3\xA4ttung" },
         { "Apply", "\xC3\x9C" "bernehmen" },
+        { "Assign using", "Zuweisen mit" },
         { "Automatic", "Automatisch" },
         { "Available from the main menu. Your settings and saves are kept.",
             "Im Hauptmen\xC3\xBC verf\xC3\xBCgbar. Einstellungen und Spielst\xC3\xA4nde "
@@ -113,6 +115,7 @@ namespace
         { "Crisper detail. Higher is stronger. Takes effect after a restart.",
             "Sch\xC3\xA4rfere Details. H\xC3\xB6her ist intensiver. Ben\xC3\xB6tigt Neustart." },
         { "Custom", "Eigene" },
+        { "D-pad display", "Steuerkreuz-Anzeige" },
         { "Darker corners and creases. Higher is stronger and smoother. Takes effect after a "
             "restart.",
             "Dunklere Ecken und Fugen. H\xC3\xB6her ist intensiver und weicher. "
@@ -132,6 +135,7 @@ namespace
             "Ein Fadenkreuz f\xC3\xBCr die ausger\xC3\xBCstete Waffe zeigen." },
         { "Drive", "Fahren" },
         { "EXIT GAME", "SPIEL VERLASSEN" },
+        { "Easier climbing", "Leichteres Klettern" },
         { "Edit", "Bearbeiten" },
         { "Enhanced", "Erweitert" },
         { "Enhanced particles", "Verbesserte Partikel" },
@@ -140,6 +144,7 @@ namespace
         { "Exposure", "Belichtung" },
         { "External CND keyframes", "Externe CND-Keyframes" },
         { "External CND materials", "Externe CND-Materialien" },
+        { "Fade", "Ausblenden" },
         { "Field of view", "Sichtfeld" },
         { "Film grain", "Filmkorn" },
         { "Flickering firelight", "Flackerndes Feuerlicht" },
@@ -157,7 +162,13 @@ namespace
         { "Game data", "Spieldaten" },
         { "Gamepad style", "Stil Gamepad" },
         { "Gameplay", "Spiel" },
+        { "Grab ledges and push blocks from a less exact position.",
+            "Kanten greifen und Bl\xC3\xB6" "cke schieben, ohne ganz genau zu stehen." },
         { "Hi-poly models", "Detaillierte Objekte" },
+        { "Hold the draw button, or Q with Modern keyboard controls, to pick a weapon. "
+            "D-pad left or right assigns it.",
+            "Waffentaste halten, oder Q bei moderner Tastatursteuerung, um eine Waffe zu "
+            "w\xC3\xA4hlen. Steuerkreuz links oder rechts weist sie zu." },
         { "How bright light looks. Filmic is softer, Clamp is the original. Takes effect after "
             "a restart.",
             "Wie helles Licht aussieht. Filmisch ist weicher, Clamp ist das Original. "
@@ -286,9 +297,13 @@ namespace
         { "Show spoken dialogue as text on screen.", "Gesprochene Dialoge als Text anzeigen." },
         { "Show the flash at the weapon muzzle when firing.",
             "M\xC3\xBCndungsfeuer beim Schie\xC3\x9F" "en zeigen." },
+        { "Show what the gamepad's quick buttons do.",
+            "Zeigt, was die Schnelltasten am Gamepad tun." },
         { "Simulation tick", "Simulationstakt" },
         { "Slightly darker screen edges. Takes effect after a restart.",
             "Leicht abgedunkelte Bildr\xC3\xA4nder. Ben\xC3\xB6tigt Neustart." },
+        { "Slow the game down while the weapon wheel is open.",
+            "Verlangsamt das Spiel, solange das Waffenrad offen ist." },
         { "Small shadows where feet and objects touch the ground.",
             "Kleine Schatten, wo F\xC3\xBC\xC3\x9F" "e und Gegenst\xC3\xA4nde den Boden "
             "ber\xC3\xBChren." },
@@ -336,6 +351,8 @@ namespace
             "Wandfackeln und Lampen werfen Figurenschatten. Braucht Per-Pixel-Licht." },
         { "Water ripples", "Wassereffekte" },
         { "Weapon fire flash", "M\xC3\xBCndungsfeuer" },
+        { "Weapon wheel", "Waffenrad" },
+        { "Weapon wheel slow motion", "Zeitlupe im Waffenrad" },
         { "Which button layout to use.", "Welche Tastenbelegung verwendet wird." },
         { "Windowed", "Fenstermodus" },
         { "Yes", "Ja" },
@@ -345,6 +362,7 @@ namespace
         { "Your settings and saves are kept.",
             "Einstellungen und Spielst\xC3\xA4nde bleiben erhalten." },
         { "is already assigned to", "ist schon belegt mit" },
+        { "or", "oder" },
     };
 
     // The language JonesUiText_Get answers with. English is the state before the first

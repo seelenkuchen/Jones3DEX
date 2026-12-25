@@ -13,12 +13,15 @@
 #include <sith/Engine/sithCollision.h>
 #include <sith/Engine/sithPuppet.h>
 #include <sith/Engine/sithPhysics.h>
+#include <sith/Gameplay/sithClimbAlign.h> // Added
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithModernControls.h>
+#include <sith/Gameplay/sithMoveAssist.h> // Added
 #include <sith/Gameplay/sithOverlayMap.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerActions.h>
+#include <sith/Gameplay/sithQuickSelect.h> // Added
 #include <sith/Gameplay/sithTime.h>
 #include <sith/Gameplay/sithVehicleControls.h>
 #include <sith/Gameplay/sithWhip.h>
@@ -191,6 +194,8 @@ void sithPlayerControls_Reset(void)
 
     sithPlayerControls_curOrbCamDir           = (rdVector3){ 0.0f, -1.0f, 0.0f };
     sithPlayerControls_curOrbCamDist          = 0.2f;
+
+    sithClimbAlign_Reset(); // Added: a level or save load drops any running climb alignment
 }
 
 void sithPlayerControls_StopMovementEx(SithThing* pThing, SithPuppetSubMode mode, rdPuppetTrackCallback pfCallback) // New
@@ -821,11 +826,12 @@ typedef enum eSithPlayerControlsPushPullCheck
     SITHPLAYERCONTROLS_PUSHPULL_QUIET,     // the press returns without a word or a state change
 } SithPlayerControlsPushPullCheck;
 
-// Added: the movable thing an Activate press would grab in the standing state, or NULL. On success
-// pMoveNorm is the cardinal push/pull direction the press snaps the player to.
-static SithThing* sithPlayerControls_FindPushPullThing(SithThing* pThing, rdVector3* pMoveNorm)
+// Added: the shared push/pull body. angle is the GetPushPullMoveNorm cone and bUseOwnFacing
+// selects whether the last 0.94 dot uses Indy's facing or the snapped cardinal pMoveNorm.
+static SithThing* sithPlayerControls_FindPushPullThingEx(SithThing* pThing, rdVector3* pMoveNorm,
+    float angle, int bUseOwnFacing)
 {
-    if ( !sithPlayerControls_GetPushPullMoveNorm(pMoveNorm, &pThing->orient.lvec, 15.0f)
+    if ( !sithPlayerControls_GetPushPullMoveNorm(pMoveNorm, &pThing->orient.lvec, angle) // Altered: angle parameter
         || !pThing->attach.flags
         || sithInventory_GetCurrentWeapon(pThing)
         || sithWeapon_IsMountingWeapon(pThing) )
@@ -857,9 +863,17 @@ static SithThing* sithPlayerControls_FindPushPullThing(SithThing* pThing, rdVect
     }
 
     // Check player facing movable object
-    rdVector3 dirXY = pThing->orient.lvec;
-    dirXY.z = 0.0f;
-    rdVector_Normalize3Acc(&dirXY);
+    rdVector3 dirXY;
+    if ( bUseOwnFacing )
+    {
+        dirXY = pThing->orient.lvec;
+        dirXY.z = 0.0f;
+        rdVector_Normalize3Acc(&dirXY);
+    }
+    else
+    {
+        dirXY = *pMoveNorm; // Added: the easier-moves help uses the snapped direction
+    }
 
     rdVector3 playerToItem;
     rdVector_Sub3(&playerToItem, &pThing->pos, &pItemThing->pos);
@@ -872,6 +886,22 @@ static SithThing* sithPlayerControls_FindPushPullThing(SithThing* pThing, rdVect
     }
 
     return NULL;
+}
+
+// Added: the movable thing an Activate press would grab in the standing state, or NULL. On success
+// pMoveNorm is the cardinal push/pull direction the press snaps the player to.
+static SithThing* sithPlayerControls_FindPushPullThing(SithThing* pThing, rdVector3* pMoveNorm)
+{
+    SithThing* pItemThing = sithPlayerControls_FindPushPullThingEx(pThing, pMoveNorm,
+        SITHMOVEASSIST_PUSHPULL_ANGLE_ORIGINAL, 1); // Added: original call first, own facing
+    if ( pItemThing || !sithMoveAssist_IsEnabled() )
+    {
+        return pItemThing;
+    }
+
+    // Added: retry with the wider cone and the snapped direction, still within the 0.94 dot.
+    return sithPlayerControls_FindPushPullThingEx(pThing, pMoveNorm,
+        SITHMOVEASSIST_PUSHPULL_ANGLE, 0);
 }
 
 // Added: whether a pull move from the grabbed object is possible, with the press's exact height,
@@ -1703,6 +1733,25 @@ void sithPlayerControls_SetSwimIdleTimeForTest(float sec)
 {
     sithPlayerControls_secSwimIdleTime = sec;
 }
+
+// Added: exposes the HUD key path alone to the quick-select tests.
+void J3DAPI sithPlayerControls_ProcessHUDControlsForTest(SithThing* pThing, float secDeltaTime)
+{
+    sithPlayerControls_ProcessHUDControls(pThing, secDeltaTime);
+}
+
+// Added: exposes the standing move alone, so the easier-moves tests drive the real push/pull press.
+void J3DAPI sithPlayerControls_ProcessStillMoveForTest(SithThing* pThing, float secDeltaTime,
+    float moveFactor, bool bRun)
+{
+    sithPlayerControls_ProcessStillMove(pThing, secDeltaTime, moveFactor, bRun);
+}
+
+// Added: exposes the falling move alone, so the easier-moves tests drive the real ledge grab path.
+void J3DAPI sithPlayerControls_ProcessFallingMoveForTest(SithThing* pThing, float secDeltaTime)
+{
+    sithPlayerControls_ProcessFallingMove(pThing, secDeltaTime);
+}
 #endif
 
 int J3DAPI sithPlayerControls_ProcessPlayerDebugControls(SithThing* pThing, float secDeltaTime)
@@ -2521,32 +2570,7 @@ void J3DAPI sithPlayerControls_ProcessHUDControls(SithThing* pThing, float secDe
     if ( !sithPlayerControls_bHealthKeyActive
         && sithControl_GetKey(SITHCONTROL_HEALTH, &bPressed) )
     {
-        int senderIdx = 0;
-
-        // Herbs small
-        if ( sithInventory_GetInventory(pThing, 39) != 0.0f
-            && sithInventory_IsInventoryAvailable(pThing, 39u) )
-        {
-            senderIdx = 39;
-        }
-        // Health pack small
-        else if ( sithInventory_GetInventory(pThing, 49) != 0.0f
-            && sithInventory_IsInventoryAvailable(pThing, 49u) )
-        {
-            senderIdx = 49;
-        }
-        // Herbs big
-        else if ( sithInventory_GetInventory(pThing, 38) != 0.0f
-            && sithInventory_IsInventoryAvailable(pThing, 38u) )
-        {
-            senderIdx = 38;
-        }
-        // Health pack big
-        else if ( sithInventory_GetInventory(pThing, 48) != 0.0f
-            && sithInventory_IsInventoryAvailable(pThing, 48u) )
-        {
-            senderIdx = 48;
-        }
+        int senderIdx = sithQuickSelect_GetHealthItem(pThing); // Altered: the health item choice is shared with the quick-select display.
 
         if ( senderIdx )
         {
@@ -2750,7 +2774,7 @@ void J3DAPI sithPlayerControls_ProcessFallingMove(SithThing* pThing, float secDe
         SithThing* pLedgeThing   = NULL;
 
         // Look for ledge in front of player
-        float ledgeDist = sithPlayerActions_FindLedge(pThing, &pThing->orient.lvec, &pLedgeSurf, &pLedgeFace, &pLedgeMesh, &pLedgeThing);
+        float ledgeDist = sithMoveAssist_FindLedge(pThing, &pThing->orient.lvec, &pLedgeSurf, &pLedgeFace, &pLedgeMesh, &pLedgeThing); // Altered: easier-moves air ledge help after the original test fails
         if ( ledgeDist >= 0.0f )
         {
             if ( sithControl_GetKey(SITHCONTROL_JUMP, NULL) )
@@ -5194,6 +5218,32 @@ static bool sithPlayerControls_CanClimbOn2m(SithThing* pThing)
     return bCanClimb && sithPlayerActions_CanClimbOn2m(pThing) == 1;
 }
 
+// Added: the two climb-on helpers shared by the standing, walking and running Jump press paths.
+// The alignment target is found before ClimbOn changes collide.movesize and starts after it.
+static void sithPlayerControls_ClimbOn1m(SithThing* pThing)
+{
+    if ( pThing->thingInfo.actorInfo.bForceMovePlay )
+    {
+        return;
+    }
+
+    sithClimbAlign_Prepare(pThing, SITHCLIMBALIGN_KIND_1M);
+    sithPlayerActions_ClimbOn1m(pThing);
+    sithClimbAlign_Start(pThing, SITHCLIMBALIGN_KIND_1M);
+}
+
+static void sithPlayerControls_ClimbOn2m(SithThing* pThing)
+{
+    if ( pThing->thingInfo.actorInfo.bForceMovePlay )
+    {
+        return;
+    }
+
+    sithClimbAlign_Prepare(pThing, SITHCLIMBALIGN_KIND_2M);
+    sithPlayerActions_ClimbOn2m(pThing);
+    sithClimbAlign_Start(pThing, SITHCLIMBALIGN_KIND_2M);
+}
+
 bool J3DAPI sithPlayerControls_TryMountClimbWall(SithThing* pThing, bool bQuickMount)
 {
     SithSurface* pClimbSurf = sithPlayerControls_FindClimbWall(pThing);
@@ -5299,7 +5349,7 @@ void J3DAPI sithPlayerControls_ProcessStillMove(SithThing* pThing, float secDelt
             // Altered: Replaced sithPlayerActions_CanClimbOn2m(pThing) == 1 &&!sithPlayerActions_HasActiveWeapon check with sithPlayerControls_CanDoClimbOn2m
             if ( sithPlayerControls_CanClimbOn2m(pThing) )
             {
-                sithPlayerActions_ClimbOn2m(pThing);
+                sithPlayerControls_ClimbOn2m(pThing); // Added: climb-on alignment wrapper
                 return;
             }
 
@@ -5307,7 +5357,7 @@ void J3DAPI sithPlayerControls_ProcessStillMove(SithThing* pThing, float secDelt
             // Altered: Replaced sithPlayerActions_CanClimbOn1m(pThing) == 1 && !sithPlayerActions_HasActiveWeapon check with sithPlayerControls_CanDoClimbOn1m
             if ( sithPlayerControls_CanClimbOn1m(pThing) )
             {
-                sithPlayerActions_ClimbOn1m(pThing);
+                sithPlayerControls_ClimbOn1m(pThing); // Added: climb-on alignment wrapper
                 return;
             }
 
@@ -5804,7 +5854,7 @@ void J3DAPI sithPlayerControls_ProcessWalkMove(SithThing* pThing, float secDelta
             // sithPhysics_ResetThingMovement(pThing);
             sithPlayerControls_StopMovement(pThing);
 
-            sithPlayerActions_ClimbOn2m(pThing);
+            sithPlayerControls_ClimbOn2m(pThing); // Added: climb-on alignment wrapper
             return;
         }
 
@@ -5818,7 +5868,7 @@ void J3DAPI sithPlayerControls_ProcessWalkMove(SithThing* pThing, float secDelta
             // sithPhysics_ResetThingMovement(pThing);
             sithPlayerControls_StopMovement(pThing);
 
-            sithPlayerActions_ClimbOn1m(pThing);
+            sithPlayerControls_ClimbOn1m(pThing); // Added: climb-on alignment wrapper
             return;
         }
 
@@ -6041,7 +6091,7 @@ void J3DAPI sithPlayerControls_ProcessRunMove(SithThing* pThing, float secDeltaT
             // sithPhysics_ResetThingMovement(pThing);
             sithPlayerControls_StopMovement(pThing);
 
-            sithPlayerActions_ClimbOn2m(pThing);
+            sithPlayerControls_ClimbOn2m(pThing); // Added: climb-on alignment wrapper
             return;
         }
 
@@ -6056,7 +6106,7 @@ void J3DAPI sithPlayerControls_ProcessRunMove(SithThing* pThing, float secDeltaT
             sithPlayerControls_StopMovement(pThing);
 
             // Do climb move
-            sithPlayerActions_ClimbOn1m(pThing);
+            sithPlayerControls_ClimbOn1m(pThing); // Added: climb-on alignment wrapper
             return;
         }
 

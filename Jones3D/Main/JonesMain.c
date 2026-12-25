@@ -7,6 +7,10 @@
 
 #include <Jones3D/Display/JonesDisplay.h>
 #include <Jones3D/Display/JonesHud.h>
+#include <Jones3D/Display/JonesHudDpad.h> // Added: the D-pad display state
+#include <Jones3D/Display/JonesWeaponSlotsGame.h> // Added: the assigned weapon slots
+#include <Jones3D/Display/JonesWeaponWheelGame.h> // Added: the weapon wheel's connection
+#include <Jones3D/Display/JonesHudIcons.h> // Added
 #include <Jones3D/Main/JonesData.h>
 #include <Jones3D/Main/JonesDataLocate.h>
 #include <Jones3D/Main/JonesFile.h>
@@ -1152,6 +1156,7 @@ void JonesMain_Shutdown(void)
 
     JonesMain_Close();
     JonesHud_Close();
+    JonesHudIcons_Shutdown(); // Added: free the flat item icons with the HUD.
     sithCloseStatic();
 
     jonesCog_Shutdown();
@@ -1240,6 +1245,12 @@ int JonesMain_IsGamePaused(void)
     return JonesMain_bGamePaused != 0;
 }
 
+// Added: the game's activation state for the weapon wheel's focus input.
+bool JonesMain_IsAppActive(void)
+{
+    return JonesMain_bAppActivated;
+}
+
 int JonesMain_Process(void)
 {
     return JonesMain_pfProcess();
@@ -1267,6 +1278,11 @@ int JonesMain_ProcessGame(void)
         // draw effects run (visibility marks, AI waypoint lasers, polyline updates). Menus, pause,
         // quicksave, save/load transitions, the HUD and the map stay on the rendered frame. With
         // the option off this is exactly the old single sithUpdate per frame.
+        // Added: the weapon wheel runs once per rendered frame on real time, before the fixed
+        // tick turns this frame's input into one queued key press.
+        JonesWeaponWheelGame_UpdateFrame();
+        JonesWeaponSlotsGame_UpdateFrame(); // Added: the assigned weapon slots, after the wheel state
+
         bool bFixedTickFrame = false;
         if ( JonesFixedTick_IsEnabled() )
         {
@@ -1325,6 +1341,9 @@ int JonesMain_ProcessGame(void)
             return -1;
         }
 
+        // Added: make the item icons once before this gameplay frame's scene, between frames.
+        JonesHudIcons_Update();
+
         // Note functions from ClearZBuffer to and including std3D_StartScene could be part of rdAdvanceFrame
         std3D_ClearZBuffer();
         rdCache_AdvanceFrame();
@@ -1363,6 +1382,7 @@ int JonesMain_ProcessGame(void)
         // refreshed after the HUD and before the present in every column, even when no HUD frame
         // was drawn. The query is side-effect free.
         JonesHud_UpdateInteractionPrompt();
+        JonesHudDpad_Update(); // Added: the D-pad display state, next to the interaction prompt
 
         JonesMain_PrintFramerate();
         stdDisplay_Update();
@@ -1370,6 +1390,8 @@ int JonesMain_ProcessGame(void)
 
     if ( JonesMain_bRefreshDisplayDevice )
     {
+        // Added: the display may change size or device, so the item icons are made again.
+        JonesHudIcons_Invalidate();
         if ( !JonesDisplay_Restart(&JonesMain_state.displaySettings) )
         {
             // Success

@@ -81,6 +81,11 @@ namespace babylon::input
         float mouseY() const;
         float mouseDeltaX() const;  // sum of relative motion this frame
         float mouseDeltaY() const;
+        // Sum of all relative motion since the state was created, never
+        // cleared by beginFrame() or focus loss. Y is positive down, like
+        // the individual events.
+        double mouseTravelX() const;
+        double mouseTravelY() const;
         float wheelX() const;       // sum of wheel motion this frame
         float wheelY() const;
 
@@ -153,6 +158,8 @@ namespace babylon::input
         float m_mouseY = 0.0f;
         float m_mouseDeltaX = 0.0f;
         float m_mouseDeltaY = 0.0f;
+        double m_mouseTravelX = 0.0;
+        double m_mouseTravelY = 0.0;
         float m_wheelX = 0.0f;
         float m_wheelY = 0.0f;
 

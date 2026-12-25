@@ -7,6 +7,7 @@ This folder collects documentation for engine resource and asset file formats.
 - [GCF](GCF.md): binary font-metrics files paired with `.mat` atlases.
 - [KEY](KEY.md): text animation keyframe files loaded from `3do\key\`.
 - [MAT](MAT.md): binary material texture files loaded from `mat\`.
+- [NDS trailer](NDS-Trailer.md): the optional tagged trailer after an NDS save game's original blocks.
 - [PAR](PAR.md): particle definition files loaded from `misc\par\`.
 - [PUP](PUP.md): puppet-class text files loaded from `misc\pup\`.
 - [SND](SND.md): sound-class text files loaded from `misc\snd\`.

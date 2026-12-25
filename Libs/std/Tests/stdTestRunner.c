@@ -34,6 +34,7 @@ void TEST_stdPlatform_GROUP_RUNNER(void);
 void TEST_std3D_GROUP_RUNNER(void);
 void TEST_stdDisplay_GROUP_RUNNER(void);
 void TEST_stdControl_GROUP_RUNNER(void);
+void TEST_stdControlHold_GROUP_RUNNER(void);
 void TEST_stdComm_GROUP_RUNNER(void);
 void TEST_stdWin95_GROUP_RUNNER(void);
 
@@ -64,6 +65,7 @@ static void runAllTests(void)
     TEST_std3D_GROUP_RUNNER();
     TEST_stdDisplay_GROUP_RUNNER();
     TEST_stdControl_GROUP_RUNNER();
+    TEST_stdControlHold_GROUP_RUNNER();
     TEST_stdComm_GROUP_RUNNER();
     TEST_stdWin95_GROUP_RUNNER();
 }

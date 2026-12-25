@@ -157,13 +157,82 @@ TEST_CASE("the options tabs expose their rows and Display has no Performance row
 
     // The Gameplay tab no longer has a Control style row.
     const babylon::ui::Screen gameplay = JonesUiOptions_BuildTabScreenForTest(0, data);
-    for ( const babylon::ui::Widget& widget : gameplay.widgets )
+    bool bHasDpadDisplay = false;
+    bool bHasWeaponWheel = false;
+    bool bHasWeaponWheelSlowMotion = false;
+    for ( std::size_t i = 0; i < gameplay.widgets.size(); ++i )
+    {
+        if ( const babylon::ui::Choice* choice =
+                std::get_if<babylon::ui::Choice>(&gameplay.widgets[i]) )
+        {
+            CHECK(choice->text != "Control style");
+            if ( choice->text == "D-pad display" )
+            {
+                bHasDpadDisplay = true;
+                CHECK(choice->enabled);
+                REQUIRE(choice->options.size() == 3u);
+                CHECK(choice->options[0] == "Off");
+                CHECK(choice->options[1] == "Fade");
+                CHECK(choice->options[2] == "Always");
+                REQUIRE(gameplay.help.size() == gameplay.widgets.size());
+                CHECK_FALSE(gameplay.help[i].empty());
+            }
+        }
+        if ( const babylon::ui::Toggle* pToggle =
+                std::get_if<babylon::ui::Toggle>(&gameplay.widgets[i]) )
+        {
+            if ( pToggle->text == "Weapon wheel" )
+            {
+                bHasWeaponWheel = true;
+                CHECK(pToggle->enabled);
+                REQUIRE(gameplay.help.size() == gameplay.widgets.size());
+                CHECK_FALSE(gameplay.help[i].empty());
+            }
+            if ( pToggle->text == "Weapon wheel slow motion" )
+            {
+                bHasWeaponWheelSlowMotion = true;
+                CHECK(pToggle->enabled);
+                REQUIRE(gameplay.help.size() == gameplay.widgets.size());
+                CHECK_FALSE(gameplay.help[i].empty());
+            }
+        }
+    }
+    CHECK(bHasDpadDisplay);
+    CHECK(bHasWeaponWheel);
+    CHECK(bHasWeaponWheelSlowMotion);
+
+    // The D-pad display and the weapon wheel rows are locked in Retail.
+    JonesUiOptionsData retailData = data;
+    retailData.bEnhancedProfile = false;
+    const babylon::ui::Screen retailGameplay =
+        JonesUiOptions_BuildTabScreenForTest(0, retailData);
+    bool bRetailDpadLocked = false;
+    bool bRetailWeaponWheelLocked = false;
+    bool bRetailWeaponWheelSlowMotionLocked = false;
+    for ( const babylon::ui::Widget& widget : retailGameplay.widgets )
     {
         if ( const babylon::ui::Choice* choice = std::get_if<babylon::ui::Choice>(&widget) )
         {
-            CHECK(choice->text != "Control style");
+            if ( choice->text == "D-pad display" )
+            {
+                bRetailDpadLocked = !choice->enabled;
+            }
+        }
+        if ( const babylon::ui::Toggle* pToggle = std::get_if<babylon::ui::Toggle>(&widget) )
+        {
+            if ( pToggle->text == "Weapon wheel" )
+            {
+                bRetailWeaponWheelLocked = !pToggle->enabled;
+            }
+            if ( pToggle->text == "Weapon wheel slow motion" )
+            {
+                bRetailWeaponWheelSlowMotionLocked = !pToggle->enabled;
+            }
         }
     }
+    CHECK(bRetailDpadLocked);
+    CHECK(bRetailWeaponWheelLocked);
+    CHECK(bRetailWeaponWheelSlowMotionLocked);
 }
 
 TEST_CASE("the Game data tab shows the release and folder and disables setup during a level")

@@ -72,6 +72,10 @@ void JonesMain_OnSystemResume(tSysWindow hWnd); // Implemented in Jones3D/Main/J
 // Handles the game gaining or losing focus, refreshing display state.
 void J3DAPI JonesMain_OnAppActivate(tSysWindow hWnd, int bActivated); // Implemented in Jones3D/Main/JonesMain.c
 
+// Added: true while the game window has focus, as JonesMain_OnAppActivate last reported. This is
+// the activation state the Babylon input reader uses for the weapon wheel's focus input.
+bool JonesMain_IsAppActive(void); // Implemented in Jones3D/Main/JonesMain.c
+
 // Skips the currently playing intro movie.
 void JonesMain_OnSkipIntro(void); // Implemented in Jones3D/Main/JonesMain.c
 
