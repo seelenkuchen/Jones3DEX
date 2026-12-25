@@ -21,7 +21,10 @@
 #include <sith/World/sithThing.h>
 #include <sith/World/sithWeapon.h>
 #include <sith/World/sithWorld.h>
+#include <std/General/std.h>
 #include <std/General/stdUtil.h>
+#include <std/General/stdControl.h>
+#include <std/Null/stdControlNull.h>
 
 static SithWorld sithInteractionTest_world;
 static SithSector sithInteractionTest_sector;
@@ -1570,6 +1573,64 @@ TEST(sithInteraction, JeepSideOutsideTheAlongRangeShowsNoPrompt)
     TEST_ASSERT_EQUAL_INT(SITHPLAYERINTERACTION_NONE, interaction.kind);
 }
 
+// Added: a select press queued by the weapon wheel for the whip only selects it, even at a whip
+// target where the real select key (keyboard 1) still quick-whips.
+TEST(sithInteraction, QueuedWhipSelectKeyOnlySelectsTheWhipWithATargetInReach)
+{
+#ifndef J3D_QOL_IMPROVEMENTS
+    TEST_IGNORE_MESSAGE("quick whip is always off in a non-QOL build");
+#endif
+
+    tHostServices* pSavedStdHS = std_g_pHS;
+    std_g_pHS = &sithInteractionTest_hostServices;
+
+    TEST_ASSERT_EQUAL_INT(0, sithControl_Startup(0));
+    TEST_ASSERT_EQUAL_INT(1, sithControl_Open());
+
+    // A queued whip select at a whip target: it selects the whip and does not quick-whip it.
+    sithInteractionTest_SetUpQuickWhipScene();
+    sithInventory_SetInventoryFlags(PLAYER, SITHWEAPON_WHIP,
+        (SithInventoryTypeFlag)(SITHINVENTORY_TYPE_WEAPON | SITHINVENTORY_TYPE_UNKNOWN_200));
+    sithControl_QueueKeyPress(SITHCONTROL_WSELECT1);
+    sithControl_ReadControls();
+    TEST_ASSERT_TRUE(sithControl_IsKeyPressQueued(SITHCONTROL_WSELECT1));
+    TEST_ASSERT_EQUAL_INT(0, sithWeapon_ProcessWeaponControls(PLAYER, 0.1f));
+    const int queuedCurWeapon =
+        PLAYER->thingInfo.actorInfo.weaponInfo.curWeaponID;
+    const int queuedSelectedWeapon =
+        PLAYER->thingInfo.actorInfo.weaponInfo.selectedWeaponID;
+    const int queuedPlayerWeapon = sithInteractionTest_player.curWeaponID;
+    sithControl_FinishRead();
+    TEST_ASSERT_FALSE(sithControl_IsKeyPressQueued(SITHCONTROL_WSELECT1));
+
+    // The real keyboard key at the same target still quick-whips: the whip is in hand at once.
+    sithInteractionTest_SetUpQuickWhipScene();
+    sithInventory_SetInventoryFlags(PLAYER, SITHWEAPON_WHIP,
+        (SithInventoryTypeFlag)(SITHINVENTORY_TYPE_WEAPON | SITHINVENTORY_TYPE_UNKNOWN_200));
+    sithControl_ClearKeyOverrides();
+    sithControl_BindControl(SITHCONTROL_WSELECT1, STDKEY_1, (SithControlBindFlag)0);
+    TEST_ASSERT_TRUE(stdControl_QueueKeyEvent(STDKEY_1, 1));
+    sithControl_ReadControls();
+    TEST_ASSERT_FALSE(sithControl_IsKeyPressQueued(SITHCONTROL_WSELECT1));
+    TEST_ASSERT_EQUAL_INT(0, sithWeapon_ProcessWeaponControls(PLAYER, 0.1f));
+    const int realCurWeapon =
+        PLAYER->thingInfo.actorInfo.weaponInfo.curWeaponID;
+    const int realSelectedWeapon =
+        PLAYER->thingInfo.actorInfo.weaponInfo.selectedWeaponID;
+
+    sithControl_FinishRead();
+    sithControl_ClearKeyOverrides();
+    sithControl_Close();
+    sithControl_Shutdown();
+    std_g_pHS = pSavedStdHS;
+
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, queuedCurWeapon);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, queuedPlayerWeapon);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_WHIP, queuedSelectedWeapon);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_WHIP, realCurWeapon);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_NOWEAPONSELECTED, realSelectedWeapon);
+}
+
 TEST_GROUP_RUNNER(sithInteraction)
 {
     RUN_TEST_CASE(sithInteraction, QueryAndActivateAgreeOnCogSurface);
@@ -1621,6 +1682,7 @@ TEST_GROUP_RUNNER(sithInteraction)
     RUN_TEST_CASE(sithInteraction, NormalWhipSelectKeepsItsMountWait);
     RUN_TEST_CASE(sithInteraction, NormalWeaponChangeWorksAfterAQuickWhip);
     RUN_TEST_CASE(sithInteraction, QuickWhipKeyboardWithoutTargetOnlySelectsTheWhip);
+    RUN_TEST_CASE(sithInteraction, QueuedWhipSelectKeyOnlySelectsTheWhipWithATargetInReach);
     RUN_TEST_CASE(sithInteraction, QuickWhipPadDoesNothingWhenUnavailable);
     RUN_TEST_CASE(sithInteraction, QuickWhipRestoreKeepsTheLastWeaponWithEmptyHands);
     RUN_TEST_CASE(sithInteraction, QuickWhipRestoreKeepsTheHeldWeaponAsLast);

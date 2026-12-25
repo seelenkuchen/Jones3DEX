@@ -52,6 +52,7 @@ float J3DAPI sithWeapon_DeactivateWeapon(SithThing* pThing);
 int J3DAPI sithWeapon_ProcessWeaponControls(SithThing* pThing, float secDeltaTime);
 
 void J3DAPI sithWeapon_DeselectWeapon(SithThing* pThing);
+int sithWeapon_IsLocalPlayerUnableToUseWeapon(void); // Added: shared with the weapon wheel's allowed state
 int J3DAPI sithWeapon_IsMountingWeapon(const SithThing* pThing);
 int J3DAPI sithWeapon_HasWeaponSelected(const SithThing* pThing);
 
@@ -115,6 +116,10 @@ int J3DAPI sithWeapon_Restore(tFileHandle fh);
 
 SithWeaponId J3DAPI sithWeapon_GetWeaponForControlKey(SithControlFunction keyID);
 
+// Added: the select key that picks this weapon, the inverse of sithWeapon_GetWeaponForControlKey.
+// Returns -1 when no select key maps to the weapon.
+SithControlFunction J3DAPI sithWeapon_GetControlKeyForWeapon(SithWeaponId weaponID);
+
 SithThing* J3DAPI sithWeapon_FireProjectileEx(SithThing* pShooter, const SithThing* pProjectile, tSoundHandle hSndFire, SithPuppetSubMode submode, rdVector3* pFirePos, const rdVector3* pTargetPos, float extra, SithFireProjectileFlags flags, float autoAinFovX, float autoAimFovZ, const rdVector3* pFireOffset, int bUseFireOffset);
 void J3DAPI sithWeapon_CreateWeaponFireFx(SithThing* pThing, rdVector3* pos);
 SithThing* J3DAPI sithWeapon_WeaponFireProjectile(SithThing* pShooter, const SithThing* pProjectileTemplate, const rdVector3* pFireDir, rdVector3* pFirePos, tSoundHandle hFireSnd, SithPuppetSubMode submode, float extra, SithFireProjectileFlags flags, float secDeltaTime);
@@ -127,7 +132,9 @@ int J3DAPI sithWeapon_ActivateWhip(SithThing* pThing, SithCog* pCog);
 int J3DAPI sithWeapon_QueryWhipPress(const SithThing* pThing, int* pbSwing);
 
 // Added: the Modern quick whip option (W10d). It defaults off in a non-QOL build, where the
-// setter does nothing and sithWeapon_IsQuickWhipEnabled always returns 0.
+// setter does nothing and sithWeapon_IsQuickWhipEnabled always returns 0. The whip's own select
+// key (keyboard 1) quick-whips at a swing or climb target and otherwise selects the whip; a
+// select press queued by the weapon wheel only selects the whip and never quick-whips.
 void J3DAPI sithWeapon_SetQuickWhipEnabled(int bEnabled);
 int sithWeapon_IsQuickWhipEnabled(void);
 

@@ -127,3 +127,88 @@ set_tests_properties(Jones3D.HudIcons PROPERTIES
     LABELS "unit;Jones3D"
     TIMEOUT 60
 )
+
+# Added: the weapon wheel's pure state machine tests. The module needs no game state, so the
+# test compiles it directly and drives every frame and clock boundary.
+add_executable(jonesWeaponWheelTests
+    JonesWeaponWheelTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
+)
+target_include_directories(jonesWeaponWheelTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesWeaponWheelTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_WEAPONWHEEL_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesWeaponWheelTests PRIVATE
+        ${JONES3D_WEAPONWHEEL_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesWeaponWheelTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_WEAPONWHEEL_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesWeaponWheelTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesWeaponWheelTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesWeaponWheelTest.c
+)
+
+add_test(NAME Jones3D.WeaponWheel COMMAND jonesWeaponWheelTests)
+set_tests_properties(Jones3D.WeaponWheel PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the weapon wheel's game connection, with stubs for the input reader, controls, HUD,
+# simulation state and fixed tick. Both the connection and the pure state machine are compiled.
+add_executable(jonesWeaponWheelGameTests
+    JonesWeaponWheelGameTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
+)
+target_include_directories(jonesWeaponWheelGameTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesWeaponWheelGameTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_WEAPONWHEELGAME_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesWeaponWheelGameTests PRIVATE
+        ${JONES3D_WEAPONWHEELGAME_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesWeaponWheelGameTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_WEAPONWHEELGAME_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesWeaponWheelGameTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesWeaponWheelGameTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesWeaponWheelGameTest.c
+)
+
+add_test(NAME Jones3D.WeaponWheelGame COMMAND jonesWeaponWheelGameTests)
+set_tests_properties(Jones3D.WeaponWheelGame PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)

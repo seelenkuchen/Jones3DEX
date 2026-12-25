@@ -309,6 +309,240 @@ TEST(sithControl, AwaitKeyReleaseHoldsActionsUntilReleased)
     sithControlTest_ReadKey(STDKEY_UP, 0);
 }
 
+TEST(sithControl, QueuedPressIsSeenOnceByAllReadersOfOneTick)
+{
+    // Survives rendered frames without a tick and the player callback's clear of the virtual keys.
+    sithControl_QueueKeyPress(SITHCONTROL_JUMP);
+    TEST_ASSERT_FALSE(sithControl_IsKeyPressQueued(SITHCONTROL_JUMP));
+    sithControl_ClearKeyOverrides();
+    sithControl_ClearKeyOverrides();
+    TEST_ASSERT_FALSE(sithControl_IsKeyPressQueued(SITHCONTROL_JUMP));
+
+    sithControl_ReadControls();
+    TEST_ASSERT_TRUE(sithControl_IsKeyPressQueued(SITHCONTROL_JUMP));
+    TEST_ASSERT_FALSE(sithControl_IsKeyPressQueued(SITHCONTROL_BACK));
+
+    int pressed = 0;
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_JUMP, &pressed));
+    TEST_ASSERT_EQUAL_INT(1, pressed);
+
+    // A second reader of the same tick sees the same press, and so does a reader after the
+    // Modern layer clears its per-frame keys inside the tick.
+    pressed = 0;
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_JUMP, &pressed));
+    TEST_ASSERT_EQUAL_INT(1, pressed);
+
+    sithControl_ClearKeyOverrides();
+    TEST_ASSERT_TRUE(sithControl_IsKeyPressQueued(SITHCONTROL_JUMP));
+    pressed = 0;
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_JUMP, &pressed));
+    TEST_ASSERT_EQUAL_INT(1, pressed);
+
+    // Gone in the next tick.
+    sithControl_FinishRead();
+    TEST_ASSERT_FALSE(sithControl_IsKeyPressQueued(SITHCONTROL_JUMP));
+    pressed = 7;
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_JUMP, &pressed));
+    TEST_ASSERT_EQUAL_INT(0, pressed);
+
+    sithControl_ReadControls();
+    TEST_ASSERT_FALSE(sithControl_IsKeyPressQueued(SITHCONTROL_JUMP));
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_JUMP, NULL));
+    sithControl_FinishRead();
+}
+
+TEST(sithControl, QueuedQueryCoversActiveReadAndNextQueuedReplacement)
+{
+    sithControl_QueueKeyPress(SITHCONTROL_JUMP);
+    sithControl_ReadControls();
+    TEST_ASSERT_TRUE(sithControl_IsKeyPressQueued(SITHCONTROL_JUMP));
+
+    // A newer press queued during the active read waits for the next read.
+    sithControl_QueueKeyPress(SITHCONTROL_BACK);
+    TEST_ASSERT_TRUE(sithControl_IsKeyPressQueued(SITHCONTROL_JUMP));
+    TEST_ASSERT_FALSE(sithControl_IsKeyPressQueued(SITHCONTROL_BACK));
+    sithControl_FinishRead();
+    TEST_ASSERT_FALSE(sithControl_IsKeyPressQueued(SITHCONTROL_JUMP));
+
+    sithControl_ReadControls();
+    TEST_ASSERT_TRUE(sithControl_IsKeyPressQueued(SITHCONTROL_BACK));
+    TEST_ASSERT_FALSE(sithControl_IsKeyPressQueued(SITHCONTROL_JUMP));
+    sithControl_FinishRead();
+
+    // The query is true for the active read even when the real bindings are muted, and drops
+    // when Await, Reset or Close clear the queued press.
+    sithControl_QueueKeyPress(SITHCONTROL_WEAPONTOGGLE);
+    sithControl_ReadControls();
+    TEST_ASSERT_TRUE(sithControl_IsKeyPressQueued(SITHCONTROL_WEAPONTOGGLE));
+    sithControl_SetGamepadKeyMuted(SITHCONTROL_WEAPONTOGGLE, true);
+    TEST_ASSERT_TRUE(sithControl_IsKeyPressQueued(SITHCONTROL_WEAPONTOGGLE));
+    sithControl_AwaitKeyRelease();
+    TEST_ASSERT_FALSE(sithControl_IsKeyPressQueued(SITHCONTROL_WEAPONTOGGLE));
+    sithControl_SetGamepadKeyMuted(SITHCONTROL_WEAPONTOGGLE, false);
+    sithControl_FinishRead();
+
+    sithControl_QueueKeyPress(SITHCONTROL_JUMP);
+    sithControl_Reset();
+    sithControl_ReadControls();
+    TEST_ASSERT_FALSE(sithControl_IsKeyPressQueued(SITHCONTROL_JUMP));
+    sithControl_FinishRead();
+
+    sithControl_QueueKeyPress(SITHCONTROL_JUMP);
+    TEST_ASSERT_EQUAL_INT(1, sithControl_Close());
+    TEST_ASSERT_EQUAL_INT(1, sithControl_Open());
+    sithControl_ReadControls();
+    TEST_ASSERT_FALSE(sithControl_IsKeyPressQueued(SITHCONTROL_JUMP));
+    sithControl_FinishRead();
+}
+
+TEST(sithControl, QueuedPressIsReplacedByANewerAndDroppedByResetCloseAndAwait)
+{
+    sithControl_QueueKeyPress(SITHCONTROL_JUMP);
+    sithControl_QueueKeyPress(SITHCONTROL_BACK);
+    sithControl_ReadControls();
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_JUMP, NULL));
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_BACK, NULL));
+    sithControl_FinishRead();
+
+    // Await drops it.
+    sithControl_QueueKeyPress(SITHCONTROL_JUMP);
+    sithControl_AwaitKeyRelease();
+    sithControl_ReadControls();
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_JUMP, NULL));
+    sithControl_FinishRead();
+
+    // Reset drops it.
+    sithControl_QueueKeyPress(SITHCONTROL_JUMP);
+    sithControl_Reset();
+    sithControl_ReadControls();
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_JUMP, NULL));
+    sithControl_FinishRead();
+
+    // Close drops it.
+    sithControl_QueueKeyPress(SITHCONTROL_JUMP);
+    TEST_ASSERT_EQUAL_INT(1, sithControl_Close());
+    TEST_ASSERT_EQUAL_INT(1, sithControl_Open());
+    sithControl_ReadControls();
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_JUMP, NULL));
+    sithControl_FinishRead();
+}
+
+TEST(sithControl, MutedJoystickLeavesTheKeyboardBindingAlone)
+{
+    const size_t joyButton = STDCONTROL_JOYSTICK_GETBUTTON(0, 3);
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, joyButton, (SithControlBindFlag)0);
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, STDKEY_SPACE, (SithControlBindFlag)0);
+    sithControl_SetGamepadKeyMuted(SITHCONTROL_WEAPONTOGGLE, true);
+
+    // The pad button alone reads released and contributes no press count.
+    sithControl_ReadControls();
+    stdControl_UpdateKeyState((int)joyButton, 1, 0u);
+    int pressed = 7;
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, &pressed));
+    TEST_ASSERT_EQUAL_INT(0, pressed);
+    pressed = 7;
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, &pressed));
+    TEST_ASSERT_EQUAL_INT(0, pressed);
+
+    // The keyboard binding still acts while the pad binding is muted.
+    TEST_ASSERT_TRUE(stdControl_QueueKeyEvent(STDKEY_SPACE, 1));
+    sithControl_ReadControls();
+    pressed = 0;
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, &pressed));
+    TEST_ASSERT_EQUAL_INT(1, pressed);
+
+    TEST_ASSERT_TRUE(stdControl_QueueKeyEvent(STDKEY_SPACE, 0));
+    sithControl_ReadControls();
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, NULL));
+}
+
+TEST(sithControl, MutedPadButtonLeavesNoLatePress)
+{
+    const size_t joyButton = STDCONTROL_JOYSTICK_GETBUTTON(0, 3);
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, joyButton, (SithControlBindFlag)0);
+    sithControl_SetGamepadKeyMuted(SITHCONTROL_WEAPONTOGGLE, true);
+
+    sithControl_ReadControls();
+    stdControl_UpdateKeyState((int)joyButton, 1, 0u);
+    int pressed = 7;
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, &pressed));
+    TEST_ASSERT_EQUAL_INT(0, pressed);
+
+    // Unmuting before another read still keeps the old muted press count from firing.
+    sithControl_SetGamepadKeyMuted(SITHCONTROL_WEAPONTOGGLE, false);
+    pressed = 7;
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, &pressed));
+    TEST_ASSERT_EQUAL_INT(0, pressed);
+
+    // On the next read while the button is still held it reports held, not as a new press.
+    sithControl_ReadControls();
+    pressed = 7;
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, &pressed));
+    TEST_ASSERT_EQUAL_INT(0, pressed);
+}
+
+TEST(sithControl, MutedJoystickAxisIsSkipped)
+{
+    const size_t aid = STDCONTROL_GET_JOYSTICK_AXIS_RX(0);
+    const size_t bindingAxis = aid | STDCONTROL_AID_POSITIVE_AXIS;
+    stdControl_RegisterAxis(aid, -32768, 32767, 0.0f);
+    TEST_ASSERT_NOT_NULL(sithControl_BindAxis(SITHCONTROL_WEAPONTOGGLE, bindingAxis,
+        (SithControlBindFlag)0));
+    sithControl_SetGamepadKeyMuted(SITHCONTROL_WEAPONTOGGLE, true);
+
+    sithControl_ReadControls();
+    stdControl_SetAxisState(aid, 32767);
+    int pressed = 7;
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, &pressed));
+    TEST_ASSERT_EQUAL_INT(0, pressed);
+
+    sithControl_SetGamepadKeyMuted(SITHCONTROL_WEAPONTOGGLE, false);
+    pressed = 0;
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, &pressed));
+    TEST_ASSERT_EQUAL_INT(0, pressed);
+
+    sithControl_ReadControls();
+    stdControl_SetAxisState(aid, 32767);
+    pressed = 0;
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, &pressed));
+    TEST_ASSERT_EQUAL_INT(J3D_QOL_VALUE(1, 0), pressed);
+}
+
+TEST(sithControl, ResetTurnsTheMuteBackOff)
+{
+    const size_t joyButton = STDCONTROL_JOYSTICK_GETBUTTON(0, 3);
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, joyButton, (SithControlBindFlag)0);
+    sithControl_SetGamepadKeyMuted(SITHCONTROL_WEAPONTOGGLE, true);
+    sithControl_Reset();
+
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, joyButton, (SithControlBindFlag)0);
+    sithControl_ReadControls();
+    stdControl_UpdateKeyState((int)joyButton, 1, 0u);
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, NULL));
+}
+
+TEST(sithControl, JoystickControlBindingQuerySeesButtonsAndAxesOnly)
+{
+    const size_t button = STDCONTROL_JOYSTICK_GETBUTTON(0, 3);
+    const size_t aid    = STDCONTROL_GET_JOYSTICK_AXIS_RZ(0);
+    const size_t axis   = aid | STDCONTROL_AID_POSITIVE_AXIS;
+    stdControl_RegisterAxis(aid, -255, 255, 0.0f);
+
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, button, (SithControlBindFlag)0);
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, STDKEY_SPACE, (SithControlBindFlag)0);
+    TEST_ASSERT_NOT_NULL(sithControl_BindAxis(SITHCONTROL_WEAPONTOGGLE, axis,
+        (SithControlBindFlag)0));
+
+    TEST_ASSERT_TRUE(sithControl_IsJoystickControlBound(SITHCONTROL_WEAPONTOGGLE, button));
+    TEST_ASSERT_TRUE(sithControl_IsJoystickControlBound(SITHCONTROL_WEAPONTOGGLE, axis));
+    TEST_ASSERT_FALSE(sithControl_IsJoystickControlBound(SITHCONTROL_WEAPONTOGGLE,
+        STDCONTROL_JOYSTICK_GETBUTTON(0, 4)));
+    TEST_ASSERT_FALSE(sithControl_IsJoystickControlBound(SITHCONTROL_WEAPONTOGGLE, STDKEY_SPACE));
+    TEST_ASSERT_FALSE(sithControl_IsJoystickControlBound(SITHCONTROL_WEAPONTOGGLE,
+        aid | STDCONTROL_AID_NEGATIVE_AXIS));
+    TEST_ASSERT_FALSE(sithControl_IsJoystickControlBound(SITHCONTROL_JUMP, button));
+}
+
 TEST_GROUP_RUNNER(sithControl)
 {
     RUN_TEST_CASE(sithControl, OverrideReportsPressEdgesAndAxes);
@@ -319,4 +553,12 @@ TEST_GROUP_RUNNER(sithControl)
     RUN_TEST_CASE(sithControl, OutOfRangeAndAxisOnlyIdsAreIgnored);
     RUN_TEST_CASE(sithControl, ControlStyleIsPerDeviceAndModernInQolBuildsOnly);
     RUN_TEST_CASE(sithControl, AwaitKeyReleaseHoldsActionsUntilReleased);
+    RUN_TEST_CASE(sithControl, QueuedPressIsSeenOnceByAllReadersOfOneTick);
+    RUN_TEST_CASE(sithControl, QueuedQueryCoversActiveReadAndNextQueuedReplacement);
+    RUN_TEST_CASE(sithControl, QueuedPressIsReplacedByANewerAndDroppedByResetCloseAndAwait);
+    RUN_TEST_CASE(sithControl, MutedJoystickLeavesTheKeyboardBindingAlone);
+    RUN_TEST_CASE(sithControl, MutedPadButtonLeavesNoLatePress);
+    RUN_TEST_CASE(sithControl, MutedJoystickAxisIsSkipped);
+    RUN_TEST_CASE(sithControl, ResetTurnsTheMuteBackOff);
+    RUN_TEST_CASE(sithControl, JoystickControlBindingQuerySeesButtonsAndAxesOnly);
 }

@@ -1,0 +1,49 @@
+// Added: the weapon wheel's connection to the game (E1 slice 1). On each rendered frame it
+// gathers the pad input, the live player's twelve places and the allowed state, runs
+// JonesWeaponWheel and acts: mutes the pad's draw/holster button while active, queues one key
+// press, holds the camera look while open and asks the fixed tick for a quarter-speed frame.
+// The drawing slice reads the state machine through JonesWeaponWheelGame_GetState.
+#ifndef JONES3D_DISPLAY_JONESWEAPONWHEELGAME_H
+#define JONES3D_DISPLAY_JONESWEAPONWHEELGAME_H
+#include <j3dcore/j3d.h>
+#include <Jones3D/Display/JonesWeaponWheel.h>
+#include <stdbool.h>
+
+J3D_EXTERN_C_START
+
+#define JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL             "gameplay.weaponWheel"
+#define JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION   "gameplay.weaponWheelSlowMotion"
+
+// Added: reads the two gameplay.weaponWheel keys once at startup. Enhanced defaults both on;
+// QOL-off and Retail builds are locked off. A missing key is not written. Called from
+// JonesHud_Open like the other Enhanced gameplay keys.
+void JonesWeaponWheelGame_LoadConfig(void);
+
+// Added: the settings for the Options rows that come later. The setter changes the running
+// value and, once stdConfig has started, writes its key only when the value actually changes.
+bool JonesWeaponWheelGame_IsEnabled(void);
+void JonesWeaponWheelGame_SetEnabled(bool bEnabled);
+bool JonesWeaponWheelGame_IsSlowMotionEnabled(void);
+void JonesWeaponWheelGame_SetSlowMotionEnabled(bool bEnabled);
+
+// Added: runs one rendered frame. Called by JonesMain_ProcessGame once per rendered frame
+// before JonesFixedTick_BeginFrame. Inactive unless the wheel setting is on, the gamepad style
+// is Modern, the fixed tick is on and a gamepad is connected; inactive frames leave the pad's
+// draw/holster key unmuted and the camera look unheld and clear any pending action. Open frames
+// ask the fixed tick for a 0.25 time scale when the slow-motion setting is on. When the wheel
+// closes while active with the stick still pushed (length at least 0.3), the look hold stays on
+// until the stick has been below 0.3 once or 400 ms of real time have passed, whichever comes
+// first; that post-close hold never requests slow motion. A reset or the feature becoming
+// inactive releases it at once.
+void JonesWeaponWheelGame_UpdateFrame(void);
+
+// Added: returns to the start: closes the wheel, drops a pending pick or tap, clears the mute,
+// the look hold and any post-close look hold, and waits for the button to be released once.
+// Called where the D-pad display is reset and at shutdown.
+void JonesWeaponWheelGame_Reset(void);
+
+// Added: the state machine state for the drawing slice.
+const JonesWeaponWheelState* JonesWeaponWheelGame_GetState(void);
+
+J3D_EXTERN_C_END
+#endif // JONES3D_DISPLAY_JONESWEAPONWHEELGAME_H

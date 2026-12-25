@@ -178,6 +178,27 @@ The DX9 path added:
 
 The important architectural point is that the upper scene-building logic in `sith` and `rdroid` remains substantially the same. OpenJones3D modernized the backend under the existing renderer rather than replacing the whole render model.
 
+## Weapon wheel input and slow motion
+
+With a gamepad in the Modern style the draw or holster button (Y by default) has a hold action:
+released within 200 ms it acts at the release, while held for 200 ms it opens the twelve-place
+weapon wheel and the right stick points at a place. Releasing picks that place through the same
+weapon select key as the number keys; picking the whip on the wheel only selects it, because the
+quick-whip target check skips a queued select press while the real key `1` and LB keep their quick
+whip. The state machine (`JonesWeaponWheel`) is pure; the game connection reads the live pad from
+the Babylon input state once per rendered frame on real time, before the fixed tick, and hands
+the simulation one queued key press for that tick.
+
+`gameplay.weaponWheel` turns the wheel on in Enhanced and is locked off in the Retail profile and
+QOL-off builds. `gameplay.weaponWheelSlowMotion` is its simulation part: while the wheel is open
+the fixed tick's clock is scaled to 0.25 of real time, so the same 20 ms ticks arrive four times
+less often. Both default to on in Enhanced, are locked off in Retail, and missing keys are not
+written until changed in Options. Keyboard, Classic gamepad, Retail and the wheel switched off
+keep the original press-time toggle. While the wheel is open the camera look is held; if it
+closes with the right stick still pushed, the look stays held until the stick has been below 0.3
+once or 400 ms of real time have passed, whichever comes first, without slow motion, and a reset
+or the feature becoming inactive releases it at once.
+
 ## Compatibility Philosophy
 
 OpenJones3D generally follows one of these patterns when introducing improvements:

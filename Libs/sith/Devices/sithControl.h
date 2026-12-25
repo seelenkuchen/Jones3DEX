@@ -54,6 +54,29 @@ void J3DAPI sithControl_SetKeyOverride(SithControlFunction keyId, int bPressed, 
 void J3DAPI sithControl_SuppressKey(SithControlFunction keyId); // Added
 void J3DAPI sithControl_ClearKeyOverrides(void); // Added
 
+// Added: queues one key press for the next control read of a simulation tick. Every reader of
+// that tick sees the function pressed with a press count of 1, and the press is gone on the next
+// tick. It survives rendered frames without a tick, sithControl_ClearKeyOverrides and a player
+// frame's clear; a newer queued press replaces it. Reset, close and sithControl_AwaitKeyRelease
+// drop it. Out-of-range function ids are ignored.
+void J3DAPI sithControl_QueueKeyPress(SithControlFunction keyId); // Added
+
+// Added: true only during the control read that carries the press queued for keyId. It is true
+// for every reader of that tick, including after ClearKeyOverrides, and false before the read,
+// after sithControl_FinishRead, for every other key and after a reset or close drops the queue.
+bool J3DAPI sithControl_IsKeyPressQueued(SithControlFunction keyId); // Added
+
+// Added: while muted, the joystick buttons, POV directions and axes bound to the function are
+// skipped in sithControl_GetKey; keyboard and mouse bindings still work. The mute stays until
+// changed, starts off, and reset turns it off. Muted bindings' press counts are not left behind
+// for a later read.
+void J3DAPI sithControl_SetGamepadKeyMuted(SithControlFunction keyId, bool bMuted); // Added
+
+// Added: true when keyId has a joystick binding for this control. For a button or POV key
+// binding controlId is its joystick control id; for an axis binding it is the axis id with its
+// direction flags as passed to sithControl_BindAxis. Keyboard and mouse bindings answer false.
+bool J3DAPI sithControl_IsJoystickControlBound(SithControlFunction keyId, size_t controlId); // Added
+
 // Added: every action key function (all but walk, turn and run) reads released until its real
 // bindings read released once. Called when a pause ends so the button that left a menu doesn't
 // act in the game. A no-op in non-QOL builds. Modern key overrides are not affected.
