@@ -48,54 +48,6 @@ namespace
     using namespace babylon;
     using namespace JonesUiSettingsTest;
 
-    struct IconStub
-    {
-        std::set<int> ids;
-        std::uint32_t generation = 0;
-        std::size_t requests = 0;
-        std::uint8_t pixels[4u * 4u * 4u] = {};
-        JonesHudIconImage image = { 4u, 4u, pixels };
-    };
-
-    IconStub g_iconStub;
-
-    void ResetIconStub()
-    {
-        g_iconStub.ids.clear();
-        g_iconStub.generation = 0;
-        g_iconStub.requests = 0;
-        std::memset(g_iconStub.pixels, 0, sizeof(g_iconStub.pixels));
-        for ( std::uint32_t y = 1u; y < 3u; ++y )
-        {
-            for ( std::uint32_t x = 1u; x < 3u; ++x )
-            {
-                const std::size_t index = (static_cast<std::size_t>(y) * 4u + x) * 4u;
-                g_iconStub.pixels[index + 0u] = 255u;
-                g_iconStub.pixels[index + 1u] = 255u;
-                g_iconStub.pixels[index + 2u] = 255u;
-                g_iconStub.pixels[index + 3u] = 255u;
-            }
-        }
-    }
-}
-
-extern "C" void JonesHudIcons_Request(void)
-{
-    ++g_iconStub.requests;
-}
-
-extern "C" const JonesHudIconImage* JonesHudIcons_Get(int inventoryId)
-{
-    if ( g_iconStub.ids.find(inventoryId) == g_iconStub.ids.end() )
-    {
-        return nullptr;
-    }
-    return &g_iconStub.image;
-}
-
-extern "C" std::uint32_t JonesHudIcons_GetGeneration(void)
-{
-    return g_iconStub.generation;
 }
 
 namespace

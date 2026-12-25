@@ -1,7 +1,8 @@
 // Added: the HUD overlay host. It owns the present overlay's painter, font and PNG icon cache and
 // draws the fixed table of HUD widgets in one pass, below any menu overlay. The D-pad display draws
-// first and the interaction prompt second; see JonesHudWidget.h for the widget contract,
-// JonesHudDpadWidget.cpp for the D-pad display and JonesHudPromptWidget.cpp for the prompt.
+// first, the interaction prompt second and the weapon wheel last; see JonesHudWidget.h for the
+// widget contract, JonesHudDpadWidget.cpp for the D-pad display, JonesHudPromptWidget.cpp for the
+// prompt and JonesWeaponWheelWidget.cpp for the weapon wheel.
 #ifndef JONES3D_PLATFORM_BABYLON_JONESHUD_OVERLAY_H
 #define JONES3D_PLATFORM_BABYLON_JONESHUD_OVERLAY_H
 #include <j3dcore/j3d.h>

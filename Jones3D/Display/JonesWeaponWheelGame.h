@@ -7,6 +7,7 @@
 #define JONES3D_DISPLAY_JONESWEAPONWHEELGAME_H
 #include <j3dcore/j3d.h>
 #include <Jones3D/Display/JonesWeaponWheel.h>
+#include <Jones3D/Display/JonesWeaponWheelCount.h>
 #include <stdbool.h>
 
 J3D_EXTERN_C_START
@@ -44,6 +45,40 @@ void JonesWeaponWheelGame_Reset(void);
 
 // Added: the state machine state for the drawing slice.
 const JonesWeaponWheelState* JonesWeaponWheelGame_GetState(void);
+
+// Added: true when the wheel is available for this player: the setting is on, the gamepad style
+// is Modern, the fixed tick is on and a gamepad is connected. The drawing widget asks this to
+// make its images ahead.
+bool JonesWeaponWheelGame_IsActive(void);
+
+// Added: the fixed weapon of a wheel place, or SITHWEAPON_NO_WEAPON for a place out of range.
+SithWeaponId JonesWeaponWheelGame_GetPlaceWeapon(int place);
+
+// Added: what one wheel place shows, refreshed while the wheel is open. bUsable is owned and
+// available; bFound and bDisabled come from the inventory item status; count is the stack count
+// to show or JONESWEAPONWHEEL_COUNT_NONE. The last snapshot is kept while the wheel fades out and
+// cleared by Reset.
+typedef struct sJonesWeaponWheelPlaceSnapshot
+{
+    bool bFound;
+    bool bUsable;
+    bool bDisabled;
+    int  count;
+} JonesWeaponWheelPlaceSnapshot;
+
+typedef struct sJonesWeaponWheelSnapshot
+{
+    bool                          bValid;
+    int                           pointedPlace;
+    JonesWeaponWheelPlaceSnapshot aPlaces[JONESWEAPONWHEEL_NUMPLACES];
+} JonesWeaponWheelSnapshot;
+
+const JonesWeaponWheelSnapshot* JonesWeaponWheelGame_GetSnapshot(void);
+
+#ifdef J3D_TEST
+// Test surface: forces IsActive to a value (or back to the normal conditions with bUse=false).
+void JonesWeaponWheelGame_SetActiveForTest(bool bUse, bool bActive);
+#endif
 
 J3D_EXTERN_C_END
 #endif // JONES3D_DISPLAY_JONESWEAPONWHEELGAME_H

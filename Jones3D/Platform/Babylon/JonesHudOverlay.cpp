@@ -4,6 +4,7 @@
 
 #include <Jones3D/Platform/Babylon/JonesHudDpadWidget.h>
 #include <Jones3D/Platform/Babylon/JonesHudPromptWidget.h>
+#include <Jones3D/Platform/Babylon/JonesWeaponWheelWidget.h>
 #include <Jones3D/Platform/Babylon/JonesUiAssets.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
 
@@ -19,6 +20,7 @@
 #include <span>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace
 {
@@ -31,12 +33,14 @@ namespace
         std::unique_ptr<babylon::uirender::RenderPainter> painter;
         babylon::ui::FontId font = 0;
         std::unordered_map<std::string, babylon::ui::ImageId> icons;
+        std::unordered_map<int, babylon::ui::FontId> fonts;
 
         void Reset(std::span<const JonesHudWidget> widgets)
         {
             const bool bHadResources = pDevice != nullptr || painter || font != 0
-                || !icons.empty();
+                || !icons.empty() || !fonts.empty();
             icons.clear();
+            fonts.clear();
             font = 0;
             painter.reset();
             pDevice = nullptr;
@@ -56,11 +60,15 @@ namespace
 
     JonesHudOverlayResources g_resources;
 
-    // The fixed widget table. The D-pad display draws first, then the interaction prompt.
+    // The fixed widget table. The D-pad display draws first, then the interaction prompt, then
+    // the weapon wheel on top.
     const JonesHudWidget g_aJonesHudWidgets[] = {
         { &JonesHudDpadWidget_WantsDraw, &JonesHudDpadWidget_Draw, &JonesHudDpadWidget_Reset,
             &JonesHudDpadWidget_Prepare },
         { &JonesHudPromptWidget_WantsDraw, &JonesHudPromptWidget_Draw, nullptr, nullptr },
+        { &JonesWeaponWheelWidget_WantsDraw, &JonesWeaponWheelWidget_Draw,
+            &JonesWeaponWheelWidget_Reset, &JonesWeaponWheelWidget_Prepare,
+            &JonesWeaponWheelWidget_WantsPrepare },
     };
 
     // Prepares the painter and font for the target height. Recreates everything when the render
@@ -123,6 +131,32 @@ namespace
         return icon;
     }
 
+    babylon::ui::FontId JonesHudOverlay_LoadFont(void* pUser, int canvasHeight)
+    {
+        StdBabylonContext* pContext = static_cast<StdBabylonContext*>(pUser);
+        if ( !pContext || !pContext->pFileSystem || !g_resources.painter
+            || canvasHeight <= 0 )
+        {
+            return 0;
+        }
+
+        if ( canvasHeight == (int)kJonesHudFontHeight && g_resources.font != 0 )
+        {
+            return g_resources.font;
+        }
+
+        const auto found = g_resources.fonts.find(canvasHeight);
+        if ( found != g_resources.fonts.end() )
+        {
+            return found->second;
+        }
+
+        const babylon::ui::FontId font = JonesUiAssets_LoadFont(*g_resources.painter,
+            *pContext->pFileSystem, "fonts/Jost[wght].ttf", (float)canvasHeight);
+        g_resources.fonts.emplace(canvasHeight, font);
+        return font;
+    }
+
     bool JonesHudOverlay_DrawWidgets(std::span<const JonesHudWidget> widgets,
         babylon::render::CommandList& list, const StdRenderBabylonOverlayTarget& target)
     {
@@ -137,16 +171,20 @@ namespace
             return false;
         }
 
-        bool bAnyWantsDraw = false;
-        for ( const JonesHudWidget& widget : widgets )
+        const std::size_t numWidgets = widgets.size();
+        std::vector<bool> aWantsDraw(numWidgets, false);
+        std::vector<bool> aWantsPrepare(numWidgets, false);
+        bool bAnyWantsDraw    = false;
+        bool bAnyWantsPrepare = false;
+        for ( std::size_t i = 0; i < numWidgets; ++i )
         {
-            if ( widget.pfWantsDraw && widget.pfWantsDraw() )
-            {
-                bAnyWantsDraw = true;
-                break;
-            }
+            const JonesHudWidget& widget = widgets[i];
+            aWantsDraw[i] = widget.pfWantsDraw && widget.pfWantsDraw();
+            aWantsPrepare[i] = aWantsDraw[i] || (widget.pfWantsPrepare && widget.pfWantsPrepare());
+            bAnyWantsDraw    = bAnyWantsDraw || aWantsDraw[i];
+            bAnyWantsPrepare = bAnyWantsPrepare || aWantsPrepare[i];
         }
-        if ( !bAnyWantsDraw )
+        if ( !bAnyWantsDraw && !bAnyWantsPrepare )
         {
             return false;
         }
@@ -169,14 +207,20 @@ namespace
             (float)target.height / canvasHeight,
             &JonesHudOverlay_LoadIcon,
             pContext,
+            &JonesHudOverlay_LoadFont,
+            pContext,
         };
 
-        for ( const JonesHudWidget& widget : widgets )
+        for ( std::size_t i = 0; i < numWidgets; ++i )
         {
-            if ( widget.pfWantsDraw && widget.pfWantsDraw() && widget.pfPrepare )
+            if ( aWantsPrepare[i] && widgets[i].pfPrepare )
             {
-                widget.pfPrepare(frame);
+                widgets[i].pfPrepare(frame);
             }
+        }
+        if ( !bAnyWantsDraw )
+        {
+            return false;
         }
 
         babylon::uirender::FrameTarget frameTarget;
@@ -188,11 +232,11 @@ namespace
             return false;
         }
 
-        for ( const JonesHudWidget& widget : widgets )
+        for ( std::size_t i = 0; i < numWidgets; ++i )
         {
-            if ( widget.pfWantsDraw && widget.pfWantsDraw() && widget.pfDraw )
+            if ( aWantsDraw[i] && widgets[i].pfDraw )
             {
-                widget.pfDraw(frame);
+                widgets[i].pfDraw(frame);
             }
         }
 

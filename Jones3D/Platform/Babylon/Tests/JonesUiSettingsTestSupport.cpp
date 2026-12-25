@@ -3,6 +3,27 @@
 
 namespace JonesUiSettingsTest
 {
+    IconStub g_iconStub;
+
+    void ResetIconStub()
+    {
+        g_iconStub.ids.clear();
+        g_iconStub.generation = 0;
+        g_iconStub.requests = 0;
+        std::memset(g_iconStub.pixels, 0, sizeof(g_iconStub.pixels));
+        for ( std::uint32_t y = 1u; y < 3u; ++y )
+        {
+            for ( std::uint32_t x = 1u; x < 3u; ++x )
+            {
+                const std::size_t index = (static_cast<std::size_t>(y) * 4u + x) * 4u;
+                g_iconStub.pixels[index + 0u] = 255u;
+                g_iconStub.pixels[index + 1u] = 255u;
+                g_iconStub.pixels[index + 2u] = 255u;
+                g_iconStub.pixels[index + 3u] = 255u;
+            }
+        }
+    }
+
     int J3DAPI TestPrint(const char* pFormat, ...)
     {
         (void)pFormat;
@@ -191,4 +212,54 @@ extern "C" const char* JonesMain_GetDataRelease(void)
 extern "C" const char* JonesMain_GetInstallPath(void)
 {
     return "";
+}
+
+// Added: the flat item icon maker does not link into this executable; the HUD widget tests drive
+// these stubs through JonesUiSettingsTest::g_iconStub.
+extern "C" void JonesHudIcons_Request(void)
+{
+    ++JonesUiSettingsTest::g_iconStub.requests;
+}
+
+extern "C" const JonesHudIconImage* JonesHudIcons_Get(int inventoryId)
+{
+    if ( JonesUiSettingsTest::g_iconStub.ids.find(inventoryId)
+        == JonesUiSettingsTest::g_iconStub.ids.end() )
+    {
+        return nullptr;
+    }
+    return &JonesUiSettingsTest::g_iconStub.image;
+}
+
+extern "C" std::uint32_t JonesHudIcons_GetGeneration(void)
+{
+    return JonesUiSettingsTest::g_iconStub.generation;
+}
+
+// Added: the game-layer pieces JonesWeaponWheelGame.c names, which this executable does not link.
+extern "C" int JonesConsole_g_bVisible = 0;
+
+extern "C" bool JonesHud_IsOverlaySuppressedByMenu(void)
+{
+    return false;
+}
+
+extern "C" bool JonesFixedTick_IsEnabled(void)
+{
+    return false;
+}
+
+extern "C" void JonesFixedTick_RequestTimeScale(float scale)
+{
+    (void)scale;
+}
+
+// Added: the game connection reads live input in the real game; the settings and widget tests
+// never call it, so this stub only satisfies the link.
+extern "C" void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut)
+{
+    if ( pOut )
+    {
+        std::memset(pOut, 0, sizeof(*pOut));
+    }
 }

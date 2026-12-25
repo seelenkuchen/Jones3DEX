@@ -7,6 +7,8 @@
 // or 400 ms of real time pass.
 #include "JonesWeaponWheelGame.h"
 
+#include <Jones3D/Display/JonesWeaponWheelCount.h> // Added: the stack-count rule
+
 #include <Jones3D/Display/JonesConsole.h>
 #include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Main/JonesFixedTick.h>
@@ -59,6 +61,11 @@ static bool JonesWeaponWheelGame_bLastButtonHeld;
 // Added: keeps the look hold after closing while the stick is still pushed.
 static bool JonesWeaponWheelGame_bPostCloseLookHold;
 static uint32_t JonesWeaponWheelGame_msecPostCloseLookStart;
+// Added: the widget snapshot, refreshed while open and kept through the closing fade.
+static JonesWeaponWheelSnapshot JonesWeaponWheelGame_snapshot;
+#ifdef J3D_TEST
+static int JonesWeaponWheelGame_activeForTest = -1;
+#endif
 
 static void JonesWeaponWheelGame_ClearPending(void)
 {
@@ -143,8 +150,16 @@ void JonesWeaponWheelGame_SetSlowMotionEnabled(bool bEnabled)
 #endif
 }
 
-static bool JonesWeaponWheelGame_IsActive(void)
+// Added: the drawing widget asks this to make its images ahead.
+bool JonesWeaponWheelGame_IsActive(void)
 {
+#ifdef J3D_TEST
+    if ( JonesWeaponWheelGame_activeForTest >= 0 )
+    {
+        return JonesWeaponWheelGame_activeForTest != 0;
+    }
+#endif
+
     if ( !JonesWeaponWheelGame_bEnabled )
     {
         return false;
@@ -161,6 +176,24 @@ static bool JonesWeaponWheelGame_IsActive(void)
     }
 
     return stdControl_GetNumJoysticks() > 0;
+}
+
+#ifdef J3D_TEST
+// Added: test surface for the widget tests.
+void JonesWeaponWheelGame_SetActiveForTest(bool bUse, bool bActive)
+{
+    JonesWeaponWheelGame_activeForTest = bUse ? (bActive ? 1 : 0) : -1;
+}
+#endif
+
+// Added: the widget asks the game file for each place's weapon instead of keeping its own list.
+SithWeaponId JonesWeaponWheelGame_GetPlaceWeapon(int place)
+{
+    if ( place < 0 || place >= JONESWEAPONWHEEL_NUMPLACES )
+    {
+        return SITHWEAPON_NO_WEAPON;
+    }
+    return JonesWeaponWheelGame_aPlaceWeapons[place];
 }
 
 static SithThing* JonesWeaponWheelGame_LivePlayer(void)
@@ -272,8 +305,49 @@ void JonesWeaponWheelGame_Reset(void)
     JonesWeaponWheelGame_bLastButtonHeld     = false;
     JonesWeaponWheelGame_bPostCloseLookHold  = false;
     JonesWeaponWheelGame_msecPostCloseLookStart = 0u;
+    // Added: a reset or a level change hides the wheel at once.
+    memset(&JonesWeaponWheelGame_snapshot, 0, sizeof(JonesWeaponWheelGame_snapshot));
+    JonesWeaponWheelGame_snapshot.pointedPlace = -1;
     sithControl_SetGamepadKeyMuted(SITHCONTROL_WEAPONTOGGLE, false);
     sithModernCamera_HoldLook(false);
+}
+
+// Added: fills the widget snapshot from the open place state and the player inventory.
+static void JonesWeaponWheelGame_RefreshSnapshot(const JonesWeaponWheelState* pState,
+    SithThing* pThing)
+{
+    JonesWeaponWheelSnapshot snapshot;
+    memset(&snapshot, 0, sizeof(snapshot));
+    snapshot.bValid = true;
+    snapshot.pointedPlace = pState ? pState->pointedPlace : -1;
+
+    const SithPlayer* pPlayer = pThing ? pThing->thingInfo.actorInfo.pPlayer : NULL;
+    const bool bElectricWhip = pThing
+        && (pThing->thingInfo.actorInfo.flags & SITH_AF_ELECTRICWHIP) != 0;
+    for ( int i = 0; i < JONESWEAPONWHEEL_NUMPLACES; ++i )
+    {
+        const SithWeaponId weaponId = JonesWeaponWheelGame_aPlaceWeapons[i];
+        JonesWeaponWheelPlaceSnapshot* pOut = &snapshot.aPlaces[i];
+        pOut->count = JONESWEAPONWHEEL_COUNT_NONE;
+        if ( !pState || !pPlayer )
+        {
+            continue;
+        }
+
+        pOut->bUsable = pState->aPlaces[i].bOwned && pState->aPlaces[i].bAvailable;
+        if ( (size_t)weaponId >= SITHINVENTORY_MAXTYPES )
+        {
+            continue;
+        }
+
+        const SithInventoryItemStatus status = pPlayer->aItems[weaponId].status;
+        pOut->bFound    = (status & SITHINVENTORY_ITEM_FOUND) != 0;
+        pOut->bDisabled = (status & SITHINVENTORY_ITEM_DISABLED) != 0;
+        const float amount = pThing ? sithInventory_GetInventory(pThing, weaponId) : 0.0f;
+        pOut->count = JonesWeaponWheelCount_Get(weaponId, amount, pOut->bFound, bElectricWhip);
+    }
+
+    JonesWeaponWheelGame_snapshot = snapshot;
 }
 
 void JonesWeaponWheelGame_UpdateFrame(void)
@@ -320,6 +394,13 @@ void JonesWeaponWheelGame_UpdateFrame(void)
 
     JonesWeaponWheelOutput output;
     JonesWeaponWheel_Update(&input, &output);
+
+    // Added: refresh the widget snapshot each open frame; the last one stays while fading out.
+    const JonesWeaponWheelState* pState = JonesWeaponWheel_GetState();
+    if ( pState->bOpen )
+    {
+        JonesWeaponWheelGame_RefreshSnapshot(pState, pPlayerThing);
+    }
 
     if ( output.result == JONESWEAPONWHEEL_RESULT_TOGGLE
         || output.result == JONESWEAPONWHEEL_RESULT_SELECT )
@@ -403,4 +484,10 @@ void JonesWeaponWheelGame_UpdateFrame(void)
 const JonesWeaponWheelState* JonesWeaponWheelGame_GetState(void)
 {
     return JonesWeaponWheel_GetState();
+}
+
+// Added: the widget snapshot for the present overlay.
+const JonesWeaponWheelSnapshot* JonesWeaponWheelGame_GetSnapshot(void)
+{
+    return &JonesWeaponWheelGame_snapshot;
 }

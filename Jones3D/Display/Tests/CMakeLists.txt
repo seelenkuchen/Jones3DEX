@@ -176,6 +176,7 @@ add_executable(jonesWeaponWheelGameTests
     JonesWeaponWheelGameTest.c
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
 )
 target_include_directories(jonesWeaponWheelGameTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
 target_compile_definitions(jonesWeaponWheelGameTests PRIVATE J3D_TEST)
@@ -209,6 +210,47 @@ source_group("Tests" FILES
 
 add_test(NAME Jones3D.WeaponWheelGame COMMAND jonesWeaponWheelGameTests)
 set_tests_properties(Jones3D.WeaponWheelGame PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the weapon wheel's stack-count rule, a pure function tested for every weapon.
+add_executable(jonesWeaponWheelCountTests
+    JonesWeaponWheelCountTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
+)
+target_include_directories(jonesWeaponWheelCountTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesWeaponWheelCountTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_WEAPONWHEELCOUNT_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesWeaponWheelCountTests PRIVATE
+        ${JONES3D_WEAPONWHEELCOUNT_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesWeaponWheelCountTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_WEAPONWHEELCOUNT_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesWeaponWheelCountTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesWeaponWheelCountTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesWeaponWheelCountTest.c
+)
+
+add_test(NAME Jones3D.WeaponWheelCount COMMAND jonesWeaponWheelCountTests)
+set_tests_properties(Jones3D.WeaponWheelCount PROPERTIES
     LABELS "unit;Jones3D"
     TIMEOUT 60
 )

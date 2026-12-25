@@ -23,6 +23,7 @@
 
 #include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Display/JonesHudDpad.h>
+#include <Jones3D/Display/JonesWeaponWheelGame.h>
 #include <Jones3D/Display/JonesReticle.h>
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Main/JonesFixedTick.h>
@@ -88,6 +89,9 @@ namespace
     constexpr const char* kJonesGameplayDpadOffText     = "Off"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayDpadFadeText    = "Fade"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayDpadAlwaysText  = "Always"; // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayWeaponWheelText = "Weapon wheel"; // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayWeaponWheelSlowMotionText =
+        "Weapon wheel slow motion"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayQuickWhipText = "Quick whip"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayFireFlashText      =
         "Weapon fire flash"; // TODO: [COMPAT]
@@ -297,6 +301,16 @@ namespace
             bEnhancedProfile,
             std::min(values.dpadDisplay, (std::size_t)JONESHUD_DPADMODE_ALWAYS) });
 
+        layout.weaponWheel = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Toggle{
+            JonesUiGameplay_RowLabel(kJonesGameplayWeaponWheelText), std::string(),
+            bEnhancedProfile, values.bWeaponWheel });
+
+        layout.weaponWheelSlowMotion = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Toggle{
+            JonesUiGameplay_RowLabel(kJonesGameplayWeaponWheelSlowMotionText), std::string(),
+            bEnhancedProfile, values.bWeaponWheelSlowMotion });
+
         layout.quickWhip = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
             JonesUiGameplay_RowLabel(kJonesGameplayQuickWhipText), std::string(),
@@ -369,6 +383,9 @@ JonesUiGameplayValues JonesUiGameplay_LoadValues(bool bEnhancedProfile)
     values.dpadDisplay = bEnhancedProfile
         ? std::min((std::size_t)JonesHudDpad_GetMode(), (std::size_t)JONESHUD_DPADMODE_ALWAYS)
         : (std::size_t)JONESHUD_DPADMODE_OFF;
+    values.bWeaponWheel = bEnhancedProfile && JonesWeaponWheelGame_IsEnabled();
+    values.bWeaponWheelSlowMotion = bEnhancedProfile
+        && JonesWeaponWheelGame_IsSlowMotionEnabled();
     values.bQuickWhip         = bEnhancedProfile && sithWeapon_IsQuickWhipEnabled();
     values.bFireFlash         = bEnhancedProfile && JonesUiGameplay_ReadConfigBool(
         SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, true);
@@ -414,6 +431,10 @@ void JonesUiGameplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId
         values.bInteractionPrompts));
     static_cast<void>(JonesUiGameplay_ReadChoice(ui, screen, layout.dpadDisplay,
         values.dpadDisplay));
+    static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.weaponWheel,
+        values.bWeaponWheel));
+    static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.weaponWheelSlowMotion,
+        values.bWeaponWheelSlowMotion));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.quickWhip,
         values.bQuickWhip));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.fireFlash,
@@ -472,6 +493,9 @@ int JonesUiGameplay_Apply(const JonesUiGameplayValues& values, bool bEnhancedPro
         ? (JonesHudDpadMode)std::min(values.dpadDisplay,
             (std::size_t)JONESHUD_DPADMODE_ALWAYS)
         : JONESHUD_DPADMODE_OFF);
+    JonesWeaponWheelGame_SetEnabled(bEnhancedProfile && values.bWeaponWheel);
+    JonesWeaponWheelGame_SetSlowMotionEnabled(bEnhancedProfile
+        && values.bWeaponWheelSlowMotion);
     sithWeapon_SetQuickWhipEnabled(values.bQuickWhip ? 1 : 0);
     JonesUiGameplay_SetConfigBool(SITHWEAPON_CFG_GAMEPLAY_QUICKWHIP, values.bQuickWhip);
     JonesUiGameplay_SetConfigBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED,

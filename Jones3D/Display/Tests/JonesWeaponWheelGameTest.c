@@ -53,6 +53,7 @@ static int      JonesWeaponWheelGameTest_bUnableToUseWeapon;
 
 static bool     JonesWeaponWheelGameTest_bOwned[128];
 static bool     JonesWeaponWheelGameTest_bAvailable[128];
+static float    JonesWeaponWheelGameTest_amounts[128];
 static size_t   JonesWeaponWheelGameTest_numInventoryCalls;
 static SithWeaponId JonesWeaponWheelGameTest_weaponInHand;
 
@@ -153,7 +154,7 @@ float J3DAPI sithInventory_GetInventory(SithThing* pThing, size_t typeId)
     ++JonesWeaponWheelGameTest_numInventoryCalls;
     return typeId < STD_ARRAYLEN(JonesWeaponWheelGameTest_bOwned)
             && JonesWeaponWheelGameTest_bOwned[typeId]
-        ? 1.0f
+        ? JonesWeaponWheelGameTest_amounts[typeId]
         : 0.0f;
 }
 
@@ -272,6 +273,7 @@ static void JonesWeaponWheelGameTest_SetupActive(void)
     {
         JonesWeaponWheelGameTest_bOwned[i]     = true;
         JonesWeaponWheelGameTest_bAvailable[i] = true;
+        JonesWeaponWheelGameTest_amounts[i]    = 1.0f;
     }
 
     JonesWeaponWheelGameTest_msecNow     = 1000u;
@@ -831,7 +833,137 @@ TEST(JonesWeaponWheelGame, ResetAndInactiveDropThePostCloseLookHold)
     TEST_ASSERT_FALSE(JonesWeaponWheelGameTest_bLookHeld);
 }
 
+TEST(JonesWeaponWheelGame, ActiveQueryFollowsSettingStyleAndGamepad)
+{
+    JonesWeaponWheelGameTest_SetupActive();
+    TEST_ASSERT_TRUE(JonesWeaponWheelGame_IsActive());
+
+    JonesWeaponWheelGameTest_bModernGamepad = false;
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_IsActive());
+    JonesWeaponWheelGameTest_bModernGamepad = true;
+
+    JonesWeaponWheelGameTest_bFixedTickEnabled = false;
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_IsActive());
+    JonesWeaponWheelGameTest_bFixedTickEnabled = true;
+
+    JonesWeaponWheelGameTest_numJoysticks = 0;
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_IsActive());
+    JonesWeaponWheelGameTest_numJoysticks = 1;
+
+    JonesWeaponWheelGameTest_bConfigStarted = false;
+    JonesWeaponWheelGame_SetEnabled(false);
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_IsActive());
+    JonesWeaponWheelGame_SetEnabled(true);
+    TEST_ASSERT_TRUE(JonesWeaponWheelGame_IsActive());
+}
+
+TEST(JonesWeaponWheelGame, SnapshotReflectsStatusesAndCountsWhileOpen)
+{
+    JonesWeaponWheelGameTest_SetupActive();
+    SithPlayer* pPlayer = &JonesWeaponWheelGameTest_player;
+    pPlayer->aItems[SITHWEAPON_WHIP].status = SITHINVENTORY_ITEM_FOUND;
+    pPlayer->aItems[SITHWEAPON_PISTOL].status =
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_FOUND | SITHINVENTORY_ITEM_DISABLED);
+    pPlayer->aItems[SITHWEAPON_TOKAREV].status = SITHINVENTORY_ITEM_FOUND;
+    pPlayer->aItems[SITHWEAPON_MAUSER].status = SITHINVENTORY_ITEM_FOUND;
+    pPlayer->aItems[SITHWEAPON_SIMONOV].status = SITHINVENTORY_ITEM_FOUND;
+    pPlayer->aItems[SITHWEAPON_MACHETE].status = SITHINVENTORY_ITEM_FOUND;
+    pPlayer->aItems[SITHWEAPON_FISTS].status = SITHINVENTORY_ITEM_FOUND;
+    JonesWeaponWheelGameTest_playerThing.thingInfo.actorInfo.flags |=
+        SITH_AF_ELECTRICWHIP;
+    JonesWeaponWheelGameTest_weaponInHand = SITHWEAPON_WHIP;
+
+    JonesWeaponWheelGameTest_amounts[SITHWEAPON_WHIP]    = 1.0f;
+    JonesWeaponWheelGameTest_amounts[SITHWEAPON_PISTOL]  = 4.0f;
+    JonesWeaponWheelGameTest_amounts[SITHWEAPON_TOKAREV] = 0.0f;
+    JonesWeaponWheelGameTest_amounts[SITHWEAPON_MAUSER]  = 5.0f;
+    JonesWeaponWheelGameTest_amounts[SITHWEAPON_SIMONOV] = 1.0f;
+    JonesWeaponWheelGameTest_amounts[SITHWEAPON_SATCHEL] = 0.0f;
+    JonesWeaponWheelGameTest_amounts[SITHWEAPON_MACHETE] = 4.0f;
+    JonesWeaponWheelGameTest_amounts[SITHWEAPON_FISTS]   = 5.0f;
+    JonesWeaponWheelGameTest_bAvailable[SITHWEAPON_PISTOL]  = false;
+    JonesWeaponWheelGameTest_bOwned[SITHWEAPON_TOKAREV]     = false;
+    JonesWeaponWheelGameTest_bAvailable[SITHWEAPON_TOKAREV] = false;
+
+    TEST_ASSERT_TRUE(JonesWeaponWheelGameTest_TryHoldOpen());
+    const JonesWeaponWheelSnapshot* pSnapshot = JonesWeaponWheelGame_GetSnapshot();
+    TEST_ASSERT_TRUE(pSnapshot->bValid);
+    TEST_ASSERT_EQUAL_INT(0, pSnapshot->pointedPlace); // whip in hand is the top place
+
+    // Whip place: electric whip shows its amount, and the place is usable.
+    TEST_ASSERT_TRUE(pSnapshot->aPlaces[0].bFound);
+    TEST_ASSERT_TRUE(pSnapshot->aPlaces[0].bUsable);
+    TEST_ASSERT_FALSE(pSnapshot->aPlaces[0].bDisabled);
+    TEST_ASSERT_EQUAL_INT(1, pSnapshot->aPlaces[0].count);
+
+    // Pistol: found, disabled and unavailable, so not usable.
+    TEST_ASSERT_TRUE(pSnapshot->aPlaces[1].bFound);
+    TEST_ASSERT_TRUE(pSnapshot->aPlaces[1].bDisabled);
+    TEST_ASSERT_FALSE(pSnapshot->aPlaces[1].bUsable);
+    TEST_ASSERT_EQUAL_INT(4, pSnapshot->aPlaces[1].count);
+
+    // Tokarev: found at zero shows 0 even though it is not owned.
+    TEST_ASSERT_TRUE(pSnapshot->aPlaces[2].bFound);
+    TEST_ASSERT_FALSE(pSnapshot->aPlaces[2].bUsable);
+    TEST_ASSERT_EQUAL_INT(0, pSnapshot->aPlaces[2].count);
+
+    // Mauser at 5 shows 5; Simonov at 1 shows none.
+    TEST_ASSERT_EQUAL_INT(5, pSnapshot->aPlaces[3].count);
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_COUNT_NONE, pSnapshot->aPlaces[4].count);
+
+    // A satchel never marked found has no count.
+    TEST_ASSERT_FALSE(pSnapshot->aPlaces[9].bFound);
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_COUNT_NONE, pSnapshot->aPlaces[9].count);
+
+    // Machete and fists never show a count.
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_COUNT_NONE, pSnapshot->aPlaces[10].count);
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_COUNT_NONE, pSnapshot->aPlaces[11].count);
+
+    // Pointing updates the snapshot's place while open; closing keeps it until a reset.
+    JonesWeaponWheelGameTest_PointAtPlace(3);
+    JonesWeaponWheelGameTest_msecNow += 10u;
+    JonesWeaponWheelGameTest_Step();
+    TEST_ASSERT_EQUAL_INT(3, JonesWeaponWheelGame_GetSnapshot()->pointedPlace);
+
+    JonesWeaponWheelGameTest_bButtonHeld = false;
+    JonesWeaponWheelGameTest_msecNow += 10u;
+    JonesWeaponWheelGameTest_Step();
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_GetState()->bOpen);
+    TEST_ASSERT_TRUE(JonesWeaponWheelGame_GetSnapshot()->bValid);
+    TEST_ASSERT_EQUAL_INT(3, JonesWeaponWheelGame_GetSnapshot()->pointedPlace);
+
+    JonesWeaponWheelGame_Reset();
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_GetSnapshot()->bValid);
+    TEST_ASSERT_EQUAL_INT(-1, JonesWeaponWheelGame_GetSnapshot()->pointedPlace);
+}
+
 #endif // J3D_QOL_IMPROVEMENTS
+
+TEST(JonesWeaponWheelGame, PlaceWeaponReturnsTheFixedOrder)
+{
+    const SithWeaponId aExpected[JONESWEAPONWHEEL_NUMPLACES] = {
+        SITHWEAPON_WHIP,
+        SITHWEAPON_PISTOL,
+        SITHWEAPON_TOKAREV,
+        SITHWEAPON_MAUSER,
+        SITHWEAPON_SIMONOV,
+        SITHWEAPON_SUBMACHINE,
+        SITHWEAPON_SHOTGUN,
+        SITHWEAPON_BAZOOKA,
+        SITHWEAPON_GRENADE,
+        SITHWEAPON_SATCHEL,
+        SITHWEAPON_MACHETE,
+        SITHWEAPON_FISTS,
+    };
+    for ( int place = 0; place < JONESWEAPONWHEEL_NUMPLACES; ++place )
+    {
+        TEST_ASSERT_EQUAL_INT((int)aExpected[place],
+            (int)JonesWeaponWheelGame_GetPlaceWeapon(place));
+    }
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, (int)JonesWeaponWheelGame_GetPlaceWeapon(-1));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON,
+        (int)JonesWeaponWheelGame_GetPlaceWeapon(JONESWEAPONWHEEL_NUMPLACES));
+}
 
 TEST(JonesWeaponWheelGame, LoadConfigReadsDefaultsWithoutWritingAndSettersWriteOnChange)
 {
@@ -906,7 +1038,10 @@ TEST_GROUP_RUNNER(JonesWeaponWheelGame)
     RUN_TEST_CASE(JonesWeaponWheelGame, PostCloseLookReleasesAfterFourHundredMilliseconds);
     RUN_TEST_CASE(JonesWeaponWheelGame, TapNeverStartsThePostCloseLookHold);
     RUN_TEST_CASE(JonesWeaponWheelGame, ResetAndInactiveDropThePostCloseLookHold);
+    RUN_TEST_CASE(JonesWeaponWheelGame, ActiveQueryFollowsSettingStyleAndGamepad);
+    RUN_TEST_CASE(JonesWeaponWheelGame, SnapshotReflectsStatusesAndCountsWhileOpen);
 #endif
+    RUN_TEST_CASE(JonesWeaponWheelGame, PlaceWeaponReturnsTheFixedOrder);
     RUN_TEST_CASE(JonesWeaponWheelGame, LoadConfigReadsDefaultsWithoutWritingAndSettersWriteOnChange);
 }
 

@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <set>
 #include <memory>
 #include <optional>
 #include <string>
@@ -34,6 +35,8 @@
 
 #include <Jones3D/Display/JonesDisplay.h>
 #include <Jones3D/Display/JonesHud.h>
+#include <Jones3D/Display/JonesHudIconImage.h>
+#include <Jones3D/Display/JonesWeaponWheel.h>
 #include <Jones3D/Display/JonesReticle.h>
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Main/JonesFixedTick.h>
@@ -82,6 +85,19 @@ namespace JonesUiSettingsTest
     int J3DAPI TestPrint(const char* pFormat, ...);
     extern tHostServices g_hostServices;
     void SetupHostServices();
+
+    // Added: the flat item icon maker stub shared by the HUD widget tests. A case adds the
+    // inventory ids it wants and the generation it reports.
+    struct IconStub
+    {
+        std::set<int> ids;
+        std::uint32_t generation = 0;
+        std::size_t requests = 0;
+        std::uint8_t pixels[4u * 4u * 4u] = {};
+        JonesHudIconImage image = { 4u, 4u, pixels };
+    };
+    extern IconStub g_iconStub;
+    void ResetIconStub();
 
     // Added: JonesWindowMode.cpp updates this struct through the real JonesMain; this executable
     // does not link the game layer, so the case reads the same storage through the stub.

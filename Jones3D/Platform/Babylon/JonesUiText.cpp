@@ -161,6 +161,8 @@ namespace
         { "Gamepad style", "Stil Gamepad" },
         { "Gameplay", "Spiel" },
         { "Hi-poly models", "Detaillierte Objekte" },
+        { "Hold the draw button on the gamepad to pick a weapon.",
+            "Waffentaste am Gamepad halten, um eine Waffe zu w\xC3\xA4hlen." },
         { "How bright light looks. Filmic is softer, Clamp is the original. Takes effect after "
             "a restart.",
             "Wie helles Licht aussieht. Filmisch ist weicher, Clamp ist das Original. "
@@ -294,6 +296,8 @@ namespace
         { "Simulation tick", "Simulationstakt" },
         { "Slightly darker screen edges. Takes effect after a restart.",
             "Leicht abgedunkelte Bildr\xC3\xA4nder. Ben\xC3\xB6tigt Neustart." },
+        { "Slow the game down while the weapon wheel is open.",
+            "Verlangsamt das Spiel, solange das Waffenrad offen ist." },
         { "Small shadows where feet and objects touch the ground.",
             "Kleine Schatten, wo F\xC3\xBC\xC3\x9F" "e und Gegenst\xC3\xA4nde den Boden "
             "ber\xC3\xBChren." },
@@ -341,6 +345,8 @@ namespace
             "Wandfackeln und Lampen werfen Figurenschatten. Braucht Per-Pixel-Licht." },
         { "Water ripples", "Wassereffekte" },
         { "Weapon fire flash", "M\xC3\xBCndungsfeuer" },
+        { "Weapon wheel", "Waffenrad" },
+        { "Weapon wheel slow motion", "Zeitlupe im Waffenrad" },
         { "Which button layout to use.", "Welche Tastenbelegung verwendet wird." },
         { "Windowed", "Fenstermodus" },
         { "Yes", "Ja" },

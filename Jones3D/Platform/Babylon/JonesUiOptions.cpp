@@ -256,6 +256,10 @@ namespace
             JonesUiText_Get("Show a button hint when Indy can use something.");
         screen.help[layout.dpadDisplay] =
             JonesUiText_Get("Show what the gamepad's quick buttons do.");
+        screen.help[layout.weaponWheel] =
+            JonesUiText_Get("Hold the draw button on the gamepad to pick a weapon.");
+        screen.help[layout.weaponWheelSlowMotion] =
+            JonesUiText_Get("Slow the game down while the weapon wheel is open.");
         screen.help[layout.quickWhip] =
             JonesUiText_Get("Swing the whip without putting your weapon away.");
         screen.help[layout.profile] = JonesUiText_Get("Set by this build.");

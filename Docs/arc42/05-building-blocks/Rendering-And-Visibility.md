@@ -1142,8 +1142,8 @@ the player controls once per frame what the interaction and climb keys would do,
 [`JonesHudPrompt.c`](../../../Jones3D/Display/JonesHudPrompt.c), and the Babylon column draws it through the
 HUD overlay host in [`JonesHudOverlay.cpp`](../../../Jones3D/Platform/Babylon/JonesHudOverlay.cpp).
 The host owns the present overlay's painter, Jost font and PNG icon cache and draws its fixed widget
-table in one pass after each wanting widget's `pfPrepare`; the D-pad display draws first and the prompt
-second, in [`JonesHudPromptWidget.cpp`](../../../Jones3D/Platform/Babylon/JonesHudPromptWidget.cpp),
+table in one pass after each wanting widget's `pfPrepare`; the D-pad display draws first, the prompt
+second and the weapon wheel last, in [`JonesHudPromptWidget.cpp`](../../../Jones3D/Platform/Babylon/JonesHudPromptWidget.cpp),
 and the gamepad family to Xelu icon set mapping lives in
 [`JonesHudPadIcons.cpp`](../../../Jones3D/Platform/Babylon/JonesHudPadIcons.cpp). The overlay runs at the
 window's native pixel size like the menus (ADR-0035), late in the frame
@@ -1196,6 +1196,42 @@ the pixel size or icon generation changes, while `pfReset` only forgets the ids 
 painter. Before a finished icon set exists the slots draw discs only, without names; a single missing item
 in a finished set draws its name clipped to the slot, and a health count of 2 or more sits at (+15, +15)
 from the slot's centre. Everything is multiplied by the fade opacity.
+
+## Weapon Wheel Overlay
+
+The weapon wheel is presentation, opened by the game layer in
+[`JonesWeaponWheelGame.c`](../../../Jones3D/Display/JonesWeaponWheelGame.c) with the twelve fixed places,
+and drawn last (on top) by [`JonesWeaponWheelWidget.cpp`](../../../Jones3D/Platform/Babylon/JonesWeaponWheelWidget.cpp).
+`JonesWeaponWheelGame` keeps a small snapshot refreshed each frame while the wheel is open: per place whether it
+was found, is usable (owned and available), is disabled and the stack count to show. The count follows the
+inventory menu's rule in [`JonesWeaponWheelCount.c`](../../../Jones3D/Display/JonesWeaponWheelCount.c): fists
+and machete show none, the whip only as the electric whip, the others when above 1, and a found weapon at 0
+shows 0. The snapshot is kept while the wheel fades out and cleared by a level change, a load or a reset.
+
+The wheel is centred at (canvasWidth / 2, 233) in canvas units: the whole screen is dimmed black at 0.35, twelve
+ring segments (place 0 at the top, clockwise, 30 degrees each with a 0.8 degree gap at each side, inner radius
+83.3 and outer 173.3) carry the fill and outline, icons sit on radius 130.7 in a 53.3 box (the pointed place
+63.3), and a 77.3 radius centre disc shows the pointed item's name (28) and its count or `JONES_STR_INV_NOUSE`
+(21, gold). A name wider than 140 units breaks into two lines at a space or shrinks to fit. The pointed place
+comes from the state machine, including the weapon in hand before the player points. Segments and icons are
+whole-pixel rectangles at the target height; segment images are cropped to each segment's bounding box with
+antialiased fill and outline shapes from
+[`JonesHudWheelShapes.cpp`](../../../Jones3D/Platform/Babylon/JonesHudWheelShapes.cpp), and the 36 segment
+images stay under 16 MB at 3840x2160 (the image pixel scale is capped there while the draw rectangles stay at
+the target's pixels). Item names use the key table shared with the D-pad display in
+[`JonesHudItemNames.cpp`](../../../Jones3D/Platform/Babylon/JonesHudItemNames.cpp).
+
+Opening fades in and grows from 0.94 to 1 over 120 ms of real time; closing fades out over 100 ms showing what
+was last there. Real time matters because the game runs at a quarter speed while the wheel is open. A level
+change, a load or a reset hides it at once. The widget's `pfWantsPrepare` is true whenever the wheel is active
+for the player (setting on, Modern gamepad style, fixed tick on, a connected gamepad), even while closed; the
+host calls its `pfPrepare` then and the widget asks for the item icons with `JonesHudIcons_Request` and makes
+the disc, segment and shaded icon images a few per frame and loads its fonts ahead of opening, so opening
+does not hitch. If the wheel opens
+before all are ready it draws what exists so far. Images are released and remade when the pixel size changes,
+and icons when the item icon generation changes; `pfReset` only forgets the ids. Options > Gameplay has the
+**Weapon wheel** and **Weapon wheel slow motion** rows, both on in Enhanced, applied at once and locked off in
+Retail.
 
 ## Where OpenJones3D Extends The Original Renderer
 

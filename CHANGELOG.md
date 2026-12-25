@@ -2,6 +2,9 @@
   - Added: a D-pad display (Options > Gameplay). With a gamepad in the Modern style, a small cross at the
     bottom right shows the quick buttons: lighter, health item, previous and next weapon, and the weapon in
     hand. It fades out when unused; off in Retail.
+  - Added: a weapon wheel (Options > Gameplay). With a gamepad in the Modern style, hold Y to open a wheel of
+    your weapons and pick one with the right stick; a quick tap of Y still draws or holsters, and the game
+    slows down while the wheel is open. Both can be switched off; off in Retail.
 
 ## Jones3D EX 0.9.0
   - Fixed: water ripples now distort the water (rivers such as Tian Shan's, and the view under water); before,
