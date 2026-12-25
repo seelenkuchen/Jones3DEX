@@ -201,6 +201,29 @@ TEST(std3D, TestHudLayerCallsAreNoOps)
     std3D_EndScene();
 }
 
+// Added: the Null backend cannot read the HUD layer back: it answers false without logging and
+// leaves the caller's buffer untouched, inside or outside a scene.
+TEST(std3D, TestReadHudLayerIsFalseWithoutLog)
+{
+    uint8_t aPixels[16];
+    memset(aPixels, 0xAB, sizeof(aPixels));
+    StdGeneralTest_ResetDebugOutput();
+
+    TEST_ASSERT_FALSE(std3D_ReadHudLayer(aPixels, 4u, 4u));
+    TEST_ASSERT_EQUAL_STRING("", StdGeneralTest_GetDebugOutput());
+    for ( size_t i = 0; i < STD_ARRAYLEN(aPixels); ++i )
+    {
+        TEST_ASSERT_EQUAL_UINT8(0xABu, aPixels[i]);
+    }
+
+    TEST_ASSERT_EQUAL_INT(0, std3D_StartScene());
+    TEST_ASSERT_FALSE(std3D_ReadHudLayer(aPixels, 4u, 4u));
+    TEST_ASSERT_EQUAL_STRING("", StdGeneralTest_GetDebugOutput());
+    std3D_EndScene();
+    TEST_ASSERT_FALSE(std3D_ReadHudLayer(NULL, 4u, 4u));
+    TEST_ASSERT_EQUAL_STRING("", StdGeneralTest_GetDebugOutput());
+}
+
 // Added: shadow-caster polygons are presentation-only, so the Null backend ignores valid and invalid
 // calls alike without touching any state.
 TEST(std3D, TestShadowCasterPolygonIsANoOp)
@@ -295,6 +318,7 @@ TEST_GROUP_RUNNER(std3D)
     RUN_TEST_CASE(std3D, TestEmptyTextureState);
     RUN_TEST_CASE(std3D, TestClearSystemTextureReleasesMipBuffers);
     RUN_TEST_CASE(std3D, TestHudLayerCallsAreNoOps);
+    RUN_TEST_CASE(std3D, TestReadHudLayerIsFalseWithoutLog);
     RUN_TEST_CASE(std3D, TestShadowCasterPolygonIsANoOp);
     RUN_TEST_CASE(std3D, TestStaticShadowCastersIsANoOp);
     RUN_TEST_CASE(std3D, TestShadowEmittersCopyClampAndDropInvalid);

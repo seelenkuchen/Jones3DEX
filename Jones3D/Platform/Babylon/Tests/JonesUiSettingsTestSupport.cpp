@@ -154,6 +154,13 @@ extern "C" JonesDisplaySettings* JonesMain_GetDisplaySettings(void)
     return &g_windowModeSettings;
 }
 
+// Added: the HUD's overlay suppression lives in Jones3D/Display/JonesHud.c, which this executable
+// does not link; the D-pad display's config logic does not consult it.
+extern "C" bool JonesHud_IsOverlaySuppressed(void)
+{
+    return false;
+}
+
 // Added: the Options wrapper refreshes the display after applying; this executable does not link
 // the game layer.
 extern "C" void JonesMain_RefreshDisplayDevice(void)

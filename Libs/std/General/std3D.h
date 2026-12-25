@@ -55,6 +55,15 @@ void std3D_EndScene(void);
 void std3D_BeginHudLayer(void);
 void std3D_EndHudLayer(void);
 
+// Added: reads the HUD layer drawn this frame back to the CPU as Bgra8 premultiplied, top row first,
+// without presenting the frame: the frame being recorded is submitted first (stdRenderBabylon_FlushFrame).
+// Must be called outside a scene, for a width x height equal to stdDisplay_GetBackBufferSize, after a
+// frame drew into the HUD layer. Returns false, logging one line and leaving pOutBgra untouched, for a
+// null destination, inside a scene, a wrong size, no HUD layer drawn in that frame, or when the device
+// returns other than the target's byte count. The Null backend returns false without logging and
+// touches nothing.
+bool std3D_ReadHudLayer(uint8_t* pOutBgra, uint32_t width, uint32_t height);
+
 void J3DAPI std3D_DrawRenderList(tSysTexture* pTex, Std3DRenderState rdflags, StdVertexTL* aVerts, size_t numVerts, uint16_t* aIndices, size_t numIndices);
 
 // Added: std3D_DrawRenderList for vertices that carry their view-space position and normal

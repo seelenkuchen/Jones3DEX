@@ -52,6 +52,7 @@ namespace
             "Einstellen, bis das linke Symbol kaum noch sichtbar ist" },
         { "Adventure", "Abenteuer" },
         { "Aim Reticle", "Fadenkreuz" },
+        { "Always", "Immer" },
         { "Ambient occlusion", "Umgebungsverdeckung" },
         { "Anisotropic filtering", "Anisotrope Filterung" },
         { "Anti-aliasing", "Kantengl\xC3\xA4ttung" },
@@ -113,6 +114,7 @@ namespace
         { "Crisper detail. Higher is stronger. Takes effect after a restart.",
             "Sch\xC3\xA4rfere Details. H\xC3\xB6her ist intensiver. Ben\xC3\xB6tigt Neustart." },
         { "Custom", "Eigene" },
+        { "D-pad display", "Steuerkreuz-Anzeige" },
         { "Darker corners and creases. Higher is stronger and smoother. Takes effect after a "
             "restart.",
             "Dunklere Ecken und Fugen. H\xC3\xB6her ist intensiver und weicher. "
@@ -140,6 +142,7 @@ namespace
         { "Exposure", "Belichtung" },
         { "External CND keyframes", "Externe CND-Keyframes" },
         { "External CND materials", "Externe CND-Materialien" },
+        { "Fade", "Ausblenden" },
         { "Field of view", "Sichtfeld" },
         { "Film grain", "Filmkorn" },
         { "Flickering firelight", "Flackerndes Feuerlicht" },
@@ -286,6 +289,8 @@ namespace
         { "Show spoken dialogue as text on screen.", "Gesprochene Dialoge als Text anzeigen." },
         { "Show the flash at the weapon muzzle when firing.",
             "M\xC3\xBCndungsfeuer beim Schie\xC3\x9F" "en zeigen." },
+        { "Show what the gamepad's quick buttons do.",
+            "Zeigt, was die Schnelltasten am Gamepad tun." },
         { "Simulation tick", "Simulationstakt" },
         { "Slightly darker screen edges. Takes effect after a restart.",
             "Leicht abgedunkelte Bildr\xC3\xA4nder. Ben\xC3\xB6tigt Neustart." },

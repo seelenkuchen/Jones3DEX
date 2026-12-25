@@ -112,6 +112,10 @@ TEST_GROUP_RUNNER(std3DBabylonGpu)
     RUN_TEST_CASE(std3DBabylonGpu, ARenderScaleRendersTheSceneIntoTheDisplaySize);
     RUN_TEST_CASE(std3DBabylonGpu, AHudLayerLineStaysOnePixelAtRenderScaleHalf);
     RUN_TEST_CASE(std3DBabylonGpu, TheHudLayerCompositeMatchesTheSingleScenePassAtScaleOne);
+    RUN_TEST_CASE(std3DBabylonGpu, ReadHudLayerReturnsPremultipliedBgraTopRowFirst);
+    RUN_TEST_CASE(std3DBabylonGpu, ReadHudLayerRefusesEveryBadCall);
+    RUN_TEST_CASE(std3DBabylonGpu, ReadHudLayerFlushesWithoutPresenting);
+    RUN_TEST_CASE(std3DBabylonGpu, ReadHudLayerLeavesTheNextNormalFrameByteIdentical);
     RUN_TEST_CASE(std3DBabylonGpu, SharpeningSteepensAStepEdgeAndLeavesFlatAreas);
     RUN_TEST_CASE(std3DBabylonGpu, SharpeningLeavesTheHudLayerPixelExact);
     RUN_TEST_CASE(std3DBabylonGpu, SmaaBlendsAHardDiagonalEdgeAndLeavesFarPixels);

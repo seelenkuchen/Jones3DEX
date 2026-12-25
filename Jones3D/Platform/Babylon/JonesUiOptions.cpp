@@ -254,6 +254,8 @@ namespace
             JonesUiText_Get("Show blood splatter effects when enemies are hit.");
         screen.help[layout.interactionPrompts] =
             JonesUiText_Get("Show a button hint when Indy can use something.");
+        screen.help[layout.dpadDisplay] =
+            JonesUiText_Get("Show what the gamepad's quick buttons do.");
         screen.help[layout.quickWhip] =
             JonesUiText_Get("Swing the whip without putting your weapon away.");
         screen.help[layout.profile] = JonesUiText_Get("Set by this build.");

@@ -92,6 +92,11 @@ bool JonesHud_IsInteractionPromptsEnabled(void);
 // even when no HUD frame is drawn, and logs a line when the target changes.
 void JonesHud_UpdateInteractionPrompt(void);
 
+// Added: true while the HUD presentation overlays must stay hidden: the inventory menu or
+// game-over state, an opening/visible menu, or the item-changed animation. Shared by the
+// interaction prompt and D-pad display, which hide in the same HUD states and inventory.
+bool JonesHud_IsOverlaySuppressed(void);
+
 // Added: the HUD menu's system-column item id after engine.ui.hud.systemIcons is applied. -1
 // hides the column, which is what JonesHud_ResetMenuItems uses to leave it out of the menu ring.
 int JonesHud_SystemMenuItemID(int selectedMenuItemID);
@@ -114,6 +119,12 @@ void J3DAPI JonesHud_InventoryItemChanged(int typeId);
 
 // Returns menu item by index or NULL if index >= JONESHUD_MAX_MENU_ITEMS
 const JonesHudMenuItem* J3DAPI JonesHud_GetMenuItem(size_t index); // new
+
+// Added: read-only accessors for the item icon maker. JonesHud_GetMenuItemIcon gives one HUD menu
+// item's icon thing and its default orientation, false when the HUD or item is not open. The HUD
+// camera accessor gives the HUD camera and its world matrix while the HUD is open, false otherwise.
+bool J3DAPI JonesHud_GetMenuItemIcon(int menuId, rdThing** ppIcon, rdVector3* pOutDefaultPyr);
+bool J3DAPI JonesHud_GetHudCamera(rdCamera** ppCamera, rdMatrix34* pOutMatrix);
 
 // Returns 1 when bonus map was bought
 int JonesHud_ShowLevelCompleted(void);

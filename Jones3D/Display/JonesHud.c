@@ -1,6 +1,8 @@
 #include "JonesHud.h"
+#include "JonesHudDpad.h" // Added: the D-pad display state
 #include "JonesHudConstants.h"
 #include "JonesHudPrompt.h"
+#include "JonesHudIcons.h" // Added
 #include <Jones3D/Display/JonesHudSys.h>
 
 
@@ -540,6 +542,7 @@ int JonesHud_Open(void)
 
     JonesHud_LoadSystemIconsConfig(); // Added: engine.ui.hud.systemIcons
     JonesHud_LoadInteractionPromptsConfig(); // Added: ui.hud.interactionPrompts
+    JonesHudDpad_LoadConfig(); // Added: ui.hud.dpadDisplay
 
     // Menu item config
     JonesHud_menuItemScale = stdConfig_GetFloat(JONESHUD_CFG_MENU_ITEM_SCALE, JonesHud_menuItemScale);
@@ -952,6 +955,7 @@ void JonesHud_Close(void)
 {
     JonesHudPrompt_SetInteraction(JONESHUD_INTERACTIONPROMPT_NONE, JONESCONTROL_ACTION_ACTIVATE); // Added
     JonesHud_ResetInteractionPromptLog(); // Added
+    JonesHudDpad_Reset(); // Added: forget the D-pad display's level state
     // Fixed: Release menu-owned audio during HUD teardown.
     JonesHud_StopMenuMusic();
 
@@ -991,6 +995,9 @@ void JonesHud_Close(void)
         JonesHud_FreeMenuItem(JonesHud_pCurInvChangedItem);
         JonesHud_pCurInvChangedItem = NULL;
     }
+
+    // Added: the menu item models are gone, so the flat icons made from them are dropped too.
+    JonesHudIcons_Invalidate();
 
     JonesHud_pCurSelectedMenuItem = NULL;
     JonesHud_pCloseMenuItem       = NULL;
@@ -1270,6 +1277,14 @@ void JonesHud_UpdateInteractionPrompt(void)
         prompt != JONESHUD_INTERACTIONPROMPT_NONE ? &interaction : NULL);
 }
 
+// Added: the HUD states and inventory animation that keep the presentation overlays hidden.
+bool JonesHud_IsOverlaySuppressed(void)
+{
+    return (JonesHud_hudState & (0x01 | 0x10)) != 0
+        || jonesCog_g_bMenuVisible
+        || JonesHud_pCurInvChangedItem != NULL;
+}
+
 void JonesHud_Process(void) // maybe this function should be called something eles??
 {
     if ( sithPlayer_g_pLocalPlayerThing )
@@ -1504,6 +1519,7 @@ void J3DAPI JonesHud_Update(const SithWorld* pWorld)
 
     if ( (pWorld->state & SITH_WORLD_STATE_INIT_HUD) != 0 )
     {
+        JonesHudDpad_Reset(); // Added: first snapshot after a level or save starts shows the D-pad once
         JonesHud_msecMenuItemMoveCurDuration = JonesHud_msecMenuItemMoveDuration;
         JonesHud_hudState                 = 0;
         JonesHud_bHealthIndFadeSet        = 0;
@@ -5403,4 +5419,60 @@ const JonesHudMenuItem* J3DAPI JonesHud_GetMenuItem(size_t index)
         return JonesHud_apMenuItems[index];
     }
     return NULL;
+}
+
+// Added: read-only views for the item icon maker.
+bool J3DAPI JonesHud_GetMenuItemIcon(int menuId, rdThing** ppIcon, rdVector3* pOutDefaultPyr)
+{
+    if ( ppIcon )
+    {
+        *ppIcon = NULL;
+    }
+    if ( pOutDefaultPyr )
+    {
+        STD_ZEROMEM(pOutDefaultPyr, sizeof(*pOutDefaultPyr));
+    }
+
+    if ( !ppIcon || !pOutDefaultPyr || menuId < 0
+        || menuId >= (int)STD_ARRAYLEN(JonesHud_apMenuItems)
+        || menuId >= (int)STD_ARRAYLEN(JonesHud_aDfltMenuItemOrients) )
+    {
+        return false;
+    }
+
+    const JonesHudMenuItem* pItem = JonesHud_apMenuItems[menuId];
+    if ( !JonesHud_bOpen || !pItem || !pItem->prdIcon || !pItem->prdIcon->data.pModel3 )
+    {
+        return false;
+    }
+
+    *ppIcon         = pItem->prdIcon;
+    *pOutDefaultPyr = JonesHud_aDfltMenuItemOrients[menuId].pyr;
+    return true;
+}
+
+bool J3DAPI JonesHud_GetHudCamera(rdCamera** ppCamera, rdMatrix34* pOutMatrix)
+{
+    if ( ppCamera )
+    {
+        *ppCamera = NULL;
+    }
+    if ( pOutMatrix )
+    {
+        STD_ZEROMEM(pOutMatrix, sizeof(*pOutMatrix));
+    }
+
+    if ( !ppCamera || !pOutMatrix )
+    {
+        return false;
+    }
+
+    if ( !JonesHud_bOpen || !JonesHud_pHudCamera )
+    {
+        return false;
+    }
+
+    *ppCamera   = JonesHud_pHudCamera;
+    *pOutMatrix = JonesHud_camMatrix;
+    return true;
 }

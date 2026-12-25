@@ -7,6 +7,8 @@
 
 #include <Jones3D/Display/JonesDisplay.h>
 #include <Jones3D/Display/JonesHud.h>
+#include <Jones3D/Display/JonesHudDpad.h> // Added: the D-pad display state
+#include <Jones3D/Display/JonesHudIcons.h> // Added
 #include <Jones3D/Main/JonesData.h>
 #include <Jones3D/Main/JonesDataLocate.h>
 #include <Jones3D/Main/JonesFile.h>
@@ -1152,6 +1154,7 @@ void JonesMain_Shutdown(void)
 
     JonesMain_Close();
     JonesHud_Close();
+    JonesHudIcons_Shutdown(); // Added: free the flat item icons with the HUD.
     sithCloseStatic();
 
     jonesCog_Shutdown();
@@ -1325,6 +1328,9 @@ int JonesMain_ProcessGame(void)
             return -1;
         }
 
+        // Added: make the item icons once before this gameplay frame's scene, between frames.
+        JonesHudIcons_Update();
+
         // Note functions from ClearZBuffer to and including std3D_StartScene could be part of rdAdvanceFrame
         std3D_ClearZBuffer();
         rdCache_AdvanceFrame();
@@ -1363,6 +1369,7 @@ int JonesMain_ProcessGame(void)
         // refreshed after the HUD and before the present in every column, even when no HUD frame
         // was drawn. The query is side-effect free.
         JonesHud_UpdateInteractionPrompt();
+        JonesHudDpad_Update(); // Added: the D-pad display state, next to the interaction prompt
 
         JonesMain_PrintFramerate();
         stdDisplay_Update();
@@ -1370,6 +1377,8 @@ int JonesMain_ProcessGame(void)
 
     if ( JonesMain_bRefreshDisplayDevice )
     {
+        // Added: the display may change size or device, so the item icons are made again.
+        JonesHudIcons_Invalidate();
         if ( !JonesDisplay_Restart(&JonesMain_state.displaySettings) )
         {
             // Success

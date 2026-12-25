@@ -1,6 +1,6 @@
 # Added: the HUD regressions compile the real JonesHud.c, Sound.c and sithSoundMixer.c with
 # synthetic driver buffers and a test clock, then link the engine libraries for everything else.
-add_executable(jonesHudTests JonesHudTest.c "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudPrompt.c")
+add_executable(jonesHudTests JonesHudTest.c "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudPrompt.c" "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudDpad.c")
 target_include_directories(jonesHudTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
 target_compile_definitions(jonesHudTests PRIVATE J3D_TEST)
 
@@ -34,6 +34,96 @@ source_group("Tests" FILES
 
 add_test(NAME Jones3D.Hud COMMAND jonesHudTests)
 set_tests_properties(Jones3D.Hud PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the D-pad display state, fade and hidden-reason cases. The quick-select getters and the
+# HUD visibility query are local stubs, so the test counts every query and controls the clock.
+add_executable(jonesHudDpadTests
+    JonesHudDpadTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudDpad.c"
+)
+target_include_directories(jonesHudDpadTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesHudDpadTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_HUD_DPAD_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesHudDpadTests PRIVATE
+        ${JONES3D_HUD_DPAD_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesHudDpadTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_HUD_DPAD_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesHudDpadTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesHudDpadTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesHudDpadTest.c
+)
+
+add_test(NAME Jones3D.HudDpad COMMAND jonesHudDpadTests)
+set_tests_properties(Jones3D.HudDpad PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the flat item icon CPU helpers and maker, with the engine calls stubbed in the test.
+add_executable(jonesHudIconsTests
+    JonesHudIconsTest.c
+    JonesHudIconImageTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudIconImage.c"
+    "${CMAKE_SOURCE_DIR}/Libs/std/Tests/stdGeneralTest.c"
+)
+target_include_directories(jonesHudIconsTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../.."
+    "${CMAKE_SOURCE_DIR}/Libs/std/Tests"
+)
+
+get_property(JONES3D_HUD_ICON_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesHudIconsTests PRIVATE
+        ${JONES3D_HUD_ICON_TEST_LIBS}
+        j3dTestSupport
+        unity
+    )
+else()
+    target_link_libraries(jonesHudIconsTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_HUD_ICON_TEST_LIBS}
+        j3dTestSupport
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesHudIconsTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesHudIconsTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesHudIconsTest.c
+    JonesHudIconImageTest.c
+)
+
+add_test(NAME Jones3D.HudIcons COMMAND jonesHudIconsTests)
+set_tests_properties(Jones3D.HudIcons PROPERTIES
     LABELS "unit;Jones3D"
     TIMEOUT 60
 )
