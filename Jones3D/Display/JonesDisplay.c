@@ -13,6 +13,7 @@
 #include <sith/Engine/sithCamera.h>
 #include <sith/Engine/sithFirelight.h> // Added: lighter flame flicker setting
 #include <sith/Engine/sithMineCarLamps.h> // Added: minecar lamps setting
+#include <sith/Engine/sithStarrySky.h> // Added: starry night sky setting
 #include <sith/Engine/sithRender.h>
 #include <sith/Gameplay/sithTime.h>
 #include <sith/World/sithWorld.h>
@@ -352,6 +353,9 @@ int J3DAPI JonesDisplay_Open(JonesDisplaySettings* pSettings)
     // Added: minecar lamps that react to speed, with the same rules.
     sithMineCarLamps_SetEnabled(J3D_QOL_VALUE(stdConfig_GetBool(
         JONESDISPLAY_CFG_ENGINE_RENDER_MINECARLAMPS, true), false));
+    // Added: stars on the night sky, applied the same way as the flicker.
+    sithStarrySky_SetEnabled(J3D_QOL_VALUE(stdConfig_GetBool(
+        JONESDISPLAY_CFG_ENGINE_RENDER_STARRYSKY, true), false));
     // Added: smooth Gouraud light inside world polygons: Enhanced on, Retail off.
     rdSetSmoothVertexLight(J3D_QOL_VALUE(true, false));
     sithRender_SetLightingMode(pSettings->lightMode);

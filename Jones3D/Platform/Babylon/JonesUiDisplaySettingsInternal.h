@@ -40,6 +40,7 @@ namespace JonesUiDisplaySettingsInternal
     inline constexpr const char* kJonesDisplayMineCarLampsText = "Minecar lamps"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayMotionBlurText = "Motion blur"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayLensFlareText = "Lens flare"; // TODO: [COMPAT]
+    inline constexpr const char* kJonesDisplayStarrySkyText = "Starry sky"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayVignetteText = "Vignette"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayFilmGrainText = "Film grain"; // TODO: [COMPAT]
     inline constexpr const char* kJonesDisplayWaterRipplesText = "Water ripples"; // TODO: [COMPAT]
@@ -101,6 +102,8 @@ namespace JonesUiDisplaySettingsInternal
     inline constexpr bool kJonesDisplayFirelightFlickerDefault = J3D_QOL_VALUE(1, 0) != 0;
     // Added: minecar lamps that react to speed; on in Enhanced builds and off in Retail/QOL-off ones.
     inline constexpr bool kJonesDisplayMineCarLampsDefault = J3D_QOL_VALUE(1, 0) != 0;
+    // Added: starry night sky; on in Enhanced builds and off in Retail/QOL-off ones.
+    inline constexpr bool kJonesDisplayStarrySkyDefault      = J3D_QOL_VALUE(1, 0) != 0;
 
     // Added: M10.2 Lighting choices; Classic (0) is the default everywhere for now and the only
     // one Retail/QOL-off builds accept. Per-pixel needs lit faces.

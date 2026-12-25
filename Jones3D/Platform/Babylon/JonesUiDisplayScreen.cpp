@@ -251,6 +251,12 @@ namespace
             JonesUiDisplay_ResolveLabel(kJonesDisplayLensFlareText), std::string(), true,
             values.bLensFlare });
 
+        // Added: stars and shooting stars on the night sky; other levels look the same either way.
+        layout.starrySky = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Toggle{
+            JonesUiDisplay_ResolveLabel(kJonesDisplayStarrySkyText), std::string(), true,
+            values.bStarrySky });
+
         // Added: M9.18. The vignette darkens the corners of the 3D scene.
         layout.vignette = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
@@ -500,6 +506,8 @@ void JonesUiDisplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId 
         values.motionBlur));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.lensFlare,
         values.bLensFlare));
+    static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.starrySky,
+        values.bStarrySky));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.vignette,
         values.bVignette));
     static_cast<void>(JonesUiDisplay_ReadToggle(ui, screen, layout.filmGrain,

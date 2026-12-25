@@ -25,6 +25,11 @@ void J3DAPI sithRenderSky_HorizonFaceToPlane(rdCacheProcEntry* pPoly, const rdFa
 // aTransformedVerts should be projected to clip space. (camera->pfProject)
 void J3DAPI sithRenderSky_CeilingFaceToPlane(rdCacheProcEntry* pPoly, const rdFace* pFace, const rdVector3* aVerts, const rdVector3* aTransformedVerts, size_t numVerts);
 
+// Added: the texture coordinate sithRenderSky_HorizonFaceToPlane gives a screen position on pFace, for
+// effects drawn on the horizon sky (sithStarrySky). Valid after the frame's sithRenderSky_Update, with a
+// current camera and world. No argument may be null.
+void J3DAPI sithRenderSky_GetHorizonTexCoord(const rdFace* pFace, float sx, float sy, rdVector2* pOut);
+
 void sithRenderSky_ResetGlobals(void);
 
 J3D_EXTERN_C_END

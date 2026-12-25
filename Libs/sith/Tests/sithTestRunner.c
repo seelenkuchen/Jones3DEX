@@ -25,6 +25,10 @@ void TEST_sithExplosionRing_GROUP_RUNNER(void);
 void TEST_sithFirelightFlame_GROUP_RUNNER(void);
 void TEST_sithMineCarLamps_GROUP_RUNNER(void);
 void TEST_sithParticleClouds_GROUP_RUNNER(void);
+void TEST_sithStarField_GROUP_RUNNER(void);
+void TEST_sithSkyPicture_GROUP_RUNNER(void);
+void TEST_sithSkyCloudMask_GROUP_RUNNER(void);
+void TEST_sithStarrySky_GROUP_RUNNER(void);
 
 static void SithTest_RunAllTests(void)
 {
@@ -51,6 +55,10 @@ static void SithTest_RunAllTests(void)
     TEST_sithFirelightFlame_GROUP_RUNNER();
     TEST_sithMineCarLamps_GROUP_RUNNER();
     TEST_sithParticleClouds_GROUP_RUNNER();
+    TEST_sithStarField_GROUP_RUNNER();
+    TEST_sithSkyPicture_GROUP_RUNNER();
+    TEST_sithSkyCloudMask_GROUP_RUNNER();
+    TEST_sithStarrySky_GROUP_RUNNER();
 }
 
 // Added: the entry name is overridable so the Babylon column's test main can call this runner

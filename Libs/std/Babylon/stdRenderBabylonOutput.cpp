@@ -158,6 +158,7 @@ namespace
         settings.bEnabled  = stdRenderBabylon_PrepareDepthEffect(output.depthOfField,
             bPresent && state.bHasFocus && bOption, state.bDofSetupFailed, state.bDofLogged);
         settings.bCutscene = state.bFocusCutscene;
+        settings.bSharpSky = state.bSharpSky;
         settings.strength  = state.dofStrength;
         settings.focus     = state.focusDistance;
         settings.nearPlane = state.focusNearPlane;

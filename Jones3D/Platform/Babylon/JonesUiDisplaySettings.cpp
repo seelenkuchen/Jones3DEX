@@ -39,6 +39,7 @@
 #include <sith/Engine/sithCamera.h>
 #include <sith/Engine/sithFirelight.h> // Added: lighter flame flicker option
 #include <sith/Engine/sithMineCarLamps.h> // Added: minecar lamps option
+#include <sith/Engine/sithStarrySky.h> // Added: starry night sky option
 #include <sith/Engine/sithRender.h>
 #include <sith/World/sithModel.h>
 #include <sith/World/sithWorld.h>
@@ -173,6 +174,8 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
         (int)STD_ARRAYLEN(kJonesDisplayMotionBlurValues) - 1);
     model.bLensFlare = JonesUiDisplay_ReadConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_LENSFLARE,
         kJonesDisplayLensFlareDefault);
+    model.bStarrySky = J3D_QOL_VALUE(JonesUiDisplay_ReadConfigBool(
+        JONESDISPLAY_CFG_ENGINE_RENDER_STARRYSKY, kJonesDisplayStarrySkyDefault) != 0, 0) != 0;
     model.bVignette = JonesUiDisplay_ReadConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_VIGNETTE,
         kJonesDisplayVignetteDefault);
     model.bFilmGrain = JonesUiDisplay_ReadConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_FILMGRAIN,
@@ -226,6 +229,7 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
     values.bMineCarLamps = model.bMineCarLamps;
     values.motionBlur = JonesUiDisplay_MotionBlurIndex(model.motionBlur);
     values.bLensFlare = model.bLensFlare;
+    values.bStarrySky = model.bStarrySky;
     values.bVignette = model.bVignette;
     values.bFilmGrain = model.bFilmGrain;
     values.bWaterRipples = model.bWaterRipples;
@@ -442,6 +446,10 @@ int JonesUiDisplay_Apply(const JonesUiDisplayModel& model,
     const bool bMineCarLamps = J3D_QOL_VALUE(values.bMineCarLamps ? 1 : 0, 0) != 0;
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_MINECARLAMPS, bMineCarLamps);
     sithMineCarLamps_SetEnabled(bMineCarLamps);
+    // Added: starry night sky, applied at once the same way.
+    const bool bStarrySky = J3D_QOL_VALUE(values.bStarrySky ? 1 : 0, 0) != 0;
+    JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_STARRYSKY, bStarrySky);
+    sithStarrySky_SetEnabled(bStarrySky);
     if ( stdRenderBabylon_IsOpen() )
     {
         static_cast<void>(stdRenderBabylon_SetShadows(bShadows));

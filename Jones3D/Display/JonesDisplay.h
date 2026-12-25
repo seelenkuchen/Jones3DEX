@@ -44,6 +44,7 @@ J3D_EXTERN_C_START
 #define JONESDISPLAY_CFG_ENGINE_RENDER_SSAO                      "engine.renderer.ssao" // Added: M9.17b ambient-occlusion level
 #define JONESDISPLAY_CFG_ENGINE_RENDER_MOTIONBLUR                "engine.renderer.motionBlur" // Added: M9.19 camera motion-blur level
 #define JONESDISPLAY_CFG_ENGINE_RENDER_LENSFLARE                 "engine.renderer.lensFlare" // Added: M9.18 lens flare
+#define JONESDISPLAY_CFG_ENGINE_RENDER_STARRYSKY                 "engine.renderer.starrySky" // Added: Options > Display, "Starry sky"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_SHADOWS                   "engine.renderer.shadows" // Added: M11.5 Options > Display, "Shadows"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_CONTACTSHADOWS            "engine.renderer.contactShadows" // Added: M11.5 Options > Display, "Contact shadows"
 #define JONESDISPLAY_CFG_ENGINE_RENDER_LIGHTSHADOWS              "engine.renderer.lightShadows" // Added: M11.4 Options > Display, "Light shadows"
