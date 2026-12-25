@@ -25,3 +25,14 @@ Reference material that isn't architecture stays outside arc42:
 - [Jones.cfg](../Jones.cfg.md): configuration
 - [Roadmap](../Roadmap.md): milestones and status
 - [Research](../Research/Engine-Patterns.md): patterns from comparable engines, checked against Jones3D
+
+## Sources
+
+What we look things up in. They are read for facts; no code or data is copied from them.
+
+| Source | Used for |
+|---|---|
+| [OpenJones3D](https://github.com/smlu/OpenJones3D) | The project Jones3D EX was forked from (its code is the exception: it is our starting point) |
+| [infernal-machine-decomp-public](https://github.com/andrewspode/infernal-machine-decomp-public) | Byte-exact decompilation of the PC game; the tie-breaker for retail behavior |
+| [n64-ijim-decomp (Ziggurat64)](https://github.com/fzurita/n64-ijim-decomp) | Decompilation, static recompilation and PC port of the Nintendo 64 version; shows what that version does differently ([ADR-0047](09-decisions/ADR-0047-per-particle-effects-and-firelight.md)) |
+| [PowerslaveEX](https://github.com/svkaiser/PowerslaveEX) | Example of a game on the Kex engine, the model for Babylon |

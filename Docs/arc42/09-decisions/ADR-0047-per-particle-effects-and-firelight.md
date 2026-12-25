@@ -30,7 +30,8 @@ are saved in savegames, so changing them would break the retail trace and old sa
    cleared with the level. It uses a dust material the level has already loaded; it never loads one.
 5. **Two options,** on in Enhanced and off in Retail: `engine.renderer.particles.enhanced` and
    `engine.renderer.firelight.flicker`. Off gives the drawing of the version before them.
-6. **Clean source.** The Nintendo 64 version was studied for what it does; no code or data was copied.
+6. **Clean source.** The Nintendo 64 version was studied for what it does, in the
+   [n64-ijim-decomp](https://github.com/fzurita/n64-ijim-decomp) project; no code or data was copied.
 
 ## Alternatives considered
 
