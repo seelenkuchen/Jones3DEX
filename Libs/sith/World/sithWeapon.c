@@ -384,6 +384,29 @@ void J3DAPI sithWeapon_Update(SithThing* pThing, float secDeltaTime)
     }
 }
 
+// Added: whether a weapon is owned and available for selection. Actors always pass.
+static bool sithWeapon_HasWeaponAvailable(const SithThing* pThing, SithWeaponId typeId)
+{
+    if ( pThing->type == SITH_THING_PLAYER )
+    {
+        return sithInventory_GetInventory((SithThing*)pThing, typeId) != 0.0f
+            && sithInventory_IsInventoryAvailable(pThing, typeId);
+    }
+
+    return true;
+}
+
+// Added: the guard sithWeapon_SelectWeapon applies after refreshing a player's current weapon.
+static bool sithWeapon_CanSelectWeapon(const SithThing* pThing, SithWeaponId typeId, int curWeaponID)
+{
+    if ( typeId == curWeaponID || pThing->thingInfo.actorInfo.weaponInfo.selectedWeaponID != SITHWEAPON_NOWEAPONSELECTED )
+    {
+        return false;
+    }
+
+    return sithWeapon_HasWeaponAvailable(pThing, typeId);
+}
+
 int J3DAPI sithWeapon_SelectWeapon(SithThing* pThing, SithWeaponId typeId)
 {
     SITH_ASSERTREL(pThing && ((pThing->type == SITH_THING_PLAYER) || (pThing->type == SITH_THING_ACTOR))); // Fixed: Move to beginning of the scope
@@ -393,25 +416,15 @@ int J3DAPI sithWeapon_SelectWeapon(SithThing* pThing, SithWeaponId typeId)
         pThing->thingInfo.actorInfo.weaponInfo.curWeaponID = sithInventory_GetCurrentWeapon(pThing);
     }
 
-    if ( typeId == pThing->thingInfo.actorInfo.weaponInfo.curWeaponID || pThing->thingInfo.actorInfo.weaponInfo.selectedWeaponID != SITHWEAPON_NOWEAPONSELECTED )
+    // Altered: the selection guard is shared with the quick-select query.
+    if ( !sithWeapon_CanSelectWeapon(pThing, typeId, pThing->thingInfo.actorInfo.weaponInfo.curWeaponID) )
     {
         return 0;
     }
 
-    bool bHasWeapon = true;
-    if ( pThing->type == SITH_THING_PLAYER )
+    if ( pThing->type != SITH_THING_PLAYER )
     {
-        bHasWeapon = sithInventory_GetInventory(pThing, typeId) != 0.0f && sithInventory_IsInventoryAvailable(pThing, typeId);
-    }
-    else
-    {
-        bHasWeapon = true;
         sithPlayerControls_ResetAimJoints(pThing);
-    }
-
-    if ( !bHasWeapon )
-    {
-        return 0;
     }
 
     if ( pThing->thingInfo.actorInfo.weaponInfo.secActivationStartTime != SITHWEAPON_TIMENOTSET && pThing->type == SITH_THING_PLAYER )
@@ -2047,16 +2060,26 @@ int J3DAPI sithWeapon_ProcessWeaponControls(SithThing* pThing, float secDeltaTim
     return bKeyProcessed;
 }
 
+// Added: whether sithWeapon_DeselectWeapon would actually put the given weapon away. It checks
+// only the item type, as the original does, so the press and the quick-select query agree.
+static bool sithWeapon_CanDeselectWeaponID(SithWeaponId weaponID)
+{
+    return weaponID != SITHWEAPON_NO_WEAPON
+        && (size_t)weaponID < SITHINVENTORY_MAXTYPES
+        && (sithInventory_g_aTypes[weaponID].flags & SITHINVENTORY_TYPE_WEAPON) != 0;
+}
+
+static bool sithWeapon_CanDeselectWeapon(const SithThing* pThing)
+{
+    return sithWeapon_CanDeselectWeaponID((SithWeaponId)pThing->thingInfo.actorInfo.weaponInfo.curWeaponID);
+}
+
 void J3DAPI sithWeapon_DeselectWeapon(SithThing* pThing)
 {
-    int typeId = pThing->thingInfo.actorInfo.weaponInfo.curWeaponID;
-    if ( typeId )
+    if ( sithWeapon_CanDeselectWeapon(pThing) ) // Altered: the item type check is shared with the quick-select query.
     {
-        if ( (sithInventory_GetType(typeId)->flags & SITHINVENTORY_TYPE_WEAPON) != 0 )
-        {
-            pThing->thingInfo.actorInfo.weaponInfo.deselectedWeaponID = pThing->thingInfo.actorInfo.weaponInfo.curWeaponID;
-            pThing->thingInfo.actorInfo.weaponInfo.selectedWeaponID   = SITHWEAPON_NO_WEAPON;
-        }
+        pThing->thingInfo.actorInfo.weaponInfo.deselectedWeaponID = pThing->thingInfo.actorInfo.weaponInfo.curWeaponID;
+        pThing->thingInfo.actorInfo.weaponInfo.selectedWeaponID   = SITHWEAPON_NO_WEAPON;
     }
 }
 
@@ -2322,29 +2345,128 @@ void J3DAPI sithWeapon_DeactivateCurrentWeapon(SithThing* pThing)
     }
 }
 
+void J3DAPI sithWeapon_DecideWeaponSelect(const SithThing* pThing, int bNext, SithWeaponId weaponInHand, SithWeaponId lastWeapon, SithWeaponSelectDecision* pOut)
+{
+    SITH_ASSERTREL(pThing);
+    SITH_ASSERTREL(pThing->type == SITH_THING_PLAYER);
+    SITH_ASSERTREL(pOut);
+
+    int curWeaponID = (int)lastWeapon;
+    if ( weaponInHand != SITHWEAPON_NO_WEAPON )
+    {
+        curWeaponID = (int)weaponInHand;
+        int nextWeaponID = bNext
+            ? sithInventory_FindNextTypeID((SithThing*)pThing, curWeaponID, SITHINVENTORY_TYPE_PLAYERWEAPON)
+            : sithInventory_FindPreviousTypeID((SithThing*)pThing, curWeaponID, SITHINVENTORY_TYPE_PLAYERWEAPON);
+        if ( bNext ? curWeaponID > nextWeaponID : curWeaponID < nextWeaponID )
+        {
+            pOut->action   = SITHWEAPON_SELECTACTION_DESELECT;
+            pOut->weaponID = SITHWEAPON_NO_WEAPON;
+            return;
+        }
+    }
+
+    int weaponID = bNext
+        ? sithInventory_FindNextTypeID((SithThing*)pThing, curWeaponID, SITHINVENTORY_TYPE_PLAYERWEAPON)
+        : sithInventory_FindPreviousTypeID((SithThing*)pThing, curWeaponID, SITHINVENTORY_TYPE_PLAYERWEAPON);
+    if ( weaponID == -1 )
+    {
+        pOut->action   = SITHWEAPON_SELECTACTION_NOTFOUND;
+        pOut->weaponID = SITHWEAPON_NO_WEAPON;
+        return;
+    }
+
+    pOut->action   = SITHWEAPON_SELECTACTION_SELECT;
+    pOut->weaponID = (SithWeaponId)weaponID;
+}
+
+// Added: the weapon a player will have in hand once any change in progress finishes.
+static SithWeaponId sithWeapon_GetEffectiveWeaponInHand(const SithThing* pThing)
+{
+    const SithActorWeaponInfo* pWeaponInfo = &pThing->thingInfo.actorInfo.weaponInfo;
+    if ( pWeaponInfo->selectedWeaponID != SITHWEAPON_NOWEAPONSELECTED )
+    {
+        return (SithWeaponId)pWeaponInfo->selectedWeaponID;
+    }
+
+    return (SithWeaponId)pWeaponInfo->curWeaponID;
+}
+
+// Added: the last player weapon a change in progress will leave behind, or the current one.
+static SithWeaponId sithWeapon_GetEffectiveLastWeapon(const SithThing* pThing)
+{
+    const SithActorWeaponInfo* pWeaponInfo = &pThing->thingInfo.actorInfo.weaponInfo;
+    if ( pWeaponInfo->selectedWeaponID != SITHWEAPON_NOWEAPONSELECTED )
+    {
+        const int deselectedWeaponID = pWeaponInfo->deselectedWeaponID;
+        if ( deselectedWeaponID >= 0
+            && (size_t)deselectedWeaponID < SITHINVENTORY_MAXTYPES
+            && (sithInventory_g_aTypes[deselectedWeaponID].flags & SITHINVENTORY_TYPE_PLAYERWEAPON) != 0 )
+        {
+            return (SithWeaponId)deselectedWeaponID;
+        }
+    }
+
+    return sithWeapon_lastPlayerWeaponID;
+}
+
+SithWeaponId J3DAPI sithWeapon_QueryWeaponSelect(const SithThing* pThing, int bNext)
+{
+    SITH_ASSERTREL(pThing);
+    SITH_ASSERTREL(pThing->type == SITH_THING_PLAYER);
+
+    const bool bChangeInProgress = pThing->thingInfo.actorInfo.weaponInfo.selectedWeaponID != SITHWEAPON_NOWEAPONSELECTED;
+    const SithWeaponId weaponInHand = sithWeapon_GetEffectiveWeaponInHand(pThing);
+    const SithWeaponId lastWeapon = sithWeapon_GetEffectiveLastWeapon(pThing);
+
+    SithWeaponSelectDecision decision;
+    sithWeapon_DecideWeaponSelect(pThing, bNext, weaponInHand, lastWeapon, &decision);
+    if ( decision.action == SITHWEAPON_SELECTACTION_DESELECT )
+    {
+        return sithWeapon_CanDeselectWeaponID(weaponInHand) ? SITHWEAPON_NO_WEAPON : weaponInHand;
+    }
+
+    if ( decision.action == SITHWEAPON_SELECTACTION_NOTFOUND )
+    {
+        return weaponInHand;
+    }
+
+    // Altered: sithWeapon_SelectWeapon refreshes the current weapon from the inventory before its
+    // guards. Once a change finishes the inventory holds the effective weapon; without a change
+    // the query reads the same refreshed value without writing it.
+    const SithWeaponId curWeaponID = bChangeInProgress
+        ? weaponInHand
+        : (SithWeaponId)sithInventory_GetCurrentWeapon(pThing);
+    if ( decision.weaponID == curWeaponID || !sithWeapon_HasWeaponAvailable(pThing, decision.weaponID) )
+    {
+        return curWeaponID;
+    }
+
+    return decision.weaponID;
+}
+
 int J3DAPI sithWeapon_SelectNextWeapon(SithThing* pThing)
 {
     SITH_ASSERTREL(pThing);
     SITH_ASSERTREL(pThing->type == SITH_THING_PLAYER);
 
-    int curWeaponID = sithWeapon_lastPlayerWeaponID;
-    if ( pThing->thingInfo.actorInfo.weaponInfo.curWeaponID != SITHWEAPON_NO_WEAPON )
+    SithWeaponSelectDecision decision;
+    // Altered: the decision is shared with the quick-select query; the press passes today's values.
+    sithWeapon_DecideWeaponSelect(pThing, 1,
+        (SithWeaponId)pThing->thingInfo.actorInfo.weaponInfo.curWeaponID,
+        sithWeapon_lastPlayerWeaponID, &decision);
+    if ( decision.action == SITHWEAPON_SELECTACTION_DESELECT )
     {
-        curWeaponID = pThing->thingInfo.actorInfo.weaponInfo.curWeaponID;
-        if ( curWeaponID > sithInventory_FindNextTypeID(pThing, curWeaponID, SITHINVENTORY_TYPE_PLAYERWEAPON) )
-        {
-            sithWeapon_DeselectWeapon(pThing);
-            return 0;
-        }
+        sithWeapon_DeselectWeapon(pThing);
+        return 0;
     }
 
-    int weaponID = sithInventory_FindNextTypeID(pThing, curWeaponID, SITHINVENTORY_TYPE_PLAYERWEAPON);
-    if ( weaponID == -1 )
+    if ( decision.action == SITHWEAPON_SELECTACTION_NOTFOUND )
     {
         return -1;
     }
 
-    return sithWeapon_SelectWeapon(pThing, (SithWeaponId)weaponID);
+    return sithWeapon_SelectWeapon(pThing, decision.weaponID);
 }
 
 int J3DAPI sithWeapon_SelectPreviousWeapon(SithThing* pThing)
@@ -2352,24 +2474,23 @@ int J3DAPI sithWeapon_SelectPreviousWeapon(SithThing* pThing)
     SITH_ASSERTREL(pThing);
     SITH_ASSERTREL(pThing->type == SITH_THING_PLAYER);
 
-    int curWeaponID = sithWeapon_lastPlayerWeaponID;
-    if ( pThing->thingInfo.actorInfo.weaponInfo.curWeaponID != SITHWEAPON_NO_WEAPON )
+    SithWeaponSelectDecision decision;
+    // Altered: the decision is shared with the quick-select query; the press passes today's values.
+    sithWeapon_DecideWeaponSelect(pThing, 0,
+        (SithWeaponId)pThing->thingInfo.actorInfo.weaponInfo.curWeaponID,
+        sithWeapon_lastPlayerWeaponID, &decision);
+    if ( decision.action == SITHWEAPON_SELECTACTION_DESELECT )
     {
-        curWeaponID = pThing->thingInfo.actorInfo.weaponInfo.curWeaponID;
-        if ( curWeaponID < sithInventory_FindPreviousTypeID(pThing, curWeaponID, SITHINVENTORY_TYPE_PLAYERWEAPON) )
-        {
-            sithWeapon_DeselectWeapon(pThing);
-            return 0;
-        }
+        sithWeapon_DeselectWeapon(pThing);
+        return 0;
     }
 
-    int weaponId = sithInventory_FindPreviousTypeID(pThing, curWeaponID, SITHINVENTORY_TYPE_PLAYERWEAPON);
-    if ( weaponId == -1 )
+    if ( decision.action == SITHWEAPON_SELECTACTION_NOTFOUND )
     {
         return -1;
     }
 
-    return sithWeapon_SelectWeapon(pThing, (SithWeaponId)weaponId);
+    return sithWeapon_SelectWeapon(pThing, decision.weaponID);
 }
 
 void J3DAPI sithWeapon_SetWeaponModel(SithThing* pThing, SithWeaponId weaponID)

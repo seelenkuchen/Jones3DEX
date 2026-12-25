@@ -60,6 +60,34 @@ int J3DAPI sithWeapon_GetAimOrient(rdMatrix34* pOutOrient, SithThing* pShooter, 
 SithThing* J3DAPI sithWeapon_FireProjectile(SithThing* pShooter, const SithThing* pProjectile, tSoundHandle hFireSnd, SithPuppetSubMode submode, rdVector3* pFireOffset, rdVector3* pAimError, float extra, SithFireProjectileFlags flags, float autoAimFovX, float autoAimFovZ);
 
 void J3DAPI sithWeapon_DeactivateCurrentWeapon(SithThing* pThing);
+
+// Added: how a next/previous weapon key resolves a press. The key handlers and the quick-select
+// queries share this decision, so the display and the press read the same weapon list and guards.
+typedef enum eSithWeaponSelectAction
+{
+    SITHWEAPON_SELECTACTION_NOTFOUND = 0, // no weapon to select; the key changes nothing
+    SITHWEAPON_SELECTACTION_DESELECT,     // the key puts the current weapon away
+    SITHWEAPON_SELECTACTION_SELECT,       // the key asks sithWeapon_SelectWeapon for weaponID
+} SithWeaponSelectAction;
+
+typedef struct sSithWeaponSelectDecision
+{
+    SithWeaponSelectAction action;
+    SithWeaponId weaponID; // SELECT: the weapon to pass to sithWeapon_SelectWeapon
+} SithWeaponSelectDecision;
+
+// Added: decides what a next (bNext true) or previous (bNext false) weapon key does for a player
+// thing, using weaponInHand as the weapon in hand and lastWeapon as the last player weapon,
+// without changing anything. The caller still runs the action and keeps its return value.
+void J3DAPI sithWeapon_DecideWeaponSelect(const SithThing* pThing, int bNext, SithWeaponId weaponInHand, SithWeaponId lastWeapon, SithWeaponSelectDecision* pOut);
+
+// Added: what a next/previous weapon key would leave in hand for the quick-select display: the
+// weapon it would draw, SITHWEAPON_NO_WEAPON when it would put the current weapon away, or the
+// current weapon id when it would change nothing. While a weapon change is in progress it answers
+// as if that change had finished (the selected weapon is in hand and a deselected player weapon
+// becomes the last weapon). It changes no state.
+SithWeaponId J3DAPI sithWeapon_QueryWeaponSelect(const SithThing* pThing, int bNext);
+
 int J3DAPI sithWeapon_SelectNextWeapon(SithThing* pThing);
 int J3DAPI sithWeapon_SelectPreviousWeapon(SithThing* pThing);
 

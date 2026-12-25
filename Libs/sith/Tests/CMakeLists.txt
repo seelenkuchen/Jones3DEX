@@ -291,3 +291,41 @@ set_tests_properties(sith.Interaction PROPERTIES
     LABELS "unit;sith"
     TIMEOUT 60
 )
+
+# Added: the HUD quick-select getters. The suite compiles the real player controls alone, with the
+# COG send renamed to a recorder, so the health getter and the real health key path are compared.
+add_library(sithQuickSelectControls OBJECT ../Gameplay/sithPlayerControls.c)
+target_compile_definitions(sithQuickSelectControls PRIVATE
+    J3D_TEST
+    sithCog_SendMessage=sithQuickSelectTest_SendMessage
+)
+target_link_libraries(sithQuickSelectControls PRIVATE sith)
+
+add_executable(sithQuickSelectTests
+    sithQuickSelectTestRunner.c
+    sithQuickSelectTest.c
+    $<TARGET_OBJECTS:sithQuickSelectControls>
+)
+
+target_compile_definitions(sithQuickSelectTests PRIVATE J3D_TEST)
+target_link_libraries(sithQuickSelectTests PRIVATE
+    sith
+    sound
+    unity
+    w32util
+)
+
+set_target_properties(sithQuickSelectTests PROPERTIES
+    FOLDER "Tests/Libs/sith"
+)
+
+source_group("Tests" FILES
+    sithQuickSelectTestRunner.c
+    sithQuickSelectTest.c
+)
+
+add_test(NAME sith.QuickSelect COMMAND sithQuickSelectTests)
+set_tests_properties(sith.QuickSelect PROPERTIES
+    LABELS "unit;sith"
+    TIMEOUT 60
+)

@@ -68,6 +68,10 @@ int sithPlayerControls_QueryInteraction(SithThing* pThing, SithPlayerInteraction
 // Added: starts the swim idle time at a known value, so the water-ledge query test reaches the
 // press's one-second guard without running a frame of input.
 void sithPlayerControls_SetSwimIdleTimeForTest(float sec);
+
+// Added: runs the HUD key handling alone, so the quick-select test can compare the health getter
+// with the real health key path without running a movement frame.
+void J3DAPI sithPlayerControls_ProcessHUDControlsForTest(SithThing* pThing, float secDeltaTime);
 #endif
 
 // Added: reports whether sithPlayerControls_BoardVehicle would board right now, without changing

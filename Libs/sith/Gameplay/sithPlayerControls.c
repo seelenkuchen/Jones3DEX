@@ -19,6 +19,7 @@
 #include <sith/Gameplay/sithOverlayMap.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerActions.h>
+#include <sith/Gameplay/sithQuickSelect.h> // Added
 #include <sith/Gameplay/sithTime.h>
 #include <sith/Gameplay/sithVehicleControls.h>
 #include <sith/Gameplay/sithWhip.h>
@@ -1703,6 +1704,12 @@ void sithPlayerControls_SetSwimIdleTimeForTest(float sec)
 {
     sithPlayerControls_secSwimIdleTime = sec;
 }
+
+// Added: exposes the HUD key path alone to the quick-select tests.
+void J3DAPI sithPlayerControls_ProcessHUDControlsForTest(SithThing* pThing, float secDeltaTime)
+{
+    sithPlayerControls_ProcessHUDControls(pThing, secDeltaTime);
+}
 #endif
 
 int J3DAPI sithPlayerControls_ProcessPlayerDebugControls(SithThing* pThing, float secDeltaTime)
@@ -2521,32 +2528,7 @@ void J3DAPI sithPlayerControls_ProcessHUDControls(SithThing* pThing, float secDe
     if ( !sithPlayerControls_bHealthKeyActive
         && sithControl_GetKey(SITHCONTROL_HEALTH, &bPressed) )
     {
-        int senderIdx = 0;
-
-        // Herbs small
-        if ( sithInventory_GetInventory(pThing, 39) != 0.0f
-            && sithInventory_IsInventoryAvailable(pThing, 39u) )
-        {
-            senderIdx = 39;
-        }
-        // Health pack small
-        else if ( sithInventory_GetInventory(pThing, 49) != 0.0f
-            && sithInventory_IsInventoryAvailable(pThing, 49u) )
-        {
-            senderIdx = 49;
-        }
-        // Herbs big
-        else if ( sithInventory_GetInventory(pThing, 38) != 0.0f
-            && sithInventory_IsInventoryAvailable(pThing, 38u) )
-        {
-            senderIdx = 38;
-        }
-        // Health pack big
-        else if ( sithInventory_GetInventory(pThing, 48) != 0.0f
-            && sithInventory_IsInventoryAvailable(pThing, 48u) )
-        {
-            senderIdx = 48;
-        }
+        int senderIdx = sithQuickSelect_GetHealthItem(pThing); // Altered: the health item choice is shared with the quick-select display.
 
         if ( senderIdx )
         {
