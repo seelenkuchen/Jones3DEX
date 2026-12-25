@@ -1,3 +1,8 @@
+## Unreleased
+  - Added: a D-pad display (Options > Gameplay). With a gamepad in the Modern style, a small cross at the
+    bottom right shows the quick buttons: lighter, health item, previous and next weapon, and the weapon in
+    hand. It fades out when unused; off in Retail.
+
 ## Jones3D EX 0.9.0
   - Fixed: water ripples now distort the water (rivers such as Tian Shan's, and the view under water); before,
     only a faint highlight moved over it.

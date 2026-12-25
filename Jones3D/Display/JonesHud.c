@@ -1263,9 +1263,7 @@ void JonesHud_UpdateInteractionPrompt(void)
         && sithPlayer_g_pLocalPlayerThing
         && (sithPlayer_g_pLocalPlayerThing->flags & (SITH_TF_DYING | SITH_TF_DESTROYED)) == 0
         && !sithPlayerControls_g_bCutsceneMode
-        && (JonesHud_hudState & (0x01 | 0x10)) == 0
-        && !jonesCog_g_bMenuVisible
-        && !JonesHud_pCurInvChangedItem
+        && !JonesHud_IsOverlaySuppressed() // Altered: share the HUD/inventory suppression query.
         && sithPlayerControls_QueryInteraction(sithPlayer_g_pLocalPlayerThing, &interaction) )
     {
         prompt = JonesHud_InteractionPromptFromKind(interaction.kind);

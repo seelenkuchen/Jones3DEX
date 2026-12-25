@@ -161,6 +161,10 @@ extern "C" bool JonesHud_IsOverlaySuppressed(void)
     return false;
 }
 
+// Added: the game's own HUD switch lives in Jones3D/Play/jonesCog.c, which this executable does
+// not link.
+extern "C" int jonesCog_g_bShowHealthHUD = 1;
+
 // Added: the Options wrapper refreshes the display after applying; this executable does not link
 // the game layer.
 extern "C" void JonesMain_RefreshDisplayDevice(void)

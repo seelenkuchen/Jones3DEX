@@ -815,7 +815,7 @@ The frame is a sequence of passes over offscreen targets, ready for per-pixel li
 - **Vignette and film grain** (M9.18) are two output effects with a toggle each (`engine.renderer.vignette` and `engine.renderer.filmGrain`, both off in every build). The vignette applies a smooth, aspect-corrected radial darkening to the corners and leaves the centre unchanged. The film grain is deterministic luminance noise from a 32-bit hash of the pixel position and a frame counter that advances with the game time received through `std3D_SetFrameTime` (never wall-clock time or `rand()`), weaker in the highlights and with zero mean. The Babylon postfx effects `postfx::VignetteEffect` and `postfx::FilmGrainEffect` (ADR-0043) draw them; each records its own pass. An effect that is off records none, so the image is byte-identical to the path without it.
 - **Render scale** (M9.4) makes the scene color, depth and normal targets a multiple of the video mode (`engine.renderer.renderScale`, 0.5..2.0, default 1). The game keeps its display size: the canvas, every screen coordinate, the HUD's layout and the read-back image stay in display pixels, and `std3D`'s pre-transformed screen vertices still map over the same display-sized viewport, so a larger target supersamples and a smaller one undersamples the scene. The final pass resolves the result to the presented size, linearly when the scale is not 1. The scene source, the presentation size and the display coordinates are independent of the scale; a scaled target above the device's texture limit is clamped down with one log line.
 - **The gameplay HUD layer** (M9.4b) keeps the HUD out of the scene and its effects. `std3D_BeginHudLayer` records the scene draws collected so far and sends the following draws to a display-sized color target with its own depth; `std3D_EndHudLayer` records that pass. The color target has the scene color format and is cleared transparent each frame; the HUD draws blend color with `SRC_ALPHA, ONE_MINUS_SRC_ALPHA` and the alpha channel with `ONE, ONE_MINUS_SRC_ALPHA`, so the layer holds premultiplied color and coverage alpha. The presenter composites it over the finished image with `ONE, ONE_MINUS_SRC_ALPHA`. The layer never enters the scene targets, so it keeps the render scale's sharpness and no scene effect touches it; at render scale 1 with no effects the presented image matches the old single-pass result within 1/255 per color channel. `JonesHud_Process` marks its drawing with the pair, and the Null backend accepts both as no-ops.
-- **Flat item icons** (precomputed; not shown yet) are small pictures of the inventory items made on the player's machine from the same 3D menu item models, without writing to disk. `JonesHudIcons_Update` runs before a gameplay frame only when a consumer called `JonesHudIcons_Request`: it draws the available item models into the HUD layer in a grid of plane-corner cells, with one common model radius shrunk until every model cube fits its own cell, and reads the layer back with `std3D_ReadHudLayer` without presenting it. Each cell is cropped to the pixels with alpha > 8; an item without a model, with a bad size or an empty crop gets no image and is named in one log line while the others are kept, and the set fails only when no item gave an image or the frame/read failed. `JonesHudIcons_Get` returns the cropped premultiplied images (never one without pixels), `Invalidate` drops them when the HUD closes or the display restarts and grows the generation, and a failed attempt is not retried until then. The maker changes no simulation state and its extra frame is presentation only.
+- **Flat item icons** (precomputed) are small pictures of the inventory items made on the player's machine from the same 3D menu item models, without writing to disk; the D-pad display draws them as light silhouettes. `JonesHudIcons_Update` runs before a gameplay frame only when a consumer called `JonesHudIcons_Request`: it draws the available item models into the HUD layer in a grid of plane-corner cells, with one common model radius shrunk until every model cube fits its own cell, and reads the layer back with `std3D_ReadHudLayer` without presenting it. Each cell is cropped to the pixels with alpha > 8; an item without a model, with a bad size or an empty crop gets no image and is named in one log line while the others are kept, and the set fails only when no item gave an image or the frame/read failed. `JonesHudIcons_Get` returns the cropped premultiplied images (never one without pixels), `Invalidate` drops them when the HUD closes or the display restarts and grows the generation, and a failed attempt is not retried until then. The maker changes no simulation state and its extra frame is presentation only.
 - **What the game reads stays what the game drew.** The chain and the final pass never write the back buffer, so `stdDisplay`'s back-buffer lock, `stdRenderBabylon_ReadBackBuffer`, savegame thumbnails, `stdDisplay_SaveScreen` and the replay's frame output read the scene as it is before the output chain. `ReadBackBuffer` and `WriteBackBuffer` translate between the scene color target and the `Bgra8` bytes the game works with (half floats to 8-bit unorm and back on an `Rgba16F` target), so the lock, thumbnails, intro movie and 2D layer keep their contract. At a render scale other than 1 they resample on the CPU between the scaled target and the display-sized image (box filtering down, bilinear up); at 1 they copy as before. The game reads and writes its back buffer as the surface it drew (the intro movie writes it, the 2D layer draws over it), and feeding a presented image back would apply the chain again each frame and make the replay frames depend on presentation settings. With every effect off, exposure 1.0, operator 0, neutral grading and brightness 1.0 the presented image and the back buffer are the same up to the final pass's clamp.
 
 ### M9 Presentation Options
@@ -1142,9 +1142,9 @@ the player controls once per frame what the interaction and climb keys would do,
 [`JonesHudPrompt.c`](../../../Jones3D/Display/JonesHudPrompt.c), and the Babylon column draws it through the
 HUD overlay host in [`JonesHudOverlay.cpp`](../../../Jones3D/Platform/Babylon/JonesHudOverlay.cpp).
 The host owns the present overlay's painter, Jost font and PNG icon cache and draws its fixed widget
-table in one pass; the prompt is the first widget, in
-[`JonesHudPromptWidget.cpp`](../../../Jones3D/Platform/Babylon/JonesHudPromptWidget.cpp), and the
-gamepad family to Xelu icon set mapping lives in
+table in one pass after each wanting widget's `pfPrepare`; the D-pad display draws first and the prompt
+second, in [`JonesHudPromptWidget.cpp`](../../../Jones3D/Platform/Babylon/JonesHudPromptWidget.cpp),
+and the gamepad family to Xelu icon set mapping lives in
 [`JonesHudPadIcons.cpp`](../../../Jones3D/Platform/Babylon/JonesHudPadIcons.cpp). The overlay runs at the
 window's native pixel size like the menus (ADR-0035), late in the frame
 ([The Order Of A Frame](#the-order-of-a-frame)), maps the press's control action (Activate, Jump or Forward) through the active scheme and the last
@@ -1167,6 +1167,35 @@ ray from a side where the boarding press cannot enter gets no prompt, so **Drive
 press. The developer log reports each change
 with the kind, the surface index or thing name, the handler COG names where they apply, and the sith frame
 number.
+
+## D-pad Display Overlay
+
+The D-pad display is presentation like the interaction prompt. `JonesHudDpad_Update` runs once per game
+frame beside the prompt query, snapshotting what the four quick buttons and the weapon in hand would do
+through `sithQuickSelect` in [`JonesHudDpad.c`](../../../Jones3D/Display/JonesHudDpad.c), and hides with the
+same HUD state, inventory animation, cutscene, control-disabled and jeep/raft/minecar checks. Its mode is
+`ui.hud.dpadDisplay` (Off, Fade, Always; Fade by default in Enhanced and locked Off in Retail or QOL-off
+builds). In Fade mode a snapshot change or a gamepad D-pad press reported by `JonesHudDpad_NotifyPress`
+fades the cross in over 120 ms, holds it for 3000 ms and fades it out over 500 ms on the game clock, which
+menus and pause already stop; the first snapshot after a level or save shows it once. The Options > Gameplay
+row lives in [`JonesUiGameplaySettings.cpp`](../../../Jones3D/Platform/Babylon/JonesUiGameplaySettings.cpp).
+
+The overlay host's first widget is
+[`JonesHudDpadWidget.cpp`](../../../Jones3D/Platform/Babylon/JonesHudDpadWidget.cpp), before the interaction
+prompt. It wants to draw only for a last-used gamepad in the Modern style with opacity above zero and at
+least one quick action bound to a D-pad direction, and it calls `JonesHudIcons_Request` while the mode is
+not Off. The active scheme's controller binding places lighter toggle, health, previous weapon and next
+weapon in the up/right/down/left slots they are bound to (an action on another button has no slot), with the
+weapon in hand in the middle. The canvas cross is centred at (canvasWidth - 90, 397), with radius 20.7 in
+the middle and 16.7 outside at 41.3; images are made at whole target pixels and placed on whole pixels. Discs
+and rings come from [`JonesHudShapes.cpp`](../../../Jones3D/Platform/Babylon/JonesHudShapes.cpp) (white
+antialiased CPU images tinted when drawn); silhouettes are made through `JonesHudIconImage_Make` from
+`JonesHudIcons_Get`, 35 px in the middle and 26 px outside, and cached by pixel size and icon generation.
+The widget's `pfPrepare` runs before the painter frame and releases the old images with `releaseImage` when
+the pixel size or icon generation changes, while `pfReset` only forgets the ids when the host drops the
+painter. Before a finished icon set exists the slots draw discs only, without names; a single missing item
+in a finished set draws its name clipped to the slot, and a health count of 2 or more sits at (+15, +15)
+from the slot's centre. Everything is multiplied by the fade opacity.
 
 ## Where OpenJones3D Extends The Original Renderer
 

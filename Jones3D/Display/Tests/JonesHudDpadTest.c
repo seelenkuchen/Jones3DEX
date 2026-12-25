@@ -19,6 +19,7 @@
 SithThing* sithPlayer_g_pLocalPlayerThing;
 int sithPlayerControls_g_bCutsceneMode;
 uint32_t sithTime_g_msecGameTime;
+int jonesCog_g_bShowHealthHUD;
 
 static SithThing JonesHudDpadTest_playerThing;
 static SithPlayer JonesHudDpadTest_player;
@@ -171,6 +172,7 @@ TEST_SETUP(JonesHudDpad)
     JonesHudDpadTest_nextWeapon       = SITHWEAPON_NO_WEAPON;
     JonesHudDpadTest_overlaySuppressed = 0;
     JonesHudDpadTest_configStarted    = 0;
+    jonesCog_g_bShowHealthHUD         = 1;
     sithTime_g_msecGameTime           = 1000;
     JonesHudDpadTest_SetMode(JONESHUD_DPADMODE_FADE);
 }
@@ -450,6 +452,54 @@ TEST(JonesHudDpad, EveryHiddenReasonDrawsNothing)
     }
 }
 
+TEST(JonesHudDpad, HiddenWhileGameHudIsOff)
+{
+    // Always mode hides with the game's own HUD and returns when it turns back on.
+    JonesHudDpadTest_SetMode(JONESHUD_DPADMODE_ALWAYS);
+    JonesHudDpad_Update();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.0f, JonesHudDpad_GetOpacity());
+
+    jonesCog_g_bShowHealthHUD = 0;
+    JonesHudDpad_Update();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+
+    jonesCog_g_bShowHealthHUD = 1;
+    JonesHudDpad_Update();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.0f, JonesHudDpad_GetOpacity());
+
+    // Fade mode hides too, and comes back while its hold is still running.
+    JonesHudDpadTest_SetMode(JONESHUD_DPADMODE_FADE);
+    sithTime_g_msecGameTime = 1000;
+    JonesHudDpad_Update();
+    sithTime_g_msecGameTime = 1120;
+    JonesHudDpad_Update();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.0f, JonesHudDpad_GetOpacity());
+
+    jonesCog_g_bShowHealthHUD = 0;
+    sithTime_g_msecGameTime = 2000;
+    JonesHudDpad_Update();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+
+    jonesCog_g_bShowHealthHUD = 1;
+    sithTime_g_msecGameTime = 2000;
+    JonesHudDpad_Update();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.0f, JonesHudDpad_GetOpacity());
+
+    // Hidden again after the hold expired: a press reported while hidden does nothing.
+    jonesCog_g_bShowHealthHUD = 0;
+    sithTime_g_msecGameTime = 4500;
+    JonesHudDpad_Update();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+
+    JonesHudDpad_NotifyPress();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+
+    jonesCog_g_bShowHealthHUD = 1;
+    sithTime_g_msecGameTime = 4500;
+    JonesHudDpad_Update();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+}
+
 TEST(JonesHudDpad, AlwaysIsOneWheneverVisible)
 {
     JonesHudDpadTest_SetMode(JONESHUD_DPADMODE_ALWAYS);
@@ -502,6 +552,7 @@ TEST_GROUP_RUNNER(JonesHudDpad)
     RUN_TEST_CASE(JonesHudDpad, FirstSnapshotAfterResetShowsOnce);
     RUN_TEST_CASE(JonesHudDpad, HiddenStaysHiddenAndUnhidingNeedsAChange);
     RUN_TEST_CASE(JonesHudDpad, EveryHiddenReasonDrawsNothing);
+    RUN_TEST_CASE(JonesHudDpad, HiddenWhileGameHudIsOff);
     RUN_TEST_CASE(JonesHudDpad, AlwaysIsOneWheneverVisible);
     RUN_TEST_CASE(JonesHudDpad, OffDoesNoWork);
 }

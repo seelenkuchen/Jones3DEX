@@ -4,6 +4,7 @@
 #include "JonesHudDpad.h"
 
 #include <Jones3D/Display/JonesHud.h>
+#include <Jones3D/Play/jonesCog.h>
 
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithPlayer.h>
@@ -169,6 +170,12 @@ static bool JonesHudDpad_IsHidden(const SithThing* pThing)
         || pThing->type != SITH_THING_PLAYER
         || !pThing->thingInfo.actorInfo.pPlayer
         || (pThing->flags & (SITH_TF_DYING | SITH_TF_DESTROYED)) != 0 )
+    {
+        return true;
+    }
+
+    // Added: the game hides its own HUD during level fades and with the console's hud off.
+    if ( jonesCog_g_bShowHealthHUD == 0 )
     {
         return true;
     }

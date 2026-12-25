@@ -25,6 +25,8 @@ struct JonesHudWidgetFrame
     babylon::ui::FontId font = 0;
     float canvasWidth = 0.0f;
     float canvasHeight = 0.0f;
+    // Device pixels per canvas unit: the target height divided by 480.
+    float pixelScale = 1.0f;
 
     babylon::ui::ImageId (*pfLoadIcon)(void* pUser, const char* pPath) = nullptr;
     void* pIconUser = nullptr;
@@ -41,12 +43,14 @@ struct JonesHudWidgetFrame
 
 // One widget of the host's fixed table. pfWantsDraw is cheap and touches no render device;
 // pfReset may be null and is called whenever the host drops its painter and icon cache, so the
-// widget forgets its image ids.
+// widget forgets its image ids. pfPrepare may be null; the host calls it for a wanting widget
+// before begin(), where addImage() and releaseImage() are allowed.
 struct JonesHudWidget
 {
     bool (*pfWantsDraw)();
     void (*pfDraw)(JonesHudWidgetFrame& frame);
     void (*pfReset)();
+    void (*pfPrepare)(JonesHudWidgetFrame& frame) = nullptr;
 };
 
 #endif // JONES3D_PLATFORM_BABYLON_JONESHUD_WIDGET_H

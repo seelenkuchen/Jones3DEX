@@ -2,6 +2,7 @@
 // the fixed table of HUD widgets inside one painter frame at the window's pixel scale (ADR-0035).
 #include <Jones3D/Platform/Babylon/JonesHudOverlay.h>
 
+#include <Jones3D/Platform/Babylon/JonesHudDpadWidget.h>
 #include <Jones3D/Platform/Babylon/JonesHudPromptWidget.h>
 #include <Jones3D/Platform/Babylon/JonesUiAssets.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
@@ -55,9 +56,11 @@ namespace
 
     JonesHudOverlayResources g_resources;
 
-    // The fixed widget table. The interaction prompt draws first.
+    // The fixed widget table. The D-pad display draws first, then the interaction prompt.
     const JonesHudWidget g_aJonesHudWidgets[] = {
-        { &JonesHudPromptWidget_WantsDraw, &JonesHudPromptWidget_Draw, nullptr },
+        { &JonesHudDpadWidget_WantsDraw, &JonesHudDpadWidget_Draw, &JonesHudDpadWidget_Reset,
+            &JonesHudDpadWidget_Prepare },
+        { &JonesHudPromptWidget_WantsDraw, &JonesHudPromptWidget_Draw, nullptr, nullptr },
     };
 
     // Prepares the painter and font for the target height. Recreates everything when the render
@@ -163,9 +166,18 @@ namespace
             g_resources.font,
             canvasWidth,
             canvasHeight,
+            (float)target.height / canvasHeight,
             &JonesHudOverlay_LoadIcon,
             pContext,
         };
+
+        for ( const JonesHudWidget& widget : widgets )
+        {
+            if ( widget.pfWantsDraw && widget.pfWantsDraw() && widget.pfPrepare )
+            {
+                widget.pfPrepare(frame);
+            }
+        }
 
         babylon::uirender::FrameTarget frameTarget;
         frameTarget.texture = target.texture;

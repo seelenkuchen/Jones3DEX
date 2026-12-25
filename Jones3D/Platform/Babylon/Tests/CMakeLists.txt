@@ -23,6 +23,8 @@ add_executable(Jones3DUiPainterTests
     JonesUiButtonLayoutTest.cpp
     JonesUiActionIdsTest.cpp
     JonesHudOverlayTest.cpp
+    JonesHudDpadWidgetTest.cpp
+    JonesHudShapesTest.cpp
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiAssets.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiSkin.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiPrompts.cpp"
@@ -57,11 +59,14 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudOverlay.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudPadIcons.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudPromptWidget.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudDpadWidget.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudShapes.cpp"
     # Added: the two application-layer modules the Gameplay screen calls. The rest of the game
     # layer is not linked, so the test needs only what these two compile units use.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesReticle.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHudPrompt.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHudDpad.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHudIconImage.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Play/jonesInventory.c"
     # Added: the release table the menu language detection reads through JonesMain_GetDataRelease;
     # the test stubs that getter, so only this table module is compiled in.

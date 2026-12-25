@@ -7,8 +7,9 @@
 J3D_EXTERN_C_START
 
 // Added: the flat item icons, made once from the HUD's 3D menu item models into the HUD layer and
-// kept in memory as cropped premultiplied RGBA8 images. Nothing is written to disk and no icon is
-// shown yet. The maker is presentation only: it changes no simulation state.
+// kept in memory as cropped premultiplied RGBA8 images. Nothing is written to disk; the D-pad
+// display draws the finished set as light silhouettes. The maker is presentation only: it changes
+// no simulation state.
 //
 // JonesHudIcons_Request marks that a consumer wants icons; without it JonesHudIcons_Update does
 // nothing. The public getter takes the inventory id (not the HUD menu item id):
