@@ -3,6 +3,7 @@
 
 #include <Jones3D/Display/JonesHudDpad.h>
 #include <Jones3D/Display/JonesWeaponWheelGame.h>
+#include <sith/Gameplay/sithMoveAssist.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 namespace
@@ -368,6 +369,7 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     JonesReticle_Enable(false);
     sithWeapon_EnableBloodSplatter(false);
     sithWeapon_SetQuickWhipEnabled(true);
+    sithMoveAssist_LoadConfig(); // Added: the missing key starts at the build default
 
     // The simulation tick row reads the stored Off; Enter turns it on, which writes 50 Hz.
     REQUIRE(stdConfig_SetInt(JONESFIXEDTICK_CFG_ENGINE_SIM_FIXEDTICK, 0));
@@ -395,8 +397,8 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     // 0 show text, 1 show hints, 2 rotate map, 3 difficulty, 4 default to run, 5 reticle,
     // 6 blood, 7 profile (disabled), 8 profile note, 9 enhancements heading,
     // 10 interaction prompts, 11 D-pad display, 12 weapon wheel, 13 weapon wheel slow motion,
-    // 14 quick whip, 15 fire flash, 16 external materials, 17 external keyframes,
-    // 18 simulation tick, 19 menu language, 20 OK, 21 back.
+    // 14 quick whip, 15 easier climbing, 16 fire flash, 17 external materials,
+    // 18 external keyframes, 19 simulation tick, 20 menu language, 21 OK, 22 back.
     testContext.platform.PushKey(platform::Key::Enter); // show text on
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter); // show hints on
@@ -420,6 +422,8 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     testContext.platform.PushKey(platform::Key::Enter); // weapon wheel slow motion off
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter); // quick whip off
+    testContext.platform.PushKey(platform::Key::Down);
+    testContext.platform.PushKey(platform::Key::Enter); // easier climbing off
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter); // fire flash off
     testContext.platform.PushKey(platform::Key::Down);
@@ -473,6 +477,8 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     // stored value on; this build only exercises the write path.
     CHECK(stdConfig_GetBool(SITHWEAPON_CFG_GAMEPLAY_QUICKWHIP, false));
 #endif
+    CHECK_FALSE(sithMoveAssist_IsEnabled());
+    CHECK_FALSE(stdConfig_GetBool(SITHMOVEASSIST_CFG_GAMEPLAY_EASIERMOVES, false));
     CHECK_FALSE(stdConfig_GetBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, true));
     CHECK_FALSE(stdConfig_GetBool(SITHMATERIAL_CFG_CNDWORLDMATERIALS_LOADEXTERNAL, true));
     CHECK_FALSE(stdConfig_GetBool(SITHPUPPET_CFG_CNDWORLDKEYFRAMES_LOADEXTERNAL, true));

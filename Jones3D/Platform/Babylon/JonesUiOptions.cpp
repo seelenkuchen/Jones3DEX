@@ -263,6 +263,8 @@ namespace
             JonesUiText_Get("Slow the game down while the weapon wheel is open.");
         screen.help[layout.quickWhip] =
             JonesUiText_Get("Swing the whip without putting your weapon away.");
+        screen.help[layout.easierMoves] =
+            JonesUiText_Get("Grab ledges and push blocks from a less exact position.");
         screen.help[layout.profile] = JonesUiText_Get("Set by this build.");
         screen.help[layout.fireFlash] =
             JonesUiText_Get("Show the flash at the weapon muzzle when firing.");

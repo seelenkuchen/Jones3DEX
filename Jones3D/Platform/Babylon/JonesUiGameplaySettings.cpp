@@ -34,6 +34,7 @@
 
 #include <sith/Devices/sithControl.h>
 #include <sith/Engine/sithPuppet.h>
+#include <sith/Gameplay/sithMoveAssist.h>
 #include <sith/Gameplay/sithOverlayMap.h>
 #include <sith/Main/sithMain.h>
 #include <sith/World/sithMaterial.h>
@@ -93,6 +94,7 @@ namespace
     constexpr const char* kJonesGameplayWeaponWheelSlowMotionText =
         "Weapon wheel slow motion"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayQuickWhipText = "Quick whip"; // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayEasierMovesText = "Easier climbing"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayFireFlashText      =
         "Weapon fire flash"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayExternalMaterialsText =
@@ -316,6 +318,11 @@ namespace
             JonesUiGameplay_RowLabel(kJonesGameplayQuickWhipText), std::string(),
             bEnhancedProfile, values.bQuickWhip });
 
+        layout.easierMoves = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Toggle{
+            JonesUiGameplay_RowLabel(kJonesGameplayEasierMovesText), std::string(),
+            bEnhancedProfile, values.bEasierMoves });
+
         layout.fireFlash = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
             JonesUiGameplay_RowLabel(kJonesGameplayFireFlashText), std::string(),
@@ -387,6 +394,7 @@ JonesUiGameplayValues JonesUiGameplay_LoadValues(bool bEnhancedProfile)
     values.bWeaponWheelSlowMotion = bEnhancedProfile
         && JonesWeaponWheelGame_IsSlowMotionEnabled();
     values.bQuickWhip         = bEnhancedProfile && sithWeapon_IsQuickWhipEnabled();
+    values.bEasierMoves       = bEnhancedProfile && sithMoveAssist_IsEnabled();
     values.bFireFlash         = bEnhancedProfile && JonesUiGameplay_ReadConfigBool(
         SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, true);
     values.bExternalMaterials = bEnhancedProfile && JonesUiGameplay_ReadConfigBool(
@@ -437,6 +445,8 @@ void JonesUiGameplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId
         values.bWeaponWheelSlowMotion));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.quickWhip,
         values.bQuickWhip));
+    static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.easierMoves,
+        values.bEasierMoves));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.fireFlash,
         values.bFireFlash));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.externalMaterials,
@@ -498,6 +508,7 @@ int JonesUiGameplay_Apply(const JonesUiGameplayValues& values, bool bEnhancedPro
         && values.bWeaponWheelSlowMotion);
     sithWeapon_SetQuickWhipEnabled(values.bQuickWhip ? 1 : 0);
     JonesUiGameplay_SetConfigBool(SITHWEAPON_CFG_GAMEPLAY_QUICKWHIP, values.bQuickWhip);
+    sithMoveAssist_SetEnabled(bEnhancedProfile && values.bEasierMoves ? 1 : 0);
     JonesUiGameplay_SetConfigBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED,
         values.bFireFlash);
     JonesUiGameplay_SetConfigBool(SITHMATERIAL_CFG_CNDWORLDMATERIALS_LOADEXTERNAL,

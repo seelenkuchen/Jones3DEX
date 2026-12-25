@@ -135,6 +135,7 @@ namespace
             "Ein Fadenkreuz f\xC3\xBCr die ausger\xC3\xBCstete Waffe zeigen." },
         { "Drive", "Fahren" },
         { "EXIT GAME", "SPIEL VERLASSEN" },
+        { "Easier climbing", "Leichteres Klettern" },
         { "Edit", "Bearbeiten" },
         { "Enhanced", "Erweitert" },
         { "Enhanced particles", "Verbesserte Partikel" },
@@ -161,6 +162,8 @@ namespace
         { "Game data", "Spieldaten" },
         { "Gamepad style", "Stil Gamepad" },
         { "Gameplay", "Spiel" },
+        { "Grab ledges and push blocks from a less exact position.",
+            "Kanten greifen und Bl\xC3\xB6" "cke schieben, ohne ganz genau zu stehen." },
         { "Hi-poly models", "Detaillierte Objekte" },
         { "Hold the draw button, or Q with Modern keyboard controls, to pick a weapon. "
             "D-pad left or right assigns it.",

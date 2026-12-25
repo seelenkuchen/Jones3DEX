@@ -229,6 +229,20 @@ keyboard-opened wheel holds the camera look while open and for 100 ms after a no
 change, focus loss, reset or the feature becoming inactive releases it at once. The wheel does
 not open while the game's health HUD is hidden, and an open wheel closes without a pick.
 
+## Easier climbing
+
+`gameplay.easierMoves` turns on the easier pushing, pulling and air ledge grabs in Enhanced; it is
+off in the Retail profile, QOL-off builds and speedrun builds. Pushing and pulling first runs the
+original 15 degree cone and facing test; when that misses, the help retries with a 38 degree cone
+and the snapped push direction, still requiring the 0.94 facing dot. A falling air ledge grab
+first runs the original finder unchanged; when that fails and no weapon is active, the help probes
+the middle with a 0.85 facing dot and then 0.02 to the left and right. The ground-below check runs
+from the probe base, the square reach checks the same ledge along the negated normal, and a side
+probe requires a clear sideways step before moving Indy there and updating his sector. Refusals
+leave position, velocity and the three remembered-ledge globals unchanged, except a ground-too-close
+refusal remembers the ledge like the original. Options > Gameplay has an **Easier climbing** row,
+and a missing key is written only when the option changes.
+
 ## Compatibility Philosophy
 
 OpenJones3D generally follows one of these patterns when introducing improvements:

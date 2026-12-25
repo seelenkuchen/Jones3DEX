@@ -7,6 +7,8 @@
     action is bound to it) and point with the mouse; release picks, and the game slows down while the wheel is
     open. Press D-pad left or right while a weapon is marked to assign it to that slot, and the two slots
     travel with your saves; both can be switched off and are off in Retail.
+  - Added: easier climbing (Options > Gameplay). Indy grabs ledges in the air and pushes or pulls blocks from a
+    less exact position and angle than before; off in Retail.
   - Known issue: the ship level crashes with the software graphics driver.
 
 ## Jones3D EX 0.9.0

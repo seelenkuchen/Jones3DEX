@@ -22,6 +22,7 @@
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithOverlayMap.h>
+#include <sith/Gameplay/sithMoveAssist.h> // Added
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerControls.h>
 #include <sith/Gameplay/sithTime.h>
@@ -481,6 +482,7 @@ int J3DAPI sithOpen(const wchar_t* pwPlayerName)
 
     sithPlayer_Open(pwPlayerName);
     sithWeapon_Open();
+    sithMoveAssist_LoadConfig(); // Added: gameplay.easierMoves
 
     if ( sithOverlayMap_Open(0) )
     {

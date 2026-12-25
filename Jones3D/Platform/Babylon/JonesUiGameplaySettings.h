@@ -32,6 +32,7 @@ struct JonesUiGameplayValues
     bool bWeaponWheel = false;
     bool bWeaponWheelSlowMotion = false;
     bool bQuickWhip = false;
+    bool bEasierMoves = false;
     bool bFireFlash = false;
     bool bExternalMaterials = false;
     bool bExternalKeyframes = false;
@@ -54,6 +55,7 @@ struct JonesUiGameplayLayout
     std::size_t weaponWheel = 0;
     std::size_t weaponWheelSlowMotion = 0;
     std::size_t quickWhip = 0;
+    std::size_t easierMoves = 0;
     std::size_t fireFlash = 0;
     std::size_t externalMaterials = 0;
     std::size_t externalKeyframes = 0;

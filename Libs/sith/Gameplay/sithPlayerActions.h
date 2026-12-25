@@ -95,6 +95,26 @@ void J3DAPI sithPlayerActions_ClimbDownToClimb(SithThing* pThing, int bLedge); /
 void J3DAPI sithPlayerActions_ClimbDownToHang(SithThing* pThing); // Climb down to hang surface
 
 float J3DAPI sithPlayerActions_FindLedge(SithThing* pThing, const rdVector3* pPYR, SithSurface** ppLedgeSurf, rdFace** ppLedgeThingFace, rdModel3Mesh** ppLedgeThingMesh, SithThing** ppLedgeThing);
+
+// Added: the detail the easier-moves ledge help reads from the shared ledge probe.
+typedef struct sSithPlayerActionsLedgeProbe
+{
+    int bFacingAccepted;   // a ledge passed the facing dot
+    int bModelFaceRecorded; // a model face was remembered before its facing test failed
+    int bGroundRefused;    // a ledge passed facing but the ground below refused it
+} SithPlayerActionsLedgeProbe;
+
+// Added: the shared ledge finder behind sithPlayerActions_FindLedge and sithMoveAssist_FindLedge.
+// pBasePos is the probe base position (the original passes pThing->pos), pBaseSector the sector
+// at pBasePos (the original passes pThing->pInSector), minDot the smallest facing dot (the
+// original 0.949f; >= for surfaces, > for model faces) and bStopMovement whether a ledge hit may
+// reset the thing's movement (the original passes 1). pProbe may be NULL. The original call gives
+// the same outcome and side effects as before.
+float J3DAPI sithPlayerActions_FindLedgeEx(SithThing* pThing, const rdVector3* pPYR,
+    const rdVector3* pBasePos, SithSector* pBaseSector, float minDot, int bStopMovement,
+    SithSurface** ppLedgeSurf, rdFace** ppLedgeThingFace, rdModel3Mesh** ppLedgeThingMesh,
+    SithThing** ppLedgeThing, SithPlayerActionsLedgeProbe* pProbe);
+
 int J3DAPI sithPlayerActions_GrabLedge(SithThing* pThing, float distance, SithSurface* pLedgeSurf, rdFace* pLedgeThingFace, const rdModel3Mesh* pLedgeThingMesh, SithThing* pLedgeThing);
 
 void J3DAPI sithPlayerActions_Jump(SithThing* pThing, float speedFactor, int jumpDirection);

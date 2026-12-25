@@ -72,6 +72,13 @@ void sithPlayerControls_SetSwimIdleTimeForTest(float sec);
 // Added: runs the HUD key handling alone, so the quick-select test can compare the health getter
 // with the real health key path without running a movement frame.
 void J3DAPI sithPlayerControls_ProcessHUDControlsForTest(SithThing* pThing, float secDeltaTime);
+
+// Added: runs the standing move alone, so the easier-moves tests drive the real push/pull press.
+void J3DAPI sithPlayerControls_ProcessStillMoveForTest(SithThing* pThing, float secDeltaTime,
+    float moveFactor, bool bRun);
+
+// Added: runs the falling move alone, so the easier-moves tests drive the real air ledge grab.
+void J3DAPI sithPlayerControls_ProcessFallingMoveForTest(SithThing* pThing, float secDeltaTime);
 #endif
 
 // Added: reports whether sithPlayerControls_BoardVehicle would board right now, without changing

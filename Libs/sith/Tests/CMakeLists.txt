@@ -299,6 +299,41 @@ set_tests_properties(sith.Interaction PROPERTIES
     TIMEOUT 60
 )
 
+# Added: the easier-moves option's push/pull and air ledge-grab tests. The suite compiles the
+# real player-action, player-control and collision modules with synthetic geometry.
+add_executable(sithMoveAssistTests
+    sithMoveAssistTestRunner.c
+    sithMoveAssistTest.c
+    ../Engine/sithCollision.c
+    ../Gameplay/sithPlayerActions.c
+    ../Gameplay/sithPlayerControls.c
+)
+
+target_compile_definitions(sithMoveAssistTests PRIVATE J3D_TEST)
+target_link_libraries(sithMoveAssistTests PRIVATE
+    sith
+    sound
+    unity
+    w32util
+)
+
+std_use_babylon_test_main(sithMoveAssistTests "${CMAKE_CURRENT_SOURCE_DIR}/sithMoveAssistTestRunner.c")
+
+set_target_properties(sithMoveAssistTests PROPERTIES
+    FOLDER "Tests/Libs/sith"
+)
+
+source_group("Tests" FILES
+    sithMoveAssistTestRunner.c
+    sithMoveAssistTest.c
+)
+
+add_test(NAME sith.MoveAssist COMMAND sithMoveAssistTests)
+set_tests_properties(sith.MoveAssist PROPERTIES
+    LABELS "unit;sith"
+    TIMEOUT 60
+)
+
 # Added: the HUD quick-select getters. The suite compiles the real player controls alone, with the
 # COG send renamed to a recorder, so the health getter and the real health key path are compared.
 add_library(sithQuickSelectControls OBJECT ../Gameplay/sithPlayerControls.c)

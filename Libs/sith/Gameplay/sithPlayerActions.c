@@ -16,6 +16,7 @@
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithModernControls.h>
+#include <sith/Gameplay/sithMoveAssist.h> // Added: shared ledge constant
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithTime.h>
 #include <sith/Gameplay/sithPlayerControls.h>
@@ -2280,8 +2281,18 @@ int sithPlayerActions_sub_462E59(void)
     return 0;
 }
 
-float J3DAPI sithPlayerActions_FindLedge(SithThing* pThing, const rdVector3* pPYR, SithSurface** ppLedgeSurf, rdFace** ppLedgeThingFace, rdModel3Mesh** ppLedgeThingMesh, SithThing** ppLedgeThing)
+// Added: the shared ledge body. sithPlayerActions_FindLedge keeps the original call unchanged;
+// the easier-moves help probes with a shifted base, a wider facing dot and no movement reset.
+float J3DAPI sithPlayerActions_FindLedgeEx(SithThing* pThing, const rdVector3* pPYR,
+    const rdVector3* pBasePos, SithSector* pBaseSector, float minDot, int bStopMovement,
+    SithSurface** ppLedgeSurf, rdFace** ppLedgeThingFace, rdModel3Mesh** ppLedgeThingMesh,
+    SithThing** ppLedgeThing, SithPlayerActionsLedgeProbe* pProbe)
 {
+    if ( pProbe )
+    {
+        STD_ZEROMEM(pProbe, sizeof(*pProbe));
+    }
+
     J3D_UNUSED(pPYR);
     if ( sithPlayerActions_HasActiveWeapon(pThing) )
     {
@@ -2290,10 +2301,10 @@ float J3DAPI sithPlayerActions_FindLedge(SithThing* pThing, const rdVector3* pPY
 
     // Try to find ledge surface in player's direction but at position 0.9m higher
     // than current player position, i.e. approximate position of up outstretched hands
-    rdVector3 startPos = pThing->pos;
+    rdVector3 startPos = *pBasePos; // Altered: probe base position
     startPos.z += 0.090000004f;
 
-    SithSector* pStartSector = sithCollision_FindSectorInRadius(pThing->pInSector, &pThing->pos, &startPos, 0.0f);
+    SithSector* pStartSector = sithCollision_FindSectorInRadius(pBaseSector, pBasePos, &startPos, 0.0f); // Altered: probe base position and sector
     if ( !pStartSector )
     {
         return -1.0f;
@@ -2326,11 +2337,15 @@ float J3DAPI sithPlayerActions_FindLedge(SithThing* pThing, const rdVector3* pPY
             {
                 // Check if player is oriented almost towards the ledge surface
                 rdVector3 hitNormal = RDVECTOR_NEG3(pCollision->pSurfaceCollided->face.normal); // Negate normal to get the hit surface normal
-                if ( rdVector_Dot3(&pThing->orient.lvec, &hitNormal) >= 0.949f )
+                if ( rdVector_Dot3(&pThing->orient.lvec, &hitNormal) >= minDot ) // Altered: facing dot parameter
                 {
                     if ( sithPlayerActions_g_pCurHitLedgeSurface != pCollision->pSurfaceCollided ) // TODO: This check should probably be done before the dot product check
                     {
                         sithPlayerActions_g_pCurHitLedgeSurface = pCollision->pSurfaceCollided;
+                        if ( pProbe )
+                        {
+                            pProbe->bFacingAccepted = 1; // Added: remember a ledge passed facing
+                        }
 
                         pHitLedgeSurf = sithPlayerActions_g_pCurHitLedgeSurface;
                         bSurfaceHit   = true;
@@ -2353,6 +2368,10 @@ float J3DAPI sithPlayerActions_FindLedge(SithThing* pThing, const rdVector3* pPY
             {
                 sithPlayerActions_g_pCurHitLedgeModelFace = pCollision->pFaceCollided;
                 pHitThingFace = sithPlayerActions_g_pCurHitLedgeModelFace;
+                if ( pProbe )
+                {
+                    pProbe->bModelFaceRecorded = 1; // Added: the face was remembered before its facing test
+                }
 
                 // Convert face normal to world space
                 rdVector3 hitNormal;
@@ -2360,8 +2379,13 @@ float J3DAPI sithPlayerActions_FindLedge(SithThing* pThing, const rdVector3* pPY
 
                 // Check if player is oriented almost towards the ledge surface
                 rdVector3 negPlayerDir = RDVECTOR_NEG3(pThing->orient.lvec);
-                if ( rdVector_Dot3(&negPlayerDir, &hitNormal) > 0.949f )
+                if ( rdVector_Dot3(&negPlayerDir, &hitNormal) > minDot ) // Altered: facing dot parameter
                 {
+                    if ( pProbe )
+                    {
+                        pProbe->bFacingAccepted = 1; // Added: remember a face passed facing
+                    }
+
                     bFaceHit    = true;
                     hitDistance = pCollision->distance;
                     if ( hitDistance < 0.0f )
@@ -2389,22 +2413,29 @@ float J3DAPI sithPlayerActions_FindLedge(SithThing* pThing, const rdVector3* pPY
         float curMovesize = pThing->collide.movesize;
         pThing->collide.movesize = 0.02f;
 
-        sithPhysics_ResetThingMovement(pThing);
+        if ( bStopMovement ) // Altered: the help may not stop movement on a probe
+        {
+            sithPhysics_ResetThingMovement(pThing);
+        }
 
         // Fixed: Shift start position Z to ledge grab point Z position (height of ledge).
         //        Originally it was just pThing->pos, and the search for collision was done 0.13 + radius (i.e. 0.09-insert position + 0.04) down from that position.
         //        This caused the ledge grab to fail when the ledge start position was at 0.2 (2m) from the ground, but the ledge grab point was higher than 0.2.
-        startPos = pThing->pos;
+        startPos = *pBasePos; // Altered: probe base position
         startPos.z = bSurfaceHit
             ? sithPlayerActions_GetLedgeSurfaceGrabPosZ(pHitLedgeSurf)
             : (sithPlayerActions_GetLedgeThingGrabPosZ(*ppLedgeThing, pHitThingFace, *ppLedgeThingMesh)
                 + (*ppLedgeThing)->pos.z); // shift returned Z in world space to ledge pos
 
         // Added: Find sector of new startPos
-        pStartSector = sithCollision_FindSectorInRadius(pThing->pInSector, &pThing->pos, &startPos, 0.0f);
+        pStartSector = sithCollision_FindSectorInRadius(pBaseSector, pBasePos, &startPos, 0.0f); // Altered: probe base position and sector
         if ( !pStartSector )
         {
             pThing->collide.movesize = curMovesize;
+            if ( pProbe )
+            {
+                pProbe->bGroundRefused = 1; // Added: the ground test refused an accepted ledge
+            }
             return -1.0f;
         }
 
@@ -2450,6 +2481,10 @@ float J3DAPI sithPlayerActions_FindLedge(SithThing* pThing, const rdVector3* pPY
 
         if ( bSolidSurfFound )
         {
+            if ( pProbe )
+            {
+                pProbe->bGroundRefused = 1; // Added: the ground test refused an accepted ledge
+            }
             return -1.0f;
         }
     }
@@ -2468,6 +2503,14 @@ float J3DAPI sithPlayerActions_FindLedge(SithThing* pThing, const rdVector3* pPY
     {
         return -1.0f;
     }
+}
+
+float J3DAPI sithPlayerActions_FindLedge(SithThing* pThing, const rdVector3* pPYR, SithSurface** ppLedgeSurf, rdFace** ppLedgeThingFace, rdModel3Mesh** ppLedgeThingMesh, SithThing** ppLedgeThing)
+{
+    // Added: the original call through the shared ledge body, unchanged.
+    return sithPlayerActions_FindLedgeEx(pThing, pPYR, &pThing->pos, pThing->pInSector,
+        SITHMOVEASSIST_LEDGE_ORIGINAL_DOT, 1,
+        ppLedgeSurf, ppLedgeThingFace, ppLedgeThingMesh, ppLedgeThing, NULL);
 }
 
 int J3DAPI sithPlayerActions_CanClimbOn1m(SithThing* pThing)

@@ -16,6 +16,7 @@
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithModernControls.h>
+#include <sith/Gameplay/sithMoveAssist.h> // Added
 #include <sith/Gameplay/sithOverlayMap.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerActions.h>
@@ -822,11 +823,12 @@ typedef enum eSithPlayerControlsPushPullCheck
     SITHPLAYERCONTROLS_PUSHPULL_QUIET,     // the press returns without a word or a state change
 } SithPlayerControlsPushPullCheck;
 
-// Added: the movable thing an Activate press would grab in the standing state, or NULL. On success
-// pMoveNorm is the cardinal push/pull direction the press snaps the player to.
-static SithThing* sithPlayerControls_FindPushPullThing(SithThing* pThing, rdVector3* pMoveNorm)
+// Added: the shared push/pull body. angle is the GetPushPullMoveNorm cone and bUseOwnFacing
+// selects whether the last 0.94 dot uses Indy's facing or the snapped cardinal pMoveNorm.
+static SithThing* sithPlayerControls_FindPushPullThingEx(SithThing* pThing, rdVector3* pMoveNorm,
+    float angle, int bUseOwnFacing)
 {
-    if ( !sithPlayerControls_GetPushPullMoveNorm(pMoveNorm, &pThing->orient.lvec, 15.0f)
+    if ( !sithPlayerControls_GetPushPullMoveNorm(pMoveNorm, &pThing->orient.lvec, angle) // Altered: angle parameter
         || !pThing->attach.flags
         || sithInventory_GetCurrentWeapon(pThing)
         || sithWeapon_IsMountingWeapon(pThing) )
@@ -858,9 +860,17 @@ static SithThing* sithPlayerControls_FindPushPullThing(SithThing* pThing, rdVect
     }
 
     // Check player facing movable object
-    rdVector3 dirXY = pThing->orient.lvec;
-    dirXY.z = 0.0f;
-    rdVector_Normalize3Acc(&dirXY);
+    rdVector3 dirXY;
+    if ( bUseOwnFacing )
+    {
+        dirXY = pThing->orient.lvec;
+        dirXY.z = 0.0f;
+        rdVector_Normalize3Acc(&dirXY);
+    }
+    else
+    {
+        dirXY = *pMoveNorm; // Added: the easier-moves help uses the snapped direction
+    }
 
     rdVector3 playerToItem;
     rdVector_Sub3(&playerToItem, &pThing->pos, &pItemThing->pos);
@@ -873,6 +883,22 @@ static SithThing* sithPlayerControls_FindPushPullThing(SithThing* pThing, rdVect
     }
 
     return NULL;
+}
+
+// Added: the movable thing an Activate press would grab in the standing state, or NULL. On success
+// pMoveNorm is the cardinal push/pull direction the press snaps the player to.
+static SithThing* sithPlayerControls_FindPushPullThing(SithThing* pThing, rdVector3* pMoveNorm)
+{
+    SithThing* pItemThing = sithPlayerControls_FindPushPullThingEx(pThing, pMoveNorm,
+        SITHMOVEASSIST_PUSHPULL_ANGLE_ORIGINAL, 1); // Added: original call first, own facing
+    if ( pItemThing || !sithMoveAssist_IsEnabled() )
+    {
+        return pItemThing;
+    }
+
+    // Added: retry with the wider cone and the snapped direction, still within the 0.94 dot.
+    return sithPlayerControls_FindPushPullThingEx(pThing, pMoveNorm,
+        SITHMOVEASSIST_PUSHPULL_ANGLE, 0);
 }
 
 // Added: whether a pull move from the grabbed object is possible, with the press's exact height,
@@ -1709,6 +1735,19 @@ void sithPlayerControls_SetSwimIdleTimeForTest(float sec)
 void J3DAPI sithPlayerControls_ProcessHUDControlsForTest(SithThing* pThing, float secDeltaTime)
 {
     sithPlayerControls_ProcessHUDControls(pThing, secDeltaTime);
+}
+
+// Added: exposes the standing move alone, so the easier-moves tests drive the real push/pull press.
+void J3DAPI sithPlayerControls_ProcessStillMoveForTest(SithThing* pThing, float secDeltaTime,
+    float moveFactor, bool bRun)
+{
+    sithPlayerControls_ProcessStillMove(pThing, secDeltaTime, moveFactor, bRun);
+}
+
+// Added: exposes the falling move alone, so the easier-moves tests drive the real ledge grab path.
+void J3DAPI sithPlayerControls_ProcessFallingMoveForTest(SithThing* pThing, float secDeltaTime)
+{
+    sithPlayerControls_ProcessFallingMove(pThing, secDeltaTime);
 }
 #endif
 
@@ -2732,7 +2771,7 @@ void J3DAPI sithPlayerControls_ProcessFallingMove(SithThing* pThing, float secDe
         SithThing* pLedgeThing   = NULL;
 
         // Look for ledge in front of player
-        float ledgeDist = sithPlayerActions_FindLedge(pThing, &pThing->orient.lvec, &pLedgeSurf, &pLedgeFace, &pLedgeMesh, &pLedgeThing);
+        float ledgeDist = sithMoveAssist_FindLedge(pThing, &pThing->orient.lvec, &pLedgeSurf, &pLedgeFace, &pLedgeMesh, &pLedgeThing); // Altered: easier-moves air ledge help after the original test fails
         if ( ledgeDist >= 0.0f )
         {
             if ( sithControl_GetKey(SITHCONTROL_JUMP, NULL) )
