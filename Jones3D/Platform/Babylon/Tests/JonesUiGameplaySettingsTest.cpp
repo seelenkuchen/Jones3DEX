@@ -236,8 +236,14 @@ TEST_CASE("the weapon wheel rows read, write and are locked in Retail")
     static_cast<void>(JonesUiGameplay_Apply(changed, true));
     CHECK_FALSE(JonesWeaponWheelGame_IsEnabled());
     CHECK_FALSE(JonesWeaponWheelGame_IsSlowMotionEnabled());
+#ifdef J3D_QOL_IMPROVEMENTS
     CHECK_FALSE(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL, true));
     CHECK_FALSE(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION, true));
+#else
+    // A non-QOL build locks the wheel off and leaves the stored keys alone.
+    CHECK(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL, false));
+    CHECK(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION, false));
+#endif
     static_cast<void>(JonesUiGameplay_Apply(values, false));
     CHECK_FALSE(JonesWeaponWheelGame_IsEnabled());
     CHECK_FALSE(JonesWeaponWheelGame_IsSlowMotionEnabled());

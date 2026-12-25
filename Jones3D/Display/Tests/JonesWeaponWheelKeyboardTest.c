@@ -293,12 +293,14 @@ static void JonesWeaponWheelKeyboardTest_Step(void)
     JonesWeaponWheelGame_UpdateFrame();
 }
 
+#ifdef J3D_QOL_IMPROVEMENTS
 static void JonesWeaponWheelKeyboardTest_SetPadPoint(int place)
 {
     const float radians = (float)place * 30.0f * 3.14159265358979323846f / 180.0f;
     JonesWeaponWheelKeyboardTest_stickX = sinf(radians);
     JonesWeaponWheelKeyboardTest_stickY = cosf(radians);
 }
+#endif
 
 static void JonesWeaponWheelKeyboardTest_SetupActive(void)
 {
@@ -356,6 +358,7 @@ static void JonesWeaponWheelKeyboardTest_SetupActive(void)
     JonesWeaponWheelKeyboardTest_ClearRecording();
 }
 
+#ifdef J3D_QOL_IMPROVEMENTS
 static void JonesWeaponWheelKeyboardTest_OpenWithQ(uint32_t msecOpen)
 {
     JonesWeaponWheelKeyboardTest_msecNow = msecOpen - JONESWEAPONWHEEL_HOLD_MS;
@@ -373,6 +376,7 @@ static void JonesWeaponWheelKeyboardTest_ReleaseQ(uint32_t msecNow)
     JonesWeaponWheelKeyboardTest_bQHeld  = false;
     JonesWeaponWheelKeyboardTest_Step();
 }
+#endif
 
 TEST_SETUP(JonesWeaponWheelKeyboard)
 {
@@ -391,6 +395,8 @@ TEST_TEAR_DOWN(JonesWeaponWheelKeyboard)
     jonesCog_g_bShowHealthHUD       = 1;
     sithTime_g_secGameTime          = 0.0f;
 }
+
+#ifdef J3D_QOL_IMPROVEMENTS
 
 TEST(JonesWeaponWheelKeyboard, HoldPointsSeveralDirectionsAndReleasePicks)
 {
@@ -747,8 +753,44 @@ TEST(JonesWeaponWheelKeyboard, MouseMovementBetweenTicksIsCountedOnce)
     TEST_ASSERT_EQUAL_INT(3, JonesWeaponWheelGame_GetState()->pointedPlace);
 }
 
+#else
+
+TEST(JonesWeaponWheelKeyboard, NonQolBuildNeverOpensOrHoldsLook)
+{
+    JonesWeaponWheelKeyboardTest_SetupActive();
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_IsActive());
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_IsPadActive());
+
+    JonesWeaponWheelKeyboardTest_msecNow = 1000u;
+    JonesWeaponWheelKeyboardTest_bQHeld  = true;
+    JonesWeaponWheelKeyboardTest_Step();
+    JonesWeaponWheelKeyboardTest_msecNow = 1300u;
+    JonesWeaponWheelKeyboardTest_Step();
+    JonesWeaponWheelKeyboardTest_msecNow = 2000u;
+    JonesWeaponWheelKeyboardTest_Step();
+
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_GetState()->bOpen);
+    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelKeyboardTest_numQueued);
+    TEST_ASSERT_FALSE(JonesWeaponWheelKeyboardTest_bLookHeld);
+    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelKeyboardTest_numHoldLookTrueCalls);
+    TEST_ASSERT_FALSE(JonesWeaponWheelKeyboardTest_aMuted[SITHCONTROL_WEAPONTOGGLE]);
+    TEST_ASSERT_FALSE(JonesWeaponWheelKeyboardTest_AnyAxisHeld());
+    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelKeyboardTest_numTimeScaleCalls);
+
+    JonesWeaponWheelKeyboardTest_bQHeld  = false;
+    JonesWeaponWheelKeyboardTest_msecNow = 2010u;
+    JonesWeaponWheelKeyboardTest_Step();
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_GetState()->bOpen);
+    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelKeyboardTest_numQueued);
+    TEST_ASSERT_FALSE(JonesWeaponWheelKeyboardTest_bLookHeld);
+    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelKeyboardTest_numHoldLookTrueCalls);
+}
+
+#endif
+
 TEST_GROUP_RUNNER(JonesWeaponWheelKeyboard)
 {
+#ifdef J3D_QOL_IMPROVEMENTS
     RUN_TEST_CASE(JonesWeaponWheelKeyboard, HoldPointsSeveralDirectionsAndReleasePicks);
     RUN_TEST_CASE(JonesWeaponWheelKeyboard, TapDoesNothingAndNeverHoldsTheLook);
     RUN_TEST_CASE(JonesWeaponWheelKeyboard, QBoundToAnActionLeavesTheWheelOff);
@@ -760,6 +802,9 @@ TEST_GROUP_RUNNER(JonesWeaponWheelKeyboard)
     RUN_TEST_CASE(JonesWeaponWheelKeyboard, KeyboardFirstOwnsUntilQIsReleased);
     RUN_TEST_CASE(JonesWeaponWheelKeyboard, StyleChangeFocusLossAndLevelChangeReleaseTheLook);
     RUN_TEST_CASE(JonesWeaponWheelKeyboard, MouseMovementBetweenTicksIsCountedOnce);
+#else
+    RUN_TEST_CASE(JonesWeaponWheelKeyboard, NonQolBuildNeverOpensOrHoldsLook);
+#endif
 }
 
 static void JonesWeaponWheelKeyboardTest_RunAllTests(void)

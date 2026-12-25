@@ -233,6 +233,8 @@ static void JonesHudDpadSlotsTest_AssertStateEquals(const JonesHudDpadState* pEx
         &pActual->weaponInHand);
 }
 
+#ifdef J3D_QOL_IMPROVEMENTS
+
 TEST(JonesHudDpadSlots, InactiveShowsPreviousAndNextAsToday)
 {
     JonesHudDpadSlotsTest_bActive  = false;
@@ -515,8 +517,49 @@ TEST(JonesHudDpadSlots, WheelOffHoldsPreviousAndNextWhileDisabled)
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_SHOTGUN, pState->nextWeapon.inventoryId);
 }
 
+#else
+
+TEST(JonesHudDpadSlots, NonQolBuildLocksEveryModeOff)
+{
+    JonesHudDpadSlotsTest_bActive           = true;
+    JonesHudDpadSlotsTest_weaponInHand      = SITHWEAPON_MAUSER;
+    JonesHudDpadSlotsTest_carriesLighter    = true;
+    JonesHudDpadSlotsTest_carriedHealthItem = 39;
+    JonesHudDpadSlotsTest_previous          = SITHWEAPON_PISTOL;
+    JonesHudDpadSlotsTest_next              = SITHWEAPON_SHOTGUN;
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_LEFT, SITHWEAPON_PISTOL);
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_RIGHT, SITHWEAPON_SHOTGUN);
+    JonesHudDpadSlotsTest_numPreviousCalls = 0;
+    JonesHudDpadSlotsTest_numNextCalls     = 0;
+
+    JonesHudDpadState expected;
+    memset(&expected, 0, sizeof(expected));
+
+    JonesHudDpad_SetMode(JONESHUD_DPADMODE_FADE);
+    TEST_ASSERT_EQUAL_INT((int)JONESHUD_DPADMODE_OFF,
+        (int)JonesHudDpad_GetMode());
+    JonesHudDpad_Update();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+    JonesHudDpadSlotsTest_AssertStateEquals(&expected, JonesHudDpad_GetState());
+    TEST_ASSERT_EQUAL_INT(0, JonesHudDpadSlotsTest_numPreviousCalls);
+    TEST_ASSERT_EQUAL_INT(0, JonesHudDpadSlotsTest_numNextCalls);
+
+    JonesHudDpad_SetMode(JONESHUD_DPADMODE_ALWAYS);
+    TEST_ASSERT_EQUAL_INT((int)JONESHUD_DPADMODE_OFF,
+        (int)JonesHudDpad_GetMode());
+    JonesHudDpad_Reset();
+    JonesHudDpad_Update();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+    JonesHudDpadSlotsTest_AssertStateEquals(&expected, JonesHudDpad_GetState());
+    TEST_ASSERT_EQUAL_INT(0, JonesHudDpadSlotsTest_numPreviousCalls);
+    TEST_ASSERT_EQUAL_INT(0, JonesHudDpadSlotsTest_numNextCalls);
+}
+
+#endif
+
 TEST_GROUP_RUNNER(JonesHudDpadSlots)
 {
+#ifdef J3D_QOL_IMPROVEMENTS
     RUN_TEST_CASE(JonesHudDpadSlots, InactiveShowsPreviousAndNextAsToday);
     RUN_TEST_CASE(JonesHudDpadSlots, ActiveShowsAssignedWeaponsAndEmptyWhenFreeOrNotOwned);
     RUN_TEST_CASE(JonesHudDpadSlots, ActiveDimsOwnedUndrawableButNotTheWeaponInHand);
@@ -525,6 +568,9 @@ TEST_GROUP_RUNNER(JonesHudDpadSlots)
     RUN_TEST_CASE(JonesHudDpadSlots, UnavailableOwnedWeaponStillDims);
     RUN_TEST_CASE(JonesHudDpadSlots, NotOwnedWhileDisabledShowsEmpty);
     RUN_TEST_CASE(JonesHudDpadSlots, WheelOffHoldsPreviousAndNextWhileDisabled);
+#else
+    RUN_TEST_CASE(JonesHudDpadSlots, NonQolBuildLocksEveryModeOff);
+#endif
 }
 
 static void JonesHudDpadSlotsTest_RunAllTests(void)

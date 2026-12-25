@@ -278,6 +278,8 @@ static void JonesHudDpadTest_AssertStateEquals(const JonesHudDpadState* pExpecte
         &pActual->weaponInHand);
 }
 
+#ifdef J3D_QOL_IMPROVEMENTS
+
 TEST(JonesHudDpad, SnapshotReportsEverySlot)
 {
     JonesHudDpadTest_SetMode(JONESHUD_DPADMODE_ALWAYS);
@@ -749,8 +751,52 @@ TEST(JonesHudDpad, PreviousAndNextHoldWhileDisabledAndRefreshAfter)
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_SHOTGUN, pState->nextWeapon.inventoryId);
 }
 
+#else
+
+TEST(JonesHudDpad, NonQolBuildLocksEveryModeOff)
+{
+    JonesHudDpadTest_hasLighter        = 1;
+    JonesHudDpadTest_carriesLighter    = 1;
+    JonesHudDpadTest_lighterInHand     = 1;
+    JonesHudDpadTest_healthItem        = 39;
+    JonesHudDpadTest_carriedHealthItem = 39;
+    JonesHudDpadTest_healthCount       = 3.0f;
+    JonesHudDpadTest_weaponInHand      = SITHWEAPON_PISTOL;
+    JonesHudDpadTest_previousWeapon    = SITHWEAPON_MAUSER;
+    JonesHudDpadTest_nextWeapon        = SITHWEAPON_SHOTGUN;
+
+    JonesHudDpadState expected;
+    memset(&expected, 0, sizeof(expected));
+
+    JonesHudDpadTest_SetMode(JONESHUD_DPADMODE_FADE);
+    TEST_ASSERT_EQUAL_INT((int)JONESHUD_DPADMODE_OFF,
+        (int)JonesHudDpad_GetMode());
+    JonesHudDpad_Update();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+    JonesHudDpadTest_AssertStateEquals(&expected, JonesHudDpad_GetState());
+    TEST_ASSERT_EQUAL_INT(0, JonesHudDpadTest_numHealthCalls);
+    TEST_ASSERT_EQUAL_INT(0, JonesHudDpadTest_numInventoryCalls);
+    TEST_ASSERT_EQUAL_INT(0, JonesHudDpadTest_numLighterCalls);
+    TEST_ASSERT_EQUAL_INT(0, JonesHudDpadTest_numWeaponCalls);
+
+    JonesHudDpadTest_SetMode(JONESHUD_DPADMODE_ALWAYS);
+    TEST_ASSERT_EQUAL_INT((int)JONESHUD_DPADMODE_OFF,
+        (int)JonesHudDpad_GetMode());
+    JonesHudDpad_Update();
+    JonesHudDpad_NotifyPress();
+    TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.0f, JonesHudDpad_GetOpacity());
+    JonesHudDpadTest_AssertStateEquals(&expected, JonesHudDpad_GetState());
+    TEST_ASSERT_EQUAL_INT(0, JonesHudDpadTest_numHealthCalls);
+    TEST_ASSERT_EQUAL_INT(0, JonesHudDpadTest_numInventoryCalls);
+    TEST_ASSERT_EQUAL_INT(0, JonesHudDpadTest_numLighterCalls);
+    TEST_ASSERT_EQUAL_INT(0, JonesHudDpadTest_numWeaponCalls);
+}
+
+#endif
+
 TEST_GROUP_RUNNER(JonesHudDpad)
 {
+#ifdef J3D_QOL_IMPROVEMENTS
     RUN_TEST_CASE(JonesHudDpad, SnapshotReportsEverySlot);
     RUN_TEST_CASE(JonesHudDpad, DisabledWeaponsAndLighterKeepSnapshotAndFadeSteady);
     RUN_TEST_CASE(JonesHudDpad, DisabledUnownedItemsAreEmpty);
@@ -764,6 +810,9 @@ TEST_GROUP_RUNNER(JonesHudDpad)
     RUN_TEST_CASE(JonesHudDpad, HiddenWhileGameHudIsOff);
     RUN_TEST_CASE(JonesHudDpad, AlwaysIsOneWheneverVisible);
     RUN_TEST_CASE(JonesHudDpad, OffDoesNoWork);
+#else
+    RUN_TEST_CASE(JonesHudDpad, NonQolBuildLocksEveryModeOff);
+#endif
 }
 
 static void JonesHudDpadTest_RunAllTests(void)
