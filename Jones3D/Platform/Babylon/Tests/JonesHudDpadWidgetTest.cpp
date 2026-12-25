@@ -12,6 +12,7 @@
 #include <Jones3D/Platform/Babylon/JonesHudOverlay.h>
 #include <Jones3D/Platform/Babylon/JonesHudShapes.h>
 #include <Jones3D/Platform/Babylon/JonesHudWidget.h>
+#include <Jones3D/Platform/Babylon/JonesUiAssets.h>
 
 #include <sith/Devices/sithControl.h>
 #include <sith/Gameplay/sithInventory.h>
@@ -33,6 +34,7 @@
 #include <babylon/ui/Types.h>
 #include <babylon/uirender/RenderPainter.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <set>
@@ -62,6 +64,20 @@ namespace
         target.width  = kTargetWidth;
         target.height = kTargetHeight;
         return target;
+    }
+
+    struct DpadFontCounter
+    {
+        int calls = 0;
+        babylon::ui::FontId font = 0;
+    };
+
+    babylon::ui::FontId DpadCountingLoadFont(void* pUser, int canvasHeight)
+    {
+        (void)canvasHeight;
+        DpadFontCounter* pCounter = static_cast<DpadFontCounter*>(pUser);
+        ++pCounter->calls;
+        return pCounter->font;
     }
 
     template <typename T>
@@ -261,18 +277,32 @@ TEST_CASE("the default Modern bindings fill the four direction slots")
     CHECK(aActionSlot[3] == 2); // next weapon: right
 
     // Layout and whole-pixel rectangles.
-    CHECK(aSlots[0].slotRect.x == 530.0f);
-    CHECK(aSlots[0].slotRect.width == 41.0f);
-    CHECK(aSlots[0].iconRect.width == 35.0f);
-    CHECK(aSlots[1].slotRect.width == 33.0f);
-    CHECK(aSlots[1].iconRect.width == 26.0f);
+    CHECK(aSlots[0].slotRect.x == 561.0f);
+    CHECK(aSlots[0].slotRect.y == 408.0f);
+    CHECK(aSlots[0].slotRect.width == 25.0f);
+    CHECK(aSlots[0].iconRect.width == 21.0f);
+    CHECK(aSlots[1].slotRect.width == 20.0f);
+    CHECK(aSlots[1].iconRect.width == 16.0f);
     for ( std::size_t i = 0; i < count; ++i )
     {
         CHECK(aSlots[i].slotRect.x == std::round(aSlots[i].slotRect.x));
         CHECK(aSlots[i].slotRect.y == std::round(aSlots[i].slotRect.y));
+        CHECK(aSlots[i].slotRect.width == std::round(aSlots[i].slotRect.width));
+        CHECK(aSlots[i].slotRect.height == std::round(aSlots[i].slotRect.height));
         CHECK(aSlots[i].iconRect.x == std::round(aSlots[i].iconRect.x));
         CHECK(aSlots[i].iconRect.y == std::round(aSlots[i].iconRect.y));
     }
+
+    // The outer slots keep 32 units to the right edge and 25 below the bottom edge.
+    float rightEdge = 0.0f;
+    float bottomEdge = 0.0f;
+    for ( std::size_t i = 0; i < count; ++i )
+    {
+        rightEdge = std::max(rightEdge, aSlots[i].slotRect.x + aSlots[i].slotRect.width);
+        bottomEdge = std::max(bottomEdge, aSlots[i].slotRect.y + aSlots[i].slotRect.height);
+    }
+    CHECK(rightEdge == 640.0f - 32.0f);
+    CHECK(bottomEdge == 480.0f - 25.0f);
 
     CHECK(JonesHudDpadWidget_WantsDraw());
     render::CommandList list = test.device.beginFrame();
@@ -498,4 +528,34 @@ TEST_CASE("a D-pad press wakes the faded widget")
     CHECK(JonesHudDpad_GetOpacity() == 1.0f);
     CHECK(JonesHudDpadWidget_WantsDraw());
     input.apply(platform::GamepadButtonChanged{ 1u, platform::GamepadButton::DpadDown, false });
+}
+
+TEST_CASE("the D-pad widget loads its text font in Prepare and Draw loads nothing")
+{
+    WidgetTest test;
+    test.GamepadLastDevice();
+    test.FillAllSlots();
+    g_iconStub.ids = { 3, 5, 13 };
+    g_iconStub.generation = 1;
+
+    DpadFontCounter counter;
+    counter.font = JonesUiAssets_LoadFont(*test.painter, *test.testContext.pFileSystem,
+        "fonts/Jost[wght].ttf", 10.0f);
+    REQUIRE(counter.font != 0);
+
+    JonesHudWidgetFrame frame = test.Frame(*test.painter, 1.0f);
+    frame.font = counter.font;
+    frame.pfLoadFont = &DpadCountingLoadFont;
+    frame.pFontUser = &counter;
+
+    JonesHudDpadWidget_Prepare(frame);
+    CHECK(counter.calls == 1);
+    const int callsAfterPrepare = counter.calls;
+    JonesHudDpadWidget_Draw(frame);
+    CHECK(counter.calls == callsAfterPrepare);
+
+    // pfReset forgets the cached font id, so the next Prepare loads it again.
+    JonesHudDpadWidget_Reset();
+    JonesHudDpadWidget_Prepare(frame);
+    CHECK(counter.calls == callsAfterPrepare + 1);
 }

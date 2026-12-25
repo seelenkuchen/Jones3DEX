@@ -35,16 +35,17 @@
 namespace
 {
     constexpr float kJonesHudDpadCanvasHeight = 480.0f;
-    constexpr float kJonesHudDpadCenterX       = 90.0f;
-    constexpr float kJonesHudDpadCenterY       = 397.0f;
-    constexpr float kJonesHudDpadArmDistance   = 41.3f;
-    constexpr float kJonesHudDpadMiddleRadius  = 20.7f;
-    constexpr float kJonesHudDpadOuterRadius   = 16.7f;
-    constexpr float kJonesHudDpadMiddleIcon    = 35.0f;
-    constexpr float kJonesHudDpadOuterIcon     = 26.0f;
-    constexpr float kJonesHudDpadRingWidth     = 0.7f;
-    constexpr float kJonesHudDpadLighterRing   = 1.4f;
-    constexpr float kJonesHudDpadCountOffset   = 15.0f;
+    constexpr float kJonesHudDpadCenterX       = 66.8f;
+    constexpr float kJonesHudDpadCenterY       = 420.2f;
+    constexpr float kJonesHudDpadArmDistance   = 24.8f;
+    constexpr float kJonesHudDpadMiddleRadius  = 12.4f;
+    constexpr float kJonesHudDpadOuterRadius   = 10.0f;
+    constexpr float kJonesHudDpadMiddleIcon    = 21.0f;
+    constexpr float kJonesHudDpadOuterIcon     = 15.6f;
+    constexpr float kJonesHudDpadRingWidth     = 0.5f;
+    constexpr float kJonesHudDpadLighterRing   = 1.0f;
+    constexpr float kJonesHudDpadCountOffset   = 9.0f;
+    constexpr int   kJonesHudDpadTextFontHeight = 10;
 
     const babylon::ui::Color kJonesHudDpadDiscTint{ 0.0f, 0.0f, 0.0f, 0.5f };
     const babylon::ui::Color kJonesHudDpadRingTint{ 243.0f / 255.0f, 234.0f / 255.0f,
@@ -104,6 +105,7 @@ namespace
         babylon::ui::ImageId ringMiddleHot = 0;
         babylon::ui::ImageId ringOuter = 0;
         babylon::ui::ImageId ringOuterHot = 0;
+        babylon::ui::FontId textFont = 0;
         JonesHudDpadWidgetIconCache icons[kJonesHudDpadNumSlots];
     };
 
@@ -513,6 +515,10 @@ void JonesHudDpadWidget_Prepare(JonesHudWidgetFrame& frame)
         return;
     }
 
+    if ( g_images.textFont == 0 )
+    {
+        g_images.textFont = frame.LoadFont(kJonesHudDpadTextFontHeight);
+    }
     JonesHudDpadWidget_EnsureShapes(frame.painter, pixelScale);
 
     bool bUsed[kJonesHudDpadNumSlots] = { false, false, false, false, false };
@@ -558,6 +564,8 @@ void JonesHudDpadWidget_Draw(JonesHudWidgetFrame& frame)
     }
 
     babylon::uirender::RenderPainter& painter = frame.painter;
+    const babylon::ui::FontId textFont =
+        g_images.textFont != 0 ? g_images.textFont : frame.font;
     for ( std::size_t i = 0; i < numSlots; ++i )
     {
         const JonesHudDpadWidgetSlotDraw& draw = aSlots[i];
@@ -615,7 +623,7 @@ void JonesHudDpadWidget_Draw(JonesHudWidgetFrame& frame)
                     if ( !name.empty() )
                     {
                         const babylon::ui::Size textSize =
-                            painter.measureText(frame.font, name);
+                            painter.measureText(textFont, name);
                         const babylon::ui::Rect clipRect = draw.slotRect;
                         const babylon::ui::Rect textRect{
                             draw.centerX - draw.radius,
@@ -626,7 +634,7 @@ void JonesHudDpadWidget_Draw(JonesHudWidgetFrame& frame)
                         babylon::ui::Color textTint = kJonesHudDpadSilhouetteTint;
                         textTint.a = iconAlpha * fade;
                         painter.pushClip(clipRect);
-                        painter.drawText(frame.font, name, textRect,
+                        painter.drawText(textFont, name, textRect,
                             babylon::ui::TextAlign::Center, textTint);
                         painter.popClip();
                     }
@@ -639,7 +647,7 @@ void JonesHudDpadWidget_Draw(JonesHudWidgetFrame& frame)
         {
             char aCount[16] = { 0 };
             std::snprintf(aCount, sizeof(aCount), "%d", draw.pSlot->count);
-            const babylon::ui::Size textSize = painter.measureText(frame.font, aCount);
+            const babylon::ui::Size textSize = painter.measureText(textFont, aCount);
             const float centerX = draw.centerX + kJonesHudDpadCountOffset;
             const float centerY = draw.centerY + kJonesHudDpadCountOffset;
             const babylon::ui::Rect textRect{
@@ -650,7 +658,7 @@ void JonesHudDpadWidget_Draw(JonesHudWidgetFrame& frame)
             };
             babylon::ui::Color textTint = kJonesHudDpadSilhouetteTint;
             textTint.a = fade;
-            painter.drawText(frame.font, aCount, textRect, babylon::ui::TextAlign::Center,
+            painter.drawText(textFont, aCount, textRect, babylon::ui::TextAlign::Center,
                 textTint);
         }
     }

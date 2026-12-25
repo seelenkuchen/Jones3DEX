@@ -1186,15 +1186,16 @@ prompt. It wants to draw only for a last-used gamepad in the Modern style with o
 least one quick action bound to a D-pad direction, and it calls `JonesHudIcons_Request` while the mode is
 not Off. The active scheme's controller binding places lighter toggle, health, previous weapon and next
 weapon in the up/right/down/left slots they are bound to (an action on another button has no slot), with the
-weapon in hand in the middle. The canvas cross is centred at (canvasWidth - 90, 397), with radius 20.7 in
-the middle and 16.7 outside at 41.3; images are made at whole target pixels and placed on whole pixels. Discs
-and rings come from [`JonesHudShapes.cpp`](../../../Jones3D/Platform/Babylon/JonesHudShapes.cpp) (white
-antialiased CPU images tinted when drawn); silhouettes are made through `JonesHudIconImage_Make` from
-`JonesHudIcons_Get`, 35 px in the middle and 26 px outside, and cached by pixel size and icon generation.
-The widget's `pfPrepare` runs before the painter frame and releases the old images with `releaseImage` when
+weapon in hand in the middle. The canvas cross is centred at (canvasWidth - 66.8, 420.2), with radius 12.4 in
+the middle and 10.0 outside at 24.8, keeping 32 units to the right edge and 25 below the bottom edge; images
+are made at whole target pixels and placed on whole pixels. Discs and rings come from
+[`JonesHudShapes.cpp`](../../../Jones3D/Platform/Babylon/JonesHudShapes.cpp) (white antialiased CPU images
+tinted when drawn); silhouettes are made through `JonesHudIconImage_Make` from `JonesHudIcons_Get`, 21 px in
+the middle and 15.6 px outside, and cached by pixel size and icon generation. The widget's `pfPrepare` runs
+before the painter frame, loads its 10-unit text font and releases the old images with `releaseImage` when
 the pixel size or icon generation changes, while `pfReset` only forgets the ids when the host drops the
 painter. Before a finished icon set exists the slots draw discs only, without names; a single missing item
-in a finished set draws its name clipped to the slot, and a health count of 2 or more sits at (+15, +15)
+in a finished set draws its name clipped to the slot, and a health count of 2 or more sits at (+9, +9)
 from the slot's centre. Everything is multiplied by the fade opacity.
 
 ## Weapon Wheel Overlay
