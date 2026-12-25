@@ -147,8 +147,9 @@ the same moment with every shadow option off and with the Enhanced defaults
 
 Snow falls as single drifting flakes, breaking glass flies apart in turning shards, big explosions throw out a ring of
 embers, and flames flicker like flames: Indy's lighter, wall torches and open fires. With the options off each burst
-is one flat clump and the lighter burns with a steady light. Each pair is the same moment with the two options off and
-on; the glass and the explosion are staged test shots ([details](Docs/References/effects/README.md)).
+is one flat clump and the lighter burns with a steady light. A minecar's lamps get brighter with its speed and the red
+one glows on the track behind it. Each pair is the same moment with the options off and on; the glass, the explosion and
+the minecar ride are staged test shots ([details](Docs/References/effects/README.md)).
 
 | Off | On |
 |---|---|
@@ -156,6 +157,7 @@ on; the glass and the explosion are staged test shots ([details](Docs/References
 | ![Breaking glass as one clump](Docs/References/effects/glass-off.webp) | ![Breaking glass as single shards](Docs/References/effects/glass-on.webp) |
 | ![Explosion, original](Docs/References/effects/explosion-off.webp) | ![Explosion with a ring of embers](Docs/References/effects/explosion-on.webp) |
 | ![Lighter with a steady flame and light](Docs/References/effects/lighter-off.webp) | ![Lighter with a flickering flame and light](Docs/References/effects/lighter-on.webp) |
+| ![Minecar with steady lamps](Docs/References/effects/minecar-off.webp) | ![Minecar at speed, its red lamp glows on the track](Docs/References/effects/minecar-on.webp) |
 
 The redesigned menus (M7.6), captured from the windowed Babylon build; the [full set](Docs/References/M7.6/README.md)
 has ten screens, and the [M7 set](Docs/References/M7/README.md) shows the first version.
