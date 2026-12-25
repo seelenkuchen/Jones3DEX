@@ -23,6 +23,7 @@
 #include <sith/Engine/sithExplosionRing.h>
 #include <sith/Engine/sithFirelight.h> // Added: lighter flame flicker on the drawn light copy
 #include <sith/Engine/sithFirelightFlame.h> // Added: flame pose and glow scale for the drawn thing
+#include <sith/Engine/sithMineCarLamps.h> // Added: speed-dependent lamps on the drawn light copy
 #include <sith/Engine/sithParticleClouds.h>
 #include <sith/Engine/sithPuppet.h>
 #include <sith/Engine/sithRenderFadePlate.h>
@@ -1012,6 +1013,7 @@ void J3DAPI sithRender_BuildVisibleSector(SithSector* pSector, const rdClipFrust
                 // Added: flicker only the drawn light copy and position, never pThing itself.
                 rdVector3 lightPos = pThing->pos;
                 sithFirelight_Apply(pThing, &sithRender_aThingLights[sithRender_numThingLights], &lightPos);
+                sithMineCarLamps_ApplyRearLight(pThing, &sithRender_aThingLights[sithRender_numThingLights]); // Added
 
                 rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[sithRender_numThingLights], &lightPos);
                 ++sithRender_numThingLights;
@@ -1028,6 +1030,7 @@ void J3DAPI sithRender_BuildVisibleSector(SithSector* pSector, const rdClipFrust
                 sithRender_aThingLights[sithRender_numThingLights].color     = pThing->thingInfo.actorInfo.headLightIntensity;
                 sithRender_aThingLights[sithRender_numThingLights].minRadius = pThing->thingInfo.actorInfo.headLightIntensity.alpha;
                 sithRender_aThingLights[sithRender_numThingLights].maxRadius = pThing->thingInfo.actorInfo.headLightIntensity.alpha;
+                sithMineCarLamps_ApplyHeadLight(pThing, &sithRender_aThingLights[sithRender_numThingLights]); // Added
 
                 rdVector3 lightPos;
                 rdMatrix_TransformVector34(&lightPos, &pThing->thingInfo.actorInfo.lightOffset, &pThing->orient); // Fixed: Replaced clall to rdMatrix_TransformPoint34 with rdMatrix_TransformVector34
@@ -1412,6 +1415,7 @@ void sithRender_CollectThingLights(const SithThing* pThing)
             // Added: flicker only the drawn light copy and position, never pThing itself.
             rdVector3 lightPos = pThing->pos;
             sithFirelight_Apply(pThing, &sithRender_aThingLights[sithRender_numThingLights], &lightPos);
+            sithMineCarLamps_ApplyRearLight(pThing, &sithRender_aThingLights[sithRender_numThingLights]); // Added
 
             rdCamera_AddLight(rdCamera_g_pCurCamera, &sithRender_aThingLights[sithRender_numThingLights], &lightPos);
             ++sithRender_numThingLights;
@@ -1428,6 +1432,7 @@ void sithRender_CollectThingLights(const SithThing* pThing)
             sithRender_aThingLights[sithRender_numThingLights].color     = pThing->thingInfo.actorInfo.headLightIntensity;
             sithRender_aThingLights[sithRender_numThingLights].minRadius = pThing->thingInfo.actorInfo.headLightIntensity.alpha; // Fixed: Replaced assigning pThing->light.minRadius with headLightIntensity.alpha to match code in sithRender_BuildVisibleSector
             sithRender_aThingLights[sithRender_numThingLights].maxRadius = pThing->thingInfo.actorInfo.headLightIntensity.alpha; // Fixed: Replaced assigning pThing->light.maxRadius with headLightIntensity.alpha to match code in sithRender_BuildVisibleSector
+            sithMineCarLamps_ApplyHeadLight(pThing, &sithRender_aThingLights[sithRender_numThingLights]); // Added
 
             rdVector3 lightPos;
             rdMatrix_TransformVector34(&lightPos, &pThing->thingInfo.actorInfo.lightOffset, &pThing->orient); // Fixed: Replaced clall to rdMatrix_TransformPoint34 with rdMatrix_TransformVector34

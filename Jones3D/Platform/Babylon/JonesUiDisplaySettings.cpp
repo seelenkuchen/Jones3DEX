@@ -38,6 +38,7 @@
 
 #include <sith/Engine/sithCamera.h>
 #include <sith/Engine/sithFirelight.h> // Added: lighter flame flicker option
+#include <sith/Engine/sithMineCarLamps.h> // Added: minecar lamps option
 #include <sith/Engine/sithRender.h>
 #include <sith/World/sithModel.h>
 #include <sith/World/sithWorld.h>
@@ -164,6 +165,9 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
     model.bFirelightFlicker = J3D_QOL_VALUE(JonesUiDisplay_ReadConfigBool(
         JONESDISPLAY_CFG_ENGINE_RENDER_FIRELIGHTFLICKER,
         kJonesDisplayFirelightFlickerDefault) != 0, 0) != 0;
+    model.bMineCarLamps = J3D_QOL_VALUE(JonesUiDisplay_ReadConfigBool(
+        JONESDISPLAY_CFG_ENGINE_RENDER_MINECARLAMPS, kJonesDisplayMineCarLampsDefault) != 0,
+        0) != 0;
     model.motionBlur = std::clamp(JonesUiDisplay_ReadConfigInt(
         JONESDISPLAY_CFG_ENGINE_RENDER_MOTIONBLUR, J3D_QOL_VALUE(1, 0)), 0,
         (int)STD_ARRAYLEN(kJonesDisplayMotionBlurValues) - 1);
@@ -219,6 +223,7 @@ JonesUiDisplayModel JonesUiDisplay_LoadModel(const StdDisplayEnvironment* pDispl
     values.bLightShadows = model.bLightShadows;
     values.bTorchShadows = model.bTorchShadows;
     values.bFirelightFlicker = model.bFirelightFlicker;
+    values.bMineCarLamps = model.bMineCarLamps;
     values.motionBlur = JonesUiDisplay_MotionBlurIndex(model.motionBlur);
     values.bLensFlare = model.bLensFlare;
     values.bVignette = model.bVignette;
@@ -433,6 +438,10 @@ int JonesUiDisplay_Apply(const JonesUiDisplayModel& model,
     JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_FIRELIGHTFLICKER,
         bFirelightFlicker);
     sithFirelight_SetEnabled(bFirelightFlicker);
+    // Added: minecar lamps, applied at once the same way.
+    const bool bMineCarLamps = J3D_QOL_VALUE(values.bMineCarLamps ? 1 : 0, 0) != 0;
+    JonesUiDisplay_SetConfigBool(JONESDISPLAY_CFG_ENGINE_RENDER_MINECARLAMPS, bMineCarLamps);
+    sithMineCarLamps_SetEnabled(bMineCarLamps);
     if ( stdRenderBabylon_IsOpen() )
     {
         static_cast<void>(stdRenderBabylon_SetShadows(bShadows));

@@ -5,6 +5,8 @@
     glass, leaves and magic fly apart as separate pieces; big explosions throw out a ring of embers. Off in Retail.
   - Added: Flickering firelight (Options > Display). The lighter, torches and open fires flicker, and their shadows
     move with them; the lighter's flame moves too. Off in Retail.
+  - Added: Minecar lamps (Options > Display). The head light and the red rear light of a minecar get brighter and
+    larger with its speed and flicker near top speed, on enemy cars too. Off in Retail.
   - Removed: the performance level setting. The game always runs at the retail default level 4; an old
     `Jones.cfg` value and the level in an old savegame are ignored.
 

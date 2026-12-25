@@ -16,6 +16,7 @@ set(SITH_TEST_SOURCES
     ../Engine/Tests/sithParticleTest.c
     ../Engine/Tests/sithExplosionRingTest.c
     ../Engine/Tests/sithFirelightFlameTest.c
+    ../Engine/Tests/sithMineCarLampsTest.c
     ../Engine/Tests/sithParticleCloudsTest.c
     ../World/Tests/sithModelTest.c
     ../World/Tests/sithTemplateTest.c

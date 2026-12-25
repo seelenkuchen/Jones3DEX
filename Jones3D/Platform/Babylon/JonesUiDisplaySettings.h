@@ -88,6 +88,8 @@ struct JonesUiDisplayValues
     bool bTorchShadows = true;
     // Added: lighter flame flicker, a toggle (on in Enhanced, off in Retail/QOL-off).
     bool bFirelightFlicker = true;
+    // Added: minecar lamps that react to speed, a toggle (on in Enhanced, off in Retail/QOL-off).
+    bool bMineCarLamps = true;
     // Added: index into the camera motion-blur choices (Off, Low, Medium, High; Low at index 1 in
     // Enhanced).
     std::size_t motionBlur = 1;
@@ -153,6 +155,7 @@ struct JonesUiDisplayLayout
     std::size_t lightShadows = 0; // Added: M11.4 light shadows toggle
     std::size_t torchShadows = 0; // Added: M11.4b torch shadows toggle
     std::size_t firelightFlicker = 0; // Added: lighter flame flicker toggle
+    std::size_t mineCarLamps = 0; // Added: minecar lamps toggle
     std::size_t motionBlur = 0; // Added: M9.19 camera motion-blur level
     std::size_t lensFlare = 0; // Added: M9.18 lens flare toggle
     std::size_t vignette = 0; // Added: M9.18 vignette toggle
@@ -200,6 +203,7 @@ struct JonesUiDisplayModel
     bool bLightShadows = true;   // Added: engine.renderer.lightShadows
     bool bTorchShadows = true;   // Added: engine.renderer.torchShadows
     bool bFirelightFlicker = true; // Added: engine.renderer.firelight.flicker
+    bool bMineCarLamps = true;  // Added: engine.renderer.minecarLamps
     int motionBlur = 1;         // Added: engine.renderer.motionBlur, 0 off / 1 low / 2 medium / 3 high
     bool bLensFlare = true;     // Added: engine.renderer.lensFlare
     bool bVignette = false;     // Added: engine.renderer.vignette
