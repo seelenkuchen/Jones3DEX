@@ -1213,15 +1213,19 @@ was found, is usable (owned and available), is disabled and the stack count to s
 inventory menu's rule in [`JonesWeaponWheelCount.c`](../../../Jones3D/Display/JonesWeaponWheelCount.c): fists
 and machete show none, the whip only as the electric whip, the others when above 1, and a found weapon at 0
 shows 0. The snapshot is kept while the wheel fades out and cleared by a level change, a load or a reset.
-While the wheel is open the pad's left stick points at a place and holds Indy still; the right stick keeps
-turning the camera. A place whose weapon is assigned to the left or right slot shows that button's icon
-(12 units at radius 97 on the place's middle line) only when the place is found; an empty place shows no
-icon, while the slot itself stays assigned. A line below the ring at y 432 in the 14-unit HUD
-font reads "Assign using" with the bound button icons (and "or" between them) when the marked place holds
-a found weapon and at least one of the two buttons is bound. Its text comes through `JonesUiText_Get`, its
-icons follow the active scheme and last pad type like the interaction prompt, and both fade with the wheel
-and load their icons in `pfPrepare`. The little widget stays in
-[`JonesWeaponWheelSlotsHint.cpp`](../../../Jones3D/Platform/Babylon/JonesWeaponWheelSlotsHint.cpp).
+While a pad-opened wheel is open the pad's left stick points at a place and holds Indy still; the right
+stick keeps turning the camera. A keyboard-opened wheel is pointed by the mouse through
+`JonesWeaponWheelPointer` (a virtual pointer starting at the centre, 160 mouse units length 1, clamped to
+length 1, Y up positive); the camera look is held while it is open and for 100 ms after a normal close,
+and keyboard movement still works. One device owns a press until its button is released; the other device
+is ignored meanwhile. While the pad part is active, a place whose weapon is assigned to the left or right
+slot shows that button's icon (12 units at radius 97 on the place's middle line) only when the place is
+found; an empty place shows no icon, while the slot itself stays assigned. A line below the ring at y 432
+in the 14-unit HUD font reads "Assign using" with the bound button icons (and "or" between them) when the
+pad part is active and the marked place holds a found weapon and at least one of the two buttons is bound.
+Its text comes through `JonesUiText_Get`, its icons follow the active scheme and last pad type like the
+interaction prompt, and both fade with the wheel and load their icons in `pfPrepare`. The little widget
+stays in [`JonesWeaponWheelSlotsHint.cpp`](../../../Jones3D/Platform/Babylon/JonesWeaponWheelSlotsHint.cpp).
 
 The wheel is centred at (canvasWidth / 2, 233) in canvas units: the whole screen is dimmed black at 0.35, twelve
 ring segments (place 0 at the top, clockwise, 30 degrees each with a 0.8 degree gap at each side, inner radius
@@ -1238,9 +1242,10 @@ the target's pixels). Item names use the key table shared with the D-pad display
 
 Opening fades in and grows from 0.94 to 1 over 120 ms of real time; closing fades out over 100 ms showing what
 was last there. Real time matters because the game runs at a quarter speed while the wheel is open. A level
-change, a load or a reset hides it at once. The widget's `pfWantsPrepare` is true whenever the wheel is active
-for the player (setting on, Modern gamepad style, fixed tick on, a connected gamepad), even while closed; the
-host calls its `pfPrepare` then and the widget asks for the item icons with `JonesHudIcons_Request` and makes
+change, a load or a reset hides it at once. The widget's `pfWantsPrepare` is true whenever either part of the
+wheel is active for the player (setting on, fixed tick on, and either the Modern gamepad style with a
+connected gamepad or the Modern keyboard style with no action bound to Q), even while closed; the host
+calls its `pfPrepare` then and the widget asks for the item icons with `JonesHudIcons_Request` and makes
 the disc, segment and shaded icon images a few per frame and loads its fonts ahead of opening, so opening
 does not hitch. If the wheel opens
 before all are ready it draws what exists so far. Images are released and remade when the pixel size changes,

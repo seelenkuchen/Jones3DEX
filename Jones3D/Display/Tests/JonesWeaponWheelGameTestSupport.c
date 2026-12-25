@@ -4,6 +4,9 @@
 #include <stddef.h>
 
 #include <Jones3D/Display/JonesWeaponSlotsGame.h>
+#include <Jones3D/Display/JonesWeaponWheel.h>
+
+#include <sith/Devices/sithControl.h>
 
 #include <std/General/stdControl.h>
 
@@ -34,4 +37,19 @@ void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
         pOut->bRightHeld = false;
         pOut->bFocused   = true;
     }
+}
+
+bool J3DAPI sithControl_IsModernKeyboardStyle(void)
+{
+    return false;
+}
+
+bool J3DAPI sithControl_IsKeyboardKeyBound(size_t controlId)
+{
+    (void)controlId;
+    return false;
+}
+
+void JonesWeaponWheelInput_Reset(void)
+{
 }

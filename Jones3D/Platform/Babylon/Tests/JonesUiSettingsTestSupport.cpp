@@ -266,6 +266,10 @@ extern "C" void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut)
     }
 }
 
+extern "C" void JonesWeaponWheelInput_Reset(void)
+{
+}
+
 extern "C" void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
 {
     if ( pOut )

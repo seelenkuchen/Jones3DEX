@@ -603,6 +603,31 @@ bool J3DAPI sithControl_IsJoystickControlBound(SithControlFunction keyId, size_t
     return false;
 }
 
+// Added: true when any action has a keyboard binding for controlId.
+bool J3DAPI sithControl_IsKeyboardKeyBound(size_t controlId)
+{
+    if ( !STDCONTROL_ISKEYBOARDBUTTON(controlId) )
+    {
+        return false;
+    }
+
+    for ( size_t funcId = 0; funcId < SITHCONTROL_MAXFUNCTIONS; ++funcId )
+    {
+        for ( size_t i = 0; i < aControlBindings[funcId].numBindings; ++i )
+        {
+            const SithControlBinding* pBinding = &aControlBindings[funcId].aBindings[i];
+            if ( (pBinding->flags & SITHCONTROLBIND_KEYCONTROL) != 0
+                && (pBinding->flags & SITHCONTROLBIND_AXISCONTROL) == 0
+                && pBinding->controlId == controlId )
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 void sithControl_AwaitKeyRelease(void)
 {
     sithControl_DropQueuedPress(); // Added: a pause boundary drops a queued press too

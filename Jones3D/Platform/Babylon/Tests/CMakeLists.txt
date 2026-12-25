@@ -84,6 +84,8 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelAllowed.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelCount.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelOwner.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelPointer.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Play/jonesInventory.c"
     # Added: the release table the menu language detection reads through JonesMain_GetDataRelease;
     # the test stubs that getter, so only this table module is compiled in.
@@ -248,4 +250,32 @@ set_tests_properties(Jones3D.GogInstaller PROPERTIES
     LABELS "unit;Jones3D"
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     TIMEOUT 120
+)
+
+# Added: the Babylon weapon wheel input reader's Q and mouse reporting across simulation ticks.
+# The test supplies the shared event pump and game focus stubs, so only the reader and a real
+# InputState are exercised.
+add_executable(JonesWeaponWheelInputTests
+    JonesWeaponWheelInputTest.cpp
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelInput.cpp"
+)
+target_include_directories(JonesWeaponWheelInputTests PRIVATE
+    "${JONES3D_UI_TEST_ROOT}"
+)
+target_compile_definitions(JonesWeaponWheelInputTests PRIVATE J3D_TEST)
+
+target_link_libraries(JonesWeaponWheelInputTests PRIVATE
+    Libs
+    babylon::input
+    babylon_doctest_main
+)
+set_target_properties(JonesWeaponWheelInputTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+    LINKER_LANGUAGE CXX
+)
+
+add_test(NAME Jones3D.WeaponWheelInput COMMAND JonesWeaponWheelInputTests)
+set_tests_properties(Jones3D.WeaponWheelInput PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
 )

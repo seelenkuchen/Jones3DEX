@@ -543,6 +543,36 @@ TEST(sithControl, JoystickControlBindingQuerySeesButtonsAndAxesOnly)
     TEST_ASSERT_FALSE(sithControl_IsJoystickControlBound(SITHCONTROL_JUMP, button));
 }
 
+TEST(sithControl, KeyboardKeyBindingQuerySeesOnlyKeyboardBindings)
+{
+    const size_t button = STDCONTROL_JOYSTICK_GETBUTTON(0, 3);
+    const size_t aid    = STDCONTROL_GET_JOYSTICK_AXIS_RX(0);
+    const size_t axis   = aid | STDCONTROL_AID_POSITIVE_AXIS;
+    stdControl_RegisterAxis(aid, -32768, 32767, 0.0f);
+
+    // The setup already bound FORWARD to Up.
+    TEST_ASSERT_TRUE(sithControl_IsKeyboardKeyBound(STDKEY_UP));
+    TEST_ASSERT_FALSE(sithControl_IsKeyboardKeyBound(STDKEY_Q));
+
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, STDKEY_Q, (SithControlBindFlag)0);
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, button, (SithControlBindFlag)0);
+    TEST_ASSERT_NOT_NULL(sithControl_BindAxis(SITHCONTROL_WEAPONTOGGLE, axis,
+        (SithControlBindFlag)0));
+    TEST_ASSERT_TRUE(sithControl_IsKeyboardKeyBound(STDKEY_Q));
+
+    // The bound action still reads its keyboard key.
+    TEST_ASSERT_TRUE(stdControl_QueueKeyEvent(STDKEY_Q, 1));
+    sithControl_ReadControls();
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, NULL));
+
+    // Joystick controls and non-keyboard ids are not keyboard key bindings.
+    TEST_ASSERT_FALSE(sithControl_IsKeyboardKeyBound(button));
+    TEST_ASSERT_FALSE(sithControl_IsKeyboardKeyBound(axis));
+    TEST_ASSERT_FALSE(sithControl_IsKeyboardKeyBound(STDCONTROL_KID_MOUSE_LBUTTON));
+    TEST_ASSERT_FALSE(sithControl_IsKeyboardKeyBound(STDCONTROL_MAX_KEYBOARD_BUTTONS));
+    TEST_ASSERT_FALSE(sithControl_IsKeyboardKeyBound((size_t)-1));
+}
+
 TEST_GROUP_RUNNER(sithControl)
 {
     RUN_TEST_CASE(sithControl, OverrideReportsPressEdgesAndAxes);
@@ -561,4 +591,5 @@ TEST_GROUP_RUNNER(sithControl)
     RUN_TEST_CASE(sithControl, MutedJoystickAxisIsSkipped);
     RUN_TEST_CASE(sithControl, ResetTurnsTheMuteBackOff);
     RUN_TEST_CASE(sithControl, JoystickControlBindingQuerySeesButtonsAndAxesOnly);
+    RUN_TEST_CASE(sithControl, KeyboardKeyBindingQuerySeesOnlyKeyboardBindings);
 }

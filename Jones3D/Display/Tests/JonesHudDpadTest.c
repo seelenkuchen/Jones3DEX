@@ -31,6 +31,11 @@ bool JonesWeaponWheelGame_IsActive(void)
     return false;
 }
 
+bool JonesWeaponWheelGame_IsPadActive(void)
+{
+    return false;
+}
+
 SithWeaponId sithWeaponSlots_Get(SithWeaponSlot slot)
 {
     (void)slot;

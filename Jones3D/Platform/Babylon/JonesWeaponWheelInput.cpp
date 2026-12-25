@@ -2,7 +2,9 @@
 // last pumped platform events, so the wheel runs on rendered frames without waiting for a tick.
 // The button is held when any joystick control bound to WEAPONTOGGLE (a button, a D-pad
 // direction or a trigger/axis) is active on any connected pad; the left stick comes from the pad
-// whose bound control is held, else the first connected pad. Focus is the game's own activation
+// whose bound control is held, else the first connected pad. Q comes from the keyboard and the
+// mouse motion is the change in the state's total travel since the previous read, so motion
+// survives the per-tick beginFrame and is reported once. Focus is the game's own activation
 // state, the one JonesBabylon.c hands to JonesMain_OnAppActivate.
 #include <Jones3D/Display/JonesWeaponWheel.h>
 
@@ -25,6 +27,18 @@
 #include <cstddef>
 #include <vector>
 
+namespace
+{
+    double g_lastMouseTravelX;
+    double g_lastMouseTravelY;
+    bool   g_hasMouseTravel;
+}
+
+extern "C" void JonesWeaponWheelInput_Reset(void)
+{
+    g_hasMouseTravel = false;
+}
+
 extern "C" void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut)
 {
     if ( !pOut )
@@ -34,12 +48,30 @@ extern "C" void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut)
 
     pOut->msecNow     = stdPlatform_GetTimeMsec();
     pOut->bButtonHeld = false;
+    pOut->bKeyHeld    = false;
     pOut->stickX      = 0.0f;
     pOut->stickY      = 0.0f;
+    pOut->mouseDeltaX = 0.0;
+    pOut->mouseDeltaY = 0.0;
     pOut->bFocused    = JonesMain_IsAppActive();
 
     stdBabylonEvents_Pump();
     const babylon::input::InputState& rInput = stdBabylonEvents_InputState();
+
+    pOut->bKeyHeld = rInput.keyDown(babylon::platform::Key::Q);
+
+    // Added: the mouse motion since the previous read. The state keeps its total travel across
+    // beginFrame; a reset drops the unread motion, so its first read reports none.
+    const double travelX = rInput.mouseTravelX();
+    const double travelY = rInput.mouseTravelY();
+    if ( g_hasMouseTravel )
+    {
+        pOut->mouseDeltaX = travelX - g_lastMouseTravelX;
+        pOut->mouseDeltaY = -(travelY - g_lastMouseTravelY); // event Y is down, the wheel's Y is up
+    }
+    g_lastMouseTravelX = travelX;
+    g_lastMouseTravelY = travelY;
+    g_hasMouseTravel   = true;
 
     const std::vector<babylon::platform::GamepadId>& rPads = rInput.gamepads();
     const size_t numPads = std::min(rPads.size(),

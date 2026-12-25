@@ -83,7 +83,7 @@ namespace
 
     bool JonesWeaponWheelSlotsHint_ShouldShow(void)
     {
-        if ( !JonesWeaponWheelGame_IsActive() )
+        if ( !JonesWeaponWheelGame_IsPadActive() )
         {
             return false;
         }
@@ -226,7 +226,7 @@ namespace
     std::size_t JonesWeaponWheelSlotsHint_BuildAssignedIcons(const Geometry& geometry,
         float scale, AssignedIcon* pOut, std::size_t maxIcons)
     {
-        if ( !pOut || maxIcons == 0u || !JonesWeaponWheelGame_IsActive() )
+        if ( !pOut || maxIcons == 0u || !JonesWeaponWheelGame_IsPadActive() )
         {
             return 0u;
         }

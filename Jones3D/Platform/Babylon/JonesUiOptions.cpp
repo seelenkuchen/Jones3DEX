@@ -257,7 +257,8 @@ namespace
         screen.help[layout.dpadDisplay] =
             JonesUiText_Get("Show what the gamepad's quick buttons do.");
         screen.help[layout.weaponWheel] =
-            JonesUiText_Get("Hold the draw button to pick a weapon and assign it to the D-pad.");
+            JonesUiText_Get("Hold the draw button, or Q with Modern keyboard controls, to "
+                "pick a weapon. D-pad left or right assigns it.");
         screen.help[layout.weaponWheelSlowMotion] =
             JonesUiText_Get("Slow the game down while the weapon wheel is open.");
         screen.help[layout.quickWhip] =

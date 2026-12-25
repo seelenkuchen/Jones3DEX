@@ -29,12 +29,12 @@
 
 TEST_GROUP(JonesWeaponWheelMovementHold);
 
-static SithThing*      sithPlayer_g_pLocalPlayerThing;
-static int             sithPlayerControls_g_bCutsceneMode;
-static SithCameraState sithCamera_g_stateFlags;
-static int             JonesConsole_g_bVisible;
-static int             jonesCog_g_bShowHealthHUD;
-static float           sithTime_g_secGameTime;
+SithThing*      sithPlayer_g_pLocalPlayerThing;
+int             sithPlayerControls_g_bCutsceneMode;
+SithCameraState sithCamera_g_stateFlags;
+int             JonesConsole_g_bVisible;
+int             jonesCog_g_bShowHealthHUD;
+float           sithTime_g_secGameTime;
 
 static SithThing JonesWeaponWheelMovementHoldTest_playerThing;
 static SithPlayer JonesWeaponWheelMovementHoldTest_player;
@@ -75,6 +75,10 @@ void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut)
     pOut->bFocused    = JonesWeaponWheelMovementHoldTest_bFocused;
 }
 
+void JonesWeaponWheelInput_Reset(void)
+{
+}
+
 void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
 {
     pOut->bLeftHeld  = false;
@@ -104,6 +108,17 @@ int sithTime_IsPaused(void)
 bool J3DAPI sithControl_IsModernGamepadStyle(void)
 {
     return JonesWeaponWheelMovementHoldTest_bModernGamepad;
+}
+
+bool J3DAPI sithControl_IsModernKeyboardStyle(void)
+{
+    return false;
+}
+
+bool J3DAPI sithControl_IsKeyboardKeyBound(size_t controlId)
+{
+    (void)controlId;
+    return false;
 }
 
 bool JonesFixedTick_IsEnabled(void)

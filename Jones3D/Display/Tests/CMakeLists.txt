@@ -181,6 +181,8 @@ add_executable(jonesWeaponWheelGameTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponSlotsGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelOwner.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelPointer.c"
 )
 target_include_directories(jonesWeaponWheelGameTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
 target_compile_definitions(jonesWeaponWheelGameTests PRIVATE J3D_TEST)
@@ -271,6 +273,8 @@ add_executable(jonesWeaponWheelMovementHoldTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponSlotsGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelOwner.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelPointer.c"
 )
 target_include_directories(jonesWeaponWheelMovementHoldTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
 target_compile_definitions(jonesWeaponWheelMovementHoldTests PRIVATE J3D_TEST)
@@ -431,6 +435,97 @@ source_group("Tests" FILES
 
 add_test(NAME Jones3D.WeaponWheelCount COMMAND jonesWeaponWheelCountTests)
 set_tests_properties(Jones3D.WeaponWheelCount PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the weapon wheel's virtual mouse pointer, pure and tested for units, clamping and
+# non-finite motion.
+add_executable(jonesWeaponWheelPointerTests
+    JonesWeaponWheelPointerTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelPointer.c"
+)
+target_include_directories(jonesWeaponWheelPointerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesWeaponWheelPointerTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_WEAPONWHEELPOINTER_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesWeaponWheelPointerTests PRIVATE
+        ${JONES3D_WEAPONWHEELPOINTER_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesWeaponWheelPointerTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_WEAPONWHEELPOINTER_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesWeaponWheelPointerTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesWeaponWheelPointerTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesWeaponWheelPointerTest.c
+)
+
+add_test(NAME Jones3D.WeaponWheelPointer COMMAND jonesWeaponWheelPointerTests)
+set_tests_properties(Jones3D.WeaponWheelPointer PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the weapon wheel on Modern keyboard and mouse, with the game connection, owner,
+# pointer and state machine compiled against stubs for the input reader and simulation state.
+add_executable(jonesWeaponWheelKeyboardTests
+    JonesWeaponWheelKeyboardTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelAllowed.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponPendingKey.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponSlotsGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelOwner.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelPointer.c"
+)
+target_include_directories(jonesWeaponWheelKeyboardTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesWeaponWheelKeyboardTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_WEAPONWHEELKEYBOARD_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesWeaponWheelKeyboardTests PRIVATE
+        ${JONES3D_WEAPONWHEELKEYBOARD_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesWeaponWheelKeyboardTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_WEAPONWHEELKEYBOARD_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesWeaponWheelKeyboardTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesWeaponWheelKeyboardTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesWeaponWheelKeyboardTest.c
+)
+
+add_test(NAME Jones3D.WeaponWheelKeyboard COMMAND jonesWeaponWheelKeyboardTests)
+set_tests_properties(Jones3D.WeaponWheelKeyboard PROPERTIES
     LABELS "unit;Jones3D"
     TIMEOUT 60
 )

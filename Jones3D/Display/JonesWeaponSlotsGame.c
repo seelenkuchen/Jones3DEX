@@ -26,7 +26,7 @@ static bool JonesWeaponSlotsGame_bMuted;
 
 bool JonesWeaponSlotsGame_IsActive(void)
 {
-    return JonesWeaponWheelGame_IsActive();
+    return JonesWeaponWheelGame_IsPadActive(); // Added: the D-pad slots belong to the pad part
 }
 
 void JonesWeaponSlotsGame_Reset(void)

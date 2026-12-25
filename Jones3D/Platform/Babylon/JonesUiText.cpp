@@ -162,9 +162,10 @@ namespace
         { "Gamepad style", "Stil Gamepad" },
         { "Gameplay", "Spiel" },
         { "Hi-poly models", "Detaillierte Objekte" },
-        { "Hold the draw button to pick a weapon and assign it to the D-pad.",
-            "Waffentaste halten, um eine Waffe zu w\xC3\xA4hlen und sie auf das Steuerkreuz "
-            "zu legen." },
+        { "Hold the draw button, or Q with Modern keyboard controls, to pick a weapon. "
+            "D-pad left or right assigns it.",
+            "Waffentaste halten, oder Q bei moderner Tastatursteuerung, um eine Waffe zu "
+            "w\xC3\xA4hlen. Steuerkreuz links oder rechts weist sie zu." },
         { "How bright light looks. Filmic is softer, Clamp is the original. Takes effect after "
             "a restart.",
             "Wie helles Licht aussieht. Filmisch ist weicher, Clamp ist das Original. "

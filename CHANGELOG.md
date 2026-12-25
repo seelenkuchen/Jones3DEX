@@ -4,9 +4,11 @@
     hand. It fades out when unused; off in Retail.
   - Added: a weapon wheel (Options > Gameplay). With a gamepad in the Modern style, hold Y to open a wheel of
     your weapons and pick one with the left stick; a quick tap of Y still draws or holsters, and the game
-    slows down while the wheel is open. Press D-pad left or right while a weapon is marked to put it on
-    that button: a press of the button then draws that weapon, and the two slots travel with your saves.
-    Both can be switched off; off in Retail.
+    slows down while the wheel is open. With the keyboard and mouse in the Modern style, when no action is
+    bound to Q, hold Q to open it and point with the mouse, then release to pick; a tap of Q does nothing,
+    and the mouse does not turn the camera while the wheel is open or just after it closes. Press D-pad left
+    or right while a weapon is marked to put it on that button: a press of the button then draws that weapon,
+    and the two slots travel with your saves. Both can be switched off; off in Retail.
 
 ## Jones3D EX 0.9.0
   - Fixed: water ripples now distort the water (rivers such as Tian Shan's, and the view under water); before,

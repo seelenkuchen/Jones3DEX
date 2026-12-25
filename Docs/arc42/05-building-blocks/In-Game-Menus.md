@@ -71,7 +71,7 @@ no user copy of its own, so a later change to the shipped defaults reaches the p
 | L3 | Crawl |
 | R3 | Look |
 | D-pad up / down | Toggle light / Health |
-| D-pad left / right | Previous / next weapon (or the two weapon wheel slots while the wheel feature is active) |
+| D-pad left / right | Previous / next weapon (or the two weapon wheel slots while the wheel's pad part is active) |
 | Back (View) | Interface (inventory) |
 
 ## Rules

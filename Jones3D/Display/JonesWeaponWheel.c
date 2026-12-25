@@ -217,7 +217,8 @@ JonesWeaponWheelResult JonesWeaponWheel_Update(const JonesWeaponWheelInput* pInp
         else
         {
             const int32_t elapsed = (int32_t)(pInput->msecNow - JonesWeaponWheel_msecPressed);
-            if ( elapsed >= 0 && (uint32_t)elapsed < JONESWEAPONWHEEL_HOLD_MS )
+            if ( elapsed >= 0 && (uint32_t)elapsed < JONESWEAPONWHEEL_HOLD_MS
+                && !pInput->bSuppressTap ) // Added: a suppressed tap sends nothing
             {
                 result = JONESWEAPONWHEEL_RESULT_TOGGLE;
             }

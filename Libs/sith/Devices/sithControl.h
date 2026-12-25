@@ -77,6 +77,11 @@ void J3DAPI sithControl_SetGamepadKeyMuted(SithControlFunction keyId, bool bMute
 // direction flags as passed to sithControl_BindAxis. Keyboard and mouse bindings answer false.
 bool J3DAPI sithControl_IsJoystickControlBound(SithControlFunction keyId, size_t controlId); // Added
 
+// Added: true when any function has a keyboard binding for the keyboard key controlId (a
+// STDKEY_* id). Joystick controls, mouse buttons, axes and ids outside the keyboard range
+// answer false.
+bool J3DAPI sithControl_IsKeyboardKeyBound(size_t controlId); // Added
+
 // Added: every action key function (all but walk, turn and run) reads released until its real
 // bindings read released once. Called when a pause ends so the button that left a menu doesn't
 // act in the game. A no-op in non-QOL builds. Modern key overrides are not affected.

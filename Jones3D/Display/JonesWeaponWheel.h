@@ -25,17 +25,25 @@ typedef struct sJonesWeaponWheelPlace
     bool         bAvailable;
 } JonesWeaponWheelPlace;
 
-// Added: everything one rendered frame tells the wheel. stickX and stickY are the left stick,
-// -1..1 with X to the right and Y up. bFocused is the game window's focus, bAllowed the game's
-// allowed state.
+// Added: everything one rendered frame tells the wheel. stickX and stickY are the pointing
+// input, -1..1 with X to the right and Y up. bButtonHeld is the draw control the game layer
+// chose (the pad button or the keyboard's Q). bSuppressTap makes a release inside the 200 ms
+// hold send no toggle. bFocused is the game window's focus, bAllowed the game's allowed state.
+// bKeyHeld, mouseDeltaX and mouseDeltaY are the raw readers' additions: Q held and the mouse
+// movement since the previous read in mouse units (160 units length 1, Y up positive); the
+// state machine ignores them.
 typedef struct sJonesWeaponWheelInput
 {
     uint32_t              msecNow; // real time, milliseconds
     bool                  bButtonHeld;
+    bool                  bKeyHeld;
     float                 stickX;
     float                 stickY;
+    double                mouseDeltaX;
+    double                mouseDeltaY;
     bool                  bFocused;
     bool                  bAllowed;
+    bool                  bSuppressTap;
     JonesWeaponWheelPlace aPlaces[JONESWEAPONWHEEL_NUMPLACES];
     SithWeaponId          weaponInHand;
 } JonesWeaponWheelInput;
@@ -72,9 +80,10 @@ typedef struct sJonesWeaponWheelState
 void JonesWeaponWheel_Reset(void);
 
 // Added: advances the state machine by one rendered frame. A press that begins outside
-// bAllowed/bFocused does nothing, also on release. A tap released within 200 ms returns TOGGLE;
-// a hold of 200 ms opens the wheel and a release picks the pointed place when it is owned,
-// available and not the weapon in hand. A stick already deflected at opening does not point
+// bAllowed/bFocused does nothing, also on release. A tap released within 200 ms returns TOGGLE,
+// unless bSuppressTap is set, in which case it sends nothing; a hold of 200 ms opens the wheel
+// and a release picks the pointed place when it is owned, available and not the weapon in
+// hand. A stick already deflected at opening does not point
 // until it has been below 0.5 once or turned more than 20 degrees from its opening direction;
 // until then the weapon in hand stays marked and a release picks nothing. A time jump (clock
 // going backwards or a frame long enough that a closed press is released at 200 ms or more)
@@ -87,12 +96,17 @@ JonesWeaponWheelResult JonesWeaponWheel_Update(const JonesWeaponWheelInput* pInp
 const JonesWeaponWheelState* JonesWeaponWheel_GetState(void);
 bool JonesWeaponWheel_IsOpen(void);
 
-// Added: reads the pad for one rendered frame through the platform column. It writes msecNow,
-// bButtonHeld, stickX, stickY (the left stick) and bFocused and leaves bAllowed, aPlaces and
-// weaponInHand as the caller set them. Implemented in Platform/Null (no pad: released and
-// centred) and Platform/Babylon (the live InputState, the pad used last and every joystick
-// control bound to WEAPONTOGGLE).
+// Added: reads the raw devices for one rendered frame through the platform column. It writes
+// msecNow, bButtonHeld (the pad's WEAPONTOGGLE binding), bKeyHeld (Q held), stickX, stickY (the
+// left stick), mouseDeltaX, mouseDeltaY (mouse motion since the previous read in mouse units,
+// 160 units length 1, Y up positive) and bFocused, and leaves bAllowed, aPlaces, weaponInHand,
+// bSuppressTap and bButtonHeld's keyboard choice to the game layer. Implemented in
+// Platform/Null (no devices: released, centred, no mouse motion) and Platform/Babylon (the live
+// InputState, the pad used last and every joystick control bound to WEAPONTOGGLE).
 void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut);
+
+// Added: forgets mouse motion not yet read, so the next read reports none. Called on a reset.
+void JonesWeaponWheelInput_Reset(void);
 
 J3D_EXTERN_C_END
 #endif // JONES3D_DISPLAY_JONESWEAPONWHEEL_H

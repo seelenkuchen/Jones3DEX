@@ -177,7 +177,7 @@ static JonesHudDpadState JonesHudDpad_TakeSnapshot(SithThing* pThing)
     snapshot.weaponInHand.bAvailable   = inHand != SITHWEAPON_NO_WEAPON;
     snapshot.weaponInHand.bInHand      = inHand != SITHWEAPON_NO_WEAPON;
 
-    if ( JonesWeaponWheelGame_IsActive() )
+    if ( JonesWeaponWheelGame_IsPadActive() ) // Added: assigned slots only for the pad part
     {
         snapshot.previousWeapon = JonesHudDpad_TakeAssignedSlot(pThing,
             SITHWEAPONSLOT_LEFT, inHand);

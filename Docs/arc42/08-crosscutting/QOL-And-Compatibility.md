@@ -182,39 +182,51 @@ The important architectural point is that the upper scene-building logic in `sit
 
 With a gamepad in the Modern style the draw or holster button (Y by default) has a hold action:
 released within 200 ms it acts at the release, while held for 200 ms it opens the twelve-place
-weapon wheel and the left stick points at a place. A stick already pushed at opening does not
-point until it has returned below 0.5 once or turned more than 20 degrees from its opening
-direction; until then the weapon in hand stays marked and a release changes nothing. Releasing
-picks that place through the same weapon select key as the number keys; picking the whip on the
-wheel only selects it, because the quick-whip target check skips a queued select press while the
-real key `1` and LB keep their quick whip. The state machine (`JonesWeaponWheel`) is pure; the
-game connection reads the live pad from the Babylon input state once per rendered frame on real
-time, before the fixed tick, and hands the simulation one queued key press for that tick.
+weapon wheel and the left stick points at a place. With the keyboard and mouse in the Modern
+style, when no action is bound to Q, holding Q for 200 ms opens the same wheel and the mouse
+points it through a virtual pointer starting at the centre (160 mouse units length 1, clamped to
+length 1, Y up positive); releasing Q picks, a shorter tap does nothing, and the mouse look is
+held while open and for 100 ms after a normal close while keyboard movement keeps working. One
+device owns a press until its button is released; the other device is ignored meanwhile and only
+the owner points the wheel. A stick already pushed at opening does not point until it has
+returned below 0.5 once or turned more than 20 degrees from its opening direction; until then the
+weapon in hand stays marked and a release changes nothing. Releasing picks that place through the
+same weapon select key as the number keys; picking the whip on the wheel only selects it, because
+the quick-whip target check skips a queued select press while the real key `1` and LB keep their
+quick whip. The state machine (`JonesWeaponWheel`) is pure; the game connection reads the live
+devices from the Babylon input state once per rendered frame on real time, before the fixed tick,
+and hands the simulation one queued key press for that tick.
 
 The pad buttons bound to previous and next weapon (D-pad left and right by default) become two
-assigned weapon slots while the wheel's pad feature is active. While the wheel is open a press
-edge assigns the marked found place's weapon to that slot (moving it from the other slot, freeing
-it if already there, or replacing the old weapon) without picking or closing the wheel; a press
-begun while open does nothing after closing until released and pressed again. While closed an
-assigned slot draws its weapon through the same queued select key as a wheel pick (waiting up to
-one second in the air; the whip is not a quick whip), while a free slot does nothing; the pad
-previous/next keys no longer cycle weapons while active. The slots live in `sithWeaponSlots`, are
-cleared only by a new game's inventory reset, carry across levels, stay assigned but empty while
-the weapon is not owned, and are stored in the save trailer (ADR-0050, `Docs/Formats/NDS-Trailer.md`).
-With the wheel switched off, in the Classic style and in Retail the pad buttons stay previous and
-next as before.
+assigned weapon slots while the wheel's pad part is active. While the wheel is open a press edge
+assigns the marked found place's weapon to that slot (moving it from the other slot, freeing it if
+already there, or replacing the old weapon) without picking or closing the wheel; a press begun
+while open does nothing after closing until released and pressed again. While closed an assigned
+slot draws its weapon through the same queued select key as a wheel pick (waiting up to one second
+in the air; the whip is not a quick whip), while a free slot does nothing; the pad previous/next
+keys no longer cycle weapons while active. The slots, their D-pad display, the hint line and the
+button icons on the ring belong to the pad part only; with only the keyboard part active they
+behave as if the wheel were off. The slots live in `sithWeaponSlots`, are cleared only by a new
+game's inventory reset, carry across levels, stay assigned but empty while the weapon is not
+owned, and are stored in the save trailer (ADR-0050, `Docs/Formats/NDS-Trailer.md`).
+With the wheel switched off, in the Classic keyboard or Classic gamepad style and in Retail the
+pad buttons stay previous and next as before.
 
 `gameplay.weaponWheel` turns the wheel on in Enhanced and is locked off in the Retail profile and
 QOL-off builds. `gameplay.weaponWheelSlowMotion` is its simulation part: while the wheel is open
 the fixed tick's clock is scaled to 0.25 of real time, so the same 20 ms ticks arrive four times
 less often. Both default to on in Enhanced, are locked off in Retail, and missing keys are not
-written until changed in Options. Keyboard, Classic gamepad, Retail and the wheel switched off
-keep the original press-time toggle. While the wheel is open the left stick does not move Indy
-(its X and Y axes are held at zero in `stdControl`); keyboard movement, jumping and the other
-buttons still work, and the right stick still turns the camera. If the wheel closes normally with
-the stick still pushed, movement stays held until the stick has been below 0.3 once or 400 ms of
-real time have passed, whichever comes first, without slow motion; a reset, focus loss, menu,
-cutscene, disallowed state, or the feature becoming inactive releases it at once. The wheel does
+written until changed in Options. Classic keyboard, Classic gamepad, Retail and the wheel
+switched off keep the original press-time toggle. The wheel's pad part needs the Modern gamepad
+style and a connected gamepad; its keyboard part needs the Modern keyboard style and no action
+bound to Q, and does not need a gamepad. While a pad-opened wheel is open the left stick does not
+move Indy (its X and Y axes are held at zero in `stdControl`); keyboard movement, jumping and the
+other buttons still work, and the right stick still turns the camera. If a pad-opened wheel closes
+normally with the stick still pushed, movement stays held until the stick has been below 0.3 once
+or 400 ms of real time have passed, whichever comes first, without slow motion; a reset, focus
+loss, menu, cutscene, disallowed state, or the feature becoming inactive releases it at once. A
+keyboard-opened wheel holds the camera look while open and for 100 ms after a normal close; style
+change, focus loss, reset or the feature becoming inactive releases it at once. The wheel does
 not open while the game's health HUD is hidden, and an open wheel closes without a pick.
 
 ## Compatibility Philosophy
