@@ -444,12 +444,14 @@ TEST(JonesWeaponSlotsGame, ClosedAssignedSlotDrawsThroughTheQueuedSelectKey)
     TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponSlotsGameTest_numQueued);
     JonesWeaponSlotsGameTest_Release(false);
 
-    // Already in hand.
+    // Already in hand: puts it away through the toggle key instead.
     sithWeaponSlots_Assign(SITHWEAPONSLOT_RIGHT, SITHWEAPON_SHOTGUN);
     JonesWeaponSlotsGameTest_weaponInHand = SITHWEAPON_SHOTGUN;
     JonesWeaponSlotsGameTest_ClearQueued();
     JonesWeaponSlotsGameTest_Press(false);
-    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponSlotsGameTest_numQueued);
+    TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponSlotsGameTest_numQueued);
+    TEST_ASSERT_EQUAL_INT(SITHCONTROL_WEAPONTOGGLE,
+        (int)JonesWeaponSlotsGameTest_aQueued[0]);
     JonesWeaponSlotsGameTest_Release(false);
 
     // Not owned (empty).
@@ -475,6 +477,94 @@ TEST(JonesWeaponSlotsGame, ClosedAssignedSlotDrawsThroughTheQueuedSelectKey)
     TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponSlotsGameTest_numQueued);
     TEST_ASSERT_EQUAL_INT(SITHCONTROL_WSELECT1,
         (int)JonesWeaponSlotsGameTest_aQueued[0]);
+}
+
+TEST(JonesWeaponSlotsGame, ClosedSlotInHandTogglesDrawsAgainAndHandlesWhip)
+{
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_RIGHT, SITHWEAPON_SHOTGUN);
+    JonesWeaponSlotsGameTest_CloseWheel();
+
+    // Draw, then put away, then draw again with the hand mock updated between presses.
+    JonesWeaponSlotsGameTest_Press(false);
+    TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponSlotsGameTest_numQueued);
+    TEST_ASSERT_EQUAL_INT(SITHCONTROL_WSELECT8,
+        (int)JonesWeaponSlotsGameTest_aQueued[0]);
+    JonesWeaponSlotsGameTest_Release(false);
+    JonesWeaponSlotsGameTest_ClearQueued();
+
+    JonesWeaponSlotsGameTest_weaponInHand = SITHWEAPON_SHOTGUN;
+    JonesWeaponSlotsGameTest_Press(false);
+    TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponSlotsGameTest_numQueued);
+    TEST_ASSERT_EQUAL_INT(SITHCONTROL_WEAPONTOGGLE,
+        (int)JonesWeaponSlotsGameTest_aQueued[0]);
+    JonesWeaponSlotsGameTest_Release(false);
+    JonesWeaponSlotsGameTest_ClearQueued();
+
+    JonesWeaponSlotsGameTest_weaponInHand = SITHWEAPON_NO_WEAPON;
+    JonesWeaponSlotsGameTest_Press(false);
+    TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponSlotsGameTest_numQueued);
+    TEST_ASSERT_EQUAL_INT(SITHCONTROL_WSELECT8,
+        (int)JonesWeaponSlotsGameTest_aQueued[0]);
+    JonesWeaponSlotsGameTest_Release(false);
+
+    // The whip in hand toggles the same way.
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_LEFT, SITHWEAPON_WHIP);
+    JonesWeaponSlotsGameTest_weaponInHand = SITHWEAPON_WHIP;
+    JonesWeaponSlotsGameTest_ClearQueued();
+    JonesWeaponSlotsGameTest_Press(true);
+    TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponSlotsGameTest_numQueued);
+    TEST_ASSERT_EQUAL_INT(SITHCONTROL_WEAPONTOGGLE,
+        (int)JonesWeaponSlotsGameTest_aQueued[0]);
+    JonesWeaponSlotsGameTest_Release(true);
+}
+
+TEST(JonesWeaponSlotsGame, ClosedSlotInHandGuardsWaitInAirAndHoldOnePress)
+{
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_RIGHT, SITHWEAPON_SHOTGUN);
+    JonesWeaponSlotsGameTest_CloseWheel();
+    JonesWeaponSlotsGameTest_weaponInHand = SITHWEAPON_SHOTGUN;
+
+    // In hand but unavailable still does nothing.
+    JonesWeaponSlotsGameTest_aAvailable[SITHWEAPON_SHOTGUN] = false;
+    JonesWeaponSlotsGameTest_ClearQueued();
+    JonesWeaponSlotsGameTest_Press(false);
+    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponSlotsGameTest_numQueued);
+    JonesWeaponSlotsGameTest_Release(false);
+
+    // In hand but not owned also does nothing.
+    JonesWeaponSlotsGameTest_aAvailable[SITHWEAPON_SHOTGUN] = true;
+    JonesWeaponSlotsGameTest_aOwned[SITHWEAPON_SHOTGUN] = false;
+    JonesWeaponSlotsGameTest_ClearQueued();
+    JonesWeaponSlotsGameTest_Press(false);
+    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponSlotsGameTest_numQueued);
+    JonesWeaponSlotsGameTest_Release(false);
+
+    // In the air the toggle waits and queues once weapons are usable.
+    JonesWeaponSlotsGameTest_aOwned[SITHWEAPON_SHOTGUN] = true;
+    JonesWeaponSlotsGameTest_bUnableToUseWeapon = 1;
+    JonesWeaponSlotsGameTest_ClearQueued();
+    JonesWeaponSlotsGameTest_Press(false);
+    JonesWeaponSlotsGameTest_Release(false);
+    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponSlotsGameTest_numQueued);
+
+    JonesWeaponSlotsGameTest_bUnableToUseWeapon = 0;
+    JonesWeaponSlotsGameTest_Step();
+    TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponSlotsGameTest_numQueued);
+    TEST_ASSERT_EQUAL_INT(SITHCONTROL_WEAPONTOGGLE,
+        (int)JonesWeaponSlotsGameTest_aQueued[0]);
+    JonesWeaponSlotsGameTest_Step();
+    TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponSlotsGameTest_numQueued);
+
+    // Holding the button queues only one toggle.
+    JonesWeaponSlotsGameTest_ClearQueued();
+    JonesWeaponSlotsGameTest_Press(false);
+    JonesWeaponSlotsGameTest_Step();
+    JonesWeaponSlotsGameTest_Step();
+    TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponSlotsGameTest_numQueued);
+    TEST_ASSERT_EQUAL_INT(SITHCONTROL_WEAPONTOGGLE,
+        (int)JonesWeaponSlotsGameTest_aQueued[0]);
+    JonesWeaponSlotsGameTest_Release(false);
+    TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponSlotsGameTest_numQueued);
 }
 
 TEST(JonesWeaponSlotsGame, WaitInAirAndANewPickReplacesTheWaitingOne)
@@ -608,6 +698,10 @@ TEST_GROUP_RUNNER(JonesWeaponSlotsGame)
     RUN_TEST_CASE(JonesWeaponSlotsGame,
         PressBeganWhileOpenDoesNothingAfterClosingUntilReleasedAndPressed);
     RUN_TEST_CASE(JonesWeaponSlotsGame, ClosedAssignedSlotDrawsThroughTheQueuedSelectKey);
+    RUN_TEST_CASE(JonesWeaponSlotsGame,
+        ClosedSlotInHandTogglesDrawsAgainAndHandlesWhip);
+    RUN_TEST_CASE(JonesWeaponSlotsGame,
+        ClosedSlotInHandGuardsWaitInAirAndHoldOnePress);
     RUN_TEST_CASE(JonesWeaponSlotsGame, WaitInAirAndANewPickReplacesTheWaitingOne);
     RUN_TEST_CASE(JonesWeaponSlotsGame,
         SafeWithNoPlayerDeathDisallowedStatesAndFocusLoss);

@@ -138,6 +138,9 @@ void J3DAPI JonesHud_ShowGameOverDialog(int bPlayDiedMusic);
 
 void J3DAPI JonesHud_SetFadeHealthHUD(int bShow, int bFade);
 float JonesHud_GetHealthBarAlpha(void);
+// Added: the health indicator's resting alpha: the smaller of its configured fade level and its
+// current alpha, clamped to 0..1. Read-only.
+float JonesHud_GetHealthIndicatorRestAlpha(void);
 void J3DAPI JonesHud_SetHealthBarAlpha(float a1);
 
 void J3DAPI JonesHud_CutsceneStart(int a1);

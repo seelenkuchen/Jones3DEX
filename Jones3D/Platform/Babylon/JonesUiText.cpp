@@ -144,7 +144,7 @@ namespace
         { "Exposure", "Belichtung" },
         { "External CND keyframes", "Externe CND-Keyframes" },
         { "External CND materials", "Externe CND-Materialien" },
-        { "Fade", "Ausblenden" },
+        { "Fade", "Abdunkeln" },
         { "Field of view", "Sichtfeld" },
         { "Film grain", "Filmkorn" },
         { "Flickering firelight", "Flackerndes Feuerlicht" },

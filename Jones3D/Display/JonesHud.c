@@ -4865,6 +4865,14 @@ float JonesHud_GetHealthBarAlpha(void)
     return JonesHud_healthIndAlpha;
 }
 
+// Added: the level the health indicator rests at, so the D-pad display can dim with it.
+float JonesHud_GetHealthIndicatorRestAlpha(void)
+{
+    const float rest = JonesHud_healthIndFade < JonesHud_healthIndAlpha
+        ? JonesHud_healthIndFade : JonesHud_healthIndAlpha;
+    return STDMATH_CLAMP(rest, 0.0f, 1.0f);
+}
+
 void J3DAPI JonesHud_SetHealthBarAlpha(float a1)
 {
     JonesHud_healthIndAlpha = a1;

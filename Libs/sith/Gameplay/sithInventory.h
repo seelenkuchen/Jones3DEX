@@ -53,6 +53,13 @@ void J3DAPI sithInventory_SetInventoryActivated(SithThing* pThing, size_t typeId
 int J3DAPI sithInventory_IsInventoryActivated(SithThing* pThing, size_t typeId);
 void J3DAPI sithInventory_SetInventoryAvailable(SithThing* pThing, size_t typeId, int bAvailable);
 int J3DAPI sithInventory_IsInventoryAvailable(const SithThing* pThing, size_t typeId);
+// Added: returns nonzero when the item has SITHINVENTORY_ITEM_DISABLED set, using the same
+// player, registration and aItems checks as sithInventory_IsInventoryAvailable. Changes no state.
+int J3DAPI sithInventory_IsInventoryDisabled(const SithThing* pThing, size_t typeId);
+// Added: returns nonzero when the item has SITHINVENTORY_ITEM_AVAILABLE set, ignoring
+// SITHINVENTORY_ITEM_DISABLED, using the same player, registration and aItems checks as
+// sithInventory_IsInventoryAvailable. Changes no state.
+int J3DAPI sithInventory_IsInventoryAvailableOrDisabled(const SithThing* pThing, size_t typeId);
 void J3DAPI sithInventory_SetInventoryDisabled(SithThing* pThing, size_t typeId, int bDisabled);
 
 int J3DAPI sithInventory_IsBackpackItem(SithThing* pThing, size_t typeId);

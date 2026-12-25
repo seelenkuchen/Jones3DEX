@@ -173,6 +173,8 @@ TEST(sithGamesaveExtra, FreeSlotsWriteNothingAndLeaveTheBytesUnchanged)
     TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
 }
 
+#ifdef J3D_QOL_IMPROVEMENTS
+
 TEST(sithGamesaveExtra, WritesTheExactTaggedTrailerAndRoundTrips)
 {
     static const uint8_t aExpected[] =
@@ -372,9 +374,63 @@ TEST(sithGamesaveExtra, FailedWriteFailsTheTrailer)
     stdFileClose(fh);
 }
 
+#else
+
+TEST(sithGamesaveExtra, NonQolBuildWritesNothingAndRestoresNothing)
+{
+    static const uint8_t aTrailer[] =
+    {
+        'J', '3', 'E', 'X',
+        1u, 0u,
+        1u, 0u,
+        'W', 'S', 'L', 'T',
+        2u, 0u, 0u, 0u,
+        (uint8_t)SITHWEAPON_PISTOL,
+        (uint8_t)SITHWEAPON_SHOTGUN,
+    };
+    const uint8_t aPrefix[] = { 'O', 'L', 'D', '!' };
+
+    // Save writes no byte with assigned slots and still returns success.
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_LEFT, SITHWEAPON_PISTOL);
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_RIGHT, SITHWEAPON_SHOTGUN);
+    tFileHandle fh = stdFileOpen(SITHGAMESAVEEXTRA_TEST_FILE, "wb");
+    TEST_ASSERT_TRUE(fh != 0);
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtra_Save(fh));
+    stdFileClose(fh);
+
+    uint8_t aRead[64];
+    const size_t size = sithGamesaveExtraTest_ReadFile(aRead, sizeof(aRead));
+    TEST_ASSERT_EQUAL_size_t(0u, size);
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
+
+    // Restore leaves the file position and the assigned slots alone and logs nothing.
+    uint8_t aFile[128];
+    TEST_ASSERT_TRUE(sizeof(aPrefix) + sizeof(aTrailer) <= sizeof(aFile));
+    memcpy(aFile, aPrefix, sizeof(aPrefix));
+    memcpy(aFile + sizeof(aPrefix), aTrailer, sizeof(aTrailer));
+    sithGamesaveExtraTest_WriteBytes(aFile, sizeof(aPrefix) + sizeof(aTrailer));
+
+    fh = stdFileOpen(SITHGAMESAVEEXTRA_TEST_FILE, "rb");
+    TEST_ASSERT_TRUE(fh != 0);
+    TEST_ASSERT_EQUAL_INT(0, stdFileSeek(fh, (int)sizeof(aPrefix), 0));
+    const int posBefore = stdFileTell(fh);
+    sithGamesaveExtra_Restore(fh);
+    TEST_ASSERT_EQUAL_INT(posBefore, stdFileTell(fh));
+    stdFileClose(fh);
+
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL,
+        (int)sithWeaponSlots_Get(SITHWEAPONSLOT_LEFT));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_SHOTGUN,
+        (int)sithWeaponSlots_Get(SITHWEAPONSLOT_RIGHT));
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
+}
+
+#endif
+
 TEST_GROUP_RUNNER(sithGamesaveExtra)
 {
     RUN_TEST_CASE(sithGamesaveExtra, FreeSlotsWriteNothingAndLeaveTheBytesUnchanged);
+#ifdef J3D_QOL_IMPROVEMENTS
     RUN_TEST_CASE(sithGamesaveExtra, WritesTheExactTaggedTrailerAndRoundTrips);
     RUN_TEST_CASE(sithGamesaveExtra, OldSaveAndAnotherMagicGiveFreeSlotsWithoutLog);
     RUN_TEST_CASE(sithGamesaveExtra, UnknownTagsAreSkippedByLength);
@@ -382,4 +438,7 @@ TEST_GROUP_RUNNER(sithGamesaveExtra)
     RUN_TEST_CASE(sithGamesaveExtra, EveryCutByteOfTheTrailerIsDamagedExceptAnAbsentOne);
     RUN_TEST_CASE(sithGamesaveExtra, HugeCountsLengthsAndWrongVersionAreDamaged);
     RUN_TEST_CASE(sithGamesaveExtra, FailedWriteFailsTheTrailer);
+#else
+    RUN_TEST_CASE(sithGamesaveExtra, NonQolBuildWritesNothingAndRestoresNothing);
+#endif
 }

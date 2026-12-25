@@ -122,7 +122,7 @@ TEST_CASE("the d-pad display row reads, writes and is locked in Retail")
     CHECK(pGerman->text == "Steuerkreuz-Anzeige");
     REQUIRE(pGerman->options.size() == 3u);
     CHECK(pGerman->options[0] == "Aus");
-    CHECK(pGerman->options[1] == "Ausblenden");
+    CHECK(pGerman->options[1] == "Abdunkeln");
     CHECK(pGerman->options[2] == "Immer");
 
     // Retail hides it and reports Off whatever the file says.
@@ -236,8 +236,14 @@ TEST_CASE("the weapon wheel rows read, write and are locked in Retail")
     static_cast<void>(JonesUiGameplay_Apply(changed, true));
     CHECK_FALSE(JonesWeaponWheelGame_IsEnabled());
     CHECK_FALSE(JonesWeaponWheelGame_IsSlowMotionEnabled());
+#ifdef J3D_QOL_IMPROVEMENTS
     CHECK_FALSE(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL, true));
     CHECK_FALSE(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION, true));
+#else
+    // A non-QOL build locks the wheel off and leaves the stored keys alone.
+    CHECK(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEEL, false));
+    CHECK(stdConfig_GetBool(JONESWEAPONWHEEL_CFG_GAMEPLAY_WEAPONWHEELSLOWMOTION, false));
+#endif
     static_cast<void>(JonesUiGameplay_Apply(values, false));
     CHECK_FALSE(JonesWeaponWheelGame_IsEnabled());
     CHECK_FALSE(JonesWeaponWheelGame_IsSlowMotionEnabled());

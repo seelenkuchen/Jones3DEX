@@ -1,6 +1,7 @@
-// Added: the D-pad display's cached state and fade timing; see JonesHudDpad.h. It reads what each
-// quick button would do through sithQuickSelect and the active HUD state, so the overlay and the
-// real presses cannot disagree. It changes no simulation state.
+// Added: the D-pad display's cached state and fade timing; see JonesHudDpad.h. It reads what Indy
+// carries and what each quick button does through sithQuickSelect and the active HUD state, so the
+// overlay shows the carried items steady while the real presses keep their own rules. In Fade mode
+// its unused state rests at the health indicator's level. It changes no simulation state.
 #include "JonesHudDpad.h"
 
 #include <Jones3D/Display/JonesHud.h>
@@ -96,6 +97,7 @@ static float JonesHudDpad_OpacityAt(uint32_t msecNow)
         return 0.0f;
     }
 
+    const float rest = JonesHud_GetHealthIndicatorRestAlpha();
     const uint32_t elapsed = msecNow - JonesHudDpad_msecTrigger;
     if ( elapsed < JONESHUDPAD_FADE_IN_MS )
     {
@@ -111,17 +113,16 @@ static float JonesHudDpad_OpacityAt(uint32_t msecNow)
 
     if ( elapsed < JONESHUDPAD_HOLD_MS + JONESHUDPAD_FADE_OUT_MS )
     {
-        return 1.0f - (float)(elapsed - JONESHUDPAD_HOLD_MS)
+        const float t = (float)(elapsed - JONESHUDPAD_HOLD_MS)
             / (float)JONESHUDPAD_FADE_OUT_MS;
+        return 1.0f - (1.0f - rest) * t;
     }
 
-    return 0.0f;
+    return rest;
 }
 
-static void JonesHudDpad_Trigger(uint32_t msecNow)
+static void JonesHudDpad_Trigger(uint32_t msecNow, float curOpacity)
 {
-    const float curOpacity = JonesHudDpad_bHidden ? 0.0f
-        : JonesHudDpad_OpacityAt(msecNow);
     JonesHudDpad_bShowing           = true;
     JonesHudDpad_msecTrigger        = msecNow;
     JonesHudDpad_fadeInStartOpacity = curOpacity;
@@ -143,9 +144,9 @@ static JonesHudDpadSlot JonesHudDpad_TakeAssignedSlot(SithThing* pThing,
 
     out.inventoryId = (int)weapon;
     out.bInHand = weapon == inHand;
-    // Owned but not drawable (empty or disabled) is dimmed; the weapon in hand is not dimmed.
+    // owned but unavailable is dimmed; temporary disabling stays at full strength.
     out.bAvailable = out.bInHand
-        || sithInventory_IsInventoryAvailable(pThing, weapon) != 0;
+        || sithInventory_IsInventoryAvailableOrDisabled(pThing, weapon) != 0;
     return out;
 }
 
@@ -155,15 +156,17 @@ static JonesHudDpadState JonesHudDpad_TakeSnapshot(SithThing* pThing)
     memset(&snapshot, 0, sizeof(snapshot));
 
     const bool bLighterInHand = sithQuickSelect_IsLighterInHand(pThing);
-    const bool bHasLighter    = sithQuickSelect_HasLighter(pThing);
-    if ( bHasLighter || bLighterInHand )
+    // the display shows a temporarily disabled lighter as normal.
+    const bool bCarriesLighter = sithQuickSelect_CarriesLighter(pThing);
+    if ( bCarriesLighter || bLighterInHand )
     {
         snapshot.lighter.inventoryId = SITHWEAPON_ZIPPO;
     }
-    snapshot.lighter.bAvailable = bHasLighter || bLighterInHand;
+    snapshot.lighter.bAvailable = bCarriesLighter || bLighterInHand;
     snapshot.lighter.bInHand    = bLighterInHand;
 
-    const int healthItem = sithQuickSelect_GetHealthItem(pThing);
+    // the display shows a temporarily disabled health item as normal.
+    const int healthItem = sithQuickSelect_GetCarriedHealthItem(pThing);
     snapshot.health.inventoryId = healthItem;
     if ( healthItem )
     {
@@ -183,6 +186,15 @@ static JonesHudDpadState JonesHudDpad_TakeSnapshot(SithThing* pThing)
             SITHWEAPONSLOT_LEFT, inHand);
         snapshot.nextWeapon = JonesHudDpad_TakeAssignedSlot(pThing,
             SITHWEAPONSLOT_RIGHT, inHand);
+    }
+    else if ( JonesHudDpad_bHasLastSnapshot
+        && JonesHudDpad_lastState.previousWeapon.assignedInventoryId == 0
+        && JonesHudDpad_lastState.nextWeapon.assignedInventoryId == 0
+        && sithQuickSelect_AreWeaponsDisabled(pThing) )
+    {
+        // Added: keep the arms steady while the game temporarily disables the weapons.
+        snapshot.previousWeapon = JonesHudDpad_lastState.previousWeapon;
+        snapshot.nextWeapon     = JonesHudDpad_lastState.nextWeapon;
     }
     else
     {
@@ -215,10 +227,10 @@ static bool JonesHudDpad_IsHidden(const SithThing* pThing)
         return true;
     }
 
+    // Added: ordinary moves such as climbing, whip swinging, picking up and pushing disable the
+    // controls while the health indicator stays visible, so they do not hide the display.
     if ( sithPlayerControls_g_bCutsceneMode
-        || JonesHud_IsOverlaySuppressed()
-        || pThing->thingInfo.actorInfo.bControlsDisabled
-        || (pThing->thingInfo.actorInfo.flags & SITH_AF_CONTROLSDISABLED) != 0 )
+        || JonesHud_IsOverlaySuppressed() )
     {
         return true;
     }
@@ -297,6 +309,7 @@ void JonesHudDpad_Update(void)
         return;
     }
 
+    const bool bWasHidden = JonesHudDpad_bHidden;
     JonesHudDpad_bHidden = false;
     const uint32_t msecNow = sithTime_g_msecGameTime;
     JonesHudDpad_state = JonesHudDpad_TakeSnapshot(pThing);
@@ -314,7 +327,8 @@ void JonesHudDpad_Update(void)
 
     if ( bChanged )
     {
-        JonesHudDpad_Trigger(msecNow);
+        const float curOpacity = bWasHidden ? 0.0f : JonesHudDpad_OpacityAt(msecNow);
+        JonesHudDpad_Trigger(msecNow, curOpacity);
     }
 
     JonesHudDpad_opacity = JonesHudDpad_OpacityAt(msecNow);
@@ -328,7 +342,7 @@ void JonesHudDpad_NotifyPress(void)
     }
 
     const uint32_t msecNow = sithTime_g_msecGameTime;
-    JonesHudDpad_Trigger(msecNow);
+    JonesHudDpad_Trigger(msecNow, JonesHudDpad_OpacityAt(msecNow));
     JonesHudDpad_opacity = JonesHudDpad_OpacityAt(msecNow);
 }
 

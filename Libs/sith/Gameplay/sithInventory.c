@@ -399,6 +399,38 @@ int J3DAPI sithInventory_IsInventoryAvailable(const SithThing* pThing, size_t ty
     return (aItems[typeId].status & SITHINVENTORY_ITEM_AVAILABLE) != 0 && (aItems[typeId].status & SITHINVENTORY_ITEM_DISABLED) == 0;
 }
 
+// Added: the temporary-disable bit alone, for the D-pad display.
+int J3DAPI sithInventory_IsInventoryDisabled(const SithThing* pThing, size_t typeId)
+{
+    SITH_ASSERTREL(pThing->type == SITH_THING_PLAYER);
+    SITH_ASSERTREL(typeId < STD_ARRAYLEN(sithInventory_g_aTypes));
+    SITH_ASSERTREL(pThing->thingInfo.actorInfo.pPlayer);
+
+    SithInventoryItem* aItems = pThing->thingInfo.actorInfo.pPlayer->aItems;
+    if ( aItems == NULL || (sithInventory_g_aTypes[typeId].flags & SITHINVENTORY_TYPE_REGISTERED) == 0 )
+    {
+        return 0;
+    }
+
+    return (aItems[typeId].status & SITHINVENTORY_ITEM_DISABLED) != 0;
+}
+
+// Added: the availability bit ignoring the temporary disable, for the D-pad display.
+int J3DAPI sithInventory_IsInventoryAvailableOrDisabled(const SithThing* pThing, size_t typeId)
+{
+    SITH_ASSERTREL(pThing->type == SITH_THING_PLAYER);
+    SITH_ASSERTREL(typeId < STD_ARRAYLEN(sithInventory_g_aTypes));
+    SITH_ASSERTREL(pThing->thingInfo.actorInfo.pPlayer);
+
+    SithInventoryItem* aItems = pThing->thingInfo.actorInfo.pPlayer->aItems;
+    if ( aItems == NULL || (sithInventory_g_aTypes[typeId].flags & SITHINVENTORY_TYPE_REGISTERED) == 0 )
+    {
+        return 0;
+    }
+
+    return (aItems[typeId].status & SITHINVENTORY_ITEM_AVAILABLE) != 0;
+}
+
 void J3DAPI sithInventory_SetInventoryDisabled(SithThing* pThing, size_t typeId, int bDisabled)
 {
     SITH_ASSERTREL(pThing->type == SITH_THING_PLAYER);

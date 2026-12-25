@@ -202,10 +202,11 @@ assigned weapon slots while the wheel's pad part is active. While the wheel is o
 assigns the marked found place's weapon to that slot (moving it from the other slot, freeing it if
 already there, or replacing the old weapon) without picking or closing the wheel; a press begun
 while open does nothing after closing until released and pressed again. While closed an assigned
-slot draws its weapon through the same queued select key as a wheel pick (waiting up to one second
-in the air; the whip is not a quick whip), while a free slot does nothing; the pad previous/next
-keys no longer cycle weapons while active. The slots, their D-pad display, the hint line and the
-button icons on the ring belong to the pad part only; with only the keyboard part active they
+slot draws its weapon through the same queued select key as a wheel pick, or puts it away through the
+queued weapon toggle when it is already in hand (waiting up to one second in the air; the whip is not
+a quick whip), while a free slot or one whose weapon is not owned or not available does nothing; the
+pad previous/next keys no longer cycle weapons while active. The slots, their D-pad display, the hint
+line and the button icons on the ring belong to the pad part only; with only the keyboard part active they
 behave as if the wheel were off. The slots live in `sithWeaponSlots`, are cleared only by a new
 game's inventory reset, carry across levels, stay assigned but empty while the weapon is not
 owned, and are stored in the save trailer (ADR-0050, `Docs/Formats/NDS-Trailer.md`).

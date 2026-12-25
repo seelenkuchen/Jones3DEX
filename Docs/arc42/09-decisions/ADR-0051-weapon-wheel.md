@@ -41,8 +41,9 @@ press belong to the game's weapon code, not to an overlay.
 7. **D-pad left and right are two assignable slots, saved with the game ([ADR-0050](ADR-0050-extra-data-at-the-end-of-a-save-game.md)).**
    While the wheel's pad part is active (Modern gamepad style, a connected gamepad, the fixed tick and the
    Wheel option on), pressing D-pad left or right on a marked found place assigns its weapon to that slot;
-   pressing the button while the wheel is closed draws it through the same queued select key, and a free
-   slot does nothing. The slots live in the game and travel in the save trailer; the D-pad display shows
+   pressing the button while the wheel is closed draws it through the same queued select key, or puts it
+   away when it is already in hand, and a free slot or one whose weapon is not owned or not available does
+   nothing. The slots live in the game and travel in the save trailer; the D-pad display shows
    them. Previous and next weapon stay on the keyboard and on the pad when the wheel is off.
 
 Options > Gameplay has **Weapon wheel** (`gameplay.weaponWheel`) and **Weapon wheel slow motion**

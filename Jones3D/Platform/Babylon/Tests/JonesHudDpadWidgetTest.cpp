@@ -66,6 +66,7 @@ namespace
         return target;
     }
 
+#ifdef J3D_QOL_IMPROVEMENTS
     struct DpadFontCounter
     {
         int calls = 0;
@@ -93,6 +94,7 @@ namespace
         }
         return count;
     }
+#endif
 
     struct WidgetTest
     {
@@ -128,7 +130,7 @@ namespace
             JonesHudDpad_SetMode(JONESHUD_DPADMODE_ALWAYS);
             JonesHudDpad_Reset();
             JonesHudDpad_Update();
-            REQUIRE(JonesHudDpad_GetOpacity() == 1.0f);
+            REQUIRE(JonesHudDpad_GetOpacity() == J3D_QOL_VALUE(1.0f, 0.0f));
         }
 
         ~WidgetTest()
@@ -208,13 +210,16 @@ namespace
         }
     };
 
+#ifdef J3D_QOL_IMPROVEMENTS
     const std::size_t kPadUp    = STDCONTROL_JOYSTICK_GETPOVUP(0, 0);
     const std::size_t kPadRight = STDCONTROL_JOYSTICK_GETPOVRIGHT(0, 0);
     const std::size_t kPadDown  = STDCONTROL_JOYSTICK_GETPOVDOWN(0, 0);
     const std::size_t kPadLeft  = STDCONTROL_JOYSTICK_GETPOVLEFT(0, 0);
     const std::size_t kPadSouth = STDCONTROL_JOYSTICK_GETBUTTON(0, 0);
+#endif
 }
 
+#ifdef J3D_QOL_IMPROVEMENTS
 TEST_CASE("the D-pad widget draws nothing when Off or hidden")
 {
     WidgetTest test;
@@ -512,17 +517,18 @@ TEST_CASE("a D-pad press wakes the faded widget")
     JonesHudDpad_Update();
     REQUIRE(JonesHudDpad_GetOpacity() == 1.0f);
 
-    // Fully faded out.
+    // Rests at the health indicator's level and stays visible there.
     sithTime_g_msecGameTime = 5000;
     JonesHudDpad_Update();
-    REQUIRE(JonesHudDpad_GetOpacity() == 0.0f);
-    CHECK_FALSE(JonesHudDpadWidget_WantsDraw());
+    REQUIRE(JonesHudDpad_GetOpacity() == 0.65f);
+    CHECK(JonesHudDpadWidget_WantsDraw());
 
-    // A D-pad edge reports the press and the next frame fades back in.
+    // A D-pad edge reports the press and the next frame fades back to full.
     input::InputState& input = stdBabylonEvents_InputState();
     input.apply(platform::GamepadButtonChanged{ 1u, platform::GamepadButton::DpadDown, true });
     sithTime_g_msecGameTime = 5000;
-    CHECK_FALSE(JonesHudDpadWidget_WantsDraw());
+    CHECK(JonesHudDpadWidget_WantsDraw());
+    CHECK(JonesHudDpad_GetOpacity() == 0.65f);
     sithTime_g_msecGameTime = 5120;
     JonesHudDpad_Update();
     CHECK(JonesHudDpad_GetOpacity() == 1.0f);
@@ -559,3 +565,52 @@ TEST_CASE("the D-pad widget loads its text font in Prepare and Draw loads nothin
     JonesHudDpadWidget_Prepare(frame);
     CHECK(counter.calls == callsAfterPrepare + 1);
 }
+#else
+TEST_CASE("in a non-QOL build the D-pad display is locked off and draws nothing")
+{
+    WidgetTest test;
+    test.GamepadLastDevice();
+    JonesHudPrompt_SetInteraction(JONESHUD_INTERACTIONPROMPT_NONE,
+        JONESCONTROL_ACTION_ACTIVATE);
+
+    JonesHudDpad_SetMode(JONESHUD_DPADMODE_FADE);
+    CHECK(JonesHudDpad_GetMode() == JONESHUD_DPADMODE_OFF);
+    JonesHudDpad_Update();
+    CHECK(JonesHudDpad_GetOpacity() == 0.0f);
+
+    JonesHudDpad_SetMode(JONESHUD_DPADMODE_ALWAYS);
+    CHECK(JonesHudDpad_GetMode() == JONESHUD_DPADMODE_OFF);
+    JonesHudDpad_Reset();
+    JonesHudDpad_Update();
+    CHECK(JonesHudDpad_GetOpacity() == 0.0f);
+
+    const auto isEmpty = [](const JonesHudDpadSlot& slot)
+    {
+        return slot.assignedInventoryId == 0 && slot.inventoryId == 0 && slot.count == 0
+            && !slot.bAvailable && !slot.bInHand;
+    };
+    const JonesHudDpadState& state = test.State();
+    CHECK(isEmpty(state.lighter));
+    CHECK(isEmpty(state.health));
+    CHECK(isEmpty(state.previousWeapon));
+    CHECK(isEmpty(state.nextWeapon));
+    CHECK(isEmpty(state.weaponInHand));
+
+    g_iconStub.requests = 0;
+    CHECK_FALSE(JonesHudDpadWidget_WantsDraw());
+    CHECK(g_iconStub.requests == 0u);
+    render::CommandList emptyList = test.device.beginFrame();
+    CHECK_FALSE(JonesHudOverlay_DrawForTest(JonesHudOverlay_WidgetsForTest(), emptyList,
+        MakeTarget()));
+    CHECK(emptyList.commands().empty());
+
+    test.FillAllSlots();
+    g_iconStub.requests = 0;
+    CHECK_FALSE(JonesHudDpadWidget_WantsDraw());
+    CHECK(g_iconStub.requests == 0u);
+    render::CommandList filledList = test.device.beginFrame();
+    CHECK_FALSE(JonesHudOverlay_DrawForTest(JonesHudOverlay_WidgetsForTest(), filledList,
+        MakeTarget()));
+    CHECK(filledList.commands().empty());
+}
+#endif

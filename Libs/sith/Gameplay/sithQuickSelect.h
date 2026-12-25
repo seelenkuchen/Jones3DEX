@@ -5,14 +5,20 @@
 
 J3D_EXTERN_C_START
 
-// Added: what the HUD quick-select buttons would do right now. Every function is read-only: it
-// changes no thing, inventory, global or COG state. A NULL thing or a thing that is not a player
-// is safe and returns 0, SITHWEAPON_NO_WEAPON or false.
+// Added: what the HUD quick-select buttons would do right now and what the D-pad display shows.
+// Every function is read-only: it changes no thing, inventory, global or COG state. A NULL thing
+// or a thing that is not a player is safe and returns 0, SITHWEAPON_NO_WEAPON or false. The press
+// getters keep the press's availability test; the display getters ignore the temporary disabled bit.
 
 // Added: the inventory id the health button would use (39 small herbs, 49 small health pack,
 // 38 big herbs, 48 big health pack, in that order; the first owned and available one wins), or 0
 // when there is none. Changes no state.
 int J3DAPI sithQuickSelect_GetHealthItem(SithThing* pThing);
+
+// Added: the inventory id the D-pad display shows for health (39 small herbs, 49 small health
+// pack, 38 big herbs, 48 big health pack, in that order; the first owned and available one wins,
+// ignoring the disabled bit), or 0 when there is none. Changes no state.
+int J3DAPI sithQuickSelect_GetCarriedHealthItem(SithThing* pThing);
 
 // Added: the weapon id the next/previous weapon button would draw, SITHWEAPON_NO_WEAPON when the
 // press would put the current weapon away, or the current weapon's id when the press would change
@@ -33,6 +39,13 @@ bool J3DAPI sithQuickSelect_IsLighterInHand(const SithThing* pThing);
 // Added: true when the lighter is owned and available, the same test sithWeapon_SelectWeapon
 // makes for SITHWEAPON_ZIPPO. Changes no state.
 bool J3DAPI sithQuickSelect_HasLighter(SithThing* pThing);
+
+// Added: true when the lighter is owned and available, ignoring the disabled bit. Changes no state.
+bool J3DAPI sithQuickSelect_CarriesLighter(SithThing* pThing);
+
+// Added: true while the game has temporarily disabled the weapons for a climb, whip swing or
+// swim (the disabled bit of SITHWEAPON_FISTS). Changes no state.
+bool J3DAPI sithQuickSelect_AreWeaponsDisabled(const SithThing* pThing);
 
 J3D_EXTERN_C_END
 #endif // SITH_SITHQUICKSELECT_H
