@@ -95,12 +95,18 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   steps, and swimming that steers with the camera. The keyboard and the gamepad each choose Classic or Modern.
 - **Quick whip** on LB: the whip is in hand at once, cracks or swings, and the previous weapon is back when the
   attack ends.
-- **Weapon wheel** on Y with a gamepad in the Modern style, or on Q with the mouse in the Modern keyboard style
-  when Q is unbound: hold to open, point with the left stick or the mouse, release to pick. A tap of Y still
-  draws or holsters, the game slows down while the wheel is open, and D-pad left and right assign two quick
-  weapon slots that are saved with the game. Off in Retail.
-- **D-pad display** shows the quick buttons at the bottom right with a gamepad in the Modern style: the lighter,
-  the health item, the two weapon slots and the weapon in hand. It fades out when unused; off in Retail.
+- **Weapon wheel:** hold Y on a gamepad in the Modern style and point with the left stick, or hold Q in the Modern
+  keyboard style (when Q is unbound) and point with the mouse. Release to pick. The game slows down while the wheel is
+  open, and a tap of Y still draws or holsters. Off in Retail.
+- **D-pad weapon slots:** press D-pad left or right while a weapon is marked in the wheel to put it on that button.
+  After that, the button draws it directly. A weapon sits in one slot at a time, and the slots are saved with the
+  game. A slot stays empty while Indy does not have its weapon, and fills again when he finds it.
+- **D-pad display:** a small cross at the bottom right shows what the D-pad does: lighter up, health item with its count
+  down, the two weapon slots left and right, and the weapon in hand in the middle. The icons stay the same while Indy
+  climbs, swings or swims and cannot use them. **Options > Gameplay** shows it always, fades it out when unused (the
+  default) or turns it off. Off in Retail.
+- **Easier climbing:** Indy grabs ledges in the air and pushes or pulls blocks from a less exact position, and lines up
+  with a block before he climbs it. Off in Retail.
 - **Interaction prompts** show the input icon for Use, Pick up, Push, Pull, Climb and Swing when Indy can act.
 - Gamepads always work alongside the keyboard and mouse, with rumble and a gamepad-friendly inventory.
 - **Button Layout** screens for the controller and for keyboard and mouse rebind every action.
@@ -169,6 +175,17 @@ the minecar ride are staged test shots ([details](Docs/References/effects/README
 | ![Lighter with a steady flame and light](Docs/References/effects/lighter-off.webp) | ![Lighter with a flickering flame and light](Docs/References/effects/lighter-on.webp) |
 | ![Minecar with steady lamps](Docs/References/effects/minecar-off.webp) | ![Minecar at speed, its red lamp glows on the track](Docs/References/effects/minecar-on.webp) |
 | ![The night sky at sea, original](Docs/References/effects/sky-off.webp) | ![The night sky at sea with real stars](Docs/References/effects/sky-on.webp) |
+
+### Weapon wheel and D-pad
+
+| Weapon wheel | D-pad display |
+|---|---|
+| ![The weapon wheel with the revolver marked and the hint to assign it with D-pad left or right](Docs/References/controls/weapon-wheel.webp) | ![Indy with the revolver, the D-pad cross at the bottom right](Docs/References/controls/dpad-display.webp) |
+
+The small D-pad signs on the wheel mark the two assigned weapons. Indy got all twelve weapons for these test shots
+([details](Docs/References/controls/README.md)).
+
+### Menus
 
 The redesigned menus (M7.6), captured from the windowed Babylon build; the [full set](Docs/References/M7.6/README.md)
 has ten screens, and the [M7 set](Docs/References/M7/README.md) shows the first version.
