@@ -27,11 +27,11 @@
 
 TEST_GROUP(JonesWeaponWheelGame);
 
-static SithThing* sithPlayer_g_pLocalPlayerThing;
-static int        sithPlayerControls_g_bCutsceneMode;
-static SithCameraState sithCamera_g_stateFlags;
-static int        JonesConsole_g_bVisible;
-static float      sithTime_g_secGameTime;
+SithThing* sithPlayer_g_pLocalPlayerThing;
+int        sithPlayerControls_g_bCutsceneMode;
+SithCameraState sithCamera_g_stateFlags;
+int        JonesConsole_g_bVisible;
+float      sithTime_g_secGameTime;
 bool JonesWeaponWheelGameTest_IsMovementHeld(void);
 
 static SithThing JonesWeaponWheelGameTest_playerThing;

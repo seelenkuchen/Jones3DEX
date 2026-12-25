@@ -112,10 +112,10 @@ extern SithWorld* JonesHudIconsTest_pWorld;
 
 // ---- Maker host stubs ----
 
-static rdCamera* JonesHudIconsTest_pCurCamera;
-static rdMatrix34 JonesHudIconsTest_camMatrix;
-static rdVector3 JonesHudIconsTest_camPyr;
-static SithWorld* JonesHudIconsTest_pWorld;
+rdCamera* JonesHudIconsTest_pCurCamera;
+rdMatrix34 JonesHudIconsTest_camMatrix;
+rdVector3 JonesHudIconsTest_camPyr;
+SithWorld* JonesHudIconsTest_pWorld;
 
 static rdCamera JonesHudIconsTest_hudCamera;
 static rdMatrix34 JonesHudIconsTest_hudMatrix;

@@ -20,11 +20,11 @@
 
 TEST_GROUP(sithModernCameraHold);
 
-static SithCamera* sithCamera_g_pCurCamera;
-static int         sithCamera_g_bExtCameraLookMode;
-static SithCameraState sithCamera_g_stateFlags;
-static int         sithPlayerControls_g_bCutsceneMode;
-static SithThing*  sithPlayer_g_pLocalPlayerThing;
+SithCamera* sithCamera_g_pCurCamera;
+int         sithCamera_g_bExtCameraLookMode;
+SithCameraState sithCamera_g_stateFlags;
+int         sithPlayerControls_g_bCutsceneMode;
+SithThing*  sithPlayer_g_pLocalPlayerThing;
 tHostServices*     std_g_pHS;
 
 static bool  sithModernCameraHoldTest_bModernControlStyle;

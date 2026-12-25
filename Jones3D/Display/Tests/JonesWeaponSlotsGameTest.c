@@ -27,12 +27,12 @@
 
 TEST_GROUP(JonesWeaponSlotsGame);
 
-static SithThing* sithPlayer_g_pLocalPlayerThing;
-static int sithPlayerControls_g_bCutsceneMode;
-static SithCameraState sithCamera_g_stateFlags;
-static int JonesConsole_g_bVisible;
-static int jonesCog_g_bShowHealthHUD = 1;
-static float sithTime_g_secGameTime;
+SithThing* sithPlayer_g_pLocalPlayerThing;
+int sithPlayerControls_g_bCutsceneMode;
+SithCameraState sithCamera_g_stateFlags;
+int JonesConsole_g_bVisible;
+int jonesCog_g_bShowHealthHUD = 1;
+float sithTime_g_secGameTime;
 
 static SithThing JonesWeaponSlotsGameTest_playerThing;
 static SithPlayer JonesWeaponSlotsGameTest_player;
@@ -74,6 +74,11 @@ static const SithWeaponId JonesWeaponSlotsGameTest_aPlaceWeapons[JONESWEAPONWHEE
 };
 
 bool JonesWeaponWheelGame_IsActive(void)
+{
+    return JonesWeaponSlotsGameTest_bActive;
+}
+
+bool JonesWeaponWheelGame_IsPadActive(void)
 {
     return JonesWeaponSlotsGameTest_bActive;
 }

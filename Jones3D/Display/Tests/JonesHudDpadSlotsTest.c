@@ -22,10 +22,10 @@
 
 TEST_GROUP(JonesHudDpadSlots);
 
-static SithThing* sithPlayer_g_pLocalPlayerThing;
-static int sithPlayerControls_g_bCutsceneMode;
-static int jonesCog_g_bShowHealthHUD = 1;
-static uint32_t sithTime_g_msecGameTime;
+SithThing* sithPlayer_g_pLocalPlayerThing;
+int sithPlayerControls_g_bCutsceneMode;
+int jonesCog_g_bShowHealthHUD = 1;
+uint32_t sithTime_g_msecGameTime;
 
 static SithThing JonesHudDpadSlotsTest_playerThing;
 static SithPlayer JonesHudDpadSlotsTest_player;
@@ -40,6 +40,11 @@ static int JonesHudDpadSlotsTest_numPreviousCalls;
 static int JonesHudDpadSlotsTest_numNextCalls;
 
 bool JonesWeaponWheelGame_IsActive(void)
+{
+    return JonesHudDpadSlotsTest_bActive;
+}
+
+bool JonesWeaponWheelGame_IsPadActive(void)
 {
     return JonesHudDpadSlotsTest_bActive;
 }
