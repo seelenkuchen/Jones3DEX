@@ -52,7 +52,8 @@ Jones3D EX is at the start of its own road. See the [roadmap](Docs/Roadmap.md).
 - **Playable:** the windowed Babylon build plays with sound (through miniaudio), saving with thumbnails and
   the in-game menus. The Win32 and DirectX 9 build inherited from OpenJones3D is gone
   ([ADR-0011](Docs/arc42/09-decisions/ADR-0011-retire-win32-directx.md)).
-- **Released:** `v0.8.1` (2026-12-23), which fixes a memory leak that grew the whole time the game
+- **Released:** `v0.9.0` (2026-12-25), which brings over the particle system, firelight, starry sky and minecar lamps
+  of the Nintendo 64 version and makes water ripple properly. `v0.8.1` (2026-12-23) fixed a memory leak that grew the whole time the game
   ran, lost level shadows, the lens flare on walls and the first beta feedback (F10 console, gamepad bindings,
   jeep boost). `v0.8.0-beta` (2026-12-07) added support for the German community patch: the game data is
   recognized, and the menus and button hints are German with German data. `v0.7.1-hotfix-3` (2026-12-07) fixed
@@ -82,7 +83,7 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
 - **Colour and tone:** an HDR scene with Neutral or Filmic tone mapping, exposure, a brightness calibration
   screen on first start, and colour grading presets.
 - **Atmosphere:** bloom, light shafts and a lens flare from the sky, animated water ripples, drifting snow, sparks and
-  shards that fly apart, and firelight that flickers.
+  shards that fly apart, firelight that flickers, stars on the night sky and minecar lamps that follow the speed.
 - **Camera:** depth of field for cutscenes and the far background, motion blur, and optional vignette and film
   grain.
 - **Frame rate:** a fixed 50 Hz simulation tick with interpolated drawing, so motion stays smooth at any refresh
@@ -145,10 +146,13 @@ the same moment with every shadow option off and with the Enhanced defaults
 
 ### In motion
 
+These effects bring over the particle system, firelight, starry sky and minecar lamps of the Nintendo 64 version, rebuilt
+from scratch without its code or data.
+
 Snow falls as single drifting flakes, breaking glass flies apart in turning shards, big explosions throw out a ring of
 embers, and flames flicker like flames: Indy's lighter, wall torches and open fires. With the options off each burst
 is one flat clump and the lighter burns with a steady light. A minecar's lamps get brighter with its speed and the red
-one glows on the track behind it. Each pair is the same moment with the options off and on; the glass, the explosion and
+one glows on the track behind it. The night sky at sea has real stars. Each pair is the same moment with the options off and on; the glass, the explosion and
 the minecar ride are staged test shots ([details](Docs/References/effects/README.md)).
 
 | Off | On |
@@ -158,6 +162,7 @@ the minecar ride are staged test shots ([details](Docs/References/effects/README
 | ![Explosion, original](Docs/References/effects/explosion-off.webp) | ![Explosion with a ring of embers](Docs/References/effects/explosion-on.webp) |
 | ![Lighter with a steady flame and light](Docs/References/effects/lighter-off.webp) | ![Lighter with a flickering flame and light](Docs/References/effects/lighter-on.webp) |
 | ![Minecar with steady lamps](Docs/References/effects/minecar-off.webp) | ![Minecar at speed, its red lamp glows on the track](Docs/References/effects/minecar-on.webp) |
+| ![The night sky at sea, original](Docs/References/effects/sky-off.webp) | ![The night sky at sea with real stars](Docs/References/effects/sky-on.webp) |
 
 The redesigned menus (M7.6), captured from the windowed Babylon build; the [full set](Docs/References/M7.6/README.md)
 has ten screens, and the [M7 set](Docs/References/M7/README.md) shows the first version.
