@@ -191,6 +191,19 @@ real key `1` and LB keep their quick whip. The state machine (`JonesWeaponWheel`
 game connection reads the live pad from the Babylon input state once per rendered frame on real
 time, before the fixed tick, and hands the simulation one queued key press for that tick.
 
+The pad buttons bound to previous and next weapon (D-pad left and right by default) become two
+assigned weapon slots while the wheel's pad feature is active. While the wheel is open a press
+edge assigns the marked found place's weapon to that slot (moving it from the other slot, freeing
+it if already there, or replacing the old weapon) without picking or closing the wheel; a press
+begun while open does nothing after closing until released and pressed again. While closed an
+assigned slot draws its weapon through the same queued select key as a wheel pick (waiting up to
+one second in the air; the whip is not a quick whip), while a free slot does nothing; the pad
+previous/next keys no longer cycle weapons while active. The slots live in `sithWeaponSlots`, are
+cleared only by a new game's inventory reset, carry across levels, stay assigned but empty while
+the weapon is not owned, and are stored in the save trailer (ADR-0050, `Docs/Formats/NDS-Trailer.md`).
+With the wheel switched off, in the Classic style and in Retail the pad buttons stay previous and
+next as before.
+
 `gameplay.weaponWheel` turns the wheel on in Enhanced and is locked off in the Retail profile and
 QOL-off builds. `gameplay.weaponWheelSlowMotion` is its simulation part: while the wheel is open
 the fixed tick's clock is scaled to 0.25 of real time, so the same 20 ms ticks arrive four times

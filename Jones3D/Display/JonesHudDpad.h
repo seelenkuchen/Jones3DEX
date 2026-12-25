@@ -20,10 +20,13 @@ typedef enum eJonesHudDpadMode
 } JonesHudDpadMode;
 
 // Added: what one slot of the cross shows. inventoryId is the inventory id to draw (0 = nothing);
-// count is the health item's stack count (0 for the other slots); bInHand marks the lighter while
-// it is the effective weapon; bAvailable is true when a press would do something.
+// assignedInventoryId is the assigned wheel weapon while the weapon wheel's slots are active (even
+// when it is not owned and the slot is shown empty, so an assignment change still counts as a
+// change); count is the health item's stack count (0 for the other slots); bInHand marks the
+// lighter or the weapon in hand; bAvailable is true when a press would do something.
 typedef struct sJonesHudDpadSlot
 {
+    int assignedInventoryId;
     int inventoryId;
     int count;
     bool bAvailable;

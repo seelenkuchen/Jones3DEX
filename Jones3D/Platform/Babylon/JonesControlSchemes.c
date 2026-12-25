@@ -650,8 +650,6 @@ static const size_t aActionToggleLightModernKeys[2]   = { STDKEY_L, STDCONTROL_J
 static const size_t aActionInterfaceModernKeys[3]     = { STDKEY_TAB, STDKEY_I, STDCONTROL_JOYSTICK_GETBUTTON(0, 6) };
 static const size_t aActionHealthModernKeys[2]        = { STDKEY_H, STDCONTROL_JOYSTICK_GETPOVDOWN(0, 0) };
 
-// TODO: D-pad left/right should cycle the inventory's favourite weapons once that feature exists;
-// until then they stay previous/next owned weapon.
 static const JonesConfigControlAction jonesConfig_aDefaultModernControlSet[JONESCONTROL_ACTION_NUMACTIONS] =
 {
     { STD_ARRAYLEN(aActionWalkFwdModernKeys)     , aActionWalkFwdModernKeys      },

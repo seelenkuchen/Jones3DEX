@@ -3,6 +3,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include <Jones3D/Display/JonesWeaponSlotsGame.h>
+
 #include <std/General/stdControl.h>
 
 int jonesCog_g_bShowHealthHUD = 1;
@@ -22,4 +24,14 @@ bool JonesWeaponWheelGameTest_IsMovementHeld(void)
 {
     return JonesWeaponWheelGameTestSupport_aAxisHeld[STDCONTROL_GET_JOYSTICK_AXIS_X(0)]
         && JonesWeaponWheelGameTestSupport_aAxisHeld[STDCONTROL_GET_JOYSTICK_AXIS_Y(0)];
+}
+
+void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
+{
+    if ( pOut )
+    {
+        pOut->bLeftHeld  = false;
+        pOut->bRightHeld = false;
+        pOut->bFocused   = true;
+    }
 }

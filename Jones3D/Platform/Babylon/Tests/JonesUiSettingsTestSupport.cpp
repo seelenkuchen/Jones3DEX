@@ -1,6 +1,8 @@
 // Added: definitions of the shared helpers, fixtures and stubs of the Babylon column's settings menu logic tests.
 #include "JonesUiSettingsTestSupport.h"
 
+#include <Jones3D/Display/JonesWeaponSlotsGame.h>
+
 namespace JonesUiSettingsTest
 {
     IconStub g_iconStub;
@@ -261,5 +263,15 @@ extern "C" void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut)
     if ( pOut )
     {
         std::memset(pOut, 0, sizeof(*pOut));
+    }
+}
+
+extern "C" void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
+{
+    if ( pOut )
+    {
+        pOut->bLeftHeld  = false;
+        pOut->bRightHeld = false;
+        pOut->bFocused   = true;
     }
 }

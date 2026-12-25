@@ -176,6 +176,9 @@ add_executable(jonesWeaponWheelGameTests
     JonesWeaponWheelGameTest.c
     JonesWeaponWheelGameTestSupport.c
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelAllowed.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponPendingKey.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponSlotsGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
 )
@@ -263,6 +266,9 @@ set_tests_properties(Jones3D.WeaponWheelOpeningPoint PROPERTIES
 add_executable(jonesWeaponWheelMovementHoldTests
     JonesWeaponWheelMovementHoldTest.c
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelAllowed.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponPendingKey.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponSlotsGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
 )
@@ -298,6 +304,92 @@ source_group("Tests" FILES
 
 add_test(NAME Jones3D.WeaponWheelMovementHold COMMAND jonesWeaponWheelMovementHoldTests)
 set_tests_properties(Jones3D.WeaponWheelMovementHold PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the D-pad display's assigned weapon slots while the wheel feature is active, with local
+# inventory, quick-select, config and clock stubs.
+add_executable(jonesHudDpadSlotsTests
+    JonesHudDpadSlotsTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudDpad.c"
+)
+target_include_directories(jonesHudDpadSlotsTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesHudDpadSlotsTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_HUDDPADSLOTS_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesHudDpadSlotsTests PRIVATE
+        ${JONES3D_HUDDPADSLOTS_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesHudDpadSlotsTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_HUDDPADSLOTS_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesHudDpadSlotsTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesHudDpadSlotsTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesHudDpadSlotsTest.c
+)
+
+add_test(NAME Jones3D.HudDpadSlots COMMAND jonesHudDpadSlotsTests)
+set_tests_properties(Jones3D.HudDpadSlots PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the assigned weapon slots' game rules, with stubs for the wheel state, controls,
+# inventory and fixed tick.
+add_executable(jonesWeaponSlotsGameTests
+    JonesWeaponSlotsGameTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponSlotsGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelAllowed.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponPendingKey.c"
+)
+target_include_directories(jonesWeaponSlotsGameTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesWeaponSlotsGameTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_WEAPONSLOTSGAME_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesWeaponSlotsGameTests PRIVATE
+        ${JONES3D_WEAPONSLOTSGAME_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesWeaponSlotsGameTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_WEAPONSLOTSGAME_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesWeaponSlotsGameTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesWeaponSlotsGameTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesWeaponSlotsGameTest.c
+)
+
+add_test(NAME Jones3D.WeaponSlotsGame COMMAND jonesWeaponSlotsGameTests)
+set_tests_properties(Jones3D.WeaponSlotsGame PROPERTIES
     LABELS "unit;Jones3D"
     TIMEOUT 60
 )

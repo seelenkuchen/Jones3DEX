@@ -4,24 +4,22 @@
 // of game time while weapons cannot be used, such as in the air). The mute and the left-stick
 // movement hold follow the feature's active state; an open wheel asks the fixed tick for slow
 // motion, and a close while the stick is still pushed keeps the left stick held until the stick
-// is centred or 400 ms of real time pass.
+// is centred or 400 ms of real time pass. The waiting select press is shared with the assigned
+// weapon slots.
 #include "JonesWeaponWheelGame.h"
 
 #include <Jones3D/Display/JonesWeaponWheelCount.h> // Added: the stack-count rule
+#include <Jones3D/Display/JonesWeaponPendingKey.h> // Added: the shared waiting select press
+#include <Jones3D/Display/JonesWeaponSlotsGame.h> // Added: the assigned slots' reset path
+#include <Jones3D/Display/JonesWeaponWheelAllowed.h> // Added: the shared player and allowed checks
 
-#include <Jones3D/Display/JonesConsole.h>
-#include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Main/JonesFixedTick.h>
-#include <Jones3D/Play/jonesCog.h>
 
 #include <sith/Devices/sithControl.h>
-#include <sith/Engine/sithCamera.h>
 #include <sith/Engine/sithModernCamera.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithPlayer.h>
-#include <sith/Gameplay/sithPlayerControls.h>
 #include <sith/Gameplay/sithQuickSelect.h>
-#include <sith/Gameplay/sithTime.h>
 #include <sith/World/sithWeapon.h>
 
 #include <std/General/stdConfig.h>
@@ -30,7 +28,6 @@
 #include <string.h>
 
 #define JONESWEAPONWHEEL_SLOWMOTION_SCALE 0.25f
-#define JONESWEAPONWHEEL_PENDING_SECONDS  1.0f
 #define JONESWEAPONWHEEL_POSTCLOSE_MOVE_THRESHOLD 0.3f
 #define JONESWEAPONWHEEL_POSTCLOSE_MOVE_MS        400u
 
@@ -55,9 +52,6 @@ static const SithWeaponId JonesWeaponWheelGame_aPlaceWeapons[JONESWEAPONWHEEL_NU
 
 static bool JonesWeaponWheelGame_bEnabled      = J3D_QOL_VALUE(true, false);
 static bool JonesWeaponWheelGame_bSlowMotion   = J3D_QOL_VALUE(true, false);
-static bool JonesWeaponWheelGame_bPending;
-static SithControlFunction JonesWeaponWheelGame_pendingKey;
-static float JonesWeaponWheelGame_secPendingDeadline;
 static bool JonesWeaponWheelGame_bLastButtonHeld;
 // Added: keeps the left-stick movement hold after closing while the stick is still pushed.
 static bool JonesWeaponWheelGame_bPostCloseMoveHold;
@@ -67,13 +61,6 @@ static JonesWeaponWheelSnapshot JonesWeaponWheelGame_snapshot;
 #ifdef J3D_TEST
 static int JonesWeaponWheelGame_activeForTest = -1;
 #endif
-
-static void JonesWeaponWheelGame_ClearPending(void)
-{
-    JonesWeaponWheelGame_bPending         = false;
-    JonesWeaponWheelGame_pendingKey       = (SithControlFunction)0;
-    JonesWeaponWheelGame_secPendingDeadline = 0.0f;
-}
 
 static bool JonesWeaponWheelGame_IsStickBelowCloseThreshold(const JonesWeaponWheelInput* pInput)
 {
@@ -207,20 +194,6 @@ SithWeaponId JonesWeaponWheelGame_GetPlaceWeapon(int place)
     return JonesWeaponWheelGame_aPlaceWeapons[place];
 }
 
-static SithThing* JonesWeaponWheelGame_LivePlayer(void)
-{
-    SithThing* pThing = sithPlayer_g_pLocalPlayerThing;
-    if ( !pThing
-        || pThing->type != SITH_THING_PLAYER
-        || !pThing->thingInfo.actorInfo.pPlayer
-        || (pThing->flags & (SITH_TF_DYING | SITH_TF_DESTROYED)) != 0 )
-    {
-        return NULL;
-    }
-
-    return pThing;
-}
-
 static SithThing* JonesWeaponWheelGame_PlayerThing(void)
 {
     SithThing* pThing = sithPlayer_g_pLocalPlayerThing;
@@ -254,43 +227,6 @@ static bool JonesWeaponWheelGame_IsInAir(SithThingMoveStatus moveStatus)
     }
 }
 
-static bool JonesWeaponWheelGame_IsBaseAllowed(const SithThing* pThing)
-{
-    if ( !pThing )
-    {
-        return false;
-    }
-
-    if ( sithPlayerControls_g_bCutsceneMode
-        || (sithCamera_g_stateFlags & SITHCAMERA_STATE_CUTSCENE) != 0 )
-    {
-        return false;
-    }
-
-    if ( JonesHud_IsOverlaySuppressedByMenu() || sithTime_IsPaused() )
-    {
-        return false;
-    }
-
-    if ( jonesCog_g_bShowHealthHUD == 0 )
-    {
-        return false;
-    }
-
-    if ( JonesConsole_g_bVisible )
-    {
-        return false;
-    }
-
-    if ( pThing->thingInfo.actorInfo.bControlsDisabled != 0
-        || (pThing->thingInfo.actorInfo.flags & SITH_AF_CONTROLSDISABLED) != 0 )
-    {
-        return false;
-    }
-
-    return (pThing->moveInfo.physics.flags & (SITH_PF_JEEP | SITH_PF_RAFT | SITH_PF_MINECAR)) == 0;
-}
-
 static void JonesWeaponWheelGame_FillPlaces(JonesWeaponWheelInput* pInput, SithThing* pThing)
 {
     for ( int i = 0; i < JONESWEAPONWHEEL_NUMPLACES; ++i )
@@ -317,7 +253,8 @@ static void JonesWeaponWheelGame_FillPlaces(JonesWeaponWheelInput* pInput, SithT
 void JonesWeaponWheelGame_Reset(void)
 {
     JonesWeaponWheel_Reset();
-    JonesWeaponWheelGame_ClearPending();
+    JonesWeaponPendingKey_Clear();
+    JonesWeaponSlotsGame_Reset();
     JonesWeaponWheelGame_bLastButtonHeld     = false;
     JonesWeaponWheelGame_bPostCloseMoveHold  = false;
     JonesWeaponWheelGame_msecPostCloseMoveStart = 0u;
@@ -381,11 +318,11 @@ void JonesWeaponWheelGame_UpdateFrame(void)
     memset(&input, 0, sizeof(input));
     JonesWeaponWheelInput_Read(&input);
 
-    SithThing* pLivePlayer  = JonesWeaponWheelGame_LivePlayer();
+    SithThing* pLivePlayer  = JonesWeaponWheelAllowed_LivePlayer();
     SithThing* pPlayerThing = JonesWeaponWheelGame_PlayerThing();
     JonesWeaponWheelGame_FillPlaces(&input, pPlayerThing);
 
-    const bool bBaseAllowed = JonesWeaponWheelGame_IsBaseAllowed(pLivePlayer);
+    const bool bBaseAllowed = JonesWeaponWheelAllowed_IsBaseAllowed(pLivePlayer);
     const bool bWeaponsUsable = pLivePlayer
         ? (sithWeapon_IsLocalPlayerUnableToUseWeapon() == 0)
         : false;
@@ -401,12 +338,12 @@ void JonesWeaponWheelGame_UpdateFrame(void)
     JonesWeaponWheelGame_bLastButtonHeld = input.bButtonHeld;
     if ( bNewPress )
     {
-        JonesWeaponWheelGame_ClearPending();
+        JonesWeaponPendingKey_Clear();
     }
 
     if ( !bBaseAllowed || !input.bFocused )
     {
-        JonesWeaponWheelGame_ClearPending();
+        JonesWeaponPendingKey_Clear();
     }
 
     JonesWeaponWheelOutput output;
@@ -434,36 +371,13 @@ void JonesWeaponWheelGame_UpdateFrame(void)
 
         if ( (int)keyId >= 0 )
         {
-            if ( bWeaponsUsable )
-            {
-                sithControl_QueueKeyPress(keyId);
-            }
-            else
-            {
-                // Added: a pick or tap while weapons cannot be used (in the air) waits for them
-                // to become usable, for at most one second of game time.
-                JonesWeaponWheelGame_bPending           = true;
-                JonesWeaponWheelGame_pendingKey         = keyId;
-                JonesWeaponWheelGame_secPendingDeadline = sithTime_g_secGameTime
-                    + JONESWEAPONWHEEL_PENDING_SECONDS;
-            }
+            // Added: a pick or tap while weapons cannot be used (in the air) waits for them to
+            // become usable, for at most one second of game time; a newer pick replaces it.
+            JonesWeaponPendingKey_Submit(keyId, bWeaponsUsable);
         }
     }
 
-    if ( JonesWeaponWheelGame_bPending )
-    {
-        if ( !bBaseAllowed
-            || !input.bFocused
-            || sithTime_g_secGameTime >= JonesWeaponWheelGame_secPendingDeadline )
-        {
-            JonesWeaponWheelGame_ClearPending();
-        }
-        else if ( bWeaponsUsable )
-        {
-            sithControl_QueueKeyPress(JonesWeaponWheelGame_pendingKey);
-            JonesWeaponWheelGame_ClearPending();
-        }
-    }
+    JonesWeaponPendingKey_Update(bBaseAllowed, input.bFocused, bWeaponsUsable);
 
     const bool bOpen = JonesWeaponWheel_IsOpen();
 

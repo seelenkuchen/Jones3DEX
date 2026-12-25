@@ -4,6 +4,7 @@
 #include "JonesHudDpad.h"
 
 #include <Jones3D/Display/JonesHud.h>
+#include <Jones3D/Display/JonesWeaponWheelGame.h> // Added: the wheel slots' active state
 #include <Jones3D/Play/jonesCog.h>
 
 #include <sith/Gameplay/sithInventory.h>
@@ -11,6 +12,7 @@
 #include <sith/Gameplay/sithPlayerControls.h>
 #include <sith/Gameplay/sithQuickSelect.h>
 #include <sith/Gameplay/sithTime.h>
+#include <sith/Gameplay/sithWeaponSlots.h>
 
 #include <std/General/stdConfig.h>
 
@@ -70,7 +72,8 @@ static const char* JonesHudDpad_ModeName(JonesHudDpadMode mode)
 
 static bool JonesHudDpad_SlotEquals(const JonesHudDpadSlot* pA, const JonesHudDpadSlot* pB)
 {
-    return pA->inventoryId == pB->inventoryId
+    return pA->assignedInventoryId == pB->assignedInventoryId
+        && pA->inventoryId == pB->inventoryId
         && pA->count == pB->count
         && pA->bAvailable == pB->bAvailable
         && pA->bInHand == pB->bInHand;
@@ -124,6 +127,28 @@ static void JonesHudDpad_Trigger(uint32_t msecNow)
     JonesHudDpad_fadeInStartOpacity = curOpacity;
 }
 
+static JonesHudDpadSlot JonesHudDpad_TakeAssignedSlot(SithThing* pThing,
+    SithWeaponSlot slot, SithWeaponId inHand)
+{
+    JonesHudDpadSlot out;
+    memset(&out, 0, sizeof(out));
+
+    const SithWeaponId weapon = sithWeaponSlots_Get(slot);
+    out.assignedInventoryId = (int)weapon;
+    if ( !sithWeaponSlots_IsValidWeapon(weapon)
+        || sithInventory_GetInventory(pThing, weapon) == 0.0f )
+    {
+        return out; // free or not owned: shown empty
+    }
+
+    out.inventoryId = (int)weapon;
+    out.bInHand = weapon == inHand;
+    // Owned but not drawable (empty or disabled) is dimmed; the weapon in hand is not dimmed.
+    out.bAvailable = out.bInHand
+        || sithInventory_IsInventoryAvailable(pThing, weapon) != 0;
+    return out;
+}
+
 static JonesHudDpadState JonesHudDpad_TakeSnapshot(SithThing* pThing)
 {
     JonesHudDpadState snapshot;
@@ -152,14 +177,24 @@ static JonesHudDpadState JonesHudDpad_TakeSnapshot(SithThing* pThing)
     snapshot.weaponInHand.bAvailable   = inHand != SITHWEAPON_NO_WEAPON;
     snapshot.weaponInHand.bInHand      = inHand != SITHWEAPON_NO_WEAPON;
 
-    const SithWeaponId previous = sithQuickSelect_GetPreviousWeapon(pThing);
-    snapshot.previousWeapon.inventoryId = (int)previous;
-    snapshot.previousWeapon.bAvailable  = previous != SITHWEAPON_NO_WEAPON
-        && previous != inHand;
+    if ( JonesWeaponWheelGame_IsActive() )
+    {
+        snapshot.previousWeapon = JonesHudDpad_TakeAssignedSlot(pThing,
+            SITHWEAPONSLOT_LEFT, inHand);
+        snapshot.nextWeapon = JonesHudDpad_TakeAssignedSlot(pThing,
+            SITHWEAPONSLOT_RIGHT, inHand);
+    }
+    else
+    {
+        const SithWeaponId previous = sithQuickSelect_GetPreviousWeapon(pThing);
+        snapshot.previousWeapon.inventoryId = (int)previous;
+        snapshot.previousWeapon.bAvailable  = previous != SITHWEAPON_NO_WEAPON
+            && previous != inHand;
 
-    const SithWeaponId next = sithQuickSelect_GetNextWeapon(pThing);
-    snapshot.nextWeapon.inventoryId = (int)next;
-    snapshot.nextWeapon.bAvailable  = next != SITHWEAPON_NO_WEAPON && next != inHand;
+        const SithWeaponId next = sithQuickSelect_GetNextWeapon(pThing);
+        snapshot.nextWeapon.inventoryId = (int)next;
+        snapshot.nextWeapon.bAvailable  = next != SITHWEAPON_NO_WEAPON && next != inHand;
+    }
 
     return snapshot;
 }

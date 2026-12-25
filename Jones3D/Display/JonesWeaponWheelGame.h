@@ -41,8 +41,9 @@ void JonesWeaponWheelGame_SetSlowMotionEnabled(bool bEnabled);
 void JonesWeaponWheelGame_UpdateFrame(void);
 
 // Added: returns to the start: closes the wheel, drops a pending pick or tap, clears the mute,
-// the movement hold and any post-close movement hold, and waits for the button to be released
-// once. Called where the D-pad display is reset and at shutdown.
+// the movement hold and any post-close movement hold, resets the assigned slots' press state and
+// waits for the button to be released once. Called where the D-pad display is reset and at
+// shutdown.
 void JonesWeaponWheelGame_Reset(void);
 
 // Added: the state machine state for the drawing slice.

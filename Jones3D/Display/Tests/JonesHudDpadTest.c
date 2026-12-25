@@ -5,6 +5,8 @@
 
 #include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Display/JonesHudDpad.h>
+#include <Jones3D/Display/JonesWeaponWheelGame.h>
+#include <sith/Gameplay/sithWeaponSlots.h>
 
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithPlayer.h>
@@ -23,6 +25,30 @@ int jonesCog_g_bShowHealthHUD;
 
 static SithThing JonesHudDpadTest_playerThing;
 static SithPlayer JonesHudDpadTest_player;
+
+bool JonesWeaponWheelGame_IsActive(void)
+{
+    return false;
+}
+
+SithWeaponId sithWeaponSlots_Get(SithWeaponSlot slot)
+{
+    (void)slot;
+    return SITHWEAPON_NO_WEAPON;
+}
+
+bool sithWeaponSlots_IsValidWeapon(SithWeaponId weaponId)
+{
+    (void)weaponId;
+    return false;
+}
+
+int sithInventory_IsInventoryAvailable(const SithThing* pThing, size_t typeId)
+{
+    (void)pThing;
+    (void)typeId;
+    return 0;
+}
 
 static int JonesHudDpadTest_hasLighter;
 static int JonesHudDpadTest_lighterInHand;

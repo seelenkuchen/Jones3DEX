@@ -57,6 +57,7 @@ namespace
         { "Anisotropic filtering", "Anisotrope Filterung" },
         { "Anti-aliasing", "Kantengl\xC3\xA4ttung" },
         { "Apply", "\xC3\x9C" "bernehmen" },
+        { "Assign using", "Zuweisen mit" },
         { "Automatic", "Automatisch" },
         { "Available from the main menu. Your settings and saves are kept.",
             "Im Hauptmen\xC3\xBC verf\xC3\xBCgbar. Einstellungen und Spielst\xC3\xA4nde "
@@ -161,8 +162,9 @@ namespace
         { "Gamepad style", "Stil Gamepad" },
         { "Gameplay", "Spiel" },
         { "Hi-poly models", "Detaillierte Objekte" },
-        { "Hold the draw button on the gamepad to pick a weapon.",
-            "Waffentaste am Gamepad halten, um eine Waffe zu w\xC3\xA4hlen." },
+        { "Hold the draw button to pick a weapon and assign it to the D-pad.",
+            "Waffentaste halten, um eine Waffe zu w\xC3\xA4hlen und sie auf das Steuerkreuz "
+            "zu legen." },
         { "How bright light looks. Filmic is softer, Clamp is the original. Takes effect after "
             "a restart.",
             "Wie helles Licht aussieht. Filmisch ist weicher, Clamp ist das Original. "
@@ -356,6 +358,7 @@ namespace
         { "Your settings and saves are kept.",
             "Einstellungen und Spielst\xC3\xA4nde bleiben erhalten." },
         { "is already assigned to", "ist schon belegt mit" },
+        { "or", "oder" },
     };
 
     // The language JonesUiText_Get answers with. English is the state before the first

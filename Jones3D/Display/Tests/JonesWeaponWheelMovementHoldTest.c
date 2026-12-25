@@ -6,6 +6,7 @@
 
 #include <Jones3D/Display/JonesConsole.h>
 #include <Jones3D/Display/JonesHud.h>
+#include <Jones3D/Display/JonesWeaponSlotsGame.h>
 #include <Jones3D/Display/JonesWeaponWheelGame.h>
 #include <Jones3D/Main/JonesFixedTick.h>
 #include <Jones3D/Play/jonesCog.h>
@@ -72,6 +73,13 @@ void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut)
     pOut->stickX      = JonesWeaponWheelMovementHoldTest_stickX;
     pOut->stickY      = JonesWeaponWheelMovementHoldTest_stickY;
     pOut->bFocused    = JonesWeaponWheelMovementHoldTest_bFocused;
+}
+
+void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
+{
+    pOut->bLeftHeld  = false;
+    pOut->bRightHeld = false;
+    pOut->bFocused   = JonesWeaponWheelMovementHoldTest_bFocused;
 }
 
 void stdControl_SetAxisHeld(size_t axisId, bool bHeld)

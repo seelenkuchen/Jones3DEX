@@ -1173,7 +1173,12 @@ number.
 The D-pad display is presentation like the interaction prompt. `JonesHudDpad_Update` runs once per game
 frame beside the prompt query, snapshotting what the four quick buttons and the weapon in hand would do
 through `sithQuickSelect` in [`JonesHudDpad.c`](../../../Jones3D/Display/JonesHudDpad.c), and hides with the
-same HUD state, inventory animation, cutscene, control-disabled and jeep/raft/minecar checks. Its mode is
+same HUD state, inventory animation, cutscene, control-disabled and jeep/raft/minecar checks. While the
+weapon wheel's pad feature is active, the left and right arms show the assigned wheel weapons instead of
+the previous and next quick-select weapons: an unowned or free slot is empty, an owned weapon a press
+cannot draw (empty or disabled) is dimmed, and the weapon in hand is not dimmed; an assignment change
+counts as a changed value and fades the cross in. Otherwise the two arms stay previous and next weapon as
+before. Its mode is
 `ui.hud.dpadDisplay` (Off, Fade, Always; Fade by default in Enhanced and locked Off in Retail or QOL-off
 builds). In Fade mode a snapshot change or a gamepad D-pad press reported by `JonesHudDpad_NotifyPress`
 fades the cross in over 120 ms, holds it for 3000 ms and fades it out over 500 ms on the game clock, which
@@ -1209,7 +1214,14 @@ inventory menu's rule in [`JonesWeaponWheelCount.c`](../../../Jones3D/Display/Jo
 and machete show none, the whip only as the electric whip, the others when above 1, and a found weapon at 0
 shows 0. The snapshot is kept while the wheel fades out and cleared by a level change, a load or a reset.
 While the wheel is open the pad's left stick points at a place and holds Indy still; the right stick keeps
-turning the camera.
+turning the camera. A place whose weapon is assigned to the left or right slot shows that button's icon
+(12 units at radius 97 on the place's middle line) only when the place is found; an empty place shows no
+icon, while the slot itself stays assigned. A line below the ring at y 432 in the 14-unit HUD
+font reads "Assign using" with the bound button icons (and "or" between them) when the marked place holds
+a found weapon and at least one of the two buttons is bound. Its text comes through `JonesUiText_Get`, its
+icons follow the active scheme and last pad type like the interaction prompt, and both fade with the wheel
+and load their icons in `pfPrepare`. The little widget stays in
+[`JonesWeaponWheelSlotsHint.cpp`](../../../Jones3D/Platform/Babylon/JonesWeaponWheelSlotsHint.cpp).
 
 The wheel is centred at (canvasWidth / 2, 233) in canvas units: the whole screen is dimmed black at 0.35, twelve
 ring segments (place 0 at the top, clockwise, 30 degrees each with a 0.8 degree gap at each side, inner radius
