@@ -425,6 +425,12 @@ float stdRenderBabylon_GetFocusDistance();
 void stdRenderBabylon_SetFocus(float distance, bool bCutscene, float nearPlane, float farPlane,
     float deltaTime);
 
+// Added: whether the depth of field leaves the sky as it is drawn, for a sky with stars in it, which
+// a blur would wash out. Only within the blur's radius of blurred geometry, such as a far horizon, it
+// still blends into the blur. Called by std3D_SetSharpSky; false after opening. Presentation state only.
+void stdRenderBabylon_SetSharpSky(bool bSharp);
+bool stdRenderBabylon_GetSharpSky();
+
 // The command list of the frame being recorded; begins a frame when none is. Must be open. The
 // reference is valid until stdRenderBabylon_SubmitFrame or stdRenderBabylon_Close.
 babylon::render::CommandList& stdRenderBabylon_GetFrame();

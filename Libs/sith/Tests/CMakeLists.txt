@@ -17,6 +17,10 @@ set(SITH_TEST_SOURCES
     ../Engine/Tests/sithExplosionRingTest.c
     ../Engine/Tests/sithFirelightFlameTest.c
     ../Engine/Tests/sithParticleCloudsTest.c
+    ../Engine/Tests/sithStarFieldTest.c
+    ../Engine/Tests/sithSkyPictureTest.c
+    ../Engine/Tests/sithSkyCloudMaskTest.c
+    ../Engine/Tests/sithStarrySkyTest.c
     ../World/Tests/sithModelTest.c
     ../World/Tests/sithTemplateTest.c
     ../World/Tests/sithThingTest.c
@@ -33,6 +37,7 @@ set(SITH_TESTED_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithParticleClouds.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../rdroid/Primitives/rdParticleEffectDraw.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithFirelightFlame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithStarrySky.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithTemplate.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithThing.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithVoice.c"
@@ -101,6 +106,17 @@ if (MSVC)
 else()
     set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithFirelightFlame.c" APPEND PROPERTY COMPILE_OPTIONS
         "-include" "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/Tests/sithFirelightFlameTestSeams.h"
+    )
+endif()
+
+# Added: the starry sky's test copy hands its faces and its star texture to a recorder (ADR-0049).
+if (MSVC)
+    set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithStarrySky.c" APPEND PROPERTY COMPILE_OPTIONS
+        "/FI${CMAKE_CURRENT_SOURCE_DIR}/../Engine/Tests/sithStarrySkyTestSeams.h"
+    )
+else()
+    set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/sithStarrySky.c" APPEND PROPERTY COMPILE_OPTIONS
+        "-include" "${CMAKE_CURRENT_SOURCE_DIR}/../Engine/Tests/sithStarrySkyTestSeams.h"
     )
 endif()
 

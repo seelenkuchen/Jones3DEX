@@ -269,6 +269,7 @@ namespace stdRenderBabylonInternal
         bool bDofLogged      = false; // as bBloomLogged, or the line that the depth can't be sampled
         bool bHasFocus       = false;
         bool bFocusCutscene  = false;
+        bool bSharpSky       = false; // the depth of field leaves the sky alone
         float focusTarget    = 0.0f;
         float focusDistance  = 0.0f;
         float focusNearPlane = 0.1f;

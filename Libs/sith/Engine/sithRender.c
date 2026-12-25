@@ -29,6 +29,7 @@
 #include <sith/Engine/sithRenderSky.h>
 #include <sith/Engine/sithRenderShadowEmitters.h>
 #include <sith/Engine/sithShadow.h>
+#include <sith/Engine/sithStarrySky.h> // Added: stars and shooting stars on the night sky
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithTime.h>
 #include <sith/World/sithMaterial.h>
@@ -297,6 +298,9 @@ int sithRender_Open(void)
     sithRender_bMotionBlurCutscene = false;
     sithExplosionRing_Clear(); // Added: a newly opened level or loaded save starts with no rings.
 
+    // Added: finds the level's night sky and prepares its stars. A failure only means no stars.
+    sithStarrySky_Open(sithWorld_g_pCurrentWorld);
+
     sithRender_bResetCameraAspect = false;
 
     // Added: M11.3. The level's static surfaces as shadow casters for the characters. Presentation only:
@@ -314,6 +318,7 @@ void sithRender_Close(void)
 
     sithRender_aAdjoinTable = NULL;
     sithExplosionRing_Clear(); // Added: level close drops the presentation rings.
+    sithStarrySky_Close(); // Added
     sithRender_FreeSmoothNormals(); // Added
     // Added: M11.3. Drop the level's static shadow casters with the level.
     std3D_SetStaticShadowCasters(NULL, 0);
@@ -619,6 +624,9 @@ void sithRender_Draw(void)
         const float focusDistance = rdVector_Dist3(&sithCamera_g_pCurCamera->lookPos, &pFocusThing->pos);
         std3D_SetFocus(focusDistance, sithCamera_IsCutsceneCamera(sithCamera_g_pCurCamera), sithTime_g_frameTimeFlex);
     }
+
+    // Added: the depth of field would wash the stars out, so it leaves a starry sky alone.
+    std3D_SetSharpSky(sithStarrySky_IsShown());
 
     // Added: the motion-blur stage's per-frame camera input (M9.19, presentation only). It passes
     // the camera's world transform read-only and marks a camera cut when the current camera
@@ -1138,6 +1146,8 @@ void sithRender_RenderSectors(void)
                     if ( (pSurf->flags & SITH_SURFACE_HORIZONSKY) != 0 )
                     {
                         sithRenderSky_HorizonFaceToPlane(pPoly, &pSurf->face, sithRender_aSurfaceTransformedVertices, sithRender_clipFaceView.numVertices);
+                        pPoly->pMaterial = sithStarrySky_GetSkyMaterial(pSurf->face.pMaterial); // Added: the same material unless a night sky with the option on
+                        sithStarrySky_AddSkyFace(&pSurf->face, pPoly->aVertices, sithRender_clipFaceView.numVertices); // Added: no-op unless a night sky with the option on
                     }
                     else if ( (pSurf->flags & SITH_SURFACE_CEILINGSKY) != 0 )
                     {
@@ -1197,6 +1207,7 @@ void sithRender_RenderSectors(void)
     }
 
     rdCache_Flush();
+    sithStarrySky_Draw(); // Added: after the sky and the level are drawn, before things and water
 }
 
 void sithRender_BuildVisibleThingSectorList(void)

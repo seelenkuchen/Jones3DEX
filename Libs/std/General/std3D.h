@@ -103,6 +103,12 @@ size_t J3DAPI std3D_FindClosestFormat(const ColorInfo* pMatch);
 // state.
 void J3DAPI std3D_SetFocus(float distance, bool bCutscene, float deltaTime);
 
+// Added: whether the optional depth-of-field stage leaves the sky (what lies at the far plane) sharp,
+// for a sky with stars in it (presentation only); its edge to blurred geometry stays soft. Off by default; it holds until the next call and
+// changes nothing without depth of field. Backends without that stage (Null, and the replay path)
+// ignore the call, and it records nothing in a capture.
+void J3DAPI std3D_SetSharpSky(bool bSharp);
+
 // Added: the frame's game time in seconds, for the optional light-shaft stage's fade (M9.16,
 // presentation only). Called once per rendered frame; the backend keeps it for the renderer's
 // smoothing. A non-finite value is ignored and a long step is clamped. Backends without light

@@ -34,6 +34,9 @@ namespace
     constexpr float stdRenderBabylon_kDofCutsceneSpanScale  = 1.2f;
     constexpr float stdRenderBabylon_kDofCutsceneMinDead     = 0.1f;
     constexpr float stdRenderBabylon_kDofCutsceneMinSpan     = 1.0f;
+
+    // The game draws its sky at a depth of 0.99996948, behind everything but what touches the far plane.
+    constexpr float stdRenderBabylon_kDofSkyDepth = 0.99996f;
 }
 
 namespace stdRenderBabylonInternal
@@ -134,7 +137,9 @@ namespace stdRenderBabylonInternal
         const float span  = m_settings.bCutscene
             ? std::max(focus * stdRenderBabylon_kDofCutsceneSpanScale, stdRenderBabylon_kDofCutsceneMinSpan)
             : std::max(focus * stdRenderBabylon_kDofGameplaySpanScale, stdRenderBabylon_kDofGameplayMinSpan);
-        const float aCoC[4] = { ramp, span, 0.0f, 0.0f };
+        // A sharp sky needs the blur's radius in the pixels of the input, twice the half-size texels.
+        const float aCoC[4] = { ramp, span, m_settings.bSharpSky ? stdRenderBabylon_kDofSkyDepth : 0.0f,
+            m_settings.bSharpSky ? 2.0f * m_settings.strength * stdRenderBabylon_kDofMaxRadius : 0.0f };
         const float aDof[4] = { focus, m_settings.nearPlane, m_settings.farPlane,
             m_settings.bCutscene ? 1.0f : 0.0f };
         const float aParams[4] = { m_settings.strength, stdRenderBabylon_kDofMaxRadius,
@@ -243,4 +248,14 @@ void stdRenderBabylon_SetFocus(float distance, bool bCutscene, float nearPlane, 
 float stdRenderBabylon_GetFocusDistance()
 {
     return stdRenderBabylon_state.focusDistance;
+}
+
+void stdRenderBabylon_SetSharpSky(bool bSharp)
+{
+    stdRenderBabylon_state.bSharpSky = bSharp;
+}
+
+bool stdRenderBabylon_GetSharpSky()
+{
+    return stdRenderBabylon_state.bSharpSky;
 }

@@ -92,6 +92,17 @@ void J3DAPI std3D_SetFocus(float distance, bool bCutscene, float deltaTime)
     stdRenderBabylon_SetFocus(distance, bCutscene, std3D_nearPlane, std3D_farPlane, deltaTime);
 }
 
+void J3DAPI std3D_SetSharpSky(bool bSharp)
+{
+    // Added: presentation only; a backend without depth of field ignores the call.
+    if ( !std3D_pRenderDevice || !stdRenderBabylon_IsOpen() )
+    {
+        return;
+    }
+
+    stdRenderBabylon_SetSharpSky(bSharp);
+}
+
 void J3DAPI std3D_SetFrameTime(float deltaTime)
 {
     // Added: the light-shaft stage's fade (M9.16); a backend without it ignores the call.

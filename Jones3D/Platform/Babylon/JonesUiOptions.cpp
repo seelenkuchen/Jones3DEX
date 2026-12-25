@@ -395,6 +395,8 @@ namespace
             "Blur when the camera moves fast. Higher is stronger. Takes effect after a restart.");
         screen.help[layout.lensFlare] = JonesUiText_Get(
             "Lens flare when looking toward the sun. Takes effect after a restart.");
+        screen.help[layout.starrySky] =
+            JonesUiText_Get("Real stars and shooting stars in the night sky.");
         screen.help[layout.vignette] = JonesUiText_Get(
             "Slightly darker screen edges. Takes effect after a restart.");
         screen.help[layout.filmGrain] =

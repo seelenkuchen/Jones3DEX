@@ -240,6 +240,8 @@ namespace
         { "RESUME", "FORTSETZEN" },
         { "Rays of light from the sky. Higher is stronger. Takes effect after a restart.",
             "Lichtstrahlen vom Himmel. H\xC3\xB6her ist intensiver. Ben\xC3\xB6tigt Neustart." },
+        { "Real stars and shooting stars in the night sky.",
+            "Echte Sterne und Sternschnuppen am Nachthimmel." },
         { "Release", "Version" },
         { "Remove", "Entfernen" },
         { "Render scale", "Renderaufl\xC3\xB6sung" },
@@ -298,6 +300,7 @@ namespace
             "Weiches Leuchten um helles Licht. H\xC3\xB6her ist intensiver. Ben\xC3\xB6tigt "
             "Neustart." },
         { "Sound settings", "Soundeinstellungen" },
+        { "Starry sky", "Sternenhimmel" },
         { "Strong", "Stark" },
         { "Subtle", "Dezent" },
         { "Subtle film grain. Takes effect after a restart.",

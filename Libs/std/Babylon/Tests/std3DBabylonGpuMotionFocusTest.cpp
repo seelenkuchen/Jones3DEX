@@ -238,6 +238,70 @@ TEST(std3DBabylonGpuParity, EachDepthOfFieldRowBlursOnlyItsOwnCamera)
     }
 }
 
+TEST(std3DBabylonGpuParity, ASharpSkyStaysOutOfTheDepthOfField)
+{
+    if ( !OpenGpuStd3D(kWidth, kHeight) )
+    {
+        TEST_IGNORE_MESSAGE("no SDL GPU device");
+    }
+
+    // The upper half is a sky with bright dots at the depth the game draws it and a post in focus, the lower
+    // half far ground. The blur reaches 12 pixels at strength 1, so the sky above kSharpRows is sharp.
+    const uint32_t kSkyRows   = kHeight / 2u;
+    const uint32_t kSharpRows = kSkyRows - 13u;
+    const auto present = []
+    {
+        RenderScene([]
+        {
+            constexpr float kSkyDepth = 0.99996948f;
+            DrawQuad(nullptr, STD3D_RS_SURFACE_SKY, 0.0f, 0.0f, 128.0f, 48.0f, kSkyDepth, 0xFF101830u);
+            for ( float x = 10.0f; x < 120.0f; x += 12.0f )
+            {
+                DrawQuad(nullptr, STD3D_RS_ZWRITE_DISABLED, x, 20.0f, x + 2.0f, 22.0f, kSkyDepth, 0xFFE0E0E0u);
+            }
+            DrawQuad(nullptr, (Std3DRenderState)0, 60.0f, 4.0f, 66.0f, 48.0f,
+                SceneDepthForEyeDepth(0.5f, kNearPlane, kFarPlane), 0xFF806040u);
+            DrawStripes(0.0f, 48.0f, 128.0f, 96.0f, 60.0f, 0xFF303848u, 0xFFC09060u);
+        });
+        return CapturePresented(kWidth, kHeight);
+    };
+    const auto rowsAreEqual = [](const Image& a, const Image& b, uint32_t first, uint32_t last)
+    {
+        const size_t rowSize = a.size() / kHeight;
+        return a.size() == b.size()
+            && std::equal(a.begin() + (std::ptrdiff_t)(first * rowSize), a.begin() + (std::ptrdiff_t)(last * rowSize),
+                b.begin() + (std::ptrdiff_t)(first * rowSize));
+    };
+
+    OpenWith({});
+    const Image crisp = present();
+    std3D_SetSharpSky(true);
+    TEST_ASSERT_TRUE(present() == crisp); // nothing without the depth of field
+
+    Options options;
+    options.bCutscenes = true;
+    options.bGameplay  = true;
+    for ( const bool bCutscene : { false, true } )
+    {
+        OpenWith(options);
+        TEST_ASSERT_FALSE(stdRenderBabylon_GetSharpSky()); // off after opening
+        std3D_SetFocus(0.5f, bCutscene, 0.0f);
+        const Image blurred = present();
+        TEST_ASSERT_FALSE(rowsAreEqual(blurred, crisp, 0u, kSharpRows));
+
+        std3D_SetSharpSky(true);
+        const Image sharp = present();
+        TEST_ASSERT_TRUE(rowsAreEqual(sharp, crisp, 0u, kSharpRows)); // beside the post too
+        TEST_ASSERT_FALSE(rowsAreEqual(sharp, crisp, kSharpRows, kSkyRows));
+        TEST_ASSERT_TRUE(rowsAreEqual(sharp, blurred, kSkyRows - 1u, kSkyRows)); // the soft edge of the ground
+        TEST_ASSERT_FALSE(rowsAreEqual(sharp, crisp, kSkyRows, kHeight));
+        TEST_ASSERT_TRUE(rowsAreEqual(sharp, blurred, kSkyRows, kHeight));
+
+        std3D_SetSharpSky(false);
+        TEST_ASSERT_TRUE(present() == blurred);
+    }
+}
+
 TEST(std3DBabylonGpuParity, MotionBlurAndDepthOfFieldRunWithTheEffectsAfterThem)
 {
     if ( !OpenGpuStd3D(kWidth, kHeight) )

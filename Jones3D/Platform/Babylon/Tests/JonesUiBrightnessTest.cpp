@@ -137,10 +137,10 @@ TEST_CASE("the Options Display brightness row opens the calibration")
     ui::NullPainter painter;
     ui::Ui ui(painter, testContext.cvars);
 
-    // Gameplay -> Controls -> Display, then down from Bit depth to Brightness... (row 35).
+    // Gameplay -> Controls -> Display, then down from Bit depth to Brightness... (row 36).
     testContext.platform.PushKey(platform::Key::E);
     testContext.platform.PushKey(platform::Key::E);
-    for ( int row = 0; row < 35; ++row )
+    for ( int row = 0; row < 36; ++row )
     {
         testContext.platform.PushKey(platform::Key::Down);
     }

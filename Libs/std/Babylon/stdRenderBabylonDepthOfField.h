@@ -21,6 +21,7 @@ namespace stdRenderBabylonInternal
     {
         bool bEnabled  = false;
         bool bCutscene = false; // blurs on both sides of the focus; else only what is far behind it
+        bool bSharpSky = false; // leaves the pixels at the sky's depth as they are, but for a soft edge to blurred geometry
         float strength = 1.0f;  // scales the blur's radius
         float focus    = 0.0f;
         float nearPlane = 0.1f; // what turns the depth into distance; they come with the focus

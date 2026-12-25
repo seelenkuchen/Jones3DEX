@@ -2,6 +2,7 @@
 #include "JonesUiSettingsTestSupport.h"
 
 #include <sith/Engine/sithFirelight.h>
+#include <sith/Engine/sithStarrySky.h>
 #include <rdroid/Primitives/rdParticleEffectDraw.h>
 
 namespace
@@ -335,6 +336,80 @@ TEST_CASE("the display firelight flicker row defaults, reads and round-trips")
     sithFirelight_SetEnabled(false);
 }
 
+TEST_CASE("the display starry sky row defaults, reads and round-trips")
+{
+    SettingsTestContext testContext;
+    ConfigTest config;
+    SeedDisplayConfig();
+
+    StdDisplayEnvironment env;
+    StdDisplayInfo info;
+    std::vector<StdVideoMode> aModes;
+    BuildDisplayEnv(env, info, aModes);
+
+    JonesDisplaySettings settings = DefaultDisplaySettings();
+    JonesUiDisplayValues values;
+    JonesUiDisplayLayout layout;
+    JonesUiDisplayModel model = JonesUiDisplay_LoadModel(&env, &settings, values);
+    babylon::ui::Screen screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+
+    // The row sits directly after Lens flare.
+    REQUIRE(layout.starrySky < screen.widgets.size());
+    const babylon::ui::Toggle* pToggle =
+        std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.starrySky]);
+    REQUIRE(pToggle != nullptr);
+    CHECK(pToggle->text == "Starry sky");
+    CHECK(layout.starrySky == layout.lensFlare + 1u);
+    CHECK(layout.vignette == layout.starrySky + 1u);
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(pToggle->value);
+    CHECK(values.bStarrySky);
+#else
+    CHECK_FALSE(pToggle->value);
+    CHECK_FALSE(values.bStarrySky);
+#endif
+
+    // A stored on still reports off in Retail/QOL-off, as the firelight row does.
+    REQUIRE(stdConfig_SetBool(JONESDISPLAY_CFG_ENGINE_RENDER_STARRYSKY, true));
+    model = JonesUiDisplay_LoadModel(&env, &settings, values);
+    screen = JonesUiDisplay_BuildScreen(model, values, layout, true);
+    pToggle = std::get_if<babylon::ui::Toggle>(&screen.widgets[layout.starrySky]);
+    REQUIRE(pToggle != nullptr);
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(pToggle->value);
+    CHECK(values.bStarrySky);
+#else
+    CHECK_FALSE(pToggle->value);
+    CHECK_FALSE(values.bStarrySky);
+#endif
+
+    // Round trip off, then on.
+    values.bStarrySky = false;
+    sithStarrySky_SetEnabled(true);
+    REQUIRE(JonesUiDisplay_Apply(model, values) == 1);
+    CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_STARRYSKY, true));
+    CHECK_FALSE(sithStarrySky_IsEnabled());
+    model = JonesUiDisplay_LoadModel(&env, &settings, values);
+    CHECK_FALSE(values.bStarrySky);
+
+    values.bStarrySky = true;
+    REQUIRE(JonesUiDisplay_Apply(model, values) == 1);
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_STARRYSKY, false));
+    CHECK(sithStarrySky_IsEnabled());
+#else
+    CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_STARRYSKY, true));
+    CHECK_FALSE(sithStarrySky_IsEnabled());
+#endif
+    model = JonesUiDisplay_LoadModel(&env, &settings, values);
+#ifdef J3D_QOL_IMPROVEMENTS
+    CHECK(values.bStarrySky);
+#else
+    CHECK_FALSE(values.bStarrySky);
+#endif
+    sithStarrySky_SetEnabled(false);
+}
+
 TEST_CASE("the display screen reads the motion blur default per build")
 {
     SettingsTestContext testContext;
@@ -464,10 +539,10 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
     // 7 hi-poly, 8 lit faces, 9 lighting, 10 field of view, 11 render scale, 12 anti-aliasing,
     // 13 bloom, 14 light shafts, 15 ambient occlusion, 16 shadows, 17 contact shadows,
     // 18 light shadows, 19 torch shadows, 20 flickering firelight, 21 motion blur, 22 lens flare,
-    // 23 vignette, 24 film grain, 25 water ripples, 26 enhanced particles,
-    // 27 depth of field (cutscenes), 28 depth of field (gameplay), 29 sharpening, 30 tone mapping,
-    // 31 exposure, 32 colour grading, 33 anisotropic filtering, 34 crisp pixels, 35 frame rate limit,
-    // 36 Brightness..., 37 OK, 38 back.
+    // 23 starry sky, 24 vignette, 25 film grain, 26 water ripples, 27 enhanced particles,
+    // 28 depth of field (cutscenes), 29 depth of field (gameplay), 30 sharpening, 31 tone mapping,
+    // 32 exposure, 33 colour grading, 34 anisotropic filtering, 35 crisp pixels, 36 frame rate limit,
+    // 37 Brightness..., 38 OK, 39 back.
     testContext.platform.PushKey(platform::Key::Right); // 16 -> 32 bit
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Right); // 640x480 -> 800x600
@@ -512,6 +587,8 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
     testContext.platform.PushKey(platform::Key::Down);  // motion blur
     testContext.platform.PushKey(platform::Key::Left);  // Low/Off -> Off
     testContext.platform.PushKey(platform::Key::Down);  // lens flare
+    testContext.platform.PushKey(platform::Key::Enter); // on -> off in Enhanced, off -> on without QOL
+    testContext.platform.PushKey(platform::Key::Down);  // starry sky
     testContext.platform.PushKey(platform::Key::Enter); // on -> off in Enhanced, off -> on without QOL
     testContext.platform.PushKey(platform::Key::Down);  // vignette
     testContext.platform.PushKey(platform::Key::Enter); // off -> on
@@ -597,6 +674,9 @@ TEST_CASE("the display screen OK writes the chosen settings and config")
     // Without QOL it starts off, so Enter turns it on.
     CHECK(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_LENSFLARE, false));
 #endif
+    // The starry sky row starts on in Enhanced; Retail/QOL-off writes it off whatever the row says.
+    CHECK_FALSE(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_STARRYSKY, true));
+    CHECK_FALSE(sithStarrySky_IsEnabled());
     // The vignette and film grain start off in every build, so Enter turns them on.
     CHECK(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_VIGNETTE, false));
     CHECK(stdConfig_GetBool(JONESDISPLAY_CFG_ENGINE_RENDER_FILMGRAIN, false));

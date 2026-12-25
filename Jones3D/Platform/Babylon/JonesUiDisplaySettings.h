@@ -94,6 +94,8 @@ struct JonesUiDisplayValues
     std::size_t motionBlur = 1;
     // Added: lens flare, a toggle (on in Enhanced, off in Retail/QOL-off).
     bool bLensFlare = true;
+    // Added: starry night sky, a toggle (on in Enhanced, off in Retail/QOL-off).
+    bool bStarrySky = true;
     // Added: vignette and film grain, toggles (off in every build).
     bool bVignette = false;
     bool bFilmGrain = false;
@@ -157,6 +159,7 @@ struct JonesUiDisplayLayout
     std::size_t firelightFlicker = 0; // Added: lighter flame flicker toggle
     std::size_t motionBlur = 0; // Added: M9.19 camera motion-blur level
     std::size_t lensFlare = 0; // Added: M9.18 lens flare toggle
+    std::size_t starrySky = 0; // Added: starry night sky toggle
     std::size_t vignette = 0; // Added: M9.18 vignette toggle
     std::size_t filmGrain = 0; // Added: M9.18 film grain toggle
     std::size_t waterRipples = 0; // Added: M9.17 water ripples toggle
@@ -205,6 +208,7 @@ struct JonesUiDisplayModel
     bool bFirelightFlicker = true; // Added: engine.renderer.firelight.flicker
     int motionBlur = 1;         // Added: engine.renderer.motionBlur, 0 off / 1 low / 2 medium / 3 high
     bool bLensFlare = true;     // Added: engine.renderer.lensFlare
+    bool bStarrySky = true;     // Added: engine.renderer.starrySky
     bool bVignette = false;     // Added: engine.renderer.vignette
     bool bFilmGrain = false;    // Added: engine.renderer.filmGrain
     bool bWaterRipples = true;  // Added: engine.renderer.water.ripples
