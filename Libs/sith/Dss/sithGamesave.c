@@ -11,6 +11,7 @@
 #include <sith/Dss/sithDSS.h>
 #include <sith/Dss/sithDSSCog.h>
 #include <sith/Dss/sithDSSThing.h>
+#include <sith/Dss/sithGamesaveExtra.h> // Added: the savegame trailer
 #include <sith/Dss/sithGamesaveSys.h>
 #include <sith/Dss/sithMulti.h>
 #include <sith/Engine/sithAnimate.h>
@@ -627,6 +628,9 @@ int J3DAPI sithGamesave_RestoreFile(const char* pFilename, int bNotify)
         goto error; // Fixed: Route restore failures through cleanup so the save file and world state are closed consistently.
     }
 
+    // Added: read the extra trailer after the original blocks; it never fails the load.
+    sithGamesaveExtra_Restore(fh);
+
     // Load post process
     sithThing_LoadPostProcess(sithWorld_g_pCurrentWorld);
     sithPlayer_SetLocalPlayer(header.localPlayerNum);
@@ -820,6 +824,13 @@ int J3DAPI sithGamesave_SaveFile(const char* pFilename)
 
     // Write weapon system state to file
     bError = sithWeapon_Save(fh);
+    if ( bError )
+    {
+        goto error;
+    }
+
+    // Added: write the extra trailer after the original blocks (ADR-0050).
+    bError = sithGamesaveExtra_Save(fh);
     if ( bError )
     {
         goto error;
