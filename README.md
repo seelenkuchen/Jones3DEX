@@ -95,6 +95,12 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   steps, and swimming that steers with the camera. The keyboard and the gamepad each choose Classic or Modern.
 - **Quick whip** on LB: the whip is in hand at once, cracks or swings, and the previous weapon is back when the
   attack ends.
+- **Weapon wheel** on Y with a gamepad in the Modern style, or on Q with the mouse in the Modern keyboard style
+  when Q is unbound: hold to open, point with the left stick or the mouse, release to pick. A tap of Y still
+  draws or holsters, the game slows down while the wheel is open, and D-pad left and right assign two quick
+  weapon slots that are saved with the game. Off in Retail.
+- **D-pad display** shows the quick buttons at the bottom right with a gamepad in the Modern style: the lighter,
+  the health item, the two weapon slots and the weapon in hand. It fades out when unused; off in Retail.
 - **Interaction prompts** show the input icon for Use, Pick up, Push, Pull, Climb and Swing when Indy can act.
 - Gamepads always work alongside the keyboard and mouse, with rumble and a gamepad-friendly inventory.
 - **Button Layout** screens for the controller and for keyboard and mouse rebind every action.

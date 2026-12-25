@@ -37,7 +37,7 @@ Modern, on a gamepad:
 | Y | Holster or draw the weapon |
 | D-pad Up | Toggle the lighter |
 | D-pad Down | Use the best health item carried |
-| D-pad Left / Right | Cycle through four favorite weapons, chosen in the inventory |
+| D-pad Left / Right | Previous / next weapon, or two assignable weapon slots with the weapon wheel (ADR-0051) |
 | View | Open the full inventory |
 | Menu | Pause |
 
@@ -101,8 +101,9 @@ turn-and-pause when starting or reversing with the snap and transition skip abov
 locked sidestep rate, and moved the lock's line of sight to the camera. The third turns the
 horizontal momentum with the facing and shortens the start to the original walk or run speed in
 about 0.15 s, both only on Modern ground moves; release still stops at once. Deferred: favourite
-weapons for D-pad left/right (they remain previous and next owned weapon, with a TODO at the
-scheme). The fourth steers underwater swimming through the free camera's yaw and pitch: the stick's
+weapons for D-pad left/right: the weapon wheel's two assignable slots later replace this plan
+([ADR-0051](ADR-0051-weapon-wheel.md)); with the wheel off they remain previous and next owned
+weapon. The fourth steers underwater swimming through the free camera's yaw and pitch: the stick's
 direction becomes a 3D target, the facing turns toward it at 360 degrees per second in yaw and 180 in
 pitch (eased near the target, pitch limited to the original 75 degrees), and the original swim thrust
 runs from an override of its JUMP key. On the surface the original camera-relative thrust and ledge

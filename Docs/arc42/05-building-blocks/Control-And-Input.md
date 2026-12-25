@@ -329,7 +329,7 @@ and the pad layout of the Classic default.
 | L3 | Crawl |
 | R3 | Snap the camera behind Indy |
 | D-pad up / down | Toggle light / health |
-| D-pad left / right | Previous / next weapon |
+| D-pad left / right | Previous / next weapon (or the two weapon wheel slots while the wheel's pad part is active) |
 | Back (View) | Interface (inventory) |
 
 

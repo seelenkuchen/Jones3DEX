@@ -1,14 +1,13 @@
 ## Unreleased
-  - Added: a D-pad display (Options > Gameplay). With a gamepad in the Modern style, a small cross at the
-    bottom right shows the quick buttons: lighter, health item, previous and next weapon, and the weapon in
-    hand. It fades out when unused; off in Retail.
-  - Added: a weapon wheel (Options > Gameplay). With a gamepad in the Modern style, hold Y to open a wheel of
-    your weapons and pick one with the left stick; a quick tap of Y still draws or holsters, and the game
-    slows down while the wheel is open. With the keyboard and mouse in the Modern style, when no action is
-    bound to Q, hold Q to open it and point with the mouse, then release to pick; a tap of Q does nothing,
-    and the mouse does not turn the camera while the wheel is open or just after it closes. Press D-pad left
-    or right while a weapon is marked to put it on that button: a press of the button then draws that weapon,
-    and the two slots travel with your saves. Both can be switched off; off in Retail.
+  - Added: a D-pad display (Options > Gameplay). With a gamepad in the Modern style, a small cross in the corner
+    shows the lighter, the best health item, the two weapon slots and the weapon in hand. The slots show the
+    weapons assigned to them, or previous and next weapon with the wheel off; off in Retail.
+  - Added: a weapon wheel (Options > Gameplay). With a gamepad in the Modern style, hold Y and point at one of
+    twelve weapons with the left stick, or with the keyboard and mouse in the Modern style hold Q (when no action
+    is bound to it) and point with the mouse; release picks, and the game slows down while the wheel is open. Press D-pad left or right while
+    a weapon is marked to assign it to that slot, and the two slots travel with your saves; both can be
+    switched off and are off in Retail.
+  - Known issue: the ship level crashes with the software graphics driver.
 
 ## Jones3D EX 0.9.0
   - Fixed: water ripples now distort the water (rivers such as Tian Shan's, and the view under water); before,
