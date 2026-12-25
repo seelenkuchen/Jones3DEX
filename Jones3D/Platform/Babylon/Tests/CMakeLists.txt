@@ -22,6 +22,7 @@ add_executable(Jones3DUiPainterTests
     JonesUiControlsTest.cpp
     JonesUiButtonLayoutTest.cpp
     JonesUiActionIdsTest.cpp
+    JonesHudOverlayTest.cpp
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiAssets.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiSkin.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiPrompts.cpp"
@@ -53,6 +54,9 @@ add_executable(Jones3DUiPainterTests
     # Added: the control-scheme module the Controls screen reads and writes (M7.17a). It is part of
     # the Babylon column, not of Jones3DGame, so the test compiles it itself.
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesControlSchemes.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudOverlay.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudPadIcons.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudPromptWidget.cpp"
     # Added: the two application-layer modules the Gameplay screen calls. The rest of the game
     # layer is not linked, so the test needs only what these two compile units use.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesReticle.c"

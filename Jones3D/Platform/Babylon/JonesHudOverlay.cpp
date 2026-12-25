@@ -1,0 +1,229 @@
+// Added: the HUD overlay host; see JonesHudOverlay.h. It owns one present overlay slot and draws
+// the fixed table of HUD widgets inside one painter frame at the window's pixel scale (ADR-0035).
+#include <Jones3D/Platform/Babylon/JonesHudOverlay.h>
+
+#include <Jones3D/Platform/Babylon/JonesHudPromptWidget.h>
+#include <Jones3D/Platform/Babylon/JonesUiAssets.h>
+#include <Jones3D/Platform/Babylon/JonesUiText.h>
+
+#include <std/Babylon/stdBabylon.h>
+#include <std/Babylon/stdRenderBabylon.h>
+
+#include <babylon/render/CommandList.h>
+#include <babylon/render/Device.h>
+#include <babylon/uirender/RenderPainter.h>
+
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
+#include <unordered_map>
+
+namespace
+{
+    constexpr float kJonesHudCanvasHeight = 480.0f;
+    constexpr float kJonesHudFontHeight   = 14.0f;
+
+    struct JonesHudOverlayResources
+    {
+        babylon::render::Device* pDevice = nullptr;
+        std::unique_ptr<babylon::uirender::RenderPainter> painter;
+        babylon::ui::FontId font = 0;
+        std::unordered_map<std::string, babylon::ui::ImageId> icons;
+
+        void Reset(std::span<const JonesHudWidget> widgets)
+        {
+            const bool bHadResources = pDevice != nullptr || painter || font != 0
+                || !icons.empty();
+            icons.clear();
+            font = 0;
+            painter.reset();
+            pDevice = nullptr;
+            if ( !bHadResources )
+            {
+                return;
+            }
+            for ( const JonesHudWidget& widget : widgets )
+            {
+                if ( widget.pfReset )
+                {
+                    widget.pfReset();
+                }
+            }
+        }
+    };
+
+    JonesHudOverlayResources g_resources;
+
+    // The fixed widget table. The interaction prompt draws first.
+    const JonesHudWidget g_aJonesHudWidgets[] = {
+        { &JonesHudPromptWidget_WantsDraw, &JonesHudPromptWidget_Draw, nullptr },
+    };
+
+    // Prepares the painter and font for the target height. Recreates everything when the render
+    // device changes, so a display restart never leaves a painter on a dead device.
+    bool JonesHudOverlay_EnsureResources(StdBabylonContext& context, std::uint32_t height,
+        std::span<const JonesHudWidget> widgets)
+    {
+        if ( !context.pRenderDevice || !context.pFileSystem || height == 0 )
+        {
+            return false;
+        }
+
+        if ( g_resources.pDevice != context.pRenderDevice )
+        {
+            g_resources.Reset(widgets);
+            g_resources.pDevice = context.pRenderDevice;
+            g_resources.painter = std::make_unique<babylon::uirender::RenderPainter>(
+                *context.pRenderDevice);
+        }
+
+        if ( !g_resources.painter )
+        {
+            return false;
+        }
+
+        const float pixelScale = (float)height / kJonesHudCanvasHeight;
+        if ( !g_resources.painter->setPixelScale(pixelScale) )
+        {
+            return false;
+        }
+
+        if ( g_resources.font == 0 )
+        {
+            g_resources.font = JonesUiAssets_LoadFont(*g_resources.painter,
+                *context.pFileSystem, "fonts/Jost[wght].ttf", kJonesHudFontHeight);
+        }
+
+        return g_resources.font != 0;
+    }
+
+    babylon::ui::ImageId JonesHudOverlay_LoadIcon(void* pUser, const char* pPath)
+    {
+        StdBabylonContext* pContext = static_cast<StdBabylonContext*>(pUser);
+        if ( !pContext || !pPath || pPath[0] == '\0' || !g_resources.painter
+            || !pContext->pFileSystem )
+        {
+            return 0;
+        }
+
+        const std::string path(pPath);
+        const auto found = g_resources.icons.find(path);
+        if ( found != g_resources.icons.end() )
+        {
+            return found->second;
+        }
+
+        const babylon::ui::ImageId icon = JonesUiAssets_LoadPng(*g_resources.painter,
+            *pContext->pFileSystem, path);
+        g_resources.icons.emplace(path, icon);
+        return icon;
+    }
+
+    bool JonesHudOverlay_DrawWidgets(std::span<const JonesHudWidget> widgets,
+        babylon::render::CommandList& list, const StdRenderBabylonOverlayTarget& target)
+    {
+        if ( target.width == 0 || target.height == 0 )
+        {
+            return false;
+        }
+
+        // A menu owns the present overlay while it is open; the HUD stays under it and hidden.
+        if ( stdRenderBabylon_HasPresentOverlay() )
+        {
+            return false;
+        }
+
+        bool bAnyWantsDraw = false;
+        for ( const JonesHudWidget& widget : widgets )
+        {
+            if ( widget.pfWantsDraw && widget.pfWantsDraw() )
+            {
+                bAnyWantsDraw = true;
+                break;
+            }
+        }
+        if ( !bAnyWantsDraw )
+        {
+            return false;
+        }
+
+        StdBabylonContext* pContext = stdBabylon_GetContext();
+        if ( !pContext
+            || !JonesHudOverlay_EnsureResources(*pContext, target.height, widgets) )
+        {
+            return false;
+        }
+
+        const float canvasHeight = kJonesHudCanvasHeight;
+        const float canvasWidth  = canvasHeight * (float)target.width / (float)target.height;
+        JonesHudWidgetFrame frame{
+            *g_resources.painter,
+            *pContext,
+            g_resources.font,
+            canvasWidth,
+            canvasHeight,
+            &JonesHudOverlay_LoadIcon,
+            pContext,
+        };
+
+        babylon::uirender::FrameTarget frameTarget;
+        frameTarget.texture = target.texture;
+        frameTarget.format  = target.format;
+        frameTarget.load    = babylon::render::LoadOp::Load;
+        if ( !g_resources.painter->begin(list, target.width, target.height, frameTarget) )
+        {
+            return false;
+        }
+
+        for ( const JonesHudWidget& widget : widgets )
+        {
+            if ( widget.pfWantsDraw && widget.pfWantsDraw() && widget.pfDraw )
+            {
+                widget.pfDraw(frame);
+            }
+        }
+
+        return g_resources.painter->end();
+    }
+
+    bool JonesHudOverlay_Draw(void* pUser, babylon::render::CommandList& list,
+        const StdRenderBabylonOverlayTarget& target)
+    {
+        (void)pUser;
+        return JonesHudOverlay_DrawWidgets(g_aJonesHudWidgets, list, target);
+    }
+}
+
+void JonesHudOverlay_EnsureInstalled(void)
+{
+    if ( !stdRenderBabylon_IsOpen() || stdRenderBabylon_HasHudOverlay() )
+    {
+        return;
+    }
+
+    // A run that loads a level straight away (startMode 1, --load) shows no menu before the
+    // first prompt, so the menu language is settled here too: the string table and the data
+    // release are known once JonesMain_Startup has returned. Reading the config again is harmless.
+    JonesUiText_ApplyConfig();
+    stdRenderBabylon_SetHudOverlay(&JonesHudOverlay_Draw, nullptr);
+}
+
+void JonesHudOverlay_Shutdown(void)
+{
+    stdRenderBabylon_SetHudOverlay(nullptr, nullptr);
+    g_resources.Reset(g_aJonesHudWidgets);
+}
+
+#ifdef J3D_TEST
+bool JonesHudOverlay_DrawForTest(std::span<const JonesHudWidget> widgets,
+    babylon::render::CommandList& list, const StdRenderBabylonOverlayTarget& target)
+{
+    return JonesHudOverlay_DrawWidgets(widgets, list, target);
+}
+
+std::span<const JonesHudWidget> JonesHudOverlay_WidgetsForTest(void)
+{
+    return g_aJonesHudWidgets;
+}
+#endif
