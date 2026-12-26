@@ -286,6 +286,7 @@ if (J3D_PLATFORM_BABYLON)
         "${STD_BABYLON_SOURCE_DIR}/stdBabylonTour.cpp"
         # Added: the display's Shift+F12 trigger reads the shared key state this pump owns.
         "${STD_BABYLON_SOURCE_DIR}/stdBabylonEvents.cpp"
+        "${STD_BABYLON_SOURCE_DIR}/stdBabylonMouseCapture.cpp"
     )
 
     add_executable(std3DBabylonTests
