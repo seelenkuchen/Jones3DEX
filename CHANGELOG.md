@@ -1,5 +1,8 @@
 ## Unreleased
-  - Fixed: the Babylon intro no longer hangs without Indy after finishing the first level; other level intros had the same risk.
+  - Fixed: the Babylon intro no longer hangs without Indy after finishing the first level; other level intros had the
+    same risk (#43).
+  - Fixed: the mouse pointer is hidden and held in the window while playing, so the mouse camera no longer stops at the
+    edge of the screen or window; menus and the console release it (#43).
   - Added: a D-pad display (Options > Gameplay). With a gamepad in the Modern style, a small cross in the corner
     shows the lighter, the best health item, the two weapon slots and the weapon in hand. The slots show the
     weapons assigned to them, or previous and next weapon with the wheel off; when unused it dims like the
