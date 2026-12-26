@@ -8,6 +8,7 @@ const int sithHealthChoice_aItems[SITHHEALTHCHOICE_NUMITEMS] =
     49, // Health pack small
     38, // Herbs big
     48, // Health pack big
+    SITHHEALTHCHOICE_POISONKIT, // Poison kit
 };
 
 static int sithHealthChoice_item;

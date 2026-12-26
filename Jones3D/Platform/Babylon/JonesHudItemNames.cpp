@@ -24,6 +24,7 @@ const char* JonesHudItemNames_GetKey(int inventoryId)
         case 48:                    return "JONES_STR_INV_1STAID";
         case 39:                    return "JONES_STR_INV_HERBSML";
         case 38:                    return "JONES_STR_INV_HERBLARGE";
+        case 46:                    return "JONES_STR_INV_VENOM";
         default:                    return nullptr;
     }
 }

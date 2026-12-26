@@ -1,5 +1,5 @@
 // Added: the weapon wheel's healing item choice: valid ids, restore and reset, active flag,
-// stepping through all ownership masks and new-game inventory reset.
+// stepping through all ownership masks, the poison kit alone and new-game inventory reset.
 #include <unity_fixture.h>
 
 #include <string.h>
@@ -9,7 +9,7 @@
 
 TEST_GROUP(sithHealthChoice);
 
-static const int sithHealthChoiceTest_aOrder[SITHHEALTHCHOICE_NUMITEMS] = { 39, 49, 38, 48 };
+static const int sithHealthChoiceTest_aOrder[SITHHEALTHCHOICE_NUMITEMS] = { 39, 49, 38, 48, 46 };
 
 static int sithHealthChoiceTest_ExpectedNext(int startPos, int mask)
 {
@@ -44,9 +44,15 @@ TEST(sithHealthChoice, ValidIdsRestoreAndReset)
         TEST_ASSERT_TRUE(sithHealthChoice_IsValidItem(sithHealthChoiceTest_aOrder[i]));
     }
 
+    TEST_ASSERT_EQUAL_INT(5, SITHHEALTHCHOICE_NUMITEMS);
+    TEST_ASSERT_EQUAL_INT(4, SITHHEALTHCHOICE_NUMAUTOITEMS);
+    TEST_ASSERT_EQUAL_INT(46, SITHHEALTHCHOICE_POISONKIT);
+
     TEST_ASSERT_FALSE(sithHealthChoice_IsValidItem(0));
     TEST_ASSERT_FALSE(sithHealthChoice_IsValidItem(1));
     TEST_ASSERT_FALSE(sithHealthChoice_IsValidItem(40));
+    TEST_ASSERT_FALSE(sithHealthChoice_IsValidItem(45));
+    TEST_ASSERT_FALSE(sithHealthChoice_IsValidItem(47));
     TEST_ASSERT_FALSE(sithHealthChoice_IsValidItem(39 + 100));
     TEST_ASSERT_FALSE(sithHealthChoice_IsValidItem(-39));
 
@@ -57,6 +63,8 @@ TEST(sithHealthChoice, ValidIdsRestoreAndReset)
     sithHealthChoice_Restore(200);
     TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_Get());
     sithHealthChoice_Restore(38);
+    sithHealthChoice_Restore(46);
+    TEST_ASSERT_EQUAL_INT(46, sithHealthChoice_Get());
     sithHealthChoice_Restore(0);
     TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_Get());
     sithHealthChoice_Restore(3908);
@@ -89,7 +97,7 @@ TEST(sithHealthChoice, ActiveFlagIsSeparateFromChoiceAndReset)
 
 TEST(sithHealthChoice, GetNextWalksOwnedItemsForAllOwnershipMasks)
 {
-    for ( int mask = 0; mask < 16; ++mask )
+    for ( int mask = 0; mask < (1 << SITHHEALTHCHOICE_NUMITEMS); ++mask )
     {
         bool abOwned[SITHHEALTHCHOICE_NUMITEMS];
         for ( int i = 0; i < SITHHEALTHCHOICE_NUMITEMS; ++i )
@@ -131,7 +139,7 @@ TEST(sithHealthChoice, GetNextWalksOwnedItemsForAllOwnershipMasks)
 
 TEST(sithHealthChoice, GetNextStartsAfterCurrentPositionEvenWhenNotOwned)
 {
-    for ( int mask = 0; mask < 16; ++mask )
+    for ( int mask = 0; mask < (1 << SITHHEALTHCHOICE_NUMITEMS); ++mask )
     {
         bool abOwned[SITHHEALTHCHOICE_NUMITEMS];
         for ( int i = 0; i < SITHHEALTHCHOICE_NUMITEMS; ++i )
@@ -152,7 +160,7 @@ TEST(sithHealthChoice, GetNextStartsAfterCurrentPositionEvenWhenNotOwned)
 
     // A choice no longer owned still steps from its old position: 38 is index 2, so with 49
     // and 48 owned the next choice is 48.
-    bool abOwned[SITHHEALTHCHOICE_NUMITEMS] = { false, true, false, true };
+    bool abOwned[SITHHEALTHCHOICE_NUMITEMS] = { false, true, false, true, false };
     sithHealthChoice_Restore(38);
     TEST_ASSERT_EQUAL_INT(48, sithHealthChoice_GetNext(abOwned));
 
@@ -163,6 +171,21 @@ TEST(sithHealthChoice, GetNextStartsAfterCurrentPositionEvenWhenNotOwned)
     TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_Get());
     sithHealthChoice_Step(abOwned);
     TEST_ASSERT_EQUAL_INT(49, sithHealthChoice_Get());
+}
+
+TEST(sithHealthChoice, PoisonKitAloneStepsAfterTheAutomaticOrderAndBackToAutomatic)
+{
+    bool abOwned[SITHHEALTHCHOICE_NUMITEMS] = { false, false, false, false, true };
+    sithHealthChoice_Reset();
+    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT, sithHealthChoice_GetNext(abOwned));
+    sithHealthChoice_Step(abOwned);
+    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT, sithHealthChoice_Get());
+    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_GetNext(abOwned));
+    sithHealthChoice_Step(abOwned);
+    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_Get());
+
+    // The fifth entry is the kit after the four automatic items in the wheel order.
+    TEST_ASSERT_EQUAL_INT(46, sithHealthChoice_aItems[SITHHEALTHCHOICE_NUMAUTOITEMS]);
 }
 
 TEST(sithHealthChoice, NewGameInventoryResetClearsChoiceButLevelChangeKeepsIt)
@@ -198,5 +221,7 @@ TEST_GROUP_RUNNER(sithHealthChoice)
     RUN_TEST_CASE(sithHealthChoice, ActiveFlagIsSeparateFromChoiceAndReset);
     RUN_TEST_CASE(sithHealthChoice, GetNextWalksOwnedItemsForAllOwnershipMasks);
     RUN_TEST_CASE(sithHealthChoice, GetNextStartsAfterCurrentPositionEvenWhenNotOwned);
+    RUN_TEST_CASE(sithHealthChoice,
+        PoisonKitAloneStepsAfterTheAutomaticOrderAndBackToAutomatic);
     RUN_TEST_CASE(sithHealthChoice, NewGameInventoryResetClearsChoiceButLevelChangeKeepsIt);
 }

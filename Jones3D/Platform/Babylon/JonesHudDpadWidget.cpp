@@ -70,7 +70,7 @@ namespace
     // The inventory ids the icon maker produces, used to tell a finished set from the first frames
     // before one exists.
     constexpr int kJonesHudDpadIconIds[] = {
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 38, 39, 48, 49,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 38, 39, 46, 48, 49,
     };
 
     struct JonesHudDpadWidgetSlotDraw

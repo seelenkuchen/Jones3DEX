@@ -40,9 +40,10 @@ Weapon ids are the inventory ids of the twelve wheel weapons (`1` fists through 
 `0` means a free slot. A weapon id outside that range is read as a free slot, and if the same
 weapon id appears in both slots the right slot is freed.
 
-Healing item ids are the four healing inventory ids: `39` small herbs, `49` small health pack,
-`38` big herbs and `48` big health pack. `0` means automatic. Any other id is read as automatic
-without a warning. If two `HEAL` blocks appear, the last one wins.
+Healing item ids are the five healing inventory ids: `39` small herbs, `49` small health pack,
+`38` big herbs, `48` big health pack and `46` poison kit. `0` means automatic, whose order is
+`39`, `49`, `38`, `48` and never the poison kit. Any other id is read as automatic without a
+warning. If two `HEAL` blocks appear, the last one wins.
 
 ## Reading
 

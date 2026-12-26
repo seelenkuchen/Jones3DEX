@@ -261,7 +261,9 @@ immediately starts the next step while the stick stays sideways; a backward stic
 backpedal at that same locked sidestep ground speed, with the walk-back animation and Indy facing
 the target, and release stops it at once. Quick select uses the scheme's D-pad bindings: up toggles
 the lighter, down uses the best health item (herbs, then small health pack, then big herbs, then big
-health pack, as the original HEALTH function does), and left/right remain previous and next owned
+health pack, as the original HEALTH function does; the poison kit 46 is used only when the healing
+item choice selects it while Indy is poisoned, never in the automatic order), and left/right remain
+previous and next owned
 weapon, except while the weapon wheel's pad feature is active: then they are the two assignable
 weapon slots of the weapon wheel, and the pad previous/next bindings are muted as previous/next.
 

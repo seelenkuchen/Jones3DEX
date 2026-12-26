@@ -249,6 +249,7 @@ namespace
             "Per-Pixel l\xC3\xA4sst Feuerzeug und Fackeln Fl\xC3\xA4" "chen weich beleuchten." },
         { "Pick up", "Aufheben" },
         { "Please enter a name.", "Bitte gib einen Namen ein." },
+        { "Poison kit", "Gegengift" },
         { "Press a button...", "Knopf dr\xC3\xBC" "cken \xE2\x80\xA6" },
         { "Press a key...", "Taste dr\xC3\xBC" "cken \xE2\x80\xA6" },
         { "Profile", "Profil" },

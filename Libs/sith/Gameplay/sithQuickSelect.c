@@ -15,6 +15,12 @@ static bool sithQuickSelect_IsPlayerThing(const SithThing* pThing)
         && pThing->thingInfo.actorInfo.pPlayer;
 }
 
+// Added: the poison kit only acts while Indy carries the poisoned flag.
+static bool sithQuickSelect_IsPoisoned(const SithThing* pThing)
+{
+    return (pThing->thingInfo.actorInfo.flags & SITH_AF_POISONED) != 0;
+}
+
 bool J3DAPI sithQuickSelect_CarriesHealthItem(SithThing* pThing, int itemId)
 {
     if ( !sithQuickSelect_IsPlayerThing(pThing)
@@ -49,13 +55,37 @@ static int sithQuickSelect_GetHealthItemFrom(SithThing* pThing, bool bIgnoreDisa
     if ( sithHealthChoice_IsActive() )
     {
         const int chosen = sithHealthChoice_Get();
-        if ( chosen != 0 && sithQuickSelect_CanUseHealthItem(pThing, chosen, bIgnoreDisabled) )
+        if ( chosen == SITHHEALTHCHOICE_POISONKIT )
+        {
+            // Added: the chosen kit is shown whenever carried; the press uses it only while
+            // poisoned and otherwise refuses it without falling through.
+            const bool bCarried = sithQuickSelect_CarriesHealthItem(pThing, chosen);
+            if ( bIgnoreDisabled )
+            {
+                if ( bCarried )
+                {
+                    return chosen;
+                }
+            }
+            else if ( bCarried && sithQuickSelect_IsPoisoned(pThing)
+                && sithQuickSelect_CanUseHealthItem(pThing, chosen, false) )
+            {
+                return chosen;
+            }
+            else if ( bCarried && !sithQuickSelect_IsPoisoned(pThing) )
+            {
+                return 0;
+            }
+        }
+        else if ( chosen != 0
+            && sithQuickSelect_CanUseHealthItem(pThing, chosen, bIgnoreDisabled) )
         {
             return chosen;
         }
     }
 
-    for ( size_t i = 0u; i < SITHHEALTHCHOICE_NUMITEMS; ++i )
+    // Altered: the automatic order never includes the poison kit.
+    for ( size_t i = 0u; i < SITHHEALTHCHOICE_NUMAUTOITEMS; ++i )
     {
         const int itemId = sithHealthChoice_aItems[i];
         if ( sithQuickSelect_CanUseHealthItem(pThing, itemId, bIgnoreDisabled) )

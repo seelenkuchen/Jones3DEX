@@ -43,6 +43,7 @@ namespace
             case 49: return "Small health pack";
             case 38: return "Big herbs";
             case 48: return "Big health pack";
+            case 46: return "Poison kit";
             default: return nullptr;
         }
     }

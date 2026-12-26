@@ -26,7 +26,8 @@ builds:
 - Four-byte magic `J3EX`, `uint16` version `1`, `uint16` block count.
 - Each block is a four-byte tag, a `uint32` length and its data; the blocks are `WSLT` with
   two bytes, the left and right weapon id (`0` free), and `HEAL` with one byte, the chosen
-  healing item id (`0` automatic, otherwise 39, 49, 38 or 48). `WSLT` comes before `HEAL`.
+  healing item id (`0` automatic, otherwise 39, 49, 38, 48 or 46 poison kit). `WSLT` comes
+  before `HEAL`.
 - Every field is encoded and decoded explicitly in little endian, byte by byte, never by copying
   a struct.
 - No trailer, or another magic, reads as two free slots and an automatic healing choice without

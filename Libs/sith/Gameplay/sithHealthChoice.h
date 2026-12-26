@@ -7,14 +7,22 @@
 
 J3D_EXTERN_C_START
 
-// Added: the number of healing items, in the fallback and wheel heal order.
-#define SITHHEALTHCHOICE_NUMITEMS 4
+// Added: the number of healing items, in the wheel heal order.
+#define SITHHEALTHCHOICE_NUMITEMS 5
 
-// Added: the healing items in heal order: 39 small herbs, 49 small health pack, 38 big herbs,
-// 48 big health pack.
+// Added: how many leading healing items the automatic order uses (39, 49, 38, 48). The poison
+// kit (46) is only used when chosen and is never part of the automatic order.
+#define SITHHEALTHCHOICE_NUMAUTOITEMS 4
+
+// Added: the poison kit's inventory id; it clears the poisoned flag, not health.
+#define SITHHEALTHCHOICE_POISONKIT 46
+
+// Added: the healing items in wheel heal order: 39 small herbs, 49 small health pack, 38 big
+// herbs, 48 big health pack, 46 poison kit. The first SITHHEALTHCHOICE_NUMAUTOITEMS entries are
+// also the automatic order.
 extern const int sithHealthChoice_aItems[SITHHEALTHCHOICE_NUMITEMS];
 
-// Added: true for one of the four healing item ids. Zero (automatic) is not an item.
+// Added: true for one of the five healing item ids. Zero (automatic) is not an item.
 bool sithHealthChoice_IsValidItem(int itemId);
 
 // Added: the chosen healing item id, or 0 for automatic.

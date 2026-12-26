@@ -301,6 +301,29 @@ TEST(sithGamesaveExtra, HealChoiceWritesExactTrailerBytesAndRoundTrips)
     sithGamesaveExtraTest_AssertHealthChoice(48);
     TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
 
+    // The poison kit 46 round-trips with its exact byte.
+    static const uint8_t aExpectedKit[] =
+    {
+        'J', '3', 'E', 'X',
+        1u, 0u,
+        1u, 0u,
+        'H', 'E', 'A', 'L',
+        1u, 0u, 0u, 0u,
+        46u,
+    };
+    sithHealthChoice_Restore(SITHHEALTHCHOICE_POISONKIT);
+    fh = stdFileOpen(SITHGAMESAVEEXTRA_TEST_FILE, "wb");
+    TEST_ASSERT_TRUE(fh != 0);
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtra_Save(fh));
+    stdFileClose(fh);
+    size = sithGamesaveExtraTest_ReadFile(aRead, sizeof(aRead));
+    TEST_ASSERT_EQUAL_size_t(sizeof(aExpectedKit), size);
+    TEST_ASSERT_EQUAL_MEMORY(aExpectedKit, aRead, sizeof(aExpectedKit));
+    sithHealthChoice_Reset();
+    sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aRead, size);
+    sithGamesaveExtraTest_AssertHealthChoice(SITHHEALTHCHOICE_POISONKIT);
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
+
     // Both slots and a heal choice: WSLT first, then HEAL.
     static const uint8_t aExpectedBoth[] =
     {
@@ -381,7 +404,7 @@ TEST(sithGamesaveExtra, HealIdsAndBlocksRestoreRules)
     TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
 
     // Every valid id restores; unknown ids (including 0) become automatic without a warning.
-    static const int aValidIds[] = { 39, 49, 38, 48 };
+    static const int aValidIds[] = { 39, 49, 38, 48, 46 };
     for ( size_t i = 0u; i < sizeof(aValidIds) / sizeof(aValidIds[0]); ++i )
     {
         size = sithGamesaveExtraTest_BuildHealTrailer(aTrailer, aValidIds[i]);
@@ -390,7 +413,7 @@ TEST(sithGamesaveExtra, HealIdsAndBlocksRestoreRules)
         TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
     }
 
-    static const int aInvalidIds[] = { 0, 1, 37, 40, 47, 50, 200, 255 };
+    static const int aInvalidIds[] = { 0, 1, 37, 40, 45, 47, 50, 200, 255 };
     for ( size_t i = 0u; i < sizeof(aInvalidIds) / sizeof(aInvalidIds[0]); ++i )
     {
         sithHealthChoice_Restore(39);

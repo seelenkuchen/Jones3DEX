@@ -269,7 +269,9 @@ TEST_TEAR_DOWN(JonesHealthChoiceGame)
 
 TEST(JonesHealthChoiceGame, StepsThroughAllSomeOneAndNoItemsOwned)
 {
-    static const int aAll[]  = { 39, 49, 38, 48, 0 };
+    static const int aAll[]  = { 39, 49, 38, 48, 46, 0 };
+    static const int aFirstFour[] = { 39, 49, 38, 48, 0 };
+    static const int aKit[] = { 46, 0 };
     static const int aSome[] = { 39, 38, 0 };
     static const int aOne[]  = { 38, 0 };
     static const int aNone[] = { 0, 0 };
@@ -279,7 +281,9 @@ TEST(JonesHealthChoiceGame, StepsThroughAllSomeOneAndNoItemsOwned)
         const int* pExpected;
         size_t     numExpected;
     } aCases[] = {
-        { 0x0F, aAll, STD_ARRAYLEN(aAll) },
+        { 0x1F, aAll, STD_ARRAYLEN(aAll) },
+        { 0x0F, aFirstFour, STD_ARRAYLEN(aFirstFour) },
+        { 0x10, aKit, STD_ARRAYLEN(aKit) },
         { 0x05, aSome, STD_ARRAYLEN(aSome) },
         { 0x04, aOne, STD_ARRAYLEN(aOne) },
         { 0x00, aNone, STD_ARRAYLEN(aNone) },
@@ -608,6 +612,41 @@ TEST(JonesHealthChoiceGame, RealKeyPathPickClosePressSendsTheChosenItem)
         sithQuickSelect_GetCarriedHealthItem(&JonesHealthChoiceGameTest_playerThing));
 }
 
+TEST(JonesHealthChoiceGame, RealKeyPathWithPoisonKitUsesItOnlyWhenPoisoned)
+{
+    JonesHealthChoiceGameTest_SetOwnedMask(0x1F);
+    JonesHealthChoiceGameTest_OpenPadWheel();
+    JonesHealthChoiceGameTest_Step();
+
+    // Step past 39, 49, 38 and 48 to the kit.
+    for ( int step = 0; step < 5; ++step )
+    {
+        JonesHealthChoiceGameTest_PressHealth();
+        JonesHealthChoiceGameTest_ReleaseHealth();
+    }
+    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT, sithHealthChoice_Get());
+    JonesHealthChoiceGameTest_CloseWheel();
+    JonesHealthChoiceGameTest_Step();
+    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+    TEST_ASSERT_TRUE(sithHealthChoice_IsActive());
+
+    // Poisoned: the real getter sends the kit.
+    JonesHealthChoiceGameTest_playerThing.thingInfo.actorInfo.flags = (SithActorFlag)(
+        JonesHealthChoiceGameTest_playerThing.thingInfo.actorInfo.flags | SITH_AF_POISONED);
+    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT,
+        sithQuickSelect_GetHealthItem(&JonesHealthChoiceGameTest_playerThing));
+    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT,
+        sithQuickSelect_GetCarriedHealthItem(&JonesHealthChoiceGameTest_playerThing));
+
+    // Not poisoned: the press does nothing and does not fall through to another carried item.
+    JonesHealthChoiceGameTest_playerThing.thingInfo.actorInfo.flags = (SithActorFlag)(
+        JonesHealthChoiceGameTest_playerThing.thingInfo.actorInfo.flags & ~SITH_AF_POISONED);
+    TEST_ASSERT_EQUAL_INT(0,
+        sithQuickSelect_GetHealthItem(&JonesHealthChoiceGameTest_playerThing));
+    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT,
+        sithQuickSelect_GetCarriedHealthItem(&JonesHealthChoiceGameTest_playerThing));
+}
+
 #else
 
 TEST(JonesHealthChoiceGame, NonQolBuildLeavesNothingActiveOrMuted)
@@ -642,6 +681,7 @@ TEST_GROUP_RUNNER(JonesHealthChoiceGame)
     RUN_TEST_CASE(JonesHealthChoiceGame, KeyboardHealthKeyAndKeyboardWheelAreUntouched);
     RUN_TEST_CASE(JonesHealthChoiceGame, SharedPadControlMutesOnlyHealthAndNeverSticks);
     RUN_TEST_CASE(JonesHealthChoiceGame, RealKeyPathPickClosePressSendsTheChosenItem);
+    RUN_TEST_CASE(JonesHealthChoiceGame, RealKeyPathWithPoisonKitUsesItOnlyWhenPoisoned);
 #else
     RUN_TEST_CASE(JonesHealthChoiceGame, NonQolBuildLeavesNothingActiveOrMuted);
 #endif

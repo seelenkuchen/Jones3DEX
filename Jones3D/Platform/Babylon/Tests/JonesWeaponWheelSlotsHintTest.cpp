@@ -621,13 +621,14 @@ TEST_CASE("the healing hint names every choice in English and German")
     IconLoad load;
     test.PrepareHealth(&load);
 
-    static const int aChoices[] = { 0, 39, 49, 38, 48 };
+    static const int aChoices[] = { 0, 39, 49, 38, 48, 46 };
     static const char* aEnglish[] = {
         "Healing: Automatic",
         "Healing: Small herbs",
         "Healing: Small health pack",
         "Healing: Big herbs",
         "Healing: Big health pack",
+        "Healing: Poison kit",
     };
     static const char* aGerman[] = {
         "Heilung: Automatisch",
@@ -635,6 +636,7 @@ TEST_CASE("the healing hint names every choice in English and German")
         "Heilung: Kleines Medipack",
         "Heilung: Gro\xC3\x9F" "e Kr\xC3\xA4uter",
         "Heilung: Gro\xC3\x9F" "es Medipack",
+        "Heilung: Gegengift",
     };
 
     for ( size_t i = 0; i < STD_ARRAYLEN(aChoices); ++i )
@@ -659,9 +661,12 @@ TEST_CASE("the healing hint names every choice in English and German")
     JonesUiText_SetLanguage(JonesUiLanguage::German);
     CHECK(test.DescribeHealth().text == "Heilung: M\xC3\xB6" "chten");
 
-    // Missing from the string table: the translated fallback name is used.
+    JonesUiTest_SetString("JONES_STR_INV_VENOM", "Gift");
+    sithHealthChoice_Restore(46);
+    test.SetHealthCarried(46, true);
+    CHECK(test.DescribeHealth().text == "Heilung: Gift");
     JonesUiTest_SetString(nullptr, nullptr);
-    CHECK(test.DescribeHealth().text == "Heilung: Kleines Medipack");
+    CHECK(test.DescribeHealth().text == "Heilung: Gegengift");
 }
 
 TEST_CASE("the healing hint dims a chosen item that is not carried")
@@ -714,7 +719,7 @@ TEST_CASE("the healing hint fits below the slot hint at every resolution and lan
     test.Gamepad(platform::GamepadType::Xbox);
     test.OpenMarked(2, true);
 
-    static const int aChoices[] = { 0, 39, 49, 38, 48 };
+    static const int aChoices[] = { 0, 39, 49, 38, 48, 46 };
     const struct
     {
         float canvasWidth;
