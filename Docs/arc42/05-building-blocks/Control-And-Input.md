@@ -272,6 +272,14 @@ previous and next owned
 weapon, except while the weapon wheel's pad feature is active: then they are the two assignable
 weapon slots of the weapon wheel, and the pad previous/next bindings are muted as previous/next.
 
+While a pad-opened weapon wheel is open, down steps the healing item choice instead of healing:
+Automatic, then the healing items Indy carries in the order 39 small herbs, 49 small health pack,
+38 big herbs, 48 big health pack, 46 poison kit. With the wheel closed, down uses the chosen item
+while Indy carries it and can use it, and the automatic order otherwise; a chosen poison kit does
+nothing while he is not poisoned. The pad health binding stays muted until the button is released
+once, also across a cutscene or focus loss. The keyboard health key and a keyboard-opened wheel
+are unchanged.
+
 The Modern style pauses like the original: while the inventory or a pause menu holds the game
 paused, the Modern layer neither turns Indy nor produces movement keys. In the inventory, the
 D-pad and the left stick (past half its travel) move the selection, A selects and B closes it;
@@ -350,7 +358,7 @@ and the pad layout of the Classic default.
 | LT (hold) | Target lock |
 | L3 | Crawl |
 | R3 | Snap the camera behind Indy |
-| D-pad up / down | Toggle light / health |
+| D-pad up / down | Toggle light / health (the chosen healing item with the wheel on; steps the choice while the wheel is open) |
 | D-pad left / right | Previous / next weapon (or the two weapon wheel slots while the wheel's pad part is active) |
 | Back (View) | Interface (inventory) |
 
@@ -468,7 +476,7 @@ because the pause menu reads it directly. The triggers use the original Z and RZ
 | LT (hold) | Run in Classic; target lock in Modern |
 | L3 | Crawl |
 | R3 | Look |
-| D-pad up / down | Toggle light / Health |
+| D-pad up / down | Toggle light / health |
 | D-pad left / right | Previous / next weapon |
 | Back (View) | Interface (inventory) |
 

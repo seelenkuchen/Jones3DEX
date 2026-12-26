@@ -106,6 +106,15 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   down, the two weapon slots left and right, and the weapon in hand in the middle. The icons stay the same while Indy
   climbs, swings or swims and cannot use them. **Options > Gameplay** shows it always at full strength, dims it like
   the health indicator when unused (the default) or turns it off. Off in Retail.
+- **Healing item choice:** while the weapon wheel is open on a gamepad, D-pad down steps through Automatic and the
+  healing items Indy carries, without healing; with the wheel closed it uses the chosen item, and an item that is used
+  up falls back to Automatic. The poison kit is only used when chosen while Indy is poisoned, and pressing while he is
+  not poisoned does nothing. The choice is saved with the game. Off in Retail.
+- **Quick save:** F5 saves and F8 loads, as in the original game, and the pause menu has a Quick Save row. A key
+  bound to an action stays that action's.
+- **Camera axes:** **Options > Controls** has Invert Y axis and Invert X axis for the right stick's camera in the
+  Modern gamepad style, and Invert mouse Y axis and Invert mouse X axis for the mouse camera in the Modern keyboard
+  and mouse style. Off by default.
 - **Easier climbing:** Indy grabs ledges in the air and pushes or pulls blocks from a less exact position, and lines up
   with a block before he climbs it. Off in Retail.
 - **Interaction prompts** show the input icon for Use, Pick up, Push, Pull, Climb and Swing when Indy can act.
