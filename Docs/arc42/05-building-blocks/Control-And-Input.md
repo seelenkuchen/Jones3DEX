@@ -200,7 +200,7 @@ The binding layer can:
 
 This lets the engine map many hardware forms onto the same movement and camera model without rewriting the gameplay code.
 
-The Modern control style adds a per-frame override layer on top of the bindings. `sithControl_SetKeyOverride()` makes a movement function read as pressed with an axis amount (0..1) and a one-press edge, `sithControl_SuppressKey()` makes a function without an override read as released, and `sithControl_ClearKeyOverrides()` drops both at the next frame. Overrides take precedence over suppressions, so Modern can suppress a real movement binding and drive the same function virtually. `engine.input.keyboardControlStyle` selects the keyboard and mouse style and `engine.input.gamepadControlStyle` the gamepad style. QOL builds default to Classic keyboard and mouse and Modern gamepad; non-QOL builds always use Classic for both. The old `engine.input.controlStyle` is read only for migration: `classic` sets both styles to Classic, `modern` or a missing key gives the defaults.
+The Modern control style adds a per-frame override layer on top of the bindings. `sithControl_SetKeyOverride()` makes a movement function read as pressed with an axis amount (0..1) and a one-press edge, `sithControl_SuppressKey()` makes a function without an override read as released, and `sithControl_ClearKeyOverrides()` drops both at the next frame. Overrides take precedence over suppressions, so Modern can suppress a real movement binding and drive the same function virtually. `engine.input.keyboardControlStyle` selects the keyboard and mouse style and `engine.input.gamepadControlStyle` the gamepad style. QOL builds default to Modern keyboard and mouse and Modern gamepad; non-QOL builds always use Classic for both. The old `engine.input.controlStyle` is read only for migration: `classic` sets both styles to Classic, `modern` or an unknown value gives Classic keyboard and Modern gamepad, and a missing key with no new key gives the new defaults.
 
 Target lock is the `TARGETLOCK` key function, active whenever the Enhanced movement translator runs
 (QOL builds). It acquires the live
@@ -215,12 +215,14 @@ add an action to the `.kfg` format, so files written before it still load.
 
 The two style keys are read once in `JonesControl_Startup` and stored in `sithControl` as separate
 keyboard/mouse and gamepad flags, so the camera and binder code see the same answers. QOL builds
-default to keyboard and mouse Classic and gamepad Modern, and write the two keys only on a new
+default to keyboard and mouse Modern and gamepad Modern, and write the two keys only on a new
 install or after Options writes them; an existing config with only the old key is left alone until
-the player changes the setting. The Retail profile always uses Classic and neither reads nor writes
-the new keys. `sithControl_IsModernControlStyle()` means "either device is Modern" for the shared
-free camera and Look snap. `sithControl_IsModernMovementEnabled()` is the translator: always true in
-QOL builds, false in Retail/non-QOL.
+the player changes the setting and keeps its old-key result (`classic` sets both Classic, `modern`
+or an unknown value gives Classic keyboard and Modern gamepad). The Retail profile always uses
+Classic and neither reads nor writes the new keys. `sithControl_IsModernControlStyle()` means
+"either device is Modern" for the shared free camera and Look snap.
+`sithControl_IsModernMovementEnabled()` is the translator: always true in QOL builds, false in
+Retail/non-QOL.
 
 Each player frame runs `sithModernControls_Update` before the original movement code. It clears the
 previous frame's virtual keys, classifies the current move status, reads the left stick and the

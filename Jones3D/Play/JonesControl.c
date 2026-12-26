@@ -62,12 +62,13 @@ int JonesControl_Startup(void)
     sithModernCamera_SetInvertMouse(bInvertMouseX, bInvertMouseY);
 
 #ifdef J3D_QOL_IMPROVEMENTS
-    // Added: the styles are per device: the keyboard and mouse default to Classic and the gamepad
-    // to Modern. The old single key is only read, for migration: "classic" sets both Classic,
-    // "modern" or a missing key gives the defaults. The new keys win when they are present. A new
-    // install writes both; an existing config that only has the old key is not rewritten until the
-    // player changes a style in Options (which writes that key).
-    bool bKeyboardModern = false;
+    // Added: the styles are per device: the keyboard and mouse and the gamepad both default to
+    // Modern for a new install. The old single key is only read, for migration: "classic" sets
+    // both Classic, while "modern" or an unknown value keeps the old-key result of keyboard
+    // Classic and gamepad Modern. The new keys win when they are present. A new install writes
+    // both; an existing config that only has the old key is not rewritten until the player
+    // changes a style in Options (which writes that key).
+    bool bKeyboardModern = true;
     bool bGamepadModern  = true;
     const bool bHasOldStyle = stdConfig_Contains(SITHCONTROL_CFG_ENGINE_INPUT_CONTROLSTYLE);
 
@@ -81,10 +82,16 @@ int JonesControl_Startup(void)
             bKeyboardModern = false;
             bGamepadModern  = false;
         }
-        else if ( !streq(aOldStyle, "modern") )
+        else
         {
-            SITHLOG_STATUS("Unknown control style \"%s\"; using the per-device defaults.\n",
-                aOldStyle);
+            // Added: old "modern" and unknown values keep today's result for existing players.
+            bKeyboardModern = false;
+            bGamepadModern  = true;
+            if ( !streq(aOldStyle, "modern") )
+            {
+                SITHLOG_STATUS("Unknown control style \"%s\"; using Classic keyboard and "
+                    "Modern gamepad.\n", aOldStyle);
+            }
         }
     }
 
@@ -94,17 +101,17 @@ int JonesControl_Startup(void)
     {
         char aStyle[16] = { 0 };
         stdConfig_GetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE, aStyle,
-            sizeof(aStyle), "classic");
-        if ( streq(aStyle, "modern") )
+            sizeof(aStyle), "modern");
+        if ( streq(aStyle, "classic") )
         {
-            bKeyboardModern = true;
+            bKeyboardModern = false;
         }
         else
         {
-            bKeyboardModern = false;
-            if ( !streq(aStyle, "classic") )
+            bKeyboardModern = true;
+            if ( !streq(aStyle, "modern") )
             {
-                SITHLOG_STATUS("Unknown keyboard control style \"%s\"; using classic.\n",
+                SITHLOG_STATUS("Unknown keyboard control style \"%s\"; using modern.\n",
                     aStyle);
             }
         }

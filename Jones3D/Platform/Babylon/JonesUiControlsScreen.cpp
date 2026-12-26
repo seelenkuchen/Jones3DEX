@@ -203,6 +203,53 @@ namespace
         value = (std::size_t)std::max<std::int64_t>(0, std::get<std::int64_t>(*pValue));
         return true;
     }
+
+    babylon::ui::Choice BuildStyleChoice(const char* pText, bool bModern, bool bEnabled)
+    {
+        return babylon::ui::Choice{
+            JonesUiText_Get(pText), std::string(),
+            { kJonesControlsModernText, JonesUiText_Get(kJonesControlsClassicText) }, bEnabled,
+            bModern ? 0u : 1u };
+    }
+
+#ifdef J3D_QOL_IMPROVEMENTS
+    constexpr std::size_t kJonesControlsModernScheme = 4;
+
+    bool IsModernDefaultScheme(const JonesControlsConfig& config, std::size_t selected)
+    {
+        return selected == kJonesControlsModernScheme
+            && selected < JonesControlSchemes_GetNumDefaultSchemes()
+            && selected < config.numSchemes;
+    }
+
+    bool StyleRowsEnabled(void)
+    {
+        std::string profile = J3D_QOL_VALUE("enhanced", "retail");
+        if ( StdBabylonContext* pContext = stdBabylon_GetContext() )
+        {
+            if ( pContext->pCvars )
+            {
+                const std::optional<std::string> value =
+                    pContext->pCvars->getString("game.profile");
+                if ( value.has_value() )
+                {
+                    profile = *value;
+                }
+            }
+        }
+        return profile != "retail";
+    }
+
+    void SetStyleChoice(babylon::ui::Ui& ui, babylon::ui::ScreenId screenId,
+        std::size_t index, const char* pText, bool bModern, bool bEnabled)
+    {
+        // Replace through a Label first so setWidget starts from the new selected value instead
+        // of keeping the old same-kind local choice.
+        static_cast<void>(ui.setWidget(screenId, index, babylon::ui::Label{}));
+        static_cast<void>(ui.setWidget(screenId, index,
+            BuildStyleChoice(pText, bModern, bEnabled)));
+    }
+#endif
 }
 
 namespace JonesUiControlsInternal
@@ -290,10 +337,8 @@ babylon::ui::Screen JonesUiControls_BuildOptionsTabScreen(const JonesUiControlsM
     const bool bInvertEnabled = false;
 #endif
     layout.keyboardStyle = screen.widgets.size();
-    screen.widgets.emplace_back(babylon::ui::Choice{
-        JonesUiText_Get(kJonesControlsKeyboardStyleText), std::string(),
-        { kJonesControlsModernText, JonesUiText_Get(kJonesControlsClassicText) }, bStyleEnabled,
-        model.bKeyboardModern ? 0u : 1u });
+    screen.widgets.emplace_back(BuildStyleChoice(kJonesControlsKeyboardStyleText,
+        model.bKeyboardModern, bStyleEnabled));
 
     // Added: the mouse look invert rows sit under the keyboard and mouse style. They are QOL
     // options, disabled in a non-QOL build like the style rows and never locked in Retail.
@@ -308,10 +353,8 @@ babylon::ui::Screen JonesUiControls_BuildOptionsTabScreen(const JonesUiControlsM
         model.bInvertMouseX });
 
     layout.gamepadStyle = screen.widgets.size();
-    screen.widgets.emplace_back(babylon::ui::Choice{
-        JonesUiText_Get(kJonesControlsGamepadStyleText), std::string(),
-        { kJonesControlsModernText, JonesUiText_Get(kJonesControlsClassicText) }, bStyleEnabled,
-        model.bGamepadModern ? 0u : 1u });
+    screen.widgets.emplace_back(BuildStyleChoice(kJonesControlsGamepadStyleText,
+        model.bGamepadModern, bStyleEnabled));
 
     // Added: the right stick camera invert rows sit under the gamepad style. They are QOL
     // options, disabled in a non-QOL build like the style rows and never locked in Retail.
@@ -441,6 +484,23 @@ bool JonesUiControls_HandleAction(babylon::ui::Ui& ui, babylon::ui::ScreenId scr
                 scheme.bModified = 1;
             }
 
+#ifdef J3D_QOL_IMPROVEMENTS
+            // Added: resetting the built-in Modern scheme also moves both style rows to Modern;
+            // the change is still stored only on Apply.
+            if ( IsModernDefaultScheme(model.working, model.selected)
+                && layout.keyboardStyle != babylon::ui::kNoWidget
+                && layout.gamepadStyle != babylon::ui::kNoWidget
+                && StyleRowsEnabled() )
+            {
+                model.bKeyboardModern = true;
+                model.bGamepadModern  = true;
+                SetStyleChoice(ui, screenId, layout.keyboardStyle,
+                    kJonesControlsKeyboardStyleText, true, true);
+                SetStyleChoice(ui, screenId, layout.gamepadStyle,
+                    kJonesControlsGamepadStyleText, true, true);
+            }
+#endif
+
             UpdateScreenWidgets(ui, screenId, model, layout);
             return true;
         }
@@ -474,9 +534,30 @@ bool JonesUiControls_HandleAction(babylon::ui::Ui& ui, babylon::ui::ScreenId scr
     }
 }
 
-void JonesUiControls_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId screen,
+void JonesUiControls_ReadValues(babylon::ui::Ui& ui, babylon::ui::ScreenId screen,
     const JonesUiControlsLayout& layout, JonesUiControlsModel& model)
 {
+    std::size_t selected = model.selected;
+    if ( layout.scheme != babylon::ui::kNoWidget
+        && ReadChoice(ui, screen, layout.scheme, selected) )
+    {
+        const bool bSchemeChanged = selected != model.selected;
+        model.selected = selected;
+        model.working.selectedShemeIdx = (int)model.selected;
+#ifdef J3D_QOL_IMPROVEMENTS
+        // Added: picking the built-in Modern scheme moves the keyboard and mouse style row to
+        // Modern at once, so the player sees it and can still change it back before Apply.
+        if ( bSchemeChanged && IsModernDefaultScheme(model.working, model.selected)
+            && layout.keyboardStyle != babylon::ui::kNoWidget
+            && !model.bKeyboardModern && StyleRowsEnabled() )
+        {
+            model.bKeyboardModern = true;
+            SetStyleChoice(ui, screen, layout.keyboardStyle,
+                kJonesControlsKeyboardStyleText, true, true);
+        }
+#endif
+    }
+
     static_cast<void>(ReadToggle(ui, screen, layout.rumble, model.bRumble));
     if ( layout.mouse != babylon::ui::kNoWidget )
     {

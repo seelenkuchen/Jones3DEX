@@ -119,8 +119,10 @@ bool JonesUiControls_HandleAction(babylon::ui::Ui& ui, babylon::ui::ScreenId scr
     babylon::ui::ActionId action, babylon::ui::Painter* pPainter,
     JonesUiControlsModel& model, const JonesUiControlsLayout& layout);
 
-// Reads the current Rumble and, when present, Mouse and invert rows into model.
-void JonesUiControls_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId screen,
+// Reads the current scheme selection, Rumble and, when present, Mouse and invert rows into
+// model. Selecting the built-in Modern scheme also moves the keyboard and mouse style row to
+// Modern.
+void JonesUiControls_ReadValues(babylon::ui::Ui& ui, babylon::ui::ScreenId screen,
     const JonesUiControlsLayout& layout, JonesUiControlsModel& model);
 
 // Applies the model on OK and adopts its list into config. Returns 1. On a

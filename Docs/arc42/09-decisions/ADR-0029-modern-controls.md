@@ -16,7 +16,7 @@ turns off. Decided in the owner's design session on 2026-11-08.
 A **Keyboard & mouse style** and a **Gamepad style** option, each with the values Modern and
 Classic. The owner's play-test on 2026-11-15 found the keyboard tank-like and the gamepad
 twin-stick, and chose exactly that as the default: the keyboard and mouse default to Classic and
-the gamepad to Modern (see the amendment below). Classic keeps the camera following Indy and, on
+the gamepad to Modern (until 2026-12-26, see the amendment). Classic keeps the camera following Indy and, on
 the keyboard, the classic mouse bindings; the true original tank movement remains only in the
 Retail profile. The Retail profile forces both to Classic, and the retail trace stays identical.
 
@@ -143,7 +143,8 @@ profile (a non-QOL build) keeps the true original tank movement. The owner's dec
 that "Keyboard & mouse style: Classic" must be exactly the keyboard behaviour before the option
 existed:
 
-- `engine.input.keyboardControlStyle`, Classic by default: the same `FORWARD`, `BACK`, `TURNLEFT`
+- `engine.input.keyboardControlStyle`, Classic by default (until 2026-12-26, see the amendment):
+  the same `FORWARD`, `BACK`, `TURNLEFT`
   and `TURNRIGHT` keys feed the camera-relative translator as before, the camera follows Indy, and
   the mouse keeps the classic `TURNLEFT`/`TURNRIGHT`/`FORWARD`/`BACK` bindings, so it does not orbit
   the free camera. The A/D sidestep bindings are not part of the translation.
@@ -156,7 +157,8 @@ existed:
   camera, Look-to-snap and the new-install default scheme. `sithControl_IsModernMovementEnabled()`
   is the translator: always true in QOL builds, false in the Retail profile/non-QOL build.
 - The old `engine.input.controlStyle` is read once for migration only: `classic` sets both styles to
-  Classic, `modern` or a missing key gives the defaults. Startup writes the new keys only on a new
+  Classic, `modern` or a missing key gives the defaults (until 2026-12-26, see the amendment).
+  Startup writes the new keys only on a new
   install or after Options has already written one; an existing config with only the old key is
   left alone until the player changes the style in Options.
 - The rows moved from Options > Gameplay to Options > Controls, next to Mouse camera, and are
@@ -197,3 +199,26 @@ degrees and climbs down. The running jump itself is unchanged.
 
 The check keeps its weapon guard, and the Retail profile never runs this layer, so its trace is
 unchanged.
+
+## Amendment (2026-12-26): Modern keyboard and mouse is the new-install default
+
+The owner changed the new-install default of **Keyboard & mouse style** from Classic to Modern.
+The scheme "Modern keyboard and gamepad" (built-in index 4, the one a new install gets) now starts
+with Modern keyboard and mouse as well as Modern gamepad. New players had a **Mouse camera: On**
+row while the Classic keyboard style kept the old turn-and-walk mouse bindings, so their mouse did
+nothing. The default now matches the Modern scheme it chooses.
+
+- New installs, with neither `engine.input.keyboardControlStyle` nor the old
+  `engine.input.controlStyle`, default to Modern keyboard and mouse and Modern gamepad and write
+  `engine.input.keyboardControlStyle = modern`. The static default in `sithControl` matches
+  (`J3D_QOL_VALUE(true, false)`).
+- A stored `engine.input.keyboardControlStyle` always wins; `classic` stays Classic. An unknown
+  value logs and falls back to the new default, Modern.
+- Existing players with only the old `engine.input.controlStyle` keep what they had: `classic`
+  sets both devices to Classic; `modern` or an unknown value gives Classic keyboard and Modern
+  gamepad. Startup still does not rewrite that key.
+- In Options > Controls, picking the built-in Modern scheme moves the **Keyboard & mouse style**
+  row to Modern at once, so the player can change it back before Apply. Resetting that scheme sets
+  both style rows to Modern. Changing to another scheme or opening the tab with it already selected
+  leaves the style rows alone, and values are stored only on Apply.
+- The Retail profile and non-QOL builds stay Classic and write nothing.

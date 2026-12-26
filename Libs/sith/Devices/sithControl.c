@@ -67,11 +67,10 @@ static void sithControl_DropQueuedPress(void)
     sithControl_activePressKey      = (SithControlFunction)0;
 }
 
-// Added: Enhanced starts with the keyboard and mouse Classic and the gamepad Modern; the Retail
-// profile never leaves Classic. The owner's play-test found the keyboard tank-like and the pad
-// twin-stick, and chose that as the default. The styles only select the camera and mouse extras;
-// the Enhanced movement translator itself is on in every QOL build.
-static bool sithControl_bModernKeyboardStyle = J3D_QOL_VALUE(false, false);
+// Added: Enhanced starts with the keyboard and mouse and the gamepad Modern (owner decision
+// 2026-12-26, ADR-0029); the Retail profile never leaves Classic. The styles only select the
+// camera and mouse extras; the Enhanced movement translator itself is on in every QOL build.
+static bool sithControl_bModernKeyboardStyle = J3D_QOL_VALUE(true, false);
 static bool sithControl_bModernGamepadStyle = J3D_QOL_VALUE(true, false);
 static bool sithControl_bModernMovement = J3D_QOL_VALUE(true, false);
 
@@ -162,7 +161,7 @@ void sithControl_ResetGlobals(void)
     memset(aControlCallbacks, 0, sizeof(aControlCallbacks));
     memset(aControlFlags, 0, sizeof(aControlFlags));
     memset(aControlBindings, 0, sizeof(aControlBindings));
-    sithControl_bModernKeyboardStyle = J3D_QOL_VALUE(false, false);
+    sithControl_bModernKeyboardStyle = J3D_QOL_VALUE(true, false);
     sithControl_bModernGamepadStyle = J3D_QOL_VALUE(true, false);
     sithControl_bModernMovement = J3D_QOL_VALUE(true, false);
 }
