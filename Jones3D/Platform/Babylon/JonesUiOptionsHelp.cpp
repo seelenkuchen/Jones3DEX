@@ -72,6 +72,16 @@ void JonesUiOptionsHelp_Controls(babylon::ui::Screen& screen,
         screen.help[layout.gamepadStyle] = JonesUiText_Get(
             "Classic: the camera follows Indy. Modern: free camera on the right stick.");
     }
+    if ( layout.invertY < screen.help.size() )
+    {
+        screen.help[layout.invertY] = JonesUiText_Get(
+            "Flip up and down on the right stick's camera.");
+    }
+    if ( layout.invertX < screen.help.size() )
+    {
+        screen.help[layout.invertX] = JonesUiText_Get(
+            "Flip left and right on the right stick's camera.");
+    }
     screen.help[layout.rumble] = JonesUiText_Get("Turn gamepad vibration on or off.");
     if ( layout.reset < screen.help.size() )
     {

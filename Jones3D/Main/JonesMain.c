@@ -1,6 +1,7 @@
 #include "JonesMain.h"
 #include <Jones3D/Main/JonesFixedTick.h>
 #include <Jones3D/Main/JonesMainSys.h>
+#include <Jones3D/Main/JonesQuickSave.h> // Added: the F5/F8 quick save and load keys
 
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Display/JonesConsole.h>
@@ -231,6 +232,7 @@ void JonesMain_ResetGlobals(void)
     // Added: M9.20. Drops the previous run's interpolation snapshots; Configure reads the option
     // again in JonesMain_Startup once Jones.cfg is open.
     JonesFixedTick_ResetGlobals();
+    JonesQuickSave_ResetGlobals(); // Added: the F5/F8 press edges
 }
 
 // Added: where Jones.cfg lives (ADR-0019). "" user directory keeps the original relative path.
@@ -929,7 +931,8 @@ void JonesMain_OnQuickSaveKey(tSysWindow hWnd)
 
         // Print quicksave text to screen and set text hide timer
         JonesMain_bPrintQuickSave = true;
-        JonesMain_PrintQuickSave();
+        // Altered: the frame loop draws the text inside the scene after this call; drawing it
+        // here was outside a scene and before the fixed-tick draw pose.
         JonesMainSys_StartQuickSaveTimer(hWnd); // Altered: SetTimer now lives in JonesMainSys_StartQuickSaveTimer (1 sec)
     }
 }
@@ -941,6 +944,7 @@ void JonesMain_OnQuickLoadKey(void)
         return;
     }
 
+    const int bEnableGamesave = jonesCog_g_bEnableGamesave; // Added: restore the exact prior flag
     jonesCog_g_bEnableGamesave = 0;
 
     char aFilename[JONESCONFIG_GAMESAVE_FILEPATHSIZE]; // Altered: room for user-directory paths (M8.2b)
@@ -952,14 +956,14 @@ void JonesMain_OnQuickLoadKey(void)
     if ( pSaveGamesDir[0] == '\0' )
     {
         STDLOG_ERROR("JonesMain: the save directory is unavailable.\n");
-        jonesCog_g_bEnableGamesave = 1;
+        jonesCog_g_bEnableGamesave = bEnableGamesave;
         return;
     }
 
     if ( strlen(pSaveGamesDir) + strlen(aFilename) + 2u > sizeof(aPath) )
     {
         STDLOG_ERROR("JonesMain: the quick save path is too long for '%s'.\n", aFilename);
-        jonesCog_g_bEnableGamesave = 1;
+        jonesCog_g_bEnableGamesave = bEnableGamesave;
         return;
     }
 
@@ -972,21 +976,18 @@ void JonesMain_OnQuickLoadKey(void)
 
         if ( sithGamesave_LoadLevelFilename(aPath, NULL) != 0 )
         {
-            // Error loading, try load last save file
-            STD_STRCPY(aPath, sithGamesave_GetLastFilename());
-
-            if ( sithGamesave_LoadLevelFilename(aPath, NULL) != 0 )
+            // Altered: the original fell back to the last save file; F8 must never load a save
+            // the player did not ask for. Keep the damaged quick save's path in the error and
+            // leave the current level running.
+            const char* pErrorFormat = jonesString_GetString("JONES_STR_LOADERROR");
+            if ( pErrorFormat )
             {
-                const char* pErrorFormat = jonesString_GetString("JONES_STR_LOADERROR");
-                if ( pErrorFormat )
-                {
-                    char aErrorText[128] = { 0 };
-                    STD_FORMAT(aErrorText, pErrorFormat, aPath);
-                    JonesMain_LogErrorToFile(aErrorText);
-                }
-                jonesCog_g_bEnableGamesave = 1; // Fixed: Re-enable saves after a failed load
-                return;
+                char aErrorText[128] = { 0 };
+                STD_FORMAT(aErrorText, pErrorFormat, aPath);
+                JonesMain_LogErrorToFile(aErrorText);
             }
+            jonesCog_g_bEnableGamesave = bEnableGamesave; // Fixed: Re-enable saves after a failed load
+            return;
         }
 
         if ( sithCamera_g_pCurCamera )
@@ -996,7 +997,9 @@ void JonesMain_OnQuickLoadKey(void)
 
         if ( sithGamesave_Restore(aPath, /*bNotifyCog*/1) )
         {
-            // Error restoring
+            // Altered: a failed quick load keeps the current level running instead of closing
+            // the game; with a current world Restore only checks the file and queues it, so
+            // nothing has been unloaded yet.
             const char* pErrorFormat = jonesString_GetString("JONES_STR_LOADERROR");
             if ( pErrorFormat )
             {
@@ -1005,16 +1008,17 @@ void JonesMain_OnQuickLoadKey(void)
                 JonesMain_LogErrorToFile(aErrorText);
             }
 
-            JonesMain_CloseWindow();
+            jonesCog_g_bEnableGamesave = bEnableGamesave; // Fixed: Re-enable saves after a failed restore
             return;
         }
 
         // Success
+        jonesCog_g_bEnableGamesave = bEnableGamesave; // Fixed: saves work again after the quick load
         JonesHud_RestoreGameStatistics();
     }
     else
     {
-        jonesCog_g_bEnableGamesave = 1; // Fixed: Re-enable saves when there is no quicksave to load
+        jonesCog_g_bEnableGamesave = bEnableGamesave; // Fixed: Restore saves when there is no quicksave to load
     }
 }
 
@@ -1324,6 +1328,10 @@ int JonesMain_ProcessGame(void)
         {
             JonesMain_OnQuickSaveTextTimer();
         }
+
+        // Fixed: the removed Win32 window procedure called the F5 quick save and F8 quick load
+        // keys; poll them once per rendered frame, after the ticks and before the gamesave state.
+        JonesQuickSave_ProcessFrame();
 
         // Fixed: retail ran one sithUpdate before the level-start autosave, so the save's user0 to
         // the master cog arrived after the startup cogs. The first fixed-tick frame ticks zero times,

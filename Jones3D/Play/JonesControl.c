@@ -6,6 +6,7 @@
 #include <Jones3D/Main/JonesScreenshot.h>
 
 #include <sith/Devices/sithControl.h>
+#include <sith/Engine/sithModernCamera.h>
 #include <sith/Gameplay/sithPlayerControls.h>
 #include <sith/World/sithWeapon.h>
 
@@ -47,6 +48,12 @@ int JonesControl_Startup(void)
         (void)stdConfig_SetBool(JONESCONTROL_CFG_ENGINE_INPUT_RUMBLE, bRumble);
     }
     stdControl_EnableRumble(bRumble);
+
+    // Added: the right stick's camera axis invert rows. A missing key means off and is not
+    // written until the player changes the row; a non-QOL build ignores the setting.
+    const bool bInvertCameraX = stdConfig_GetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAX, false);
+    const bool bInvertCameraY = stdConfig_GetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAY, false);
+    sithModernCamera_SetInvertStick(bInvertCameraX, bInvertCameraY);
 
 #ifdef J3D_QOL_IMPROVEMENTS
     // Added: the styles are per device: the keyboard and mouse default to Classic and the gamepad
