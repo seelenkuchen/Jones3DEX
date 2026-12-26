@@ -56,3 +56,4 @@ context, decision, consequences. Decisions aren't edited after the fact; a new A
 | [ADR-0049](ADR-0049-starry-sky.md) | Stars are drawn on the night sky faces | Accepted |
 | [ADR-0050](ADR-0050-extra-data-at-the-end-of-a-save-game.md) | Extra data at the end of a save game | Accepted |
 | [ADR-0051](ADR-0051-weapon-wheel.md) | The weapon wheel sends the same key presses as the number keys | Accepted |
+| [ADR-0052](ADR-0052-healing-item-choice.md) | The healing item choice is picked in the weapon wheel and kept in the save game | Accepted |

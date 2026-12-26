@@ -78,6 +78,19 @@ F12 (`SITHCONTROL_SCREENSHOT`) writes a screenshot; holding Shift when it fires 
 `report-NNN` bug report folder under `JONES3D_REPORT_DIR` (or the screenshots directory when unset)
 with the flight recorder's last ~2 seconds, a savegame and a pose file.
 
+F5 quick-saves and F8 quick-loads on the press edge, polled once per rendered game frame from the
+game loop before the gamesave state is processed. If the player has bound F5 or F8 to any action,
+including the developer gamma binding on F5, that key belongs to the action and the quick save or
+load does nothing. Both keys are refused when saving is disabled, the pause menu cannot open (dead,
+cutscene, loading, inventory, console or paused) or a save or restore is already pending; a key held
+across a refusal, a reset or a load waits for a release before it acts again. A damaged or empty
+quick save file logs an error with its path and leaves the current level running; F8 never falls
+back to another save file. F5 and F8 on the same frame save only.
+
+The pause menu's Quick Save row runs the same F5 handler and slot; it is greyed out, and skipped by
+focus, while saving is disabled or a save or restore is pending. The thumbnail captured before the
+menu opened is kept for the pending save, so the save list shows the game, not the menu.
+
 Architecturally, the defaults are still data baked into code rather than an external action-map asset. The runtime config system changes where those bindings are stored and reloaded, but the underlying action model is still the original one.
 
 ## Platform Device Layer
@@ -189,7 +202,7 @@ The binding layer can:
 
 This lets the engine map many hardware forms onto the same movement and camera model without rewriting the gameplay code.
 
-The Modern control style adds a per-frame override layer on top of the bindings. `sithControl_SetKeyOverride()` makes a movement function read as pressed with an axis amount (0..1) and a one-press edge, `sithControl_SuppressKey()` makes a function without an override read as released, and `sithControl_ClearKeyOverrides()` drops both at the next frame. Overrides take precedence over suppressions, so Modern can suppress a real movement binding and drive the same function virtually. `engine.input.keyboardControlStyle` selects the keyboard and mouse style and `engine.input.gamepadControlStyle` the gamepad style. QOL builds default to Classic keyboard and mouse and Modern gamepad; non-QOL builds always use Classic for both. The old `engine.input.controlStyle` is read only for migration: `classic` sets both styles to Classic, `modern` or a missing key gives the defaults.
+The Modern control style adds a per-frame override layer on top of the bindings. `sithControl_SetKeyOverride()` makes a movement function read as pressed with an axis amount (0..1) and a one-press edge, `sithControl_SuppressKey()` makes a function without an override read as released, and `sithControl_ClearKeyOverrides()` drops both at the next frame. Overrides take precedence over suppressions, so Modern can suppress a real movement binding and drive the same function virtually. `engine.input.keyboardControlStyle` selects the keyboard and mouse style and `engine.input.gamepadControlStyle` the gamepad style. QOL builds default to Modern keyboard and mouse and Modern gamepad; non-QOL builds always use Classic for both. The old `engine.input.controlStyle` is read only for migration: `classic` sets both styles to Classic, `modern` or an unknown value gives Classic keyboard and Modern gamepad, and a missing key with no new key gives the new defaults.
 
 Target lock is the `TARGETLOCK` key function, active whenever the Enhanced movement translator runs
 (QOL builds). It acquires the live
@@ -204,12 +217,14 @@ add an action to the `.kfg` format, so files written before it still load.
 
 The two style keys are read once in `JonesControl_Startup` and stored in `sithControl` as separate
 keyboard/mouse and gamepad flags, so the camera and binder code see the same answers. QOL builds
-default to keyboard and mouse Classic and gamepad Modern, and write the two keys only on a new
+default to keyboard and mouse Modern and gamepad Modern, and write the two keys only on a new
 install or after Options writes them; an existing config with only the old key is left alone until
-the player changes the setting. The Retail profile always uses Classic and neither reads nor writes
-the new keys. `sithControl_IsModernControlStyle()` means "either device is Modern" for the shared
-free camera and Look snap. `sithControl_IsModernMovementEnabled()` is the translator: always true in
-QOL builds, false in Retail/non-QOL.
+the player changes the setting and keeps its old-key result (`classic` sets both Classic, `modern`
+or an unknown value gives Classic keyboard and Modern gamepad). The Retail profile always uses
+Classic and neither reads nor writes the new keys. `sithControl_IsModernControlStyle()` means
+"either device is Modern" for the shared free camera and Look snap.
+`sithControl_IsModernMovementEnabled()` is the translator: always true in QOL builds, false in
+Retail/non-QOL.
 
 Each player frame runs `sithModernControls_Update` before the original movement code. It clears the
 previous frame's virtual keys, classifies the current move status, reads the left stick and the
@@ -234,7 +249,10 @@ heading to face. The classifier returns three modes:
 The free camera is world-anchored in `sithModernCamera`: right-stick motion orbits it in the Modern
 gamepad style and mouse motion in the Modern keyboard and mouse style (where the mouse X/Y axes are
 bound to `MOUSETURN`/`PITCH`), the original camera collision stays, and a camera set by a COG script
-or cutscene wins while active.
+or cutscene wins while active. `engine.input.invertCameraX` and `engine.input.invertCameraY` (both
+off by default, QOL builds only) flip the right stick's left/right and up/down camera axes, and
+`engine.input.invertMouseX` and `engine.input.invertMouseY` do the same for the mouse camera; the
+classic mouse bindings, target lock, snap and follow are unchanged.
 Quick-step is a held modifier, RB or Left Alt, plus a direction. The camera-relative push is
 resolved to the nearest of Indy's four directions: left and right play the original sidestep force
 move; forward and back play one shared timed step over the sidestep's 0.1-unit travel. The timed
@@ -248,9 +266,19 @@ immediately starts the next step while the stick stays sideways; a backward stic
 backpedal at that same locked sidestep ground speed, with the walk-back animation and Indy facing
 the target, and release stops it at once. Quick select uses the scheme's D-pad bindings: up toggles
 the lighter, down uses the best health item (herbs, then small health pack, then big herbs, then big
-health pack, as the original HEALTH function does), and left/right remain previous and next owned
+health pack, as the original HEALTH function does; the poison kit 46 is used only when the healing
+item choice selects it while Indy is poisoned, never in the automatic order), and left/right remain
+previous and next owned
 weapon, except while the weapon wheel's pad feature is active: then they are the two assignable
 weapon slots of the weapon wheel, and the pad previous/next bindings are muted as previous/next.
+
+While a pad-opened weapon wheel is open, down steps the healing item choice instead of healing:
+Automatic, then the healing items Indy carries in the order 39 small herbs, 49 small health pack,
+38 big herbs, 48 big health pack, 46 poison kit. With the wheel closed, down uses the chosen item
+while Indy carries it and can use it, and the automatic order otherwise; a chosen poison kit does
+nothing while he is not poisoned. The pad health binding stays muted until the button is released
+once, also across a cutscene or focus loss. The keyboard health key and a keyboard-opened wheel
+are unchanged.
 
 The Modern style pauses like the original: while the inventory or a pause menu holds the game
 paused, the Modern layer neither turns Indy nor produces movement keys. In the inventory, the
@@ -330,7 +358,7 @@ and the pad layout of the Classic default.
 | LT (hold) | Target lock |
 | L3 | Crawl |
 | R3 | Snap the camera behind Indy |
-| D-pad up / down | Toggle light / health |
+| D-pad up / down | Toggle light / health (the chosen healing item with the wheel on; steps the choice while the wheel is open) |
 | D-pad left / right | Previous / next weapon (or the two weapon wheel slots while the wheel's pad part is active) |
 | Back (View) | Interface (inventory) |
 
@@ -448,7 +476,7 @@ because the pause menu reads it directly. The triggers use the original Z and RZ
 | LT (hold) | Run in Classic; target lock in Modern |
 | L3 | Crawl |
 | R3 | Look |
-| D-pad up / down | Toggle light / Health |
+| D-pad up / down | Toggle light / health |
 | D-pad left / right | Previous / next weapon |
 | Back (View) | Interface (inventory) |
 

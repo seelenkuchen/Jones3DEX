@@ -1569,12 +1569,15 @@ TEST_CASE("the Controls tab keeps its row order after the Controller screen clos
         "Scheme", "New", "Delete", "Controller", "Keyboard & Mouse", "Mouse camera",
         "Rumble", "Reset to defaults", "Apply",
     };
-    const std::vector<std::string> known = {
-        "Scheme", "New", "Delete", "Controller", "Keyboard & Mouse", "Mouse camera",
-        "Rumble", "Apply", "Reset to defaults",
+    const std::vector<std::string> known = expected;
+
+    const auto tapKey = [&](platform::Key key)
+    {
+        ui.handleEvent(platform::Event{ platform::KeyChanged{ 1, key, true, false } });
+        ui.handleEvent(platform::Event{ platform::KeyChanged{ 1, key, false, false } });
     };
 
-    const auto labels = [&]()
+    const auto collectLabels = [&]()
     {
         painter.clearRecorded();
         ui.draw();
@@ -1589,10 +1592,42 @@ TEST_CASE("the Controls tab keeps its row order after the Controller screen clos
                 }
             }
         }
-        if ( found.size() > expected.size() )
+        return found;
+    };
+
+    const std::size_t focusBeforeNested = ui.focusedWidget();
+    REQUIRE(focusBeforeNested != babylon::ui::kNoWidget);
+
+    const auto focusOn = [&](std::size_t target)
+    {
+        for ( std::size_t step = 0; step <= screen.widgets.size(); ++step )
         {
-            found.resize(expected.size());
+            if ( ui.focusedWidget() == target )
+            {
+                return;
+            }
+            tapKey(platform::Key::Down);
         }
+    };
+
+    const auto labels = [&]()
+    {
+        focusOn(focusBeforeNested);
+        std::vector<std::string> found = collectLabels();
+
+        // The list scrolls: draw again with the focus on the last row so the bottom labels are
+        // seen too, then join the two lists in drawn order without duplicates.
+        focusOn(layout.ok);
+        const std::vector<std::string> bottom = collectLabels();
+        for ( const std::string& text : bottom )
+        {
+            if ( std::find(found.begin(), found.end(), text) == found.end() )
+            {
+                found.push_back(text);
+            }
+        }
+
+        focusOn(focusBeforeNested);
         return found;
     };
 
@@ -1601,6 +1636,8 @@ TEST_CASE("the Controls tab keeps its row order after the Controller screen clos
     // Back from the nested Controller screen runs UpdateScreenWidgets on the same tab.
     testContext.platform.PushKey(platform::Key::Escape);
     REQUIRE(JonesUiControls_HandleAction(ui, screenId, 14, &painter, model, layout));
+    focusOn(focusBeforeNested);
+    CHECK(ui.focusedWidget() == focusBeforeNested);
 
     CHECK(labels() == expected);
     const std::optional<babylon::ui::WidgetValue> first = ui.widgetValue(screenId,

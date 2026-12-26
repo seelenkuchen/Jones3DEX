@@ -3,6 +3,7 @@ set(SITH_TEST_SOURCES
     sithGamesaveTest.c
     sithGamesaveExtraTest.c
     sithWeaponSlotsTest.c
+    sithHealthChoiceTest.c
     sithControlTest.c
     sithModernControlsTest.c
     ../Cog/Tests/sithCogTest.c

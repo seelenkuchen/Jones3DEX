@@ -13,7 +13,7 @@ J3D_EXTERN_C_START
 //
 // JonesHudIcons_Request marks that a consumer wants icons; without it JonesHudIcons_Update does
 // nothing. The public getter takes the inventory id (not the HUD menu item id):
-//   weapons 1..13, health 38, 39, 48, 49.
+//   weapons 1..13, health 38, 39, 46, 48, 49.
 // JonesHudIcons_Update is called before the gameplay frame; once a valid set exists it does
 // nothing until Invalidate drops it. An item without a usable model or with an empty crop gets no
 // image while the others are kept, with one log line naming the inventory ids left out; the set

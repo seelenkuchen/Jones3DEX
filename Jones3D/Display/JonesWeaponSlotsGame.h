@@ -11,14 +11,15 @@ J3D_EXTERN_C_START
 // Added: the pad presses for one rendered frame, read like the wheel's input reader.
 typedef struct sJonesWeaponSlotsInput
 {
-    bool bLeftHeld;  // the pad button bound to previous weapon
-    bool bRightHeld; // the pad button bound to next weapon
-    bool bFocused;   // the game window's focus
+    bool bLeftHeld;   // the pad button bound to previous weapon
+    bool bRightHeld;  // the pad button bound to next weapon
+    bool bHealthHeld; // the pad button bound to health
+    bool bFocused;    // the game window's focus
 } JonesWeaponSlotsInput;
 
 // Added: reads the live pad through the platform column. Null has no pad and reports released
-// and focused; Babylon reads the InputState controls bound to SITHCONTROL_PREVWEAPON and
-// SITHCONTROL_NEXTWEAPON.
+// and focused; Babylon reads the InputState controls bound to SITHCONTROL_PREVWEAPON,
+// SITHCONTROL_NEXTWEAPON and SITHCONTROL_HEALTH.
 void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut);
 
 // Added: returns to the start: clears the press state and the waiting select press, and unmutes

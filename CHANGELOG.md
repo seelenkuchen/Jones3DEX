@@ -1,8 +1,21 @@
 ## Unreleased
-  - Fixed: the Babylon intro no longer hangs without Indy after finishing the first level; other level intros had the
-    same risk (#43).
+  - Fixed: the Babylon intro no longer hangs without Indy after finishing the first level; the Volcano and Aetherium
+    intros hung the same way (#43).
   - Fixed: the mouse pointer is hidden and held in the window while playing, so the mouse camera no longer stops at the
     edge of the screen or window; menus and the console release it (#43).
+  - Added: a healing item choice. With the weapon wheel open on a gamepad, D-pad down steps through Automatic, small
+    herbs, small health pack, big herbs, big health pack and the poison kit, skipping items Indy does not carry, and
+    does not heal; with the wheel closed D-pad down uses the chosen item, falling back to Automatic when it is used
+    up. The poison kit is only used when chosen while Indy is poisoned, and pressing while he is not poisoned does
+    nothing. The choice is saved with the game. Off in Retail.
+  - Fixed: F5 saves and F8 loads, as in the original game; they did nothing before in EX. The pause menu has a Quick
+    Save row too. A damaged quick save is logged and the game goes on; a key bound to an action stays that action's.
+  - Added: camera axis inversion in Options > Controls. Invert Y axis and Invert X axis flip the right stick's camera
+    in the Modern gamepad style; Invert mouse Y axis and Invert mouse X axis flip the mouse camera in the Modern
+    keyboard and mouse style. Off by default.
+  - Changed: new installs start with the Modern keyboard and mouse style as well as the Modern gamepad style; picking
+    the built-in Modern keyboard and gamepad scheme moves the keyboard and mouse style row to Modern too, and
+    resetting it sets both style rows to Modern. Existing settings stay.
   - Added: a D-pad display (Options > Gameplay). With a gamepad in the Modern style, a small cross in the corner
     shows the lighter, the best health item, the two weapon slots and the weapon in hand. The slots show the
     weapons assigned to them, or previous and next weapon with the wheel off; when unused it dims like the

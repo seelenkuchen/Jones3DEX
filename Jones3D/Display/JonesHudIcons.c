@@ -25,7 +25,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define JONESHUDICONS_NUM 17
+#define JONESHUDICONS_NUM 18
 #define JONESHUDICONS_COLUMNS 6u
 #define JONESHUDICONS_ROWS 3u
 #define JONESHUDICONS_ATTEMPTS 64
@@ -56,6 +56,7 @@ static const JonesHudIconsType JonesHudIcons_aTypes[JONESHUDICONS_NUM] = {
     { 48,                    JONESHUD_MENU_HEALTH_BIG },
     { 39,                    JONESHUD_MENU_HEALTH_HERBS_SMALL },
     { 38,                    JONESHUD_MENU_HEALTH_HERBS_BIG },
+    { 46,                    JONESHUD_MENU_HEALTH_POISONKIT },
 };
 
 // Added: the trial grid at 4:3: scale factor 2.6 over a 0.02 unit cell gives the 6 x 3 layout

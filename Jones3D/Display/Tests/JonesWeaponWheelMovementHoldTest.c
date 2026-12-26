@@ -81,9 +81,10 @@ void JonesWeaponWheelInput_Reset(void)
 
 void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
 {
-    pOut->bLeftHeld  = false;
-    pOut->bRightHeld = false;
-    pOut->bFocused   = JonesWeaponWheelMovementHoldTest_bFocused;
+    pOut->bLeftHeld   = false;
+    pOut->bRightHeld  = false;
+    pOut->bHealthHeld = false;
+    pOut->bFocused    = JonesWeaponWheelMovementHoldTest_bFocused;
 }
 
 void stdControl_SetAxisHeld(size_t axisId, bool bHeld)
@@ -188,6 +189,13 @@ SithWeaponId J3DAPI sithQuickSelect_GetWeaponInHand(const SithThing* pThing)
 {
     (void)pThing;
     return JonesWeaponWheelMovementHoldTest_weaponInHand;
+}
+
+bool J3DAPI sithQuickSelect_CarriesHealthItem(SithThing* pThing, int itemId)
+{
+    (void)pThing;
+    (void)itemId;
+    return false;
 }
 
 SithControlFunction J3DAPI sithWeapon_GetControlKeyForWeapon(SithWeaponId weaponID)

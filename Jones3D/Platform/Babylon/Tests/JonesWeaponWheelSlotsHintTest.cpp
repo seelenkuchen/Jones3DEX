@@ -7,9 +7,13 @@
 #include <Jones3D/Platform/Babylon/JonesControlSchemes.h>
 #include <Jones3D/Platform/Babylon/JonesUiButtonLayout.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
+#include <Jones3D/Platform/Babylon/JonesWeaponWheelHealthHint.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelLayout.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelSlotsHint.h>
 
+#include <sith/Gameplay/sithHealthChoice.h>
+#include <sith/Gameplay/sithInventory.h>
+#include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithWeaponSlots.h>
 
 #include <std/Babylon/stdBabylonEvents.h>
@@ -32,6 +36,8 @@ namespace
 {
     using namespace babylon;
     using namespace JonesUiSettingsTest;
+
+    extern "C" void JonesUiTest_SetString(const char* pKey, const char* pValue);
 
     constexpr std::uint32_t kPadSouth = STDCONTROL_JOYSTICK_GETBUTTON(0, 0);
     constexpr std::uint32_t kPadEast  = STDCONTROL_JOYSTICK_GETBUTTON(0, 1);
@@ -57,6 +63,8 @@ namespace
         std::unique_ptr<uirender::RenderPainter> painter;
         JonesControlsScheme scheme{};
         std::uint32_t nextGamepad = 1u;
+        SithThing playerThing{};
+        SithPlayer player{};
 
         HintTest()
         {
@@ -66,18 +74,34 @@ namespace
             JonesUiText_SetLanguage(JonesUiLanguage::English);
             JonesWeaponWheelGame_Reset();
             JonesWeaponWheelGame_SetActiveForTest(true, true);
+            JonesWeaponWheelGame_SetOpenedByPadForTest(true, true);
             JonesWeaponWheelSlotsHint_Reset();
+            JonesWeaponWheelHealthHint_Reset();
             JonesWeaponWheelSlotsHint_SetSchemeForTest(&scheme);
             sithWeaponSlots_Reset();
+
+            playerThing.type = SITH_THING_PLAYER;
+            playerThing.thingInfo.actorInfo.pPlayer = &player;
+            sithPlayer_g_pLocalPlayerThing = &playerThing;
+            sithInventory_ResetGlobals();
+            sithHealthChoice_Reset();
+            sithHealthChoice_SetActive(true);
         }
 
         ~HintTest()
         {
             JonesWeaponWheelSlotsHint_SetSchemeForTest(nullptr);
             JonesWeaponWheelSlotsHint_Reset();
+            JonesWeaponWheelHealthHint_Reset();
+            JonesWeaponWheelGame_SetOpenedByPadForTest(false, false);
             JonesWeaponWheelGame_SetActiveForTest(false, false);
             JonesWeaponWheelGame_Reset();
             sithWeaponSlots_Reset();
+            sithHealthChoice_Reset();
+            sithHealthChoice_SetActive(false);
+            sithPlayer_g_pLocalPlayerThing = nullptr;
+            sithInventory_ResetGlobals();
+            JonesUiTest_SetString(nullptr, nullptr);
             JonesUiText_SetLanguage(JonesUiLanguage::English);
             stdBabylonEvents_Reset();
             painter.reset();
@@ -171,13 +195,50 @@ namespace
             JonesWeaponWheelSlotsHint_Prepare(frame);
         }
 
-        JonesWeaponWheelSlotsHintLayoutForTest Describe()
+        JonesWeaponWheelSlotsHintLayoutForTest Describe(float canvasWidth = 640.0f)
         {
             ui::NullPainterDesc desc;
             desc.glyphWidth = 8.0f;
             desc.lineHeight = 16.0f;
             ui::NullPainter uiPainter(desc);
-            return JonesWeaponWheelSlotsHint_DescribeForTest(uiPainter, 1u, 640.0f);
+            return JonesWeaponWheelSlotsHint_DescribeForTest(uiPainter, 1u, canvasWidth);
+        }
+
+        void PrepareHealth(IconLoad* pLoad, float pixelScale = 1.0f)
+        {
+            JonesHudWidgetFrame frame = Frame(pLoad, pixelScale);
+            JonesWeaponWheelHealthHint_Prepare(frame);
+        }
+
+        JonesWeaponWheelHealthHintLayoutForTest DescribeHealth(float canvasWidth = 640.0f)
+        {
+            ui::NullPainterDesc desc;
+            desc.glyphWidth = 8.0f;
+            desc.lineHeight = 16.0f;
+            ui::NullPainter uiPainter(desc);
+            return JonesWeaponWheelHealthHint_DescribeForTest(uiPainter, 1u, canvasWidth);
+        }
+
+        void CloseWheel()
+        {
+            JonesWeaponWheelState& state =
+                *const_cast<JonesWeaponWheelState*>(JonesWeaponWheelGame_GetState());
+            state.bOpen = false;
+        }
+
+        void SetHealthItem(int itemId, float amount, SithInventoryItemStatus status)
+        {
+            sithInventory_g_aTypes[itemId].flags =
+                (SithInventoryTypeFlag)(SITHINVENTORY_TYPE_REGISTERED
+                    | SITHINVENTORY_TYPE_ITEM);
+            player.aItems[itemId].amount = amount;
+            player.aItems[itemId].status = status;
+        }
+
+        void SetHealthCarried(int itemId, bool bCarried)
+        {
+            SetHealthItem(itemId, bCarried ? 1.0f : 0.0f,
+                bCarried ? SITHINVENTORY_ITEM_AVAILABLE : (SithInventoryItemStatus)0);
         }
     };
 }
@@ -406,4 +467,332 @@ TEST_CASE("assigned places show no button icon when not found or the snapshot is
         640.0f, 1.0f, 1.0f, aIcons, 4u) == 0u);
     CHECK(sithWeaponSlots_Get(SITHWEAPONSLOT_LEFT) == SITHWEAPON_PISTOL);
     CHECK(sithWeaponSlots_Get(SITHWEAPONSLOT_RIGHT) == SITHWEAPON_SHOTGUN);
+}
+
+TEST_CASE("the healing hint shows with a pad-opened wheel and a bound health button")
+{
+    HintTest test;
+    test.EmptyScheme();
+    test.Bind(JONESCONTROL_ACTION_HEALTH, kPadSouth);
+    test.OpenMarked(2, true);
+    sithHealthChoice_Restore(0);
+    IconLoad load;
+    test.PrepareHealth(&load);
+
+    const JonesWeaponWheelHealthHintLayoutForTest layout = test.DescribeHealth();
+    CHECK(layout.bShown);
+    CHECK(layout.bBound);
+    CHECK(layout.bHasIcon);
+    CHECK_FALSE(layout.bDimmed);
+    CHECK(layout.text == "Healing: Automatic");
+    CHECK(layout.textColor.a == doctest::Approx(1.0f));
+    CHECK(load.calls == 1);
+
+    CHECK(layout.backdrop.y == doctest::Approx(442.0f));
+    CHECK(layout.backdrop.height == doctest::Approx(20.0f));
+    CHECK(layout.backdrop.y + layout.backdrop.height * 0.5f == doctest::Approx(452.0f));
+    CHECK(layout.iconRect.width == doctest::Approx(16.0f));
+    CHECK(layout.iconRect.height == doctest::Approx(16.0f));
+    CHECK(layout.iconRect.x < layout.textRect.x);
+    CHECK(layout.textRect.x + layout.textRect.width
+        <= layout.backdrop.x + layout.backdrop.width);
+    CHECK(layout.backdrop.x >= 0.0f);
+    CHECK(layout.backdrop.x + layout.backdrop.width <= 640.0f);
+}
+
+TEST_CASE("the healing hint hides when unbound, keyboard-opened, closed or inactive")
+{
+    HintTest test;
+    test.EmptyScheme();
+    test.OpenMarked(2, true);
+    IconLoad load;
+    test.PrepareHealth(&load);
+    CHECK_FALSE(test.DescribeHealth().bShown);
+    CHECK(load.calls == 0);
+
+    test.Bind(JONESCONTROL_ACTION_HEALTH, kPadSouth);
+    test.PrepareHealth(&load);
+    CHECK(test.DescribeHealth().bShown);
+
+    // Keyboard-opened wheel.
+    JonesWeaponWheelGame_SetOpenedByPadForTest(true, false);
+    test.PrepareHealth(&load);
+    CHECK_FALSE(test.DescribeHealth().bShown);
+
+    JonesWeaponWheelGame_SetOpenedByPadForTest(true, true);
+    test.PrepareHealth(&load);
+    CHECK(test.DescribeHealth().bShown);
+
+    // Closed wheel.
+    test.CloseWheel();
+    test.PrepareHealth(&load);
+    CHECK_FALSE(test.DescribeHealth().bShown);
+
+    test.OpenMarked(2, true);
+    test.PrepareHealth(&load);
+    CHECK(test.DescribeHealth().bShown);
+
+    // Inactive pad feature.
+    JonesWeaponWheelGame_SetActiveForTest(true, false);
+    test.PrepareHealth(&load);
+    CHECK_FALSE(test.DescribeHealth().bShown);
+}
+
+TEST_CASE("the healing hint stays below the hidden slot hint at the same place")
+{
+    HintTest test;
+    test.DefaultScheme();
+    test.Gamepad(platform::GamepadType::Xbox);
+    test.OpenMarked(2, true);
+    test.SetHealthCarried(39, true);
+    IconLoad load;
+    test.Prepare(&load);
+    test.PrepareHealth(&load);
+
+    const JonesWeaponWheelHealthHintLayoutForTest shown = test.DescribeHealth();
+    const JonesWeaponWheelSlotsHintLayoutForTest firstShown = test.Describe();
+    REQUIRE(shown.bShown);
+    REQUIRE(firstShown.bShown);
+    CHECK(shown.backdrop.y == doctest::Approx(
+        firstShown.backdrop.y + firstShown.backdrop.height));
+    CHECK(shown.backdrop.y > JonesWeaponWheelLayout::kCenterY
+        + JonesWeaponWheelLayout::kOuterRadius);
+
+    test.OpenMarked(2, false);
+    test.PrepareHealth(&load);
+    const JonesWeaponWheelHealthHintLayoutForTest hidden = test.DescribeHealth();
+    CHECK_FALSE(test.Describe().bShown);
+    CHECK(hidden.bShown);
+    CHECK(hidden.backdrop.x == doctest::Approx(shown.backdrop.x));
+    CHECK(hidden.backdrop.y == doctest::Approx(shown.backdrop.y));
+    CHECK(hidden.backdrop.width == doctest::Approx(shown.backdrop.width));
+    CHECK(hidden.backdrop.height == doctest::Approx(shown.backdrop.height));
+    CHECK(hidden.iconRect.x == doctest::Approx(shown.iconRect.x));
+    CHECK(hidden.iconRect.y == doctest::Approx(shown.iconRect.y));
+    CHECK(hidden.textRect.x == doctest::Approx(shown.textRect.x));
+    CHECK(hidden.textRect.y == doctest::Approx(shown.textRect.y));
+
+    // Even an invalid snapshot leaves the healing line where it was.
+    test.Snapshot().bValid = false;
+    test.PrepareHealth(&load);
+    const JonesWeaponWheelHealthHintLayoutForTest invalid = test.DescribeHealth();
+    CHECK(invalid.bShown);
+    CHECK(invalid.backdrop.x == doctest::Approx(shown.backdrop.x));
+    CHECK(invalid.backdrop.y == doctest::Approx(shown.backdrop.y));
+}
+
+TEST_CASE("the healing hint icon follows the bound button and pad type")
+{
+    HintTest test;
+    test.EmptyScheme();
+    test.Bind(JONESCONTROL_ACTION_HEALTH, kPadSouth);
+    test.OpenMarked(2, true);
+
+    test.Gamepad(platform::GamepadType::PlayStation);
+    IconLoad psLoad;
+    test.PrepareHealth(&psLoad);
+    JonesWeaponWheelHealthHintLayoutForTest layout = test.DescribeHealth();
+    const std::string psPath = JonesUiButtonLayout_GetPromptIconPath(kPadSouth,
+        JonesUiButtonLayoutDevice::Controller, "ps5");
+    CHECK_FALSE(psPath.empty());
+    CHECK(layout.path == psPath);
+    REQUIRE(psLoad.paths.size() == 1u);
+    CHECK(psLoad.paths[0] == psPath);
+    CHECK(psPath.find("ps5") != std::string::npos);
+
+    test.Gamepad(platform::GamepadType::Xbox);
+    IconLoad xboxLoad;
+    test.PrepareHealth(&xboxLoad);
+    layout = test.DescribeHealth();
+    const std::string xboxPath = JonesUiButtonLayout_GetPromptIconPath(kPadSouth,
+        JonesUiButtonLayoutDevice::Controller, "xbox");
+    CHECK(layout.path == xboxPath);
+    CHECK(xboxPath != psPath);
+    REQUIRE(xboxLoad.paths.size() == 1u);
+    CHECK(xboxLoad.paths[0] == xboxPath);
+}
+
+TEST_CASE("the healing hint names every choice in English and German")
+{
+    HintTest test;
+    test.EmptyScheme();
+    test.Bind(JONESCONTROL_ACTION_HEALTH, kPadSouth);
+    test.OpenMarked(2, true);
+    IconLoad load;
+    test.PrepareHealth(&load);
+
+    static const int aChoices[] = { 0, 39, 49, 38, 48, 46 };
+    static const char* aEnglish[] = {
+        "Healing: Automatic",
+        "Healing: Small herbs",
+        "Healing: Small health pack",
+        "Healing: Big herbs",
+        "Healing: Big health pack",
+        "Healing: Poison kit",
+    };
+    static const char* aGerman[] = {
+        "Heilung: Automatisch",
+        "Heilung: Kleine Kr\xC3\xA4uter",
+        "Heilung: Kleines Medipack",
+        "Heilung: Gro\xC3\x9F" "e Kr\xC3\xA4uter",
+        "Heilung: Gro\xC3\x9F" "es Medipack",
+        "Heilung: Gegengift",
+    };
+
+    for ( size_t i = 0; i < STD_ARRAYLEN(aChoices); ++i )
+    {
+        sithHealthChoice_Restore(aChoices[i]);
+        if ( aChoices[i] != 0 )
+        {
+            test.SetHealthCarried(aChoices[i], true);
+        }
+        JonesUiText_SetLanguage(JonesUiLanguage::English);
+        CHECK(test.DescribeHealth().text == aEnglish[i]);
+        JonesUiText_SetLanguage(JonesUiLanguage::German);
+        CHECK(test.DescribeHealth().text == aGerman[i]);
+    }
+
+    // The game's string table wins over the readable fallback name.
+    JonesUiText_SetLanguage(JonesUiLanguage::English);
+    sithHealthChoice_Restore(49);
+    test.SetHealthCarried(49, true);
+    JonesUiTest_SetString("JONES_STR_INV_MEDICINE", "M\xF6" "chten");
+    CHECK(test.DescribeHealth().text == "Healing: M\xC3\xB6" "chten");
+    JonesUiText_SetLanguage(JonesUiLanguage::German);
+    CHECK(test.DescribeHealth().text == "Heilung: M\xC3\xB6" "chten");
+
+    JonesUiTest_SetString("JONES_STR_INV_VENOM", "Gift");
+    sithHealthChoice_Restore(46);
+    test.SetHealthCarried(46, true);
+    CHECK(test.DescribeHealth().text == "Heilung: Gift");
+    JonesUiTest_SetString(nullptr, nullptr);
+    CHECK(test.DescribeHealth().text == "Heilung: Gegengift");
+}
+
+TEST_CASE("the healing hint dims a chosen item that is not carried")
+{
+    HintTest test;
+    test.EmptyScheme();
+    test.Bind(JONESCONTROL_ACTION_HEALTH, kPadSouth);
+    test.OpenMarked(2, true);
+    IconLoad load;
+    test.PrepareHealth(&load);
+    sithHealthChoice_Restore(49);
+
+    test.SetHealthCarried(49, false);
+    JonesWeaponWheelHealthHintLayoutForTest layout = test.DescribeHealth();
+    CHECK(layout.bShown);
+    CHECK(layout.bDimmed);
+    CHECK(layout.text == "Healing: Small health pack");
+    CHECK(layout.textColor.a == doctest::Approx(0.35f));
+
+    test.SetHealthCarried(49, true);
+    layout = test.DescribeHealth();
+    CHECK_FALSE(layout.bDimmed);
+    CHECK(layout.text == "Healing: Small health pack");
+    CHECK(layout.textColor.a == doctest::Approx(1.0f));
+
+    // The carried test ignores the temporary disabled bit.
+    test.SetHealthItem(49, 1.0f,
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE
+            | SITHINVENTORY_ITEM_DISABLED));
+    layout = test.DescribeHealth();
+    CHECK_FALSE(layout.bDimmed);
+
+    // Empty again: still named, dimmed again.
+    test.SetHealthCarried(49, false);
+    layout = test.DescribeHealth();
+    CHECK(layout.bDimmed);
+    CHECK(layout.text == "Healing: Small health pack");
+
+    // Automatic is never dimmed, even with no health items.
+    sithHealthChoice_Restore(0);
+    layout = test.DescribeHealth();
+    CHECK_FALSE(layout.bDimmed);
+    CHECK(layout.text == "Healing: Automatic");
+}
+
+TEST_CASE("the healing hint fits below the slot hint at every resolution and language")
+{
+    HintTest test;
+    test.DefaultScheme();
+    test.Gamepad(platform::GamepadType::Xbox);
+    test.OpenMarked(2, true);
+
+    static const int aChoices[] = { 0, 39, 49, 38, 48, 46 };
+    const struct
+    {
+        float canvasWidth;
+        float pixelScale;
+    } aResolutions[] = {
+        { 640.0f, 1.0f },
+        { 1920.0f / (1080.0f / 480.0f), 1080.0f / 480.0f },
+        { 2560.0f / (1440.0f / 480.0f), 1440.0f / 480.0f },
+    };
+
+    for ( size_t r = 0; r < STD_ARRAYLEN(aResolutions); ++r )
+    {
+        for ( int language = 0; language < 2; ++language )
+        {
+            JonesUiText_SetLanguage(language == 0
+                ? JonesUiLanguage::English : JonesUiLanguage::German);
+            for ( size_t i = 0; i < STD_ARRAYLEN(aChoices); ++i )
+            {
+                sithHealthChoice_Restore(aChoices[i]);
+                if ( aChoices[i] != 0 )
+                {
+                    test.SetHealthCarried(aChoices[i], true);
+                }
+                IconLoad load;
+                test.Prepare(&load, aResolutions[r].pixelScale);
+                test.PrepareHealth(&load, aResolutions[r].pixelScale);
+
+                const JonesWeaponWheelHealthHintLayoutForTest health =
+                    test.DescribeHealth(aResolutions[r].canvasWidth);
+                const JonesWeaponWheelSlotsHintLayoutForTest first =
+                    test.Describe(aResolutions[r].canvasWidth);
+                REQUIRE(health.bShown);
+                REQUIRE(first.bShown);
+                CHECK(health.backdrop.x >= 0.0f);
+                CHECK(health.backdrop.x + health.backdrop.width
+                    <= aResolutions[r].canvasWidth);
+                CHECK(health.backdrop.y == doctest::Approx(
+                    first.backdrop.y + first.backdrop.height));
+                CHECK(health.backdrop.y > JonesWeaponWheelLayout::kCenterY
+                    + JonesWeaponWheelLayout::kOuterRadius);
+                CHECK(health.backdrop.y + health.backdrop.height <= 480.0f);
+                CHECK(health.textRect.x >= health.backdrop.x);
+                CHECK(health.textRect.x + health.textRect.width
+                    <= health.backdrop.x + health.backdrop.width);
+                CHECK(health.iconRect.x + health.iconRect.width <= health.textRect.x);
+            }
+        }
+    }
+}
+
+TEST_CASE("the healing hint chooses the next frame and draws without loading")
+{
+    HintTest test;
+    test.EmptyScheme();
+    test.Bind(JONESCONTROL_ACTION_HEALTH, kPadSouth);
+    test.OpenMarked(2, true);
+    sithHealthChoice_Restore(0);
+    test.SetHealthCarried(49, true);
+
+    IconLoad load;
+    test.PrepareHealth(&load);
+    CHECK(load.calls == 1);
+    CHECK(test.DescribeHealth().text == "Healing: Automatic");
+
+    JonesHudWidgetFrame frame = test.Frame(&load);
+    JonesWeaponWheelHealthHint_Draw(frame, 1.0f);
+    CHECK(load.calls == 1);
+
+    // The choice changes show on the next frame, with no extra loading in Draw.
+    sithHealthChoice_Restore(49);
+    test.PrepareHealth(&load);
+    CHECK(load.calls == 2);
+    CHECK(test.DescribeHealth().text == "Healing: Small health pack");
+    JonesWeaponWheelHealthHint_Draw(frame, 1.0f);
+    CHECK(load.calls == 2);
 }

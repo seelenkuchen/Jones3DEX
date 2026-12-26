@@ -1006,14 +1006,15 @@ TEST(JonesControlSchemes, TestStartupWritesPerDeviceStyleDefaults)
     TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
 
 #ifdef J3D_QOL_IMPROVEMENTS
-    // Added: a missing key gives the owner's defaults: keyboard and mouse Classic, gamepad Modern.
-    TEST_ASSERT_FALSE(sithControl_IsModernKeyboardStyle());
+    // Added: a missing key gives the new-install defaults: keyboard and mouse Modern, gamepad
+    // Modern (owner decision 2026-12-26, ADR-0029).
+    TEST_ASSERT_TRUE(sithControl_IsModernKeyboardStyle());
     TEST_ASSERT_TRUE(sithControl_IsModernGamepadStyle());
 
     char aStyle[16] = { 0 };
     TEST_ASSERT_TRUE(stdConfig_GetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
         aStyle, sizeof(aStyle), ""));
-    TEST_ASSERT_EQUAL_STRING("classic", aStyle);
+    TEST_ASSERT_EQUAL_STRING("modern", aStyle);
     TEST_ASSERT_TRUE(stdConfig_GetString(SITHCONTROL_CFG_ENGINE_INPUT_GAMEPADCONTROLSTYLE,
         aStyle, sizeof(aStyle), ""));
     TEST_ASSERT_EQUAL_STRING("modern", aStyle);
@@ -1085,6 +1086,11 @@ TEST(JonesControlSchemes, TestStartupMapsUnknownControlStyleToDefaults)
     TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
     TEST_ASSERT_FALSE(sithControl_IsModernKeyboardStyle());
     TEST_ASSERT_TRUE(sithControl_IsModernGamepadStyle());
+    // Added: an existing old-style config is not rewritten by startup.
+    TEST_ASSERT_FALSE(stdConfig_Contains(
+        SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE));
+    TEST_ASSERT_FALSE(stdConfig_Contains(
+        SITHCONTROL_CFG_ENGINE_INPUT_GAMEPADCONTROLSTYLE));
 #else
     TEST_ASSERT_TRUE(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_CONTROLSTYLE,
         "turbo"));
@@ -1117,6 +1123,62 @@ TEST(JonesControlSchemes, TestStartupNewKeysWinOverOldKey)
     TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
     TEST_ASSERT_FALSE(sithControl_IsModernKeyboardStyle());
     TEST_ASSERT_FALSE(sithControl_IsModernGamepadStyle());
+#endif
+}
+
+TEST(JonesControlSchemes, TestStartupHonorsStoredClassicKeyboardStyle)
+{
+    TEST_ASSERT_TRUE(stdConfig_SetString(
+        SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE, "classic"));
+
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+
+#ifdef J3D_QOL_IMPROVEMENTS
+    TEST_ASSERT_FALSE(sithControl_IsModernKeyboardStyle());
+    TEST_ASSERT_TRUE(sithControl_IsModernGamepadStyle());
+    char aStyle[16] = { 0 };
+    TEST_ASSERT_TRUE(stdConfig_GetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
+        aStyle, sizeof(aStyle), ""));
+    TEST_ASSERT_EQUAL_STRING("classic", aStyle);
+    TEST_ASSERT_TRUE(stdConfig_GetString(SITHCONTROL_CFG_ENGINE_INPUT_GAMEPADCONTROLSTYLE,
+        aStyle, sizeof(aStyle), ""));
+    TEST_ASSERT_EQUAL_STRING("modern", aStyle);
+#else
+    TEST_ASSERT_FALSE(sithControl_IsModernKeyboardStyle());
+    TEST_ASSERT_FALSE(sithControl_IsModernGamepadStyle());
+    char aStyle[16] = { 0 };
+    TEST_ASSERT_TRUE(stdConfig_GetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
+        aStyle, sizeof(aStyle), ""));
+    TEST_ASSERT_EQUAL_STRING("classic", aStyle);
+    TEST_ASSERT_FALSE(stdConfig_Contains(
+        SITHCONTROL_CFG_ENGINE_INPUT_GAMEPADCONTROLSTYLE));
+#endif
+}
+
+TEST(JonesControlSchemes, TestStartupMapsUnknownKeyboardStyleToModern)
+{
+    TEST_ASSERT_TRUE(stdConfig_SetString(
+        SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE, "turbo"));
+
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+
+#ifdef J3D_QOL_IMPROVEMENTS
+    // Added: an unknown keyboard style logs and falls back to the new default, Modern.
+    TEST_ASSERT_TRUE(sithControl_IsModernKeyboardStyle());
+    TEST_ASSERT_TRUE(sithControl_IsModernGamepadStyle());
+    char aStyle[16] = { 0 };
+    TEST_ASSERT_TRUE(stdConfig_GetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
+        aStyle, sizeof(aStyle), ""));
+    TEST_ASSERT_EQUAL_STRING("turbo", aStyle);
+#else
+    TEST_ASSERT_FALSE(sithControl_IsModernKeyboardStyle());
+    TEST_ASSERT_FALSE(sithControl_IsModernGamepadStyle());
+    char aStyle[16] = { 0 };
+    TEST_ASSERT_TRUE(stdConfig_GetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
+        aStyle, sizeof(aStyle), ""));
+    TEST_ASSERT_EQUAL_STRING("turbo", aStyle);
+    TEST_ASSERT_FALSE(stdConfig_Contains(
+        SITHCONTROL_CFG_ENGINE_INPUT_GAMEPADCONTROLSTYLE));
 #endif
 }
 
@@ -1457,6 +1519,8 @@ static void JonesControlSchemes_RunAllTests(void)
     RUN_TEST_CASE(JonesControlSchemes, TestStartupMigratesOldModernStyleToDefaults);
     RUN_TEST_CASE(JonesControlSchemes, TestStartupMapsUnknownControlStyleToDefaults);
     RUN_TEST_CASE(JonesControlSchemes, TestStartupNewKeysWinOverOldKey);
+    RUN_TEST_CASE(JonesControlSchemes, TestStartupHonorsStoredClassicKeyboardStyle);
+    RUN_TEST_CASE(JonesControlSchemes, TestStartupMapsUnknownKeyboardStyleToModern);
     RUN_TEST_CASE(JonesControlSchemes, TestHotPlugRebindsPadAndKeepsKeyboard);
     RUN_TEST_CASE(JonesControlSchemes, TestHeadlessStartupDoesNothing);
     RUN_TEST_CASE(JonesControlSchemes, TestHudMenuFallbackWhenSchemeBindsNothing);

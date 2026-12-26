@@ -11,6 +11,7 @@
 
 #include <sith/Cog/sithCog.h>
 #include <sith/Devices/sithControl.h>
+#include <sith/Gameplay/sithHealthChoice.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerControls.h>
@@ -90,6 +91,8 @@ static void sithQuickSelectTest_ResetState(void)
     sithWeapon_ResetGlobals();
     sithControl_ResetGlobals();
     sithPlayerControls_Reset();
+    sithHealthChoice_Reset();
+    sithHealthChoice_SetActive(false);
 
     PLAYER->type = SITH_THING_PLAYER;
     PLAYER->thingInfo.actorInfo.pPlayer = PLAYERDATA;
@@ -144,6 +147,30 @@ static void sithQuickSelectTest_SetHealthItem(int typeId, float amount, SithInve
     sithInventory_g_aTypes[typeId].pCog = &sithQuickSelectTest_dummyCog;
     PLAYERDATA->aItems[typeId].amount = amount;
     PLAYERDATA->aItems[typeId].status = status;
+}
+
+static void sithQuickSelectTest_SetAllHealthItems(void)
+{
+    sithQuickSelectTest_SetHealthItem(39, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_SetHealthItem(49, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_SetHealthItem(38, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_SetHealthItem(48, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_SetHealthItem(SITHHEALTHCHOICE_POISONKIT, 1.0f,
+        SITHINVENTORY_ITEM_AVAILABLE);
+}
+
+static void sithQuickSelectTest_SetPoisoned(int bPoisoned)
+{
+    if ( bPoisoned )
+    {
+        PLAYER->thingInfo.actorInfo.flags = (SithActorFlag)(
+            PLAYER->thingInfo.actorInfo.flags | SITH_AF_POISONED);
+    }
+    else
+    {
+        PLAYER->thingInfo.actorInfo.flags = (SithActorFlag)(
+            PLAYER->thingInfo.actorInfo.flags & ~SITH_AF_POISONED);
+    }
 }
 
 static void sithQuickSelectTest_Snapshot(void)
@@ -744,6 +771,13 @@ TEST(sithQuickSelect, HealthItemFollowsPriorityAndKeyPath)
     sithQuickSelectTest_SetHealthItem(48, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
     sithQuickSelectTest_CheckHealthKeyPath(48);
 
+    // The kit alone is never in the automatic order.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetHealthItem(SITHHEALTHCHOICE_POISONKIT, 1.0f,
+        SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_CheckHealthKeyPath(0);
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
     // All four: small herbs win.
     sithQuickSelectTest_ResetState();
     sithQuickSelectTest_SetHealthItem(39, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
@@ -767,6 +801,190 @@ TEST(sithQuickSelect, HealthItemFollowsPriorityAndKeyPath)
     // None available: 0 and no health message.
     sithQuickSelectTest_ResetState();
     sithQuickSelectTest_CheckHealthKeyPath(0);
+}
+
+TEST(sithQuickSelect, HealthChoiceActiveUsesChosenItemAndFallsBack)
+{
+    // All five owned and available: each chosen id wins while active, for both getters and
+    // the real press path; the kit wins while poisoned.
+    for ( int i = 0; i < SITHHEALTHCHOICE_NUMITEMS; ++i )
+    {
+        const int chosen = sithHealthChoice_aItems[i];
+        sithQuickSelectTest_ResetState();
+        sithQuickSelectTest_SetAllHealthItems();
+        sithHealthChoice_Restore(chosen);
+        sithQuickSelectTest_SetPoisoned(chosen == SITHHEALTHCHOICE_POISONKIT);
+        TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetHealthItem(PLAYER));
+        TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
+        sithHealthChoice_SetActive(true);
+        sithQuickSelectTest_CheckHealthKeyPath(chosen);
+        TEST_ASSERT_EQUAL_INT(chosen, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+    }
+
+    // Active with automatic still follows today's order and never picks the carried kit.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetAllHealthItems();
+    sithQuickSelectTest_SetPoisoned(1);
+    sithHealthChoice_Restore(0);
+    sithHealthChoice_SetActive(true);
+    sithQuickSelectTest_CheckHealthKeyPath(39);
+    TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
+    // Inactive with a choice set is today's result too, even with a poisoned kit carried.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetAllHealthItems();
+    sithQuickSelectTest_SetPoisoned(1);
+    sithHealthChoice_Restore(48);
+    sithQuickSelectTest_CheckHealthKeyPath(39);
+    TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+}
+
+TEST(sithQuickSelect, HealthChoiceUsedUpOrUnavailableFallsBackAndCountsAgainLater)
+{
+    // Chosen item used up: today's order is used for both getters and the press.
+    sithQuickSelectTest_SetHealthItem(39, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_SetHealthItem(49, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_SetHealthItem(38, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_SetHealthItem(48, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    sithHealthChoice_Restore(48);
+    sithHealthChoice_SetActive(true);
+    PLAYERDATA->aItems[48].amount = 0.0f;
+    sithQuickSelectTest_numMessages = 0;
+    sithQuickSelectTest_CheckHealthKeyPath(39);
+    TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
+    // Owned again: the chosen item wins again.
+    PLAYERDATA->aItems[48].amount = 1.0f;
+    sithQuickSelectTest_numMessages = 0;
+    sithQuickSelectTest_CheckHealthKeyPath(48);
+    TEST_ASSERT_EQUAL_INT(48, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
+    // Chosen item not available: falls back, then wins again once available.
+    PLAYERDATA->aItems[48].status = (SithInventoryItemStatus)0;
+    sithQuickSelectTest_numMessages = 0;
+    sithQuickSelectTest_CheckHealthKeyPath(39);
+    TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+    PLAYERDATA->aItems[48].status = SITHINVENTORY_ITEM_AVAILABLE;
+    sithQuickSelectTest_numMessages = 0;
+    sithQuickSelectTest_CheckHealthKeyPath(48);
+
+    // Chosen item disabled: the press refuses it and falls back, the display ignores the
+    // disabled bit and still shows it.
+    PLAYERDATA->aItems[48].status =
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE | SITHINVENTORY_ITEM_DISABLED);
+    TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetHealthItem(PLAYER));
+    TEST_ASSERT_EQUAL_INT(48, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+    sithQuickSelectTest_numMessages = 0;
+    sithQuickSelectTest_CheckHealthKeyPath(39);
+
+    // Clearing the disabled bit: the press chooses it again.
+    PLAYERDATA->aItems[48].status = SITHINVENTORY_ITEM_AVAILABLE;
+    sithQuickSelectTest_numMessages = 0;
+    sithQuickSelectTest_CheckHealthKeyPath(48);
+
+    // Only the chosen item is owned and usable: both win.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetHealthItem(38, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    sithHealthChoice_Restore(38);
+    sithHealthChoice_SetActive(true);
+    sithQuickSelectTest_CheckHealthKeyPath(38);
+    TEST_ASSERT_EQUAL_INT(38, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+}
+
+TEST(sithQuickSelect, HealthChoicePoisonKitRules)
+{
+    // Rule 2: inactive choice with only the kit carried answers 0.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetHealthItem(SITHHEALTHCHOICE_POISONKIT, 1.0f,
+        SITHINVENTORY_ITEM_AVAILABLE);
+    sithHealthChoice_Restore(SITHHEALTHCHOICE_POISONKIT);
+    sithHealthChoice_SetActive(false);
+    sithQuickSelectTest_CheckHealthKeyPath(0);
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
+    // Rule 2: a chosen missing item falls back to the automatic order, never the carried kit.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetHealthItem(39, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_SetHealthItem(SITHHEALTHCHOICE_POISONKIT, 1.0f,
+        SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_SetPoisoned(1);
+    sithHealthChoice_Restore(48);
+    sithHealthChoice_SetActive(true);
+    sithQuickSelectTest_CheckHealthKeyPath(39);
+    TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetHealthItem(PLAYER));
+    TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
+    // Rule 2: with only the kit carried and a chosen missing item, the fallback is 0.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetHealthItem(SITHHEALTHCHOICE_POISONKIT, 1.0f,
+        SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_SetPoisoned(1);
+    sithHealthChoice_Restore(39);
+    sithHealthChoice_SetActive(true);
+    sithQuickSelectTest_CheckHealthKeyPath(0);
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetHealthItem(PLAYER));
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
+    // Rule 3: chosen kit carried and poisoned uses the kit, with other items carried too.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetAllHealthItems();
+    sithQuickSelectTest_SetPoisoned(1);
+    sithHealthChoice_Restore(SITHHEALTHCHOICE_POISONKIT);
+    sithHealthChoice_SetActive(true);
+    sithQuickSelectTest_CheckHealthKeyPath(SITHHEALTHCHOICE_POISONKIT);
+    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT,
+        sithQuickSelect_GetHealthItem(PLAYER));
+    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT,
+        sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
+    // Rule 4: chosen kit carried but not poisoned: the press does nothing and does not fall
+    // through to any other carried healing item; the display still shows the kit.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetAllHealthItems();
+    sithQuickSelectTest_SetPoisoned(0);
+    sithHealthChoice_Restore(SITHHEALTHCHOICE_POISONKIT);
+    sithHealthChoice_SetActive(true);
+    sithQuickSelectTest_CheckHealthKeyPath(0);
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetHealthItem(PLAYER));
+    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT,
+        sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
+    // Rule 5: chosen kit with none carried falls back to the automatic order.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetHealthItem(39, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_SetHealthItem(49, 1.0f, SITHINVENTORY_ITEM_AVAILABLE);
+    sithQuickSelectTest_SetPoisoned(1);
+    sithHealthChoice_Restore(SITHHEALTHCHOICE_POISONKIT);
+    sithHealthChoice_SetActive(true);
+    sithQuickSelectTest_CheckHealthKeyPath(39);
+    TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetHealthItem(PLAYER));
+    TEST_ASSERT_EQUAL_INT(39, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
+    // Rule 5: chosen kit with none carried and no other healing item answers 0.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetPoisoned(1);
+    sithHealthChoice_Restore(SITHHEALTHCHOICE_POISONKIT);
+    sithHealthChoice_SetActive(true);
+    sithQuickSelectTest_CheckHealthKeyPath(0);
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetCarriedHealthItem(PLAYER));
+
+    // Rule 6: the display shows the carried chosen kit whether or not Indy is poisoned, even
+    // with other healing items carried and the kit temporarily disabled.
+    sithQuickSelectTest_ResetState();
+    sithQuickSelectTest_SetAllHealthItems();
+    sithQuickSelectTest_SetHealthItem(SITHHEALTHCHOICE_POISONKIT, 1.0f,
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE
+            | SITHINVENTORY_ITEM_DISABLED));
+    sithHealthChoice_Restore(SITHHEALTHCHOICE_POISONKIT);
+    sithHealthChoice_SetActive(true);
+    sithQuickSelectTest_SetPoisoned(0);
+    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT,
+        sithQuickSelect_GetCarriedHealthItem(PLAYER));
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetHealthItem(PLAYER));
+    sithQuickSelectTest_SetPoisoned(1);
+    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT,
+        sithQuickSelect_GetCarriedHealthItem(PLAYER));
 }
 
 TEST(sithQuickSelect, InventoryGettersReportDisabledAndAvailableBits)
@@ -914,6 +1132,9 @@ TEST_GROUP_RUNNER(sithQuickSelect)
     RUN_TEST_CASE(sithQuickSelect, WeaponChangeEmptyHandsToWeaponAnswersAsIfFinished);
     RUN_TEST_CASE(sithQuickSelect, LighterGettersReportHandAndAvailability);
     RUN_TEST_CASE(sithQuickSelect, HealthItemFollowsPriorityAndKeyPath);
+    RUN_TEST_CASE(sithQuickSelect, HealthChoiceActiveUsesChosenItemAndFallsBack);
+    RUN_TEST_CASE(sithQuickSelect, HealthChoiceUsedUpOrUnavailableFallsBackAndCountsAgainLater);
+    RUN_TEST_CASE(sithQuickSelect, HealthChoicePoisonKitRules);
     RUN_TEST_CASE(sithQuickSelect, InventoryGettersReportDisabledAndAvailableBits);
     RUN_TEST_CASE(sithQuickSelect, CarriedHealthItemIgnoresDisabledButPressRefusesIt);
     RUN_TEST_CASE(sithQuickSelect, CarriesLighterIgnoresDisabledButHasLighterRefusesIt);

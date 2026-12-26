@@ -1,5 +1,6 @@
 #include "sithQuickSelect.h"
 
+#include <sith/Gameplay/sithHealthChoice.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/World/sithWeapon.h>
 
@@ -14,6 +15,36 @@ static bool sithQuickSelect_IsPlayerThing(const SithThing* pThing)
         && pThing->thingInfo.actorInfo.pPlayer;
 }
 
+// Added: the poison kit only acts while Indy carries the poisoned flag.
+static bool sithQuickSelect_IsPoisoned(const SithThing* pThing)
+{
+    return (pThing->thingInfo.actorInfo.flags & SITH_AF_POISONED) != 0;
+}
+
+bool J3DAPI sithQuickSelect_CarriesHealthItem(SithThing* pThing, int itemId)
+{
+    if ( !sithQuickSelect_IsPlayerThing(pThing)
+        || !sithHealthChoice_IsValidItem(itemId) )
+    {
+        return false;
+    }
+
+    return sithInventory_GetInventory(pThing, (size_t)itemId) != 0.0f
+        && sithInventory_IsInventoryAvailableOrDisabled(pThing, (size_t)itemId);
+}
+
+static bool sithQuickSelect_CanUseHealthItem(SithThing* pThing, int itemId,
+    bool bIgnoreDisabled)
+{
+    if ( bIgnoreDisabled )
+    {
+        return sithQuickSelect_CarriesHealthItem(pThing, itemId);
+    }
+
+    return sithInventory_GetInventory(pThing, (size_t)itemId) != 0.0f
+        && sithInventory_IsInventoryAvailable(pThing, (size_t)itemId);
+}
+
 static int sithQuickSelect_GetHealthItemFrom(SithThing* pThing, bool bIgnoreDisabled)
 {
     if ( !sithQuickSelect_IsPlayerThing(pThing) )
@@ -21,40 +52,46 @@ static int sithQuickSelect_GetHealthItemFrom(SithThing* pThing, bool bIgnoreDisa
         return 0;
     }
 
-    // Herbs small
-    if ( sithInventory_GetInventory(pThing, 39) != 0.0f
-        && (bIgnoreDisabled
-            ? sithInventory_IsInventoryAvailableOrDisabled(pThing, 39u)
-            : sithInventory_IsInventoryAvailable(pThing, 39u)) )
+    if ( sithHealthChoice_IsActive() )
     {
-        return 39;
+        const int chosen = sithHealthChoice_Get();
+        if ( chosen == SITHHEALTHCHOICE_POISONKIT )
+        {
+            // Added: the chosen kit is shown whenever carried; the press uses it only while
+            // poisoned and otherwise refuses it without falling through.
+            const bool bCarried = sithQuickSelect_CarriesHealthItem(pThing, chosen);
+            if ( bIgnoreDisabled )
+            {
+                if ( bCarried )
+                {
+                    return chosen;
+                }
+            }
+            else if ( bCarried && sithQuickSelect_IsPoisoned(pThing)
+                && sithQuickSelect_CanUseHealthItem(pThing, chosen, false) )
+            {
+                return chosen;
+            }
+            else if ( bCarried && !sithQuickSelect_IsPoisoned(pThing) )
+            {
+                return 0;
+            }
+        }
+        else if ( chosen != 0
+            && sithQuickSelect_CanUseHealthItem(pThing, chosen, bIgnoreDisabled) )
+        {
+            return chosen;
+        }
     }
 
-    // Health pack small
-    if ( sithInventory_GetInventory(pThing, 49) != 0.0f
-        && (bIgnoreDisabled
-            ? sithInventory_IsInventoryAvailableOrDisabled(pThing, 49u)
-            : sithInventory_IsInventoryAvailable(pThing, 49u)) )
+    // Altered: the automatic order never includes the poison kit.
+    for ( size_t i = 0u; i < SITHHEALTHCHOICE_NUMAUTOITEMS; ++i )
     {
-        return 49;
-    }
-
-    // Herbs big
-    if ( sithInventory_GetInventory(pThing, 38) != 0.0f
-        && (bIgnoreDisabled
-            ? sithInventory_IsInventoryAvailableOrDisabled(pThing, 38u)
-            : sithInventory_IsInventoryAvailable(pThing, 38u)) )
-    {
-        return 38;
-    }
-
-    // Health pack big
-    if ( sithInventory_GetInventory(pThing, 48) != 0.0f
-        && (bIgnoreDisabled
-            ? sithInventory_IsInventoryAvailableOrDisabled(pThing, 48u)
-            : sithInventory_IsInventoryAvailable(pThing, 48u)) )
-    {
-        return 48;
+        const int itemId = sithHealthChoice_aItems[i];
+        if ( sithQuickSelect_CanUseHealthItem(pThing, itemId, bIgnoreDisabled) )
+        {
+            return itemId;
+        }
     }
 
     return 0;

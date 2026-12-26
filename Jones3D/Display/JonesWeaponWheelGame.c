@@ -12,6 +12,7 @@
 
 #include <Jones3D/Display/JonesWeaponWheelCount.h> // Added: the stack-count rule
 #include <Jones3D/Display/JonesWeaponPendingKey.h> // Added: the shared waiting select press
+#include <Jones3D/Display/JonesHealthChoiceGame.h> // Added: the healing item choice's reset path
 #include <Jones3D/Display/JonesWeaponSlotsGame.h> // Added: the assigned slots' reset path
 #include <Jones3D/Display/JonesWeaponWheelAllowed.h> // Added: the shared player and allowed checks
 #include <Jones3D/Display/JonesWeaponWheelOwner.h> // Added: one-device ownership
@@ -59,6 +60,7 @@ static const SithWeaponId JonesWeaponWheelGame_aPlaceWeapons[JONESWEAPONWHEEL_NU
 static bool JonesWeaponWheelGame_bEnabled      = J3D_QOL_VALUE(true, false);
 static bool JonesWeaponWheelGame_bSlowMotion   = J3D_QOL_VALUE(true, false);
 static bool JonesWeaponWheelGame_bLastButtonHeld;
+static bool JonesWeaponWheelGame_bOpenedByPad; // Added: the open wheel's opener
 // Added: keeps the left-stick movement hold after closing while the stick is still pushed.
 static bool JonesWeaponWheelGame_bPostCloseMoveHold;
 static uint32_t JonesWeaponWheelGame_msecPostCloseMoveStart;
@@ -72,6 +74,7 @@ static uint32_t JonesWeaponWheelGame_msecPostCloseLookStart;
 static JonesWeaponWheelSnapshot JonesWeaponWheelGame_snapshot;
 #ifdef J3D_TEST
 static int JonesWeaponWheelGame_activeForTest = -1;
+static int JonesWeaponWheelGame_openedByPadForTest = -1;
 #endif
 
 static bool JonesWeaponWheelGame_IsStickBelowCloseThreshold(const JonesWeaponWheelInput* pInput)
@@ -233,6 +236,12 @@ void JonesWeaponWheelGame_SetActiveForTest(bool bUse, bool bActive)
 {
     JonesWeaponWheelGame_activeForTest = bUse ? (bActive ? 1 : 0) : -1;
 }
+
+// Added: test surface for the healing hint's opener state.
+void JonesWeaponWheelGame_SetOpenedByPadForTest(bool bUse, bool bOpened)
+{
+    JonesWeaponWheelGame_openedByPadForTest = bUse ? (bOpened ? 1 : 0) : -1;
+}
 #endif
 
 // Added: the widget asks the game file for each place's weapon instead of keeping its own list.
@@ -306,7 +315,9 @@ void JonesWeaponWheelGame_Reset(void)
     JonesWeaponWheel_Reset();
     JonesWeaponPendingKey_Clear();
     JonesWeaponSlotsGame_Reset();
+    JonesHealthChoiceGame_Reset(); // Added
     JonesWeaponWheelGame_bLastButtonHeld     = false;
+    JonesWeaponWheelGame_bOpenedByPad        = false;
     JonesWeaponWheelGame_bPostCloseMoveHold  = false;
     JonesWeaponWheelGame_msecPostCloseMoveStart = 0u;
     JonesWeaponWheelGame_bPostCloseLookHold  = false;
@@ -590,11 +601,16 @@ void JonesWeaponWheelGame_UpdateFrame(void)
     const bool bOpen = JonesWeaponWheel_IsOpen();
     if ( bOpen && !bWasOpen )
     {
+        JonesWeaponWheelGame_bOpenedByPad = owner == JONESWEAPONWHEELDEVICE_PAD; // Added
         JonesWeaponWheelPointer_Reset(&JonesWeaponWheelGame_pointer); // Added
         if ( owner == JONESWEAPONWHEELDEVICE_KEYBOARD )
         {
             JonesWeaponPendingKey_Clear(); // Added: the held Q press now owns the wheel
         }
+    }
+    if ( !bOpen )
+    {
+        JonesWeaponWheelGame_bOpenedByPad = false; // Added
     }
 
     JonesWeaponPendingKey_Update(bBaseAllowed, input.bFocused, bWeaponsUsable);
@@ -608,6 +624,17 @@ void JonesWeaponWheelGame_UpdateFrame(void)
     {
         JonesFixedTick_RequestTimeScale(JONESWEAPONWHEEL_SLOWMOTION_SCALE);
     }
+}
+
+bool JonesWeaponWheelGame_IsOpenedByPad(void)
+{
+#ifdef J3D_TEST
+    if ( JonesWeaponWheelGame_openedByPadForTest >= 0 )
+    {
+        return JonesWeaponWheelGame_openedByPadForTest != 0;
+    }
+#endif
+    return JonesWeaponWheelGame_bOpenedByPad;
 }
 
 const JonesWeaponWheelState* JonesWeaponWheelGame_GetState(void)

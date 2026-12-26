@@ -64,6 +64,10 @@ struct JonesUiControlsModel
     std::size_t selected = 0;
     bool bMouse = false;
     bool bRumble = false;
+    bool bInvertX = false; // Added: invert the right stick's camera X axis
+    bool bInvertY = false; // Added: invert the right stick's camera Y axis
+    bool bInvertMouseX = false; // Added: invert the mouse look X axis
+    bool bInvertMouseY = false; // Added: invert the mouse look Y axis
     bool bKeyboardModern = false; // Added: keyboard and mouse style, 0 Modern/1 Classic on screen
     bool bGamepadModern = false;  // Added: gamepad style, 0 Modern/1 Classic on screen
     std::vector<std::string> deleteFiles;
@@ -82,7 +86,11 @@ struct JonesUiControlsLayout
     std::size_t list = babylon::ui::kNoWidget;
     std::size_t mouse = babylon::ui::kNoWidget;
     std::size_t keyboardStyle = babylon::ui::kNoWidget;
+    std::size_t invertMouseY = babylon::ui::kNoWidget;
+    std::size_t invertMouseX = babylon::ui::kNoWidget;
     std::size_t gamepadStyle = babylon::ui::kNoWidget;
+    std::size_t invertY = babylon::ui::kNoWidget;
+    std::size_t invertX = babylon::ui::kNoWidget;
     std::size_t rumble = 0;
     std::size_t edit = babylon::ui::kNoWidget;
     std::size_t reset = babylon::ui::kNoWidget;
@@ -111,8 +119,10 @@ bool JonesUiControls_HandleAction(babylon::ui::Ui& ui, babylon::ui::ScreenId scr
     babylon::ui::ActionId action, babylon::ui::Painter* pPainter,
     JonesUiControlsModel& model, const JonesUiControlsLayout& layout);
 
-// Reads the current Rumble and, when present, Mouse rows into model.
-void JonesUiControls_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId screen,
+// Reads the current scheme selection, Rumble and, when present, Mouse and invert rows into
+// model. Selecting the built-in Modern scheme also moves the keyboard and mouse style row to
+// Modern.
+void JonesUiControls_ReadValues(babylon::ui::Ui& ui, babylon::ui::ScreenId screen,
     const JonesUiControlsLayout& layout, JonesUiControlsModel& model);
 
 // Applies the model on OK and adopts its list into config. Returns 1. On a

@@ -21,6 +21,9 @@ add_executable(Jones3DUiPainterTests
     JonesUiPauseMenuTest.cpp
     JonesUiStoreTest.cpp
     JonesUiControlsTest.cpp
+    JonesUiControlsSchemeTest.cpp
+    JonesUiControlsInvertTest.cpp
+    JonesUiControlsLayoutTest.cpp
     JonesUiButtonLayoutTest.cpp
     JonesUiActionIdsTest.cpp
     JonesHudOverlayTest.cpp
@@ -52,6 +55,9 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiGameplaySettings.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiStore.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiControls.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiControlsEdit.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiControlsScreen.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiControlsText.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiButtonLayout.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiButtonLayoutControls.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiButtonLayoutModel.cpp"
@@ -73,6 +79,7 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesPadControl.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelLayout.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelSlotsHint.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelHealthHint.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelWidget.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelWidgetFade.cpp"
     # Added: the two application-layer modules the Gameplay screen calls. The rest of the game
@@ -84,6 +91,7 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheel.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponPendingKey.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponSlotsGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHealthChoiceGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelAllowed.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelCount.c"
@@ -93,6 +101,9 @@ add_executable(Jones3DUiPainterTests
     # Added: the release table the menu language detection reads through JonesMain_GetDataRelease;
     # the test stubs that getter, so only this table module is compiled in.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Main/JonesData.c"
+    # Added: the pause menu's Quick Save row asks the F5 quick save module whether saving is
+    # allowed.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Main/JonesQuickSave.c"
     # Added: the sound layer compiled with J3D_TEST, so the Game Over case can install a synthetic
     # sound bank without a game asset. The library's copy is not pulled because this object
     # defines every Sound function.
@@ -100,6 +111,12 @@ add_executable(Jones3DUiPainterTests
 )
 
 target_compile_definitions(Jones3DUiPainterTests PRIVATE J3D_TEST)
+
+# Added: the pause menu tests set the pending save/restore state the Quick Save row checks
+# without writing a save file; only the quick save module's sithGamesave_GetState is replaced.
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../../../Main/JonesQuickSave.c" PROPERTY COMPILE_DEFINITIONS
+    sithGamesave_GetState=JonesUiPauseMenuTest_GetState
+)
 
 target_include_directories(Jones3DUiPainterTests PRIVATE
     "${JONES3D_UI_TEST_ROOT}"
