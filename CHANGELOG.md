@@ -1,13 +1,9 @@
 ## Unreleased
-  - Fixed: the Babylon intro no longer hangs without Indy after finishing the first level; the Volcano and Aetherium
-    intros hung the same way (#43).
-  - Fixed: the mouse pointer is hidden and held in the window while playing, so the mouse camera no longer stops at the
-    edge of the screen or window; menus and the console release it (#43).
-  - Added: a healing item choice. With the weapon wheel open on a gamepad, D-pad down steps through Automatic, small
-    herbs, small health pack, big herbs, big health pack and the poison kit, skipping items Indy does not carry, and
-    does not heal; with the wheel closed D-pad down uses the chosen item, falling back to Automatic when it is used
-    up. The poison kit is only used when chosen while Indy is poisoned, and pressing while he is not poisoned does
-    nothing. The choice is saved with the game. Off in Retail.
+  - Added: a healing item page on the weapon wheel. While a pad-opened wheel is open, D-pad down shows the five
+    healing items and D-pad up returns to the weapons; point and release Y to use an item, or press D-pad down on it to
+    set it for quick healing, and again on that item for Automatic. Items Indy does not have and the poison kit while he is
+    not poisoned are dimmed and cannot be used. With the wheel closed D-pad down uses the chosen item or the automatic
+    order; the choice is saved with the game. Off in Retail.
   - Fixed: F5 saves and F8 loads, as in the original game; they did nothing before in EX. The pause menu has a Quick
     Save row too. A damaged quick save is logged and the game goes on; a key bound to an action stays that action's.
   - Added: camera axis inversion in Options > Controls. Invert Y axis and Invert X axis flip the right stick's camera
@@ -28,7 +24,18 @@
     switched off and are off in Retail.
   - Added: easier climbing (Options > Gameplay). Indy grabs ledges in the air and pushes or pulls blocks from a
     less exact position and angle than before, and turns to face a block when he climbs it; off in Retail.
-  - Known issue: the ship level crashes with the software graphics driver.
+  - Known issue: the ship level (Pudovkin) and the Aetherium level can crash on Linux systems without a working
+    graphics driver, where the software driver (lavapipe) is used. Real graphics cards are not expected to be
+    affected.
+
+## Jones3D EX 0.9.1
+  - Fixed: the Babylon intro no longer hangs without Indy after finishing the first level; the Volcano and Aetherium
+    intros hung the same way (#43).
+  - Fixed: the mouse pointer is hidden and held in the window while playing, so the mouse camera no longer stops at the
+    edge of the screen or window; menus and the console release it (#43).
+  - Known issue: the ship level (Pudovkin) and the Aetherium level can crash on Linux systems without a working
+    graphics driver, where the software driver (lavapipe) is used. Real graphics cards are not expected to be
+    affected.
 
 ## Jones3D EX 0.9.0
   - Fixed: water ripples now distort the water (rivers such as Tian Shan's, and the view under water); before,

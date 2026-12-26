@@ -206,12 +206,21 @@ slot draws its weapon through the same queued select key as a wheel pick, or put
 queued weapon toggle when it is already in hand (waiting up to one second in the air; the whip is not
 a quick whip), while a free slot or one whose weapon is not owned or not available does nothing; the
 pad previous/next keys no longer cycle weapons while active. The slots, their D-pad display, the hint
-line and the button icons on the ring belong to the pad part only; with only the keyboard part active they
+lines and the button icons on the ring belong to the pad part only; with only the keyboard part active they
 behave as if the wheel were off. The slots live in `sithWeaponSlots`, are cleared only by a new
 game's inventory reset, carry across levels, stay assigned but empty while the weapon is not
 owned, and are stored in the save trailer (ADR-0050, `Docs/Formats/NDS-Trailer.md`).
 With the wheel switched off, in the Classic keyboard or Classic gamepad style and in Retail the
 pad buttons stay previous and next as before.
+
+The same wheel has a healing page
+([ADR-0052](../09-decisions/ADR-0052-healing-item-choice.md)). While a pad-opened wheel is open,
+D-pad down shows the five healing items and D-pad up returns to the weapons; the wheel always opens
+on the weapons. Pointing at an item and releasing the draw button queues one use request for the next
+fixed tick, and pressing D-pad down on an item sets it for the closed wheel's health button, or returns
+it to Automatic. The page, the set choice and the poison kit rule belong to the pad part, and the
+choice is stored in the `HEAL` trailer block; the keyboard health key and a keyboard-opened wheel are
+unchanged.
 
 `gameplay.weaponWheel` turns the wheel on in Enhanced and is locked off in the Retail profile and
 QOL-off builds. `gameplay.weaponWheelSlowMotion` is its simulation part: while the wheel is open

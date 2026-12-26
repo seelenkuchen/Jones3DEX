@@ -52,8 +52,9 @@ Jones3D EX is at the start of its own road. See the [roadmap](Docs/Roadmap.md).
 - **Playable:** the windowed Babylon build plays with sound (through miniaudio), saving with thumbnails and
   the in-game menus. The Win32 and DirectX 9 build inherited from OpenJones3D is gone
   ([ADR-0011](Docs/arc42/09-decisions/ADR-0011-retire-win32-directx.md)).
-- **Released:** `v0.9.0` (2026-12-25), which brings over the particle system, firelight, starry sky and minecar lamps
-  of the Nintendo 64 version and makes water ripple properly. `v0.8.1` (2026-12-23) fixed a memory leak that grew the whole time the game
+- **Released:** `v0.9.1` (2026-12-26), which fixes level intros that hung without Indy after a level change and the
+  mouse camera stopping at the screen edge. `v0.9.0` (2026-12-25) brought over the particle system, firelight, starry sky and minecar lamps
+  of the Nintendo 64 version and made water ripple properly. `v0.8.1` (2026-12-23) fixed a memory leak that grew the whole time the game
   ran, lost level shadows, the lens flare on walls and the first beta feedback (F10 console, gamepad bindings,
   jeep boost). `v0.8.0-beta` (2026-12-07) added support for the German community patch: the game data is
   recognized, and the menus and button hints are German with German data. `v0.7.1-hotfix-3` (2026-12-07) fixed
@@ -106,10 +107,11 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   down, the two weapon slots left and right, and the weapon in hand in the middle. The icons stay the same while Indy
   climbs, swings or swims and cannot use them. **Options > Gameplay** shows it always at full strength, dims it like
   the health indicator when unused (the default) or turns it off. Off in Retail.
-- **Healing item choice:** while the weapon wheel is open on a gamepad, D-pad down steps through Automatic and the
-  healing items Indy carries, without healing; with the wheel closed it uses the chosen item, and an item that is used
-  up falls back to Automatic. The poison kit is only used when chosen while Indy is poisoned, and pressing while he is
-  not poisoned does nothing. The choice is saved with the game. Off in Retail.
+- **Healing item choice:** while a pad-opened weapon wheel is open, D-pad down shows the healing page with the five healing
+  items and D-pad up returns to the weapons. Point and release Y to use an item, or press D-pad down on it to set the
+  quick-heal item, and again on that item for Automatic. Items Indy does not have and the poison kit while he is not
+  poisoned are dimmed and cannot be used. With the wheel closed D-pad down uses the set item or the automatic order, and
+  the choice is saved with the game. Off in Retail.
 - **Quick save:** F5 saves and F8 loads, as in the original game, and the pause menu has a Quick Save row. A key
   bound to an action stays that action's.
 - **Camera axes:** **Options > Controls** has Invert Y axis and Invert X axis for the right stick's camera in the

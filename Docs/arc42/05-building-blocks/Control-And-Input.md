@@ -272,13 +272,20 @@ previous and next owned
 weapon, except while the weapon wheel's pad feature is active: then they are the two assignable
 weapon slots of the weapon wheel, and the pad previous/next bindings are muted as previous/next.
 
-While a pad-opened weapon wheel is open, down steps the healing item choice instead of healing:
-Automatic, then the healing items Indy carries in the order 39 small herbs, 49 small health pack,
-38 big herbs, 48 big health pack, 46 poison kit. With the wheel closed, down uses the chosen item
-while Indy carries it and can use it, and the automatic order otherwise; a chosen poison kit does
-nothing while he is not poisoned. The pad health binding stays muted until the button is released
-once, also across a cutscene or focus loss. The keyboard health key and a keyboard-opened wheel
-are unchanged.
+While a pad-opened weapon wheel is open, down shows the healing page instead of healing and up
+returns to the weapons; the wheel always opens on the weapons. The healing page has five places:
+39 small herbs, 49 small health pack, 38 big herbs, 48 big health pack and 46 poison kit, each with
+its count. Items Indy does not have, temporarily unavailable items and the poison kit while he is
+not poisoned are dimmed and cannot be used. Pointing at a place and releasing the draw button uses
+that item on the next tick; a release with nothing marked uses nothing. Pointing at a carried item
+and pressing down sets it as the item the closed wheel's down button uses, and pressing down on the
+item already set returns to Automatic; after a set, a release uses nothing until the mark moves to
+another item. The set item shows the health button's icon. Left and right assign no weapon slot
+while the page is shown. With the wheel closed, down uses the chosen item while Indy carries it and
+can use it, and the automatic order otherwise; a chosen poison kit does nothing while he is not
+poisoned. The pad health and lighter bindings stay muted while a pad-opened wheel is open and until
+each button is released once, also across a cutscene or focus loss. The keyboard health key and a
+keyboard-opened wheel are unchanged.
 
 The Modern style pauses like the original: while the inventory or a pause menu holds the game
 paused, the Modern layer neither turns Indy nor produces movement keys. In the inventory, the
@@ -358,7 +365,7 @@ and the pad layout of the Classic default.
 | LT (hold) | Target lock |
 | L3 | Crawl |
 | R3 | Snap the camera behind Indy |
-| D-pad up / down | Toggle light / health (the chosen healing item with the wheel on; steps the choice while the wheel is open) |
+| D-pad up / down | Toggle light / health (while the pad wheel is open, down shows the healing page and up the weapons; closed, down uses the chosen healing item) |
 | D-pad left / right | Previous / next weapon (or the two weapon wheel slots while the wheel's pad part is active) |
 | Back (View) | Interface (inventory) |
 

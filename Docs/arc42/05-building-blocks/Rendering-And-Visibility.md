@@ -1230,12 +1230,20 @@ length 1, Y up positive); the camera look is held while it is open and for 100 m
 and keyboard movement still works. One device owns a press until its button is released; the other device
 is ignored meanwhile. While the pad part is active, a place whose weapon is assigned to the left or right
 slot shows that button's icon (12 units at radius 97 on the place's middle line) only when the place is
-found; an empty place shows no icon, while the slot itself stays assigned. A line below the ring at y 432
-in the 14-unit HUD font reads "Assign using" with the bound button icons (and "or" between them) when the
-pad part is active and the marked place holds a found weapon and at least one of the two buttons is bound.
-Its text comes through `JonesUiText_Get`, its icons follow the active scheme and last pad type like the
-interaction prompt, and both fade with the wheel and load their icons in `pfPrepare`. The little widget
-stays in [`JonesWeaponWheelSlotsHint.cpp`](../../../Jones3D/Platform/Babylon/JonesWeaponWheelSlotsHint.cpp).
+found; an empty place shows no icon, while the slot itself stays assigned. Two hint lines sit below the
+ring at y 432 and 452 in the 14-unit HUD font, each with a bound button's icon and text and hidden when
+its button is unbound. On the weapon page the first line reads "Assign using" with the bound left and
+right slot icons (and "or" between them) when the marked place holds a found weapon and at least one of
+the two buttons is bound; the second shows the health icon and "Healing items". On the healing page the
+first shows the health icon and "Set for quick healing" (or "Choose automatically" on the item already
+set) when the marked place can be set, and the second the lighter icon and "Weapons". Text comes through
+`JonesUiText_Get`, icons follow the active scheme and last pad type like the interaction prompt, and the
+lines fade with the wheel and load their icons in `pfPrepare`. The slot hint and assigned icons stay in
+[`JonesWeaponWheelSlotsHint.cpp`](../../../Jones3D/Platform/Babylon/JonesWeaponWheelSlotsHint.cpp); the
+health and lighter lines stay in
+[`JonesWeaponWheelHealthHint.cpp`](../../../Jones3D/Platform/Babylon/JonesWeaponWheelHealthHint.cpp),
+sharing geometry, icon lookup and drawing through
+[`JonesWeaponWheelHint.h`](../../../Jones3D/Platform/Babylon/JonesWeaponWheelHint.h).
 
 The wheel is centred at (canvasWidth / 2, 233) in canvas units: the whole screen is dimmed black at 0.35, twelve
 ring segments (place 0 at the top, clockwise, 30 degrees each with a 0.8 degree gap at each side, inner radius
@@ -1250,14 +1258,37 @@ images stay under 16 MB at 3840x2160 (the image pixel scale is capped there whil
 the target's pixels). Item names use the key table shared with the D-pad display in
 [`JonesHudItemNames.cpp`](../../../Jones3D/Platform/Babylon/JonesHudItemNames.cpp).
 
+The healing page is the wheel's second page. Its state is the pure machine in
+[`JonesHealthPage.c`](../../../Jones3D/Display/JonesHealthPage.c), driven by
+[`JonesHealthChoiceGame.c`](../../../Jones3D/Display/JonesHealthChoiceGame.c), which keeps the page's
+snapshot while the wheel is open: the pointed place, whether a place is pointed, the set item, whether
+Indy is poisoned, and for each of the five places the item id, count, carried and usable flags. The page
+is drawn by
+[`JonesHealthPageWidget.cpp`](../../../Jones3D/Platform/Babylon/JonesHealthPageWidget.cpp). Both pages
+share the stick pointing rule in
+[`JonesWheelPointing.c`](../../../Jones3D/Display/JonesWheelPointing.c).
+
+The healing page uses the same centre and backdrop with five ring segments (place 0 at the top,
+clockwise, 72 degrees each with the same gap, same inner and outer radii). Each place carries a shaded
+item icon on radius 130.7 in the same 53.3 box (63.3 pointed) with its count below, dimmed when the item
+is not carried, unavailable, or (for the poison kit) Indy is not poisoned. The count of the marked,
+usable item is drawn in the name colour, the others in gold. The set item shows the health button's
+icon (18 units, on the count's line, 24 units from the count's centre on the side facing the wheel's
+middle: left of the count on the top and the two right places, right of it on the two left places).
+The 77.3 radius centre disc shows the marked item's name (28) and its count (21, gold), or the
+"Not poisoned" / no-use text. The two widgets share the palette, segment-shape and shaded-icon
+caches and centre text layout through
+[`JonesWeaponWheelCanvas.cpp`](../../../Jones3D/Platform/Babylon/JonesWeaponWheelCanvas.cpp), and each
+owns its cache and image statistics.
+
 Opening fades in and grows from 0.94 to 1 over 120 ms of real time; closing fades out over 100 ms showing what
 was last there. Real time matters because the game runs at a quarter speed while the wheel is open. A level
 change, a load or a reset hides it at once. The widget's `pfWantsPrepare` is true whenever either part of the
 wheel is active for the player (setting on, fixed tick on, and either the Modern gamepad style with a
 connected gamepad or the Modern keyboard style with no action bound to Q), even while closed; the host
 calls its `pfPrepare` then and the widget asks for the item icons with `JonesHudIcons_Request` and makes
-the disc, segment and shaded icon images a few per frame and loads its fonts ahead of opening, so opening
-does not hitch. If the wheel opens
+the disc, segment and shaded icon images for both pages a few per frame and loads its fonts ahead of
+opening, so opening does not hitch. If the wheel opens
 before all are ready it draws what exists so far. Images are released and remade when the pixel size changes,
 and icons when the item icon generation changes; `pfReset` only forgets the ids. Options > Gameplay has the
 **Weapon wheel** and **Weapon wheel slow motion** rows, both on in Enhanced, applied at once and locked off in
