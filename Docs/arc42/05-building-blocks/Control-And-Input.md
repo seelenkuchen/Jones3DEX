@@ -78,6 +78,15 @@ F12 (`SITHCONTROL_SCREENSHOT`) writes a screenshot; holding Shift when it fires 
 `report-NNN` bug report folder under `JONES3D_REPORT_DIR` (or the screenshots directory when unset)
 with the flight recorder's last ~2 seconds, a savegame and a pose file.
 
+F5 quick-saves and F8 quick-loads on the press edge, polled once per rendered game frame from the
+game loop before the gamesave state is processed. If the player has bound F5 or F8 to any action,
+including the developer gamma binding on F5, that key belongs to the action and the quick save or
+load does nothing. Both keys are refused when saving is disabled, the pause menu cannot open (dead,
+cutscene, loading, inventory, console or paused) or a save or restore is already pending; a key held
+across a refusal, a reset or a load waits for a release before it acts again. A damaged or empty
+quick save file logs an error with its path and leaves the current level running; F8 never falls
+back to another save file. F5 and F8 on the same frame save only.
+
 Architecturally, the defaults are still data baked into code rather than an external action-map asset. The runtime config system changes where those bindings are stored and reloaded, but the underlying action model is still the original one.
 
 ## Platform Device Layer
