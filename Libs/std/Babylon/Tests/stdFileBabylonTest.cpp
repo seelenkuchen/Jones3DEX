@@ -862,6 +862,9 @@ TEST_GROUP_RUNNER(stdFileUtilBabylon)
     RUN_TEST_CASE(stdFileUtilBabylon, MkDirFileExistsRmDirDelFile);
 }
 
+// The mouse capture suite (stdBabylonMouseCaptureTest.cpp).
+void TEST_stdBabylonMouseCapture_GROUP_RUNNER(void);
+
 static void runAllTests(void)
 {
     RUN_TEST_GROUP(stdPlatformTimeBabylon);
@@ -873,6 +876,7 @@ static void runAllTests(void)
     RUN_TEST_GROUP(stdBabylonLogSink);
     RUN_TEST_GROUP(stdBabylonTour);
     RUN_TEST_GROUP(stdCvarBabylon);
+    TEST_stdBabylonMouseCapture_GROUP_RUNNER();
 }
 
 int main(int argc, const char* argv[])

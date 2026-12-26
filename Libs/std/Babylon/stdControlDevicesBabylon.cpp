@@ -42,6 +42,7 @@
 #include <span>
 
 #include <std/Babylon/stdBabylonEvents.h>
+#include <std/Babylon/stdBabylonMouseCapture.h>
 #include <std/Babylon/stdControlDevicesBabylon.h>
 #include <std/Null/stdControlNull.h>
 #include <std/General/stdControl.h>
@@ -486,6 +487,11 @@ void stdControl_ReadDevices(uint32_t readTime, bool bReadMouse)
     // what this read reports.
     stdBabylonEvents_Pump();
 
+    // Added: a gameplay frame is reading the controls: keep the pointer captured when the window
+    // has focus, the mouse is enabled and no modal screen loop is open. The first read after
+    // capture turns on drops the motion accumulated while it was free.
+    const bool bDiscardMouseMotion = stdBabylonMouseCapture_ControlsRead(bReadMouse);
+
     babylon::input::InputState& rInputState = stdBabylonEvents_InputState();
 
     // The keyboard snapshot, stdControlDX9.c's stdControl_ApplyKeyboardState over the device state:
@@ -515,8 +521,8 @@ void stdControl_ReadDevices(uint32_t readTime, bool bReadMouse)
     {
         StdControlDevicesBabylon_RegisterMouseAxes();
 
-        const long mouseX = std::lround(rInputState.mouseDeltaX());
-        const long mouseY = std::lround(rInputState.mouseDeltaY());
+        const long mouseX = bDiscardMouseMotion ? 0 : std::lround(rInputState.mouseDeltaX());
+        const long mouseY = bDiscardMouseMotion ? 0 : std::lround(rInputState.mouseDeltaY());
         const long mouseZ = std::lround(rInputState.wheelY() * 120.0f);
         stdControl_SetAxisState(STDCONTROL_AID_MOUSE_X,
             (int)std::clamp(mouseX, (long)-kMouseXRange, (long)kMouseXRange));
