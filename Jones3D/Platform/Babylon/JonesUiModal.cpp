@@ -14,6 +14,7 @@
 #include <std/Babylon/std3DBabylon.h>
 #include <std/Babylon/stdBabylon.h>
 #include <std/Babylon/stdBabylonEvents.h>
+#include <std/Babylon/stdBabylonMouseCapture.h>
 #include <std/Babylon/stdBabylonTour.h>
 
 #include <std/General/std.h>
@@ -78,6 +79,10 @@ static int JonesUiModal_RunInternal(babylon::ui::Ui& ui, babylon::ui::Painter* p
     }
 
     ++g_modalDepth;
+
+    // Added: free the pointer before the modal loop handles its first event; a nested screen keeps
+    // it free and only play resumes the capture, at its next controls read.
+    stdBabylonMouseCapture_EnterModal();
 
     // Added: name this screen in the scripted tour's present log until it closes. A screen opened
     // from a handler pushes and pops over this one.
@@ -247,6 +252,8 @@ static int JonesUiModal_RunInternal(babylon::ui::Ui& ui, babylon::ui::Painter* p
     stdBabylonTour_PopScreenTitle();
 
     --g_modalDepth;
+
+    stdBabylonMouseCapture_LeaveModal();
 
     return mapResult(result);
 }

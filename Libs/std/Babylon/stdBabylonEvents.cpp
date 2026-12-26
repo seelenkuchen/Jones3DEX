@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "stdBabylon.h"
+#include "stdBabylonMouseCapture.h"
 #include "stdBabylonTour.h"
 
 namespace
@@ -116,6 +117,9 @@ std::size_t stdBabylonEvents_Pump()
         if ( pFocus && pFocus->window == windowId )
         {
             focusChanges.push_back(pFocus->focused);
+            // Added: focus loss releases the captured pointer at once; focus gain restores it when
+            // the game is in gameplay and no modal loop is open.
+            stdBabylonMouseCapture_WindowFocusChanged(pFocus->focused);
         }
     }
 
@@ -180,6 +184,9 @@ std::optional<bool> stdBabylonEvents_TakeFocusChange()
 
 void stdBabylonEvents_Reset()
 {
+    // Added: a new run starts with a free pointer, whatever the previous run left behind.
+    stdBabylonMouseCapture_Reset();
+
     inputState = babylon::input::InputState();
     lastEvents.clear();
     quitRequested = false;
