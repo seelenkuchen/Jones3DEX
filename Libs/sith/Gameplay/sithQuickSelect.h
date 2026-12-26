@@ -10,14 +10,17 @@ J3D_EXTERN_C_START
 // or a thing that is not a player is safe and returns 0, SITHWEAPON_NO_WEAPON or false. The press
 // getters keep the press's availability test; the display getters ignore the temporary disabled bit.
 
-// Added: the inventory id the health button would use (39 small herbs, 49 small health pack,
-// 38 big herbs, 48 big health pack, in that order; the first owned and available one wins), or 0
+// Added: the inventory id the health button would use: when the healing item choice is active
+// and set, that item if it is owned and available, otherwise the first owned and available one
+// in the order 39 small herbs, 49 small health pack, 38 big herbs, 48 big health pack; or 0
 // when there is none. Changes no state.
 int J3DAPI sithQuickSelect_GetHealthItem(SithThing* pThing);
 
-// Added: the inventory id the D-pad display shows for health (39 small herbs, 49 small health
-// pack, 38 big herbs, 48 big health pack, in that order; the first owned and available one wins,
-// ignoring the disabled bit), or 0 when there is none. Changes no state.
+// Added: the inventory id the D-pad display shows for health: when the healing item choice is
+// active and set, that item if it is owned and available ignoring the disabled bit, otherwise
+// the first owned and available one in the order 39 small herbs, 49 small health pack, 38 big
+// herbs, 48 big health pack, ignoring the disabled bit; or 0 when there is none. Changes no
+// state.
 int J3DAPI sithQuickSelect_GetCarriedHealthItem(SithThing* pThing);
 
 // Added: the weapon id the next/previous weapon button would draw, SITHWEAPON_NO_WEAPON when the

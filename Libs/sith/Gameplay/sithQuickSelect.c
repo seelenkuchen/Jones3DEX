@@ -1,5 +1,6 @@
 #include "sithQuickSelect.h"
 
+#include <sith/Gameplay/sithHealthChoice.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/World/sithWeapon.h>
 
@@ -14,6 +15,15 @@ static bool sithQuickSelect_IsPlayerThing(const SithThing* pThing)
         && pThing->thingInfo.actorInfo.pPlayer;
 }
 
+static bool sithQuickSelect_CanUseHealthItem(SithThing* pThing, int itemId,
+    bool bIgnoreDisabled)
+{
+    return sithInventory_GetInventory(pThing, (size_t)itemId) != 0.0f
+        && (bIgnoreDisabled
+            ? sithInventory_IsInventoryAvailableOrDisabled(pThing, (size_t)itemId)
+            : sithInventory_IsInventoryAvailable(pThing, (size_t)itemId));
+}
+
 static int sithQuickSelect_GetHealthItemFrom(SithThing* pThing, bool bIgnoreDisabled)
 {
     if ( !sithQuickSelect_IsPlayerThing(pThing) )
@@ -21,40 +31,22 @@ static int sithQuickSelect_GetHealthItemFrom(SithThing* pThing, bool bIgnoreDisa
         return 0;
     }
 
-    // Herbs small
-    if ( sithInventory_GetInventory(pThing, 39) != 0.0f
-        && (bIgnoreDisabled
-            ? sithInventory_IsInventoryAvailableOrDisabled(pThing, 39u)
-            : sithInventory_IsInventoryAvailable(pThing, 39u)) )
+    if ( sithHealthChoice_IsActive() )
     {
-        return 39;
+        const int chosen = sithHealthChoice_Get();
+        if ( chosen != 0 && sithQuickSelect_CanUseHealthItem(pThing, chosen, bIgnoreDisabled) )
+        {
+            return chosen;
+        }
     }
 
-    // Health pack small
-    if ( sithInventory_GetInventory(pThing, 49) != 0.0f
-        && (bIgnoreDisabled
-            ? sithInventory_IsInventoryAvailableOrDisabled(pThing, 49u)
-            : sithInventory_IsInventoryAvailable(pThing, 49u)) )
+    for ( size_t i = 0u; i < SITHHEALTHCHOICE_NUMITEMS; ++i )
     {
-        return 49;
-    }
-
-    // Herbs big
-    if ( sithInventory_GetInventory(pThing, 38) != 0.0f
-        && (bIgnoreDisabled
-            ? sithInventory_IsInventoryAvailableOrDisabled(pThing, 38u)
-            : sithInventory_IsInventoryAvailable(pThing, 38u)) )
-    {
-        return 38;
-    }
-
-    // Health pack big
-    if ( sithInventory_GetInventory(pThing, 48) != 0.0f
-        && (bIgnoreDisabled
-            ? sithInventory_IsInventoryAvailableOrDisabled(pThing, 48u)
-            : sithInventory_IsInventoryAvailable(pThing, 48u)) )
-    {
-        return 48;
+        const int itemId = sithHealthChoice_aItems[i];
+        if ( sithQuickSelect_CanUseHealthItem(pThing, itemId, bIgnoreDisabled) )
+        {
+            return itemId;
+        }
     }
 
     return 0;
