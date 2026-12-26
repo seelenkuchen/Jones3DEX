@@ -1,3 +1,12 @@
+## Jones3D EX 0.9.1
+  - Fixed: the Babylon intro no longer hangs without Indy after finishing the first level; the Volcano and Aetherium
+    intros hung the same way (#43).
+  - Fixed: the mouse pointer is hidden and held in the window while playing, so the mouse camera no longer stops at the
+    edge of the screen or window; menus and the console release it (#43).
+  - Known issue: the ship level (Pudovkin) and the Aetherium level can crash on Linux systems without a working
+    graphics driver, where the software driver (lavapipe) is used. Real graphics cards are not expected to be
+    affected.
+
 ## Jones3D EX 0.9.0
   - Fixed: water ripples now distort the water (rivers such as Tian Shan's, and the view under water); before,
     only a faint highlight moved over it.
