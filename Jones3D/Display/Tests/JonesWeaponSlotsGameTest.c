@@ -44,6 +44,7 @@ static JonesWeaponWheelSnapshot JonesWeaponSlotsGameTest_snapshot;
 static bool JonesWeaponSlotsGameTest_bLeftHeld;
 static bool JonesWeaponSlotsGameTest_bRightHeld;
 static bool JonesWeaponSlotsGameTest_bFocused;
+static bool JonesWeaponSlotsGameTest_bHealingPageShown;
 
 static bool JonesWeaponSlotsGameTest_aOwned[128];
 static bool JonesWeaponSlotsGameTest_aAvailable[128];
@@ -78,6 +79,11 @@ bool JonesWeaponWheelGame_IsActive(void)
     return JonesWeaponSlotsGameTest_bActive;
 }
 
+bool JonesHealthChoiceGame_IsPageShown(void)
+{
+    return JonesWeaponSlotsGameTest_bHealingPageShown;
+}
+
 bool JonesWeaponWheelGame_IsPadActive(void)
 {
     return JonesWeaponSlotsGameTest_bActive;
@@ -104,10 +110,11 @@ SithWeaponId JonesWeaponWheelGame_GetPlaceWeapon(int place)
 
 void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
 {
-    pOut->bLeftHeld   = JonesWeaponSlotsGameTest_bLeftHeld;
-    pOut->bRightHeld  = JonesWeaponSlotsGameTest_bRightHeld;
-    pOut->bHealthHeld = false;
-    pOut->bFocused    = JonesWeaponSlotsGameTest_bFocused;
+    pOut->bLeftHeld    = JonesWeaponSlotsGameTest_bLeftHeld;
+    pOut->bRightHeld   = JonesWeaponSlotsGameTest_bRightHeld;
+    pOut->bHealthHeld  = false;
+    pOut->bLighterHeld = false;
+    pOut->bFocused     = JonesWeaponSlotsGameTest_bFocused;
 }
 
 void J3DAPI sithControl_SetGamepadKeyMuted(SithControlFunction keyId, bool bMuted)
@@ -261,6 +268,7 @@ static void JonesWeaponSlotsGameTest_ResetState(void)
     JonesWeaponSlotsGameTest_bLeftHeld     = false;
     JonesWeaponSlotsGameTest_bRightHeld    = false;
     JonesWeaponSlotsGameTest_bFocused      = true;
+    JonesWeaponSlotsGameTest_bHealingPageShown = false;
     JonesWeaponSlotsGameTest_weaponInHand  = SITHWEAPON_NO_WEAPON;
     JonesWeaponSlotsGameTest_bUnableToUseWeapon = 0;
     JonesWeaponSlotsGameTest_bOverlaySuppressed = false;
@@ -689,6 +697,29 @@ TEST(JonesWeaponSlotsGame, ResetClearsPressStateAndPendingAndUnmutes)
     TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponSlotsGameTest_numQueued);
 }
 
+TEST(JonesWeaponSlotsGame, HealingPageLeavesLeftAndRightAssigningNothing)
+{
+    JonesWeaponSlotsGameTest_SetWheelMarked(2, true); // Tokarev
+    JonesWeaponSlotsGameTest_bHealingPageShown = true;
+    JonesWeaponSlotsGameTest_Press(true);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON,
+        (int)sithWeaponSlots_Get(SITHWEAPONSLOT_LEFT));
+    JonesWeaponSlotsGameTest_Release(true);
+    JonesWeaponSlotsGameTest_Press(false);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON,
+        (int)sithWeaponSlots_Get(SITHWEAPONSLOT_RIGHT));
+    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponSlotsGameTest_numQueued);
+
+    // Closing back to the weapon page assigns normally again; the press held over closing
+    // still waits for a release first.
+    JonesWeaponSlotsGameTest_bHealingPageShown = false;
+    JonesWeaponSlotsGameTest_Step();
+    JonesWeaponSlotsGameTest_Release(false);
+    JonesWeaponSlotsGameTest_Press(true);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_TOKAREV,
+        (int)sithWeaponSlots_Get(SITHWEAPONSLOT_LEFT));
+}
+
 TEST_GROUP_RUNNER(JonesWeaponSlotsGame)
 {
     RUN_TEST_CASE(JonesWeaponSlotsGame, InactiveLeavesBindingsAndControlsUnchanged);
@@ -707,6 +738,8 @@ TEST_GROUP_RUNNER(JonesWeaponSlotsGame)
     RUN_TEST_CASE(JonesWeaponSlotsGame,
         SafeWithNoPlayerDeathDisallowedStatesAndFocusLoss);
     RUN_TEST_CASE(JonesWeaponSlotsGame, ResetClearsPressStateAndPendingAndUnmutes);
+    RUN_TEST_CASE(JonesWeaponSlotsGame,
+        HealingPageLeavesLeftAndRightAssigningNothing);
 }
 
 static void JonesWeaponSlotsGameTest_RunAllTests(void)

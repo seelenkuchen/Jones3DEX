@@ -24,6 +24,10 @@ int J3DAPI sithQuickSelect_GetHealthItem(SithThing* pThing);
 // Changes no state.
 bool J3DAPI sithQuickSelect_CarriesHealthItem(SithThing* pThing, int itemId);
 
+// Added: true when the item can be used right now: a valid id, carried, available (not
+// temporarily disabled), and the poison kit only while Indy is poisoned. Changes no state.
+bool J3DAPI sithQuickSelect_CanUseHealthItemNow(SithThing* pThing, int itemId);
+
 // Added: the inventory id the D-pad display shows for health: when the healing item choice is
 // active and set, that item if it is owned and available ignoring the disabled bit (the chosen
 // 46 poison kit is shown whether or not Indy is poisoned), otherwise the first owned and

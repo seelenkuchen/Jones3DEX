@@ -31,7 +31,8 @@ typedef struct sJonesWeaponWheelPlace
 // hold send no toggle. bFocused is the game window's focus, bAllowed the game's allowed state.
 // bKeyHeld, mouseDeltaX and mouseDeltaY are the raw readers' additions: Q held and the mouse
 // movement since the previous read in mouse units (160 units length 1, Y up positive); the
-// state machine ignores them.
+// state machine ignores them. bOtherPage is set while the wheel shows another page (the healing
+// page): the weapon places are not pointed at and a normal release returns OTHERPAGE.
 typedef struct sJonesWeaponWheelInput
 {
     uint32_t              msecNow; // real time, milliseconds
@@ -44,17 +45,20 @@ typedef struct sJonesWeaponWheelInput
     bool                  bFocused;
     bool                  bAllowed;
     bool                  bSuppressTap;
+    bool                  bOtherPage;
     JonesWeaponWheelPlace aPlaces[JONESWEAPONWHEEL_NUMPLACES];
     SithWeaponId          weaponInHand;
 } JonesWeaponWheelInput;
 
 // Added: the wheel's action for this frame. TOGGLE sends the WEAPONTOGGLE key; SELECT sends the
-// select key of weaponId. NONE sends nothing.
+// select key of weaponId; OTHERPAGE reports a normal release while another page was shown and
+// sends no weapon key. NONE sends nothing.
 typedef enum eJonesWeaponWheelResult
 {
     JONESWEAPONWHEEL_RESULT_NONE = 0,
     JONESWEAPONWHEEL_RESULT_TOGGLE,
     JONESWEAPONWHEEL_RESULT_SELECT,
+    JONESWEAPONWHEEL_RESULT_OTHERPAGE,
 } JonesWeaponWheelResult;
 
 typedef struct sJonesWeaponWheelOutput
@@ -85,9 +89,11 @@ void JonesWeaponWheel_Reset(void);
 // and a release picks the pointed place when it is owned, available and not the weapon in
 // hand. A stick already deflected at opening does not point
 // until it has been below 0.5 once or turned more than 20 degrees from its opening direction;
-// until then the weapon in hand stays marked and a release picks nothing. A time jump (clock
-// going backwards or a frame long enough that a closed press is released at 200 ms or more)
-// never opens and picks in the same frame. A NULL pInput changes nothing and returns NONE;
+// until then the weapon in hand stays marked and a release picks nothing. While bOtherPage is
+// set the weapon places are not pointed at and a normal release returns OTHERPAGE; when it
+// clears while open pointing starts again as at opening. A time jump (clock going backwards or
+// a frame long enough that a closed press is released at 200 ms or more) never opens and picks
+// in the same frame. Refusals close with NONE. A NULL pInput changes nothing and returns NONE;
 // pOutput may be NULL.
 JonesWeaponWheelResult JonesWeaponWheel_Update(const JonesWeaponWheelInput* pInput,
     JonesWeaponWheelOutput* pOutput);

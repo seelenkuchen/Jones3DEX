@@ -97,6 +97,23 @@ static int sithQuickSelect_GetHealthItemFrom(SithThing* pThing, bool bIgnoreDisa
     return 0;
 }
 
+// Added: whether the item can be used now: valid, carried, available and the kit only when poisoned.
+bool J3DAPI sithQuickSelect_CanUseHealthItemNow(SithThing* pThing, int itemId)
+{
+    if ( !sithQuickSelect_IsPlayerThing(pThing)
+        || !sithHealthChoice_IsValidItem(itemId) )
+    {
+        return false;
+    }
+
+    if ( itemId == SITHHEALTHCHOICE_POISONKIT && !sithQuickSelect_IsPoisoned(pThing) )
+    {
+        return false;
+    }
+
+    return sithQuickSelect_CanUseHealthItem(pThing, itemId, false);
+}
+
 int J3DAPI sithQuickSelect_GetHealthItem(SithThing* pThing)
 {
     return sithQuickSelect_GetHealthItemFrom(pThing, false);

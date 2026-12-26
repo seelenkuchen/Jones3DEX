@@ -491,6 +491,8 @@ void JonesWeaponWheelGame_UpdateFrame(void)
 
     const bool   bRawPadHeld = input.bButtonHeld;
     const bool   bRawKeyHeld = input.bKeyHeld;
+    const float  rawPadStickX = input.stickX;
+    const float  rawPadStickY = input.stickY;
     const double rawMouseX   = input.mouseDeltaX;
     const double rawMouseY   = input.mouseDeltaY;
 
@@ -533,6 +535,7 @@ void JonesWeaponWheelGame_UpdateFrame(void)
         input.bButtonHeld = bOwnerHeld;
     }
     input.bSuppressTap = owner == JONESWEAPONWHEELDEVICE_KEYBOARD; // Added: a Q tap does nothing
+    input.bOtherPage   = bPadActive && JonesHealthChoiceGame_IsPageShown(); // Added: the healing page hides the weapon places
 
     SithThing* pLivePlayer  = JonesWeaponWheelAllowed_LivePlayer();
     SithThing* pPlayerThing = JonesWeaponWheelGame_PlayerThing();
@@ -569,6 +572,10 @@ void JonesWeaponWheelGame_UpdateFrame(void)
 
     JonesWeaponWheelOutput output;
     JonesWeaponWheel_Update(&input, &output);
+
+    // Added: hand the frame's pad stick and a release on the other page to the healing page.
+    JonesHealthChoiceGame_OfferWheelFrame(rawPadStickX, rawPadStickY,
+        output.result == JONESWEAPONWHEEL_RESULT_OTHERPAGE);
 
     // Added: refresh the widget snapshot each open frame; the last one stays while fading out.
     const JonesWeaponWheelState* pState = JonesWeaponWheel_GetState();

@@ -370,6 +370,7 @@ TEST(sithQuickSelect, GettersHandleNullAndNonPlayer)
 
     TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetHealthItem(NULL));
     TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetCarriedHealthItem(NULL));
+    TEST_ASSERT_FALSE(sithQuickSelect_CanUseHealthItemNow(NULL, 39));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetNextWeapon(NULL));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetPreviousWeapon(NULL));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetWeaponInHand(NULL));
@@ -380,6 +381,7 @@ TEST(sithQuickSelect, GettersHandleNullAndNonPlayer)
 
     TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetHealthItem(&actor));
     TEST_ASSERT_EQUAL_INT(0, sithQuickSelect_GetCarriedHealthItem(&actor));
+    TEST_ASSERT_FALSE(sithQuickSelect_CanUseHealthItemNow(&actor, 39));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetNextWeapon(&actor));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetPreviousWeapon(&actor));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetWeaponInHand(&actor));
@@ -1115,6 +1117,146 @@ TEST(sithQuickSelect, WeaponsDisabledFollowsFistsDisabledBit)
     TEST_ASSERT_FALSE(sithQuickSelect_AreWeaponsDisabled(PLAYER));
 }
 
+TEST(sithQuickSelect, CanUseHealthItemNowChecksIdCarriedAvailableAndPoison)
+{
+    sithQuickSelectTest_SetAllHealthItems();
+    sithQuickSelectTest_SetPoisoned(0);
+
+    // Valid ids carried and available: the four health items can be used now.
+    for ( int i = 0; i < SITHHEALTHCHOICE_NUMAUTOITEMS; ++i )
+    {
+        const int itemId = sithHealthChoice_aItems[i];
+        sithQuickSelectTest_Snapshot();
+        TEST_ASSERT_TRUE(sithQuickSelect_CanUseHealthItemNow(PLAYER, itemId));
+        sithQuickSelectTest_AssertSnapshotUnchanged();
+    }
+
+    // Invalid ids are never usable.
+    TEST_ASSERT_FALSE(sithQuickSelect_CanUseHealthItemNow(PLAYER, 0));
+    TEST_ASSERT_FALSE(sithQuickSelect_CanUseHealthItemNow(PLAYER, 40));
+    TEST_ASSERT_FALSE(sithQuickSelect_CanUseHealthItemNow(PLAYER, -1));
+
+    // Not owned.
+    PLAYERDATA->aItems[39].amount = 0.0f;
+    TEST_ASSERT_FALSE(sithQuickSelect_CanUseHealthItemNow(PLAYER, 39));
+    PLAYERDATA->aItems[39].amount = 1.0f;
+    TEST_ASSERT_TRUE(sithQuickSelect_CanUseHealthItemNow(PLAYER, 39));
+
+    // Available bit off.
+    PLAYERDATA->aItems[39].status = (SithInventoryItemStatus)0;
+    TEST_ASSERT_FALSE(sithQuickSelect_CanUseHealthItemNow(PLAYER, 39));
+
+    // Temporarily disabled is not usable now even though it is carried.
+    PLAYERDATA->aItems[39].status =
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE | SITHINVENTORY_ITEM_DISABLED);
+    TEST_ASSERT_TRUE(sithQuickSelect_CarriesHealthItem(PLAYER, 39));
+    TEST_ASSERT_FALSE(sithQuickSelect_CanUseHealthItemNow(PLAYER, 39));
+    PLAYERDATA->aItems[39].status = SITHINVENTORY_ITEM_AVAILABLE;
+    TEST_ASSERT_TRUE(sithQuickSelect_CanUseHealthItemNow(PLAYER, 39));
+
+    // The poison kit is usable only while poisoned.
+    TEST_ASSERT_TRUE(sithQuickSelect_CarriesHealthItem(PLAYER, SITHHEALTHCHOICE_POISONKIT));
+    TEST_ASSERT_FALSE(
+        sithQuickSelect_CanUseHealthItemNow(PLAYER, SITHHEALTHCHOICE_POISONKIT));
+    sithQuickSelectTest_SetPoisoned(1);
+    TEST_ASSERT_TRUE(
+        sithQuickSelect_CanUseHealthItemNow(PLAYER, SITHHEALTHCHOICE_POISONKIT));
+    PLAYERDATA->aItems[SITHHEALTHCHOICE_POISONKIT].status =
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE | SITHINVENTORY_ITEM_DISABLED);
+    TEST_ASSERT_FALSE(
+        sithQuickSelect_CanUseHealthItemNow(PLAYER, SITHHEALTHCHOICE_POISONKIT));
+    PLAYERDATA->aItems[SITHHEALTHCHOICE_POISONKIT].status = SITHINVENTORY_ITEM_AVAILABLE;
+    PLAYERDATA->aItems[SITHHEALTHCHOICE_POISONKIT].amount = 0.0f;
+    TEST_ASSERT_FALSE(
+        sithQuickSelect_CanUseHealthItemNow(PLAYER, SITHHEALTHCHOICE_POISONKIT));
+}
+
+TEST(sithQuickSelect, UseRequestSendsItsItemOnceAndWinsOverTheHealthKey)
+{
+    sithQuickSelectTest_SetAllHealthItems();
+    sithHealthChoice_SetActive(true);
+
+    // A request alone sends its item in the tick even without the health key.
+    sithHealthChoice_RequestUse(49);
+    sithPlayerControls_Reset();
+    sithControl_ClearKeyOverrides();
+    sithQuickSelectTest_numMessages = 0;
+    sithQuickSelectTest_lastSenderIdx = -1;
+    sithPlayerControls_ProcessHUDControlsForTest(PLAYER, 0.0f);
+    TEST_ASSERT_EQUAL_INT(1, sithQuickSelectTest_numMessages);
+    TEST_ASSERT_EQUAL_INT(SITHCOG_MSG_USER0, sithQuickSelectTest_lastMessageType);
+    TEST_ASSERT_EQUAL_INT(49, sithQuickSelectTest_lastSenderIdx);
+
+    // The request was consumed: another tick sends nothing.
+    sithQuickSelectTest_numMessages = 0;
+    sithPlayerControls_ProcessHUDControlsForTest(PLAYER, 0.0f);
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelectTest_numMessages);
+
+    // Request and the health key in one tick: the request wins and the key does not also
+    // heal, even while the key stays held for the next tick.
+    sithHealthChoice_RequestUse(48);
+    sithPlayerControls_Reset();
+    sithControl_ClearKeyOverrides();
+    sithControl_SetKeyOverride(SITHCONTROL_HEALTH, 1, 1.0f);
+    sithQuickSelectTest_numMessages = 0;
+    sithQuickSelectTest_lastSenderIdx = -1;
+    sithPlayerControls_ProcessHUDControlsForTest(PLAYER, 0.0f);
+    TEST_ASSERT_EQUAL_INT(1, sithQuickSelectTest_numMessages);
+    TEST_ASSERT_EQUAL_INT(SITHCOG_MSG_USER0, sithQuickSelectTest_lastMessageType);
+    TEST_ASSERT_EQUAL_INT(48, sithQuickSelectTest_lastSenderIdx);
+
+    sithQuickSelectTest_numMessages = 0;
+    sithPlayerControls_ProcessHUDControlsForTest(PLAYER, 0.0f);
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelectTest_numMessages);
+
+    // With no request the health key still uses the normal choice.
+    sithPlayerControls_Reset();
+    sithControl_ClearKeyOverrides();
+    sithControl_SetKeyOverride(SITHCONTROL_HEALTH, 1, 1.0f);
+    sithQuickSelectTest_numMessages = 0;
+    sithPlayerControls_ProcessHUDControlsForTest(PLAYER, 0.0f);
+    TEST_ASSERT_EQUAL_INT(1, sithQuickSelectTest_numMessages);
+    TEST_ASSERT_EQUAL_INT(39, sithQuickSelectTest_lastSenderIdx);
+}
+
+TEST(sithQuickSelect, UnusableUseRequestIsDroppedAtTheTick)
+{
+    sithQuickSelectTest_SetAllHealthItems();
+    sithHealthChoice_SetActive(true);
+
+    // The requested item was used up before the tick.
+    sithHealthChoice_RequestUse(49);
+    PLAYERDATA->aItems[49].amount = 0.0f;
+    sithPlayerControls_Reset();
+    sithControl_ClearKeyOverrides();
+    sithQuickSelectTest_numMessages = 0;
+    sithPlayerControls_ProcessHUDControlsForTest(PLAYER, 0.0f);
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelectTest_numMessages);
+    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_TakeUseRequest());
+
+    // It does not fire later once the item is back.
+    PLAYERDATA->aItems[49].amount = 1.0f;
+    sithQuickSelectTest_numMessages = 0;
+    sithPlayerControls_ProcessHUDControlsForTest(PLAYER, 0.0f);
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelectTest_numMessages);
+
+    // Poison kit not poisoned and disabled items are dropped too.
+    sithHealthChoice_RequestUse(SITHHEALTHCHOICE_POISONKIT);
+    sithQuickSelectTest_SetPoisoned(0);
+    sithQuickSelectTest_numMessages = 0;
+    sithPlayerControls_Reset();
+    sithPlayerControls_ProcessHUDControlsForTest(PLAYER, 0.0f);
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelectTest_numMessages);
+
+    sithHealthChoice_RequestUse(39);
+    PLAYERDATA->aItems[39].status =
+        (SithInventoryItemStatus)(SITHINVENTORY_ITEM_AVAILABLE | SITHINVENTORY_ITEM_DISABLED);
+    sithQuickSelectTest_numMessages = 0;
+    sithPlayerControls_Reset();
+    sithPlayerControls_ProcessHUDControlsForTest(PLAYER, 0.0f);
+    TEST_ASSERT_EQUAL_INT(0, sithQuickSelectTest_numMessages);
+}
+
 TEST_GROUP_RUNNER(sithQuickSelect)
 {
     RUN_TEST_CASE(sithQuickSelect, GettersHandleNullAndNonPlayer);
@@ -1139,4 +1281,8 @@ TEST_GROUP_RUNNER(sithQuickSelect)
     RUN_TEST_CASE(sithQuickSelect, CarriedHealthItemIgnoresDisabledButPressRefusesIt);
     RUN_TEST_CASE(sithQuickSelect, CarriesLighterIgnoresDisabledButHasLighterRefusesIt);
     RUN_TEST_CASE(sithQuickSelect, WeaponsDisabledFollowsFistsDisabledBit);
+    RUN_TEST_CASE(sithQuickSelect,
+        CanUseHealthItemNowChecksIdCarriedAvailableAndPoison);
+    RUN_TEST_CASE(sithQuickSelect, UseRequestSendsItsItemOnceAndWinsOverTheHealthKey);
+    RUN_TEST_CASE(sithQuickSelect, UnusableUseRequestIsDroppedAtTheTick);
 }

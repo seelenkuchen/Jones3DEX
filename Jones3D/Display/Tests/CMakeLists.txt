@@ -137,6 +137,7 @@ set_tests_properties(Jones3D.HudIcons PROPERTIES
 add_executable(jonesWeaponWheelTests
     JonesWeaponWheelTest.c
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWheelPointing.c"
 )
 target_include_directories(jonesWeaponWheelTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
 target_compile_definitions(jonesWeaponWheelTests PRIVATE J3D_TEST)
@@ -184,7 +185,9 @@ add_executable(jonesWeaponWheelGameTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponPendingKey.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponSlotsGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthChoiceGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthPage.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWheelPointing.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelOwner.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelPointer.c"
@@ -231,6 +234,7 @@ set_tests_properties(Jones3D.WeaponWheelGame PROPERTIES
 add_executable(jonesWeaponWheelOpeningPointTests
     JonesWeaponWheelOpeningPointTest.c
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWheelPointing.c"
 )
 target_include_directories(jonesWeaponWheelOpeningPointTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
 target_compile_definitions(jonesWeaponWheelOpeningPointTests PRIVATE J3D_TEST)
@@ -277,7 +281,9 @@ add_executable(jonesWeaponWheelMovementHoldTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponPendingKey.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponSlotsGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthChoiceGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthPage.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWheelPointing.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelOwner.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelPointer.c"
@@ -409,6 +415,8 @@ set_tests_properties(Jones3D.WeaponSlotsGame PROPERTIES
 add_executable(jonesHealthChoiceGameTests
     JonesHealthChoiceGameTest.c
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthChoiceGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthPage.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWheelPointing.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelAllowed.c"
 )
 target_include_directories(jonesHealthChoiceGameTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
@@ -539,7 +547,9 @@ add_executable(jonesWeaponWheelKeyboardTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponPendingKey.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponSlotsGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthChoiceGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthPage.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWheelPointing.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelOwner.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelPointer.c"
@@ -576,6 +586,187 @@ source_group("Tests" FILES
 
 add_test(NAME Jones3D.WeaponWheelKeyboard COMMAND jonesWeaponWheelKeyboardTests)
 set_tests_properties(Jones3D.WeaponWheelKeyboard PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the shared wheel pointing rule, pure and tested for both place rings, every border's
+# hold, awaiting sticks and NaN as the centre.
+add_executable(jonesWheelPointingTests
+    JonesWheelPointingTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWheelPointing.c"
+)
+target_include_directories(jonesWheelPointingTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesWheelPointingTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_WHEELPOINTING_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesWheelPointingTests PRIVATE
+        ${JONES3D_WHEELPOINTING_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesWheelPointingTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_WHEELPOINTING_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesWheelPointingTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesWheelPointingTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesWheelPointingTest.c
+)
+
+add_test(NAME Jones3D.WheelPointing COMMAND jonesWheelPointingTests)
+set_tests_properties(Jones3D.WheelPointing PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the pure healing page rules, tested frame by frame without game state.
+add_executable(jonesHealthPageTests
+    JonesHealthPageTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthPage.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWheelPointing.c"
+)
+target_include_directories(jonesHealthPageTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesHealthPageTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_HEALTHPAGE_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesHealthPageTests PRIVATE
+        ${JONES3D_HEALTHPAGE_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesHealthPageTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_HEALTHPAGE_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesHealthPageTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesHealthPageTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesHealthPageTest.c
+)
+
+add_test(NAME Jones3D.HealthPage COMMAND jonesHealthPageTests)
+set_tests_properties(Jones3D.HealthPage PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the healing page's inactive reset and drawing snapshot, split from the main game test
+# to keep each file under the 800-line limit.
+add_executable(jonesHealthChoiceGameSnapshotTests
+    JonesHealthChoiceGameSnapshotTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthChoiceGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthPage.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWheelPointing.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelAllowed.c"
+)
+target_include_directories(jonesHealthChoiceGameSnapshotTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesHealthChoiceGameSnapshotTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_HEALTHCHOICEGAMESNAPSHOT_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesHealthChoiceGameSnapshotTests PRIVATE
+        ${JONES3D_HEALTHCHOICEGAMESNAPSHOT_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesHealthChoiceGameSnapshotTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_HEALTHCHOICEGAMESNAPSHOT_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesHealthChoiceGameSnapshotTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesHealthChoiceGameSnapshotTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesHealthChoiceGameSnapshotTest.c
+)
+
+add_test(NAME Jones3D.HealthChoiceGameSnapshot COMMAND jonesHealthChoiceGameSnapshotTests)
+set_tests_properties(Jones3D.HealthChoiceGameSnapshot PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the healing page's real release-to-USER0 path and dropped requests. The real player
+# controls, health choice, quick-select and inventory run with the COG send recorded by a seam.
+set(JONES_SITH_PLAYERCONTROLS_PATH
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Libs/sith/Gameplay/sithPlayerControls.c"
+)
+add_executable(jonesHealthChoiceGamePathTests
+    JonesHealthChoiceGamePathTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthChoiceGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthPage.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWheelPointing.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelAllowed.c"
+    ${JONES_SITH_PLAYERCONTROLS_PATH}
+)
+set_property(SOURCE "${JONES_SITH_PLAYERCONTROLS_PATH}" PROPERTY COMPILE_DEFINITIONS
+    sithCog_SendMessage=JonesHealthChoiceGamePathTest_SendMessage
+)
+target_include_directories(jonesHealthChoiceGamePathTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesHealthChoiceGamePathTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_HEALTHCHOICEGAMEPATH_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesHealthChoiceGamePathTests PRIVATE
+        ${JONES3D_HEALTHCHOICEGAMEPATH_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesHealthChoiceGamePathTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_HEALTHCHOICEGAMEPATH_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesHealthChoiceGamePathTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesHealthChoiceGamePathTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesHealthChoiceGamePathTest.c
+)
+
+add_test(NAME Jones3D.HealthChoiceGamePath COMMAND jonesHealthChoiceGamePathTests)
+set_tests_properties(Jones3D.HealthChoiceGamePath PROPERTIES
     LABELS "unit;Jones3D"
     TIMEOUT 60
 )

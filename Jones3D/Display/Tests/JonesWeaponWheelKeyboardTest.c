@@ -109,10 +109,11 @@ void JonesWeaponWheelInput_Reset(void)
 
 void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
 {
-    pOut->bLeftHeld   = false;
-    pOut->bRightHeld  = false;
-    pOut->bHealthHeld = false;
-    pOut->bFocused    = JonesWeaponWheelKeyboardTest_bFocused;
+    pOut->bLeftHeld    = false;
+    pOut->bRightHeld   = false;
+    pOut->bHealthHeld  = false;
+    pOut->bLighterHeld = false;
+    pOut->bFocused     = JonesWeaponWheelKeyboardTest_bFocused;
 }
 
 bool JonesHud_IsOverlaySuppressedByMenu(void)
@@ -219,6 +220,13 @@ SithWeaponId J3DAPI sithQuickSelect_GetWeaponInHand(const SithThing* pThing)
 }
 
 bool J3DAPI sithQuickSelect_CarriesHealthItem(SithThing* pThing, int itemId)
+{
+    (void)pThing;
+    (void)itemId;
+    return false;
+}
+
+bool J3DAPI sithQuickSelect_CanUseHealthItemNow(SithThing* pThing, int itemId)
 {
     (void)pThing;
     (void)itemId;

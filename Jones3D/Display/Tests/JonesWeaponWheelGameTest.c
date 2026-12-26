@@ -180,6 +180,13 @@ bool J3DAPI sithQuickSelect_CarriesHealthItem(SithThing* pThing, int itemId)
     return false;
 }
 
+bool J3DAPI sithQuickSelect_CanUseHealthItemNow(SithThing* pThing, int itemId)
+{
+    (void)pThing;
+    (void)itemId;
+    return false;
+}
+
 SithControlFunction J3DAPI sithWeapon_GetControlKeyForWeapon(SithWeaponId weaponID)
 {
     switch ( weaponID )

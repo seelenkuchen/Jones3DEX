@@ -13,6 +13,7 @@ const int sithHealthChoice_aItems[SITHHEALTHCHOICE_NUMITEMS] =
 
 static int sithHealthChoice_item;
 static bool sithHealthChoice_bActive;
+static int sithHealthChoice_request;
 
 bool sithHealthChoice_IsValidItem(int itemId)
 {
@@ -33,17 +34,29 @@ int sithHealthChoice_Get(void)
 
 void sithHealthChoice_Restore(int itemId)
 {
-    sithHealthChoice_item = sithHealthChoice_IsValidItem(itemId) ? itemId : 0;
+    sithHealthChoice_item    = sithHealthChoice_IsValidItem(itemId) ? itemId : 0;
+    sithHealthChoice_request = 0;
 }
 
 void sithHealthChoice_Reset(void)
 {
-    sithHealthChoice_item = 0;
+    sithHealthChoice_item    = 0;
+    sithHealthChoice_request = 0;
+}
+
+// Added: stores the chosen item, with an invalid id becoming automatic.
+void sithHealthChoice_Set(int itemId)
+{
+    sithHealthChoice_item = sithHealthChoice_IsValidItem(itemId) ? itemId : 0;
 }
 
 void sithHealthChoice_SetActive(bool bActive)
 {
     sithHealthChoice_bActive = bActive;
+    if ( !bActive )
+    {
+        sithHealthChoice_request = 0;
+    }
 }
 
 bool sithHealthChoice_IsActive(void)
@@ -51,37 +64,21 @@ bool sithHealthChoice_IsActive(void)
     return sithHealthChoice_bActive;
 }
 
-int sithHealthChoice_GetNext(const bool* pabOwned)
+// Added: one-shot use request, ignored while inactive or invalid.
+void sithHealthChoice_RequestUse(int itemId)
 {
-    const int current = sithHealthChoice_Get();
-    size_t start = 0u;
-    if ( current != 0 )
+    if ( !sithHealthChoice_bActive || !sithHealthChoice_IsValidItem(itemId) )
     {
-        for ( size_t i = 0u; i < SITHHEALTHCHOICE_NUMITEMS; ++i )
-        {
-            if ( sithHealthChoice_aItems[i] == current )
-            {
-                start = i + 1u;
-                break;
-            }
-        }
+        return;
     }
 
-    if ( pabOwned )
-    {
-        for ( size_t i = start; i < SITHHEALTHCHOICE_NUMITEMS; ++i )
-        {
-            if ( pabOwned[i] )
-            {
-                return sithHealthChoice_aItems[i];
-            }
-        }
-    }
-
-    return 0;
+    sithHealthChoice_request = itemId;
 }
 
-void sithHealthChoice_Step(const bool* pabOwned)
+// Added: returns and clears the use request.
+int sithHealthChoice_TakeUseRequest(void)
 {
-    sithHealthChoice_item = sithHealthChoice_GetNext(pabOwned);
+    const int itemId = sithHealthChoice_request;
+    sithHealthChoice_request = 0;
+    return itemId;
 }

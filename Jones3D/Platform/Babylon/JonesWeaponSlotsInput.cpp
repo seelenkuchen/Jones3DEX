@@ -1,6 +1,7 @@
 // Added: the Babylon platform's weapon slots input reader. It reads the live InputState of the
 // last pumped platform events, like the weapon wheel's reader, and reports whether any joystick
-// control bound to previous weapon, next weapon or health is held on any connected pad.
+// control bound to previous weapon, next weapon, health or lighter toggle is held on any
+// connected pad.
 #include <Jones3D/Display/JonesWeaponSlotsGame.h>
 
 #include <Jones3D/Main/JonesMainSys.h>
@@ -28,10 +29,11 @@ extern "C" void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
         return;
     }
 
-    pOut->bLeftHeld   = false;
-    pOut->bRightHeld  = false;
-    pOut->bHealthHeld = false;
-    pOut->bFocused    = JonesMain_IsAppActive();
+    pOut->bLeftHeld    = false;
+    pOut->bRightHeld   = false;
+    pOut->bHealthHeld  = false;
+    pOut->bLighterHeld = false;
+    pOut->bFocused     = JonesMain_IsAppActive();
 
     stdBabylonEvents_Pump();
     const babylon::input::InputState& rInput = stdBabylonEvents_InputState();
@@ -55,6 +57,11 @@ extern "C" void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
                 SITHCONTROL_HEALTH) )
         {
             pOut->bHealthHeld = true;
+        }
+        if ( JonesPadControl_IsHeld(rInput, rPads[joyNum], joyNum,
+                SITHCONTROL_LIGHTERTOGGLE) )
+        {
+            pOut->bLighterHeld = true;
         }
     }
 }

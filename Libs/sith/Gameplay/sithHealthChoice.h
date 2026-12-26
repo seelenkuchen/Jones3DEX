@@ -31,22 +31,24 @@ int sithHealthChoice_Get(void);
 // Added: restores the choice from a save; an invalid id becomes automatic (0).
 void sithHealthChoice_Restore(int itemId);
 
-// Added: makes the choice automatic (0). Leaves the active flag as it is.
+// Added: makes the choice automatic (0) and drops any use request. Leaves the active flag as it
+// is.
 void sithHealthChoice_Reset(void);
 
+// Added: sets the choice; an invalid id becomes automatic (0). Not saved.
+void sithHealthChoice_Set(int itemId);
+
 // Added: the choice only counts while active. Default inactive; the game layer sets it while
-// the wheel's pad part is active. Not saved.
+// the wheel's pad part is active. Setting it false drops any use request. Not saved.
 void sithHealthChoice_SetActive(bool bActive);
 bool sithHealthChoice_IsActive(void);
 
-// Added: the next choice when stepping: automatic, then the owned items in heal order, then
-// automatic again. pabOwned has one flag per sithHealthChoice_aItems entry; NULL means none
-// owned. Starts after the current choice's position even when that item is no longer owned.
-// Changes no state.
-int sithHealthChoice_GetNext(const bool* pabOwned);
+// Added: a one-shot request to use itemId on the next simulation tick. Ignored while the choice
+// is inactive or the id is invalid. Not saved.
+void sithHealthChoice_RequestUse(int itemId);
 
-// Added: stores sithHealthChoice_GetNext(pabOwned).
-void sithHealthChoice_Step(const bool* pabOwned);
+// Added: returns the requested item id and clears the request, or 0 when there is none.
+int sithHealthChoice_TakeUseRequest(void);
 
 J3D_EXTERN_C_END
 #endif // SITH_SITHHEALTHCHOICE_H

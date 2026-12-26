@@ -1,11 +1,12 @@
-// Added: the healing item choice on the pad: active gating, the muted pad health binding, the
-// stepping sequence for every ownership pattern, held at opening and held over closing, every
-// unmute path, the keyboard and keyboard-wheel exceptions, and the real quick-select key path.
-// JonesHealthChoiceGame.c and JonesWeaponWheelAllowed.c are compiled with stubs for the wheel
-// state, input reader, controls and inventory; the real sith health choice and quick-select
-// getters are linked.
+// Added: the healing page on the pad: active gating, the muted health and lighter bindings on
+// both pages, held buttons at opening and over closing, every unmute path for both buttons, the
+// page actions set and use, health over lighter, the snapshot and the keyboard exceptions.
+// JonesHealthChoiceGame.c, JonesHealthPage.c, JonesWheelPointing.c and JonesWeaponWheelAllowed.c
+// are compiled with stubs for the wheel state, input reader, controls and inventory; the real
+// sith health choice and quick-select getters are linked.
 #include <unity_fixture.h>
 
+#include <math.h>
 #include <string.h>
 
 #include <Jones3D/Display/JonesConsole.h>
@@ -43,13 +44,15 @@ static bool JonesHealthChoiceGameTest_bActive;
 static JonesWeaponWheelState JonesHealthChoiceGameTest_wheelState;
 static bool JonesHealthChoiceGameTest_bOpenedByPad;
 static bool JonesHealthChoiceGameTest_bHealthHeld;
+static bool JonesHealthChoiceGameTest_bLighterHeld;
 static bool JonesHealthChoiceGameTest_bFocused;
 static bool JonesHealthChoiceGameTest_bOverlaySuppressed;
 static bool JonesHealthChoiceGameTest_bPaused;
 
-static bool JonesHealthChoiceGameTest_aOwned[128];
-static bool JonesHealthChoiceGameTest_aAvailable[128];
-static bool JonesHealthChoiceGameTest_aDisabled[128];
+static bool  JonesHealthChoiceGameTest_aOwned[128];
+static float JonesHealthChoiceGameTest_aAmount[128];
+static bool  JonesHealthChoiceGameTest_aAvailable[128];
+static bool  JonesHealthChoiceGameTest_aDisabled[128];
 
 static bool JonesHealthChoiceGameTest_aMuted[SITHCONTROL_MAXFUNCTIONS];
 static int  JonesHealthChoiceGameTest_numMuteCalls;
@@ -75,10 +78,11 @@ bool JonesWeaponWheelGame_IsOpenedByPad(void)
 
 void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
 {
-    pOut->bLeftHeld   = false;
-    pOut->bRightHeld  = false;
-    pOut->bHealthHeld = JonesHealthChoiceGameTest_bHealthHeld;
-    pOut->bFocused    = JonesHealthChoiceGameTest_bFocused;
+    pOut->bLeftHeld    = false;
+    pOut->bRightHeld   = false;
+    pOut->bHealthHeld  = JonesHealthChoiceGameTest_bHealthHeld;
+    pOut->bLighterHeld = JonesHealthChoiceGameTest_bLighterHeld;
+    pOut->bFocused     = JonesHealthChoiceGameTest_bFocused;
 }
 
 bool JonesHud_IsOverlaySuppressedByMenu(void)
@@ -126,7 +130,7 @@ float J3DAPI sithInventory_GetInventory(SithThing* pThing, size_t typeId)
     (void)pThing;
     return typeId < STD_ARRAYLEN(JonesHealthChoiceGameTest_aOwned)
             && JonesHealthChoiceGameTest_aOwned[typeId]
-        ? 1.0f : 0.0f;
+        ? JonesHealthChoiceGameTest_aAmount[typeId] : 0.0f;
 }
 
 int J3DAPI sithInventory_IsInventoryAvailable(const SithThing* pThing, size_t typeId)
@@ -175,9 +179,22 @@ static void JonesHealthChoiceGameTest_ReleaseHealth(void)
     JonesHealthChoiceGameTest_Step();
 }
 
+static void JonesHealthChoiceGameTest_PressLighter(void)
+{
+    JonesHealthChoiceGameTest_bLighterHeld = true;
+    JonesHealthChoiceGameTest_Step();
+}
+
+static void JonesHealthChoiceGameTest_ReleaseLighter(void)
+{
+    JonesHealthChoiceGameTest_bLighterHeld = false;
+    JonesHealthChoiceGameTest_Step();
+}
+
 static void JonesHealthChoiceGameTest_OpenPadWheel(void)
 {
     JonesHealthChoiceGameTest_wheelState.bOpen = true;
+    JonesHealthChoiceGameTest_wheelState.pointedPlace = -1;
     JonesHealthChoiceGameTest_bOpenedByPad = true;
 }
 
@@ -185,6 +202,29 @@ static void JonesHealthChoiceGameTest_CloseWheel(void)
 {
     JonesHealthChoiceGameTest_wheelState.bOpen = false;
     JonesHealthChoiceGameTest_bOpenedByPad = false;
+}
+
+static void JonesHealthChoiceGameTest_PointAtPlace(int place)
+{
+    const float degrees = (float)place * 72.0f;
+    const float radians = degrees * 3.14159265358979323846f / 180.0f;
+    JonesHealthChoiceGame_OfferWheelFrame(sinf(radians), cosf(radians), false);
+    JonesHealthChoiceGameTest_Step();
+}
+
+static void JonesHealthChoiceGameTest_ReleaseOnPage(void)
+{
+    JonesHealthChoiceGameTest_CloseWheel();
+    JonesHealthChoiceGame_OfferWheelFrame(0.0f, 0.0f, true);
+    JonesHealthChoiceGameTest_Step();
+}
+
+static void JonesHealthChoiceGameTest_OpenHealingPage(void)
+{
+    JonesHealthChoiceGameTest_OpenPadWheel();
+    JonesHealthChoiceGameTest_PressHealth(); // opens the healing page
+    JonesHealthChoiceGameTest_ReleaseHealth();
+    TEST_ASSERT_TRUE(JonesHealthChoiceGame_IsPageShown());
 }
 
 static void JonesHealthChoiceGameTest_SetOwnedMask(int mask)
@@ -229,6 +269,7 @@ static void JonesHealthChoiceGameTest_ResetState(void)
     JonesHealthChoiceGameTest_bActive       = true;
     JonesHealthChoiceGameTest_bOpenedByPad  = false;
     JonesHealthChoiceGameTest_bHealthHeld   = false;
+    JonesHealthChoiceGameTest_bLighterHeld  = false;
     JonesHealthChoiceGameTest_bFocused      = true;
     memset(&JonesHealthChoiceGameTest_wheelState, 0,
         sizeof(JonesHealthChoiceGameTest_wheelState));
@@ -237,6 +278,7 @@ static void JonesHealthChoiceGameTest_ResetState(void)
     for ( size_t i = 0; i < STD_ARRAYLEN(JonesHealthChoiceGameTest_aOwned); ++i )
     {
         JonesHealthChoiceGameTest_aOwned[i]     = true;
+        JonesHealthChoiceGameTest_aAmount[i]    = 1.0f;
         JonesHealthChoiceGameTest_aAvailable[i] = true;
         JonesHealthChoiceGameTest_aDisabled[i]  = false;
     }
@@ -267,227 +309,330 @@ TEST_TEAR_DOWN(JonesHealthChoiceGame)
 
 #ifdef J3D_QOL_IMPROVEMENTS
 
-TEST(JonesHealthChoiceGame, StepsThroughAllSomeOneAndNoItemsOwned)
+TEST(JonesHealthChoiceGame, BothButtonsAreMutedOnBothPagesAndUnmuteOnRelease)
 {
-    static const int aAll[]  = { 39, 49, 38, 48, 46, 0 };
-    static const int aFirstFour[] = { 39, 49, 38, 48, 0 };
-    static const int aKit[] = { 46, 0 };
-    static const int aSome[] = { 39, 38, 0 };
-    static const int aOne[]  = { 38, 0 };
-    static const int aNone[] = { 0, 0 };
-    const struct
-    {
-        int        mask;
-        const int* pExpected;
-        size_t     numExpected;
-    } aCases[] = {
-        { 0x1F, aAll, STD_ARRAYLEN(aAll) },
-        { 0x0F, aFirstFour, STD_ARRAYLEN(aFirstFour) },
-        { 0x10, aKit, STD_ARRAYLEN(aKit) },
-        { 0x05, aSome, STD_ARRAYLEN(aSome) },
-        { 0x04, aOne, STD_ARRAYLEN(aOne) },
-        { 0x00, aNone, STD_ARRAYLEN(aNone) },
-    };
-
-    for ( size_t c = 0; c < STD_ARRAYLEN(aCases); ++c )
-    {
-        JonesHealthChoiceGameTest_ResetState();
-        JonesHealthChoiceGameTest_SetOwnedMask(aCases[c].mask);
-        JonesHealthChoiceGameTest_OpenPadWheel();
-        JonesHealthChoiceGameTest_Step();
-        TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-        TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_Get());
-
-        for ( size_t i = 0; i < aCases[c].numExpected; ++i )
-        {
-            JonesHealthChoiceGameTest_PressHealth();
-            TEST_ASSERT_EQUAL_INT(aCases[c].pExpected[i], sithHealthChoice_Get());
-            JonesHealthChoiceGameTest_ReleaseHealth();
-            TEST_ASSERT_EQUAL_INT(aCases[c].pExpected[i], sithHealthChoice_Get());
-        }
-
-        // The cycle starts again at the first owned item, or stays automatic with none.
-        JonesHealthChoiceGameTest_PressHealth();
-        TEST_ASSERT_EQUAL_INT(aCases[c].pExpected[0], sithHealthChoice_Get());
-        JonesHealthChoiceGameTest_ReleaseHealth();
-    }
-
-    // A temporarily disabled owned item still steps; an unavailable one is skipped.
-    JonesHealthChoiceGameTest_ResetState();
-    JonesHealthChoiceGameTest_SetOwnedMask(0x03); // 39 and 49
-    JonesHealthChoiceGameTest_aDisabled[49] = true;
     JonesHealthChoiceGameTest_OpenPadWheel();
     JonesHealthChoiceGameTest_Step();
+    TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+    TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_LIGHTERTOGGLE]);
+
+    // On the healing page both are still muted.
     JonesHealthChoiceGameTest_PressHealth();
-    TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
-    JonesHealthChoiceGameTest_ReleaseHealth();
-    JonesHealthChoiceGameTest_PressHealth();
-    TEST_ASSERT_EQUAL_INT(49, sithHealthChoice_Get());
+    TEST_ASSERT_TRUE(JonesHealthChoiceGame_IsPageShown());
+    TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+    TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_LIGHTERTOGGLE]);
     JonesHealthChoiceGameTest_ReleaseHealth();
 
-    JonesHealthChoiceGameTest_ResetState();
-    JonesHealthChoiceGameTest_SetOwnedMask(0x03);
-    JonesHealthChoiceGameTest_aAvailable[39] = false;
+    // A held lighter stays muted over closing until it reads released once.
+    JonesHealthChoiceGameTest_CloseWheel();
+    JonesHealthChoiceGameTest_bLighterHeld = true;
+    JonesHealthChoiceGameTest_Step();
+    TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_LIGHTERTOGGLE]);
+    JonesHealthChoiceGameTest_ReleaseLighter();
+    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_LIGHTERTOGGLE]);
+
+    // With both released closing unmutes both at once.
     JonesHealthChoiceGameTest_OpenPadWheel();
     JonesHealthChoiceGameTest_Step();
-    JonesHealthChoiceGameTest_PressHealth();
-    TEST_ASSERT_EQUAL_INT(49, sithHealthChoice_Get());
+    JonesHealthChoiceGameTest_CloseWheel();
+    JonesHealthChoiceGameTest_Step();
+    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_LIGHTERTOGGLE]);
 }
 
-TEST(JonesHealthChoiceGame, HeldAtOpeningDoesNotStepUntilReleasedAndPressed)
+TEST(JonesHealthChoiceGame, HeldAtOpeningDoesNothingUntilReleasedAndPressed)
 {
+    // Health held before the wheel opens neither opens the page nor heals.
     JonesHealthChoiceGameTest_bHealthHeld = true;
     JonesHealthChoiceGameTest_Step();
-
     JonesHealthChoiceGameTest_OpenPadWheel();
     JonesHealthChoiceGameTest_Step();
     TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_Get());
+    TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
     JonesHealthChoiceGameTest_Step();
-    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_Get());
+    TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
 
     JonesHealthChoiceGameTest_ReleaseHealth();
-    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_Get());
+    TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
     JonesHealthChoiceGameTest_PressHealth();
-    TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
+    TEST_ASSERT_TRUE(JonesHealthChoiceGame_IsPageShown());
+
+    // A lighter held at opening does nothing until released and pressed again.
+    JonesHealthChoiceGameTest_bHealthHeld = false;
+    JonesHealthChoiceGame_Reset();
+    JonesHealthChoiceGameTest_ClearMuteRecording();
+    JonesHealthChoiceGameTest_bLighterHeld = true;
+    JonesHealthChoiceGameTest_Step();
+    JonesHealthChoiceGameTest_OpenPadWheel();
+    JonesHealthChoiceGameTest_Step();
+    TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_LIGHTERTOGGLE]);
+    JonesHealthChoiceGameTest_bLighterHeld = true;
+    JonesHealthChoiceGameTest_Step();
+    TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
+
+    // Open the page and confirm the still-held lighter neither closes nor re-triggers.
+    JonesHealthChoiceGameTest_PressHealth();
+    TEST_ASSERT_TRUE(JonesHealthChoiceGame_IsPageShown());
+    JonesHealthChoiceGameTest_ReleaseLighter();
+    JonesHealthChoiceGameTest_PressLighter();
+    TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
 }
 
-TEST(JonesHealthChoiceGame, HeldOverClosingStaysMutedUntilReleased)
+TEST(JonesHealthChoiceGame, HealthOpensPageAndReleaseOnPageUsesTheItem)
 {
+    JonesHealthChoiceGameTest_SetOwnedMask(0x1F);
     JonesHealthChoiceGameTest_OpenPadWheel();
-    JonesHealthChoiceGameTest_PressHealth();
-    TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
-    TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-
-    JonesHealthChoiceGameTest_CloseWheel();
     JonesHealthChoiceGameTest_Step();
-    TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-    TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
-    JonesHealthChoiceGameTest_Step();
-    TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+    TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
 
-    JonesHealthChoiceGameTest_ReleaseHealth();
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-    TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
-
-    // Pressing while closed does not step the choice; the normal health path uses it.
     JonesHealthChoiceGameTest_PressHealth();
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-    TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
+    TEST_ASSERT_TRUE(JonesHealthChoiceGame_IsPageShown());
+    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_Get());
     JonesHealthChoiceGameTest_ReleaseHealth();
 
-    // Closing with the button released unmutes at once.
-    JonesHealthChoiceGameTest_OpenPadWheel();
-    JonesHealthChoiceGameTest_PressHealth();
-    TEST_ASSERT_EQUAL_INT(49, sithHealthChoice_Get());
-    JonesHealthChoiceGameTest_ReleaseHealth();
-    TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-    JonesHealthChoiceGameTest_CloseWheel();
-    JonesHealthChoiceGameTest_Step();
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+    JonesHealthChoiceGameTest_PointAtPlace(1); // 49 small health pack
+    JonesHealthChoiceGameTest_ReleaseOnPage();
+    TEST_ASSERT_EQUAL_INT(49, sithHealthChoice_TakeUseRequest());
+    TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
 }
 
-TEST(JonesHealthChoiceGame, InactiveLeavesNothingActiveOrMuted)
+TEST(JonesHealthChoiceGame, PressSetsAndReleasingAfterSetUsesNothing)
 {
-    JonesHealthChoiceGameTest_OpenPadWheel();
-    JonesHealthChoiceGameTest_PressHealth();
-    TEST_ASSERT_TRUE(sithHealthChoice_IsActive());
-    TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+    JonesHealthChoiceGameTest_SetOwnedMask(0x1F);
+    JonesHealthChoiceGameTest_OpenHealingPage();
 
-    JonesHealthChoiceGameTest_bActive = false;
-    JonesHealthChoiceGameTest_Step();
-    TEST_ASSERT_FALSE(sithHealthChoice_IsActive());
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-    const int chosen = sithHealthChoice_Get();
+    // Without a mark the press does nothing.
     JonesHealthChoiceGameTest_PressHealth();
-    TEST_ASSERT_EQUAL_INT(chosen, sithHealthChoice_Get());
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-
-    // Inactive with the pad wheel open changes nothing either.
-    JonesHealthChoiceGameTest_bActive = false;
     JonesHealthChoiceGameTest_ReleaseHealth();
-    JonesHealthChoiceGameTest_Step();
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_Get());
+    TEST_ASSERT_TRUE(JonesHealthChoiceGame_IsPageShown());
+
+    // Mark place 0 (39) and set it.
+    JonesHealthChoiceGameTest_PointAtPlace(0);
+    JonesHealthChoiceGameTest_PressHealth();
+    JonesHealthChoiceGameTest_ReleaseHealth();
+    TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
+
+    // Releasing right after setting uses nothing.
+    JonesHealthChoiceGameTest_ReleaseOnPage();
+    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_TakeUseRequest());
+
+    // Pointing elsewhere after a set uses the new item.
+    JonesHealthChoiceGameTest_ResetState();
+    JonesHealthChoiceGameTest_SetOwnedMask(0x1F);
+    JonesHealthChoiceGameTest_OpenHealingPage();
+    JonesHealthChoiceGameTest_PointAtPlace(0);
+    JonesHealthChoiceGameTest_PressHealth();
+    JonesHealthChoiceGameTest_ReleaseHealth();
+    TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
+    JonesHealthChoiceGameTest_PointAtPlace(2);
+    JonesHealthChoiceGameTest_ReleaseOnPage();
+    TEST_ASSERT_EQUAL_INT(38, sithHealthChoice_TakeUseRequest());
 }
 
-TEST(JonesHealthChoiceGame, EveryUnmutePathFollowsReleaseRule)
+TEST(JonesHealthChoiceGame, PressingTheSetItemAgainReturnsToAutomatic)
 {
-    for ( int path = 0; path < 10; ++path )
+    JonesHealthChoiceGameTest_SetOwnedMask(0x1F);
+    sithHealthChoice_Set(48);
+    JonesHealthChoiceGameTest_OpenHealingPage();
+
+    JonesHealthChoiceGameTest_PointAtPlace(3);
+    JonesHealthChoiceGameTest_PressHealth();
+    JonesHealthChoiceGameTest_ReleaseHealth();
+    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_Get());
+
+    // Even when the already set item is used up, pressing it returns to automatic.
+    sithHealthChoice_Set(48);
+    JonesHealthChoiceGameTest_aOwned[48] = false;
+    JonesHealthChoiceGameTest_PointAtPlace(3);
+    JonesHealthChoiceGameTest_PressHealth();
+    JonesHealthChoiceGameTest_ReleaseHealth();
+    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_Get());
+}
+
+TEST(JonesHealthChoiceGame, LighterReturnsToWeaponPageAndHealthWinsSameFrame)
+{
+    JonesHealthChoiceGameTest_SetOwnedMask(0x1F);
+    JonesHealthChoiceGameTest_OpenHealingPage();
+    JonesHealthChoiceGameTest_PointAtPlace(1);
+
+    JonesHealthChoiceGameTest_PressLighter();
+    TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
+    JonesHealthChoiceGameTest_ReleaseLighter();
+
+    // Both edges on the weapon page: health opens the page.
+    JonesHealthChoiceGameTest_OpenPadWheel();
+    JonesHealthChoiceGameTest_Step();
+    JonesHealthChoiceGameTest_bHealthHeld  = true;
+    JonesHealthChoiceGameTest_bLighterHeld = true;
+    JonesHealthChoiceGameTest_Step();
+    TEST_ASSERT_TRUE(JonesHealthChoiceGame_IsPageShown());
+    JonesHealthChoiceGameTest_bHealthHeld  = false;
+    JonesHealthChoiceGameTest_bLighterHeld = false;
+    JonesHealthChoiceGameTest_Step();
+
+    // Both edges on the healing page: health sets and the lighter does not close it.
+    JonesHealthChoiceGameTest_PointAtPlace(0);
+    JonesHealthChoiceGameTest_bHealthHeld  = true;
+    JonesHealthChoiceGameTest_bLighterHeld = true;
+    JonesHealthChoiceGameTest_Step();
+    TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
+    TEST_ASSERT_TRUE(JonesHealthChoiceGame_IsPageShown());
+}
+
+TEST(JonesHealthChoiceGame, HeldOverClosingStaysMutedUntilReleasedForBothButtons)
+{
+    for ( int button = 0; button < 2; ++button )
     {
+        const SithControlFunction key = button == 0
+            ? SITHCONTROL_HEALTH : SITHCONTROL_LIGHTERTOGGLE;
         JonesHealthChoiceGameTest_ResetState();
         JonesHealthChoiceGameTest_OpenPadWheel();
         JonesHealthChoiceGameTest_Step();
-        JonesHealthChoiceGameTest_PressHealth(); // held, muted and stepped
-        TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-
-        if ( path == 0 )
+        if ( button == 0 )
         {
-            JonesHealthChoiceGameTest_CloseWheel();
-            JonesHealthChoiceGameTest_ReleaseHealth();
-        }
-        else if ( path == 1 )
-        {
-            JonesHealthChoiceGame_Reset();
-        }
-        else if ( path == 2 )
-        {
-            JonesHealthChoiceGameTest_bActive = false; // losing the pad, style or setting
-            JonesHealthChoiceGameTest_Step();
+            JonesHealthChoiceGameTest_PressHealth();
         }
         else
         {
-            if ( path == 3 )
+            JonesHealthChoiceGameTest_PressLighter();
+        }
+        TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[key]);
+
+        JonesHealthChoiceGameTest_CloseWheel();
+        JonesHealthChoiceGameTest_Step();
+        TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[key]);
+
+        if ( button == 0 )
+        {
+            JonesHealthChoiceGameTest_ReleaseHealth();
+        }
+        else
+        {
+            JonesHealthChoiceGameTest_ReleaseLighter();
+        }
+        TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[key]);
+
+        // A press while closed stays unmuted.
+        if ( button == 0 )
+        {
+            JonesHealthChoiceGameTest_PressHealth();
+        }
+        else
+        {
+            JonesHealthChoiceGameTest_PressLighter();
+        }
+        TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[key]);
+        if ( button == 0 )
+        {
+            JonesHealthChoiceGameTest_ReleaseHealth();
+        }
+        else
+        {
+            JonesHealthChoiceGameTest_ReleaseLighter();
+        }
+
+        // Closing with the button released unmutes at once.
+        JonesHealthChoiceGameTest_OpenPadWheel();
+        JonesHealthChoiceGameTest_Step();
+        TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[key]);
+        JonesHealthChoiceGameTest_CloseWheel();
+        JonesHealthChoiceGameTest_Step();
+        TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[key]);
+    }
+}
+
+TEST(JonesHealthChoiceGame, EveryUnmutePathFollowsReleaseRuleForBothButtons)
+{
+    for ( int path = 0; path < 10; ++path )
+    {
+        for ( int button = 0; button < 2; ++button )
+        {
+            const SithControlFunction key = button == 0
+                ? SITHCONTROL_HEALTH : SITHCONTROL_LIGHTERTOGGLE;
+            JonesHealthChoiceGameTest_ResetState();
+
+            // Hold the button while the wheel opens so the mute starts from it.
+            if ( button == 0 )
             {
-                JonesHealthChoiceGameTest_bFocused = false;
-            }
-            else if ( path == 4 )
-            {
-                JonesHealthChoiceGameTest_playerThing.flags |= SITH_TF_DYING;
-            }
-            else if ( path == 5 )
-            {
-                sithPlayer_g_pLocalPlayerThing = NULL;
-            }
-            else if ( path == 6 )
-            {
-                sithPlayerControls_g_bCutsceneMode = 1;
-            }
-            else if ( path == 7 )
-            {
-                sithCamera_g_stateFlags = SITHCAMERA_STATE_CUTSCENE;
-            }
-            else if ( path == 8 )
-            {
-                JonesHealthChoiceGameTest_bPaused = true;
+                JonesHealthChoiceGameTest_bHealthHeld = true;
             }
             else
             {
-                JonesHealthChoiceGameTest_bOverlaySuppressed = true;
+                JonesHealthChoiceGameTest_bLighterHeld = true;
             }
             JonesHealthChoiceGameTest_Step();
-            TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+            JonesHealthChoiceGameTest_OpenPadWheel();
+            JonesHealthChoiceGameTest_Step();
+            TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[key]);
 
-            JonesHealthChoiceGameTest_ReleaseHealth();
+            if ( path == 0 )
+            {
+                JonesHealthChoiceGameTest_CloseWheel();
+                if ( button == 0 )
+                {
+                    JonesHealthChoiceGameTest_ReleaseHealth();
+                }
+                else
+                {
+                    JonesHealthChoiceGameTest_ReleaseLighter();
+                }
+            }
+            else if ( path == 1 )
+            {
+                JonesHealthChoiceGame_Reset();
+            }
+            else if ( path == 2 )
+            {
+                JonesHealthChoiceGameTest_bActive = false; // losing pad, style or setting
+                JonesHealthChoiceGameTest_Step();
+            }
+            else
+            {
+                if ( path == 3 )
+                {
+                    JonesHealthChoiceGameTest_bFocused = false;
+                }
+                else if ( path == 4 )
+                {
+                    JonesHealthChoiceGameTest_playerThing.flags |= SITH_TF_DYING;
+                }
+                else if ( path == 5 )
+                {
+                    sithPlayer_g_pLocalPlayerThing = NULL;
+                }
+                else if ( path == 6 )
+                {
+                    sithPlayerControls_g_bCutsceneMode = 1;
+                }
+                else if ( path == 7 )
+                {
+                    sithCamera_g_stateFlags = SITHCAMERA_STATE_CUTSCENE;
+                }
+                else if ( path == 8 )
+                {
+                    JonesHealthChoiceGameTest_bPaused = true;
+                }
+                else
+                {
+                    JonesHealthChoiceGameTest_bOverlaySuppressed = true;
+                }
+                JonesHealthChoiceGameTest_Step();
+                TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[key]);
+
+                if ( button == 0 )
+                {
+                    JonesHealthChoiceGameTest_ReleaseHealth();
+                }
+                else
+                {
+                    JonesHealthChoiceGameTest_ReleaseLighter();
+                }
+            }
+
+            TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[key]);
         }
-
-        TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
     }
-
-    // Reset while held leaves the choice alone and makes the held press wait for a release.
-    JonesHealthChoiceGameTest_ResetState();
-    JonesHealthChoiceGameTest_OpenPadWheel();
-    JonesHealthChoiceGameTest_PressHealth();
-    TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
-    JonesHealthChoiceGame_Reset();
-    TEST_ASSERT_FALSE(sithHealthChoice_IsActive());
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-    TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
-    JonesHealthChoiceGameTest_OpenPadWheel();
-    JonesHealthChoiceGameTest_Step();
-    TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
-    JonesHealthChoiceGameTest_ReleaseHealth();
-    JonesHealthChoiceGameTest_PressHealth();
-    TEST_ASSERT_EQUAL_INT(49, sithHealthChoice_Get());
 }
 
 TEST(JonesHealthChoiceGame, HeldAcrossFocusLossOrCutsceneDoesNotHealUntilReleased)
@@ -495,13 +640,14 @@ TEST(JonesHealthChoiceGame, HeldAcrossFocusLossOrCutsceneDoesNotHealUntilRelease
     for ( int condition = 0; condition < 2; ++condition )
     {
         JonesHealthChoiceGameTest_ResetState();
-        JonesHealthChoiceGameTest_OpenPadWheel();
+        JonesHealthChoiceGameTest_OpenHealingPage();
+        JonesHealthChoiceGameTest_PointAtPlace(0);
+        JonesHealthChoiceGameTest_bHealthHeld = true;
         JonesHealthChoiceGameTest_Step();
-        JonesHealthChoiceGameTest_PressHealth();
         TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
         TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
 
-        // Losing focus or a cutscene closes the wheel while the button is still held.
+        // Losing focus or a cutscene closes the wheel and the page while the button is held.
         JonesHealthChoiceGameTest_CloseWheel();
         if ( condition == 0 )
         {
@@ -513,9 +659,10 @@ TEST(JonesHealthChoiceGame, HeldAcrossFocusLossOrCutsceneDoesNotHealUntilRelease
         }
         JonesHealthChoiceGameTest_Step();
         TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+        TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
         TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
 
-        // Input returns while the button is still held: no heal and no step.
+        // Input returns while the button is still held: no heal and no page press.
         if ( condition == 0 )
         {
             JonesHealthChoiceGameTest_bFocused = true;
@@ -530,140 +677,71 @@ TEST(JonesHealthChoiceGame, HeldAcrossFocusLossOrCutsceneDoesNotHealUntilRelease
 
         JonesHealthChoiceGameTest_ReleaseHealth();
         TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+        JonesHealthChoiceGameTest_OpenPadWheel();
+        JonesHealthChoiceGameTest_Step();
         JonesHealthChoiceGameTest_PressHealth();
-        TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+        TEST_ASSERT_TRUE(JonesHealthChoiceGame_IsPageShown());
         TEST_ASSERT_EQUAL_INT(39, sithHealthChoice_Get());
         TEST_ASSERT_EQUAL_INT(39,
             sithQuickSelect_GetHealthItem(&JonesHealthChoiceGameTest_playerThing));
-        JonesHealthChoiceGameTest_ReleaseHealth();
     }
 }
 
-TEST(JonesHealthChoiceGame, KeyboardHealthKeyAndKeyboardWheelAreUntouched)
+TEST(JonesHealthChoiceGame, KeyboardKeysAndKeyboardWheelAreUntouched)
 {
-    // Keyboard H goes through the engine keyboard binding, which the pad mute leaves alone; the
-    // game layer touches none of the keyboard override, suppression or queued-press paths.
     JonesHealthChoiceGameTest_OpenPadWheel();
+    JonesHealthChoiceGameTest_Step();
     JonesHealthChoiceGameTest_PressHealth();
     JonesHealthChoiceGameTest_ReleaseHealth();
-    JonesHealthChoiceGameTest_PressHealth();
-    JonesHealthChoiceGameTest_ReleaseHealth();
+    JonesHealthChoiceGameTest_PressLighter();
+    JonesHealthChoiceGameTest_ReleaseLighter();
     JonesHealthChoiceGameTest_CloseWheel();
     JonesHealthChoiceGameTest_Step();
+    // The game layer only mutes pad bindings; it never queues, overrides or suppresses a key.
     TEST_ASSERT_EQUAL_INT(0, JonesHealthChoiceGameTest_numQueued);
     TEST_ASSERT_EQUAL_INT(0, JonesHealthChoiceGameTest_numOverrides);
     TEST_ASSERT_EQUAL_INT(0, JonesHealthChoiceGameTest_numSuppressed);
-    TEST_ASSERT_EQUAL_INT(SITHCONTROL_HEALTH, (int)JonesHealthChoiceGameTest_lastMuteKey);
 
-    // A keyboard-opened wheel neither mutes the health button nor steps the choice.
+    // A keyboard-opened wheel neither mutes either button nor opens the page.
     JonesHealthChoiceGameTest_ResetState();
     JonesHealthChoiceGameTest_wheelState.bOpen = true;
     JonesHealthChoiceGameTest_bOpenedByPad = false;
     JonesHealthChoiceGameTest_Step();
     JonesHealthChoiceGameTest_PressHealth();
+    JonesHealthChoiceGameTest_ReleaseHealth();
+    JonesHealthChoiceGameTest_PressLighter();
+    JonesHealthChoiceGameTest_ReleaseLighter();
     TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_LIGHTERTOGGLE]);
+    TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
     TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_Get());
-    JonesHealthChoiceGameTest_ReleaseHealth();
-
-    sithHealthChoice_Restore(49);
-    JonesHealthChoiceGameTest_PressHealth();
-    TEST_ASSERT_EQUAL_INT(49, sithHealthChoice_Get());
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-}
-
-TEST(JonesHealthChoiceGame, SharedPadControlMutesOnlyHealthAndNeverSticks)
-{
-    JonesHealthChoiceGameTest_OpenPadWheel();
-    JonesHealthChoiceGameTest_PressHealth();
-    JonesHealthChoiceGameTest_Step();
-    TEST_ASSERT_TRUE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_WEAPONTOGGLE]);
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_PREVWEAPON]);
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_NEXTWEAPON]);
-
-    JonesHealthChoiceGameTest_CloseWheel();
-    JonesHealthChoiceGameTest_ReleaseHealth();
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_WEAPONTOGGLE]);
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_PREVWEAPON]);
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_NEXTWEAPON]);
-}
-
-TEST(JonesHealthChoiceGame, RealKeyPathPickClosePressSendsTheChosenItem)
-{
-    JonesHealthChoiceGameTest_SetOwnedMask(0x0F);
-    JonesHealthChoiceGameTest_OpenPadWheel();
-    JonesHealthChoiceGameTest_Step();
-
-    // Pick the second item (49 small health pack), then close and release the pad button.
-    JonesHealthChoiceGameTest_PressHealth();
-    JonesHealthChoiceGameTest_ReleaseHealth();
-    JonesHealthChoiceGameTest_PressHealth();
-    TEST_ASSERT_EQUAL_INT(49, sithHealthChoice_Get());
-    JonesHealthChoiceGameTest_ReleaseHealth();
-    JonesHealthChoiceGameTest_CloseWheel();
-    JonesHealthChoiceGameTest_Step();
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-    TEST_ASSERT_TRUE(sithHealthChoice_IsActive());
-
-    // The real health key path asks the real quick-select getter for the item to send.
-    TEST_ASSERT_EQUAL_INT(49, sithQuickSelect_GetHealthItem(&JonesHealthChoiceGameTest_playerThing));
-    TEST_ASSERT_EQUAL_INT(49,
-        sithQuickSelect_GetCarriedHealthItem(&JonesHealthChoiceGameTest_playerThing));
-}
-
-TEST(JonesHealthChoiceGame, RealKeyPathWithPoisonKitUsesItOnlyWhenPoisoned)
-{
-    JonesHealthChoiceGameTest_SetOwnedMask(0x1F);
-    JonesHealthChoiceGameTest_OpenPadWheel();
-    JonesHealthChoiceGameTest_Step();
-
-    // Step past 39, 49, 38 and 48 to the kit.
-    for ( int step = 0; step < 5; ++step )
-    {
-        JonesHealthChoiceGameTest_PressHealth();
-        JonesHealthChoiceGameTest_ReleaseHealth();
-    }
-    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT, sithHealthChoice_Get());
-    JonesHealthChoiceGameTest_CloseWheel();
-    JonesHealthChoiceGameTest_Step();
-    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
-    TEST_ASSERT_TRUE(sithHealthChoice_IsActive());
-
-    // Poisoned: the real getter sends the kit.
-    JonesHealthChoiceGameTest_playerThing.thingInfo.actorInfo.flags = (SithActorFlag)(
-        JonesHealthChoiceGameTest_playerThing.thingInfo.actorInfo.flags | SITH_AF_POISONED);
-    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT,
-        sithQuickSelect_GetHealthItem(&JonesHealthChoiceGameTest_playerThing));
-    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT,
-        sithQuickSelect_GetCarriedHealthItem(&JonesHealthChoiceGameTest_playerThing));
-
-    // Not poisoned: the press does nothing and does not fall through to another carried item.
-    JonesHealthChoiceGameTest_playerThing.thingInfo.actorInfo.flags = (SithActorFlag)(
-        JonesHealthChoiceGameTest_playerThing.thingInfo.actorInfo.flags & ~SITH_AF_POISONED);
-    TEST_ASSERT_EQUAL_INT(0,
-        sithQuickSelect_GetHealthItem(&JonesHealthChoiceGameTest_playerThing));
-    TEST_ASSERT_EQUAL_INT(SITHHEALTHCHOICE_POISONKIT,
-        sithQuickSelect_GetCarriedHealthItem(&JonesHealthChoiceGameTest_playerThing));
+    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_TakeUseRequest());
 }
 
 #else
 
-TEST(JonesHealthChoiceGame, NonQolBuildLeavesNothingActiveOrMuted)
+TEST(JonesHealthChoiceGame, NonQolBuildLeavesNothingActiveMutedOrRequested)
 {
     JonesHealthChoiceGameTest_SetOwnedMask(0x0F);
     JonesHealthChoiceGameTest_OpenPadWheel();
     JonesHealthChoiceGameTest_Step();
     JonesHealthChoiceGameTest_PressHealth();
+    JonesHealthChoiceGameTest_PressLighter();
 
     TEST_ASSERT_FALSE(sithHealthChoice_IsActive());
+    TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
     TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_Get());
     TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_LIGHTERTOGGLE]);
     TEST_ASSERT_EQUAL_INT(0, JonesHealthChoiceGameTest_numMuteCalls);
+    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_TakeUseRequest());
+    TEST_ASSERT_FALSE(JonesHealthChoiceGame_GetSnapshot()->bValid);
 
     JonesHealthChoiceGame_Reset();
     TEST_ASSERT_FALSE(sithHealthChoice_IsActive());
+    TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
     TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_HEALTH]);
+    TEST_ASSERT_FALSE(JonesHealthChoiceGameTest_aMuted[SITHCONTROL_LIGHTERTOGGLE]);
 }
 
 #endif
@@ -671,19 +749,22 @@ TEST(JonesHealthChoiceGame, NonQolBuildLeavesNothingActiveOrMuted)
 TEST_GROUP_RUNNER(JonesHealthChoiceGame)
 {
 #ifdef J3D_QOL_IMPROVEMENTS
-    RUN_TEST_CASE(JonesHealthChoiceGame, StepsThroughAllSomeOneAndNoItemsOwned);
-    RUN_TEST_CASE(JonesHealthChoiceGame, HeldAtOpeningDoesNotStepUntilReleasedAndPressed);
-    RUN_TEST_CASE(JonesHealthChoiceGame, HeldOverClosingStaysMutedUntilReleased);
-    RUN_TEST_CASE(JonesHealthChoiceGame, InactiveLeavesNothingActiveOrMuted);
-    RUN_TEST_CASE(JonesHealthChoiceGame, EveryUnmutePathFollowsReleaseRule);
+    RUN_TEST_CASE(JonesHealthChoiceGame,
+        BothButtonsAreMutedOnBothPagesAndUnmuteOnRelease);
+    RUN_TEST_CASE(JonesHealthChoiceGame, HeldAtOpeningDoesNothingUntilReleasedAndPressed);
+    RUN_TEST_CASE(JonesHealthChoiceGame, HealthOpensPageAndReleaseOnPageUsesTheItem);
+    RUN_TEST_CASE(JonesHealthChoiceGame, PressSetsAndReleasingAfterSetUsesNothing);
+    RUN_TEST_CASE(JonesHealthChoiceGame, PressingTheSetItemAgainReturnsToAutomatic);
+    RUN_TEST_CASE(JonesHealthChoiceGame, LighterReturnsToWeaponPageAndHealthWinsSameFrame);
+    RUN_TEST_CASE(JonesHealthChoiceGame,
+        HeldOverClosingStaysMutedUntilReleasedForBothButtons);
+    RUN_TEST_CASE(JonesHealthChoiceGame,
+        EveryUnmutePathFollowsReleaseRuleForBothButtons);
     RUN_TEST_CASE(JonesHealthChoiceGame,
         HeldAcrossFocusLossOrCutsceneDoesNotHealUntilReleased);
-    RUN_TEST_CASE(JonesHealthChoiceGame, KeyboardHealthKeyAndKeyboardWheelAreUntouched);
-    RUN_TEST_CASE(JonesHealthChoiceGame, SharedPadControlMutesOnlyHealthAndNeverSticks);
-    RUN_TEST_CASE(JonesHealthChoiceGame, RealKeyPathPickClosePressSendsTheChosenItem);
-    RUN_TEST_CASE(JonesHealthChoiceGame, RealKeyPathWithPoisonKitUsesItOnlyWhenPoisoned);
+    RUN_TEST_CASE(JonesHealthChoiceGame, KeyboardKeysAndKeyboardWheelAreUntouched);
 #else
-    RUN_TEST_CASE(JonesHealthChoiceGame, NonQolBuildLeavesNothingActiveOrMuted);
+    RUN_TEST_CASE(JonesHealthChoiceGame, NonQolBuildLeavesNothingActiveMutedOrRequested);
 #endif
 }
 
