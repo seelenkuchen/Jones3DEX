@@ -1442,6 +1442,7 @@ TEST_CASE("Modern stick-owned rows do not capture a binding")
 #endif
 
 
+#ifdef J3D_QOL_IMPROVEMENTS
 TEST_CASE("Modern weapon rows keep waiting after a stick push")
 {
     sithControl_SetModernControlStyle(true);
@@ -1489,6 +1490,20 @@ TEST_CASE("Modern weapon rows keep waiting after a stick push")
     jonesConfig_FreeControlConfigEntry(&config);
     sithControl_SetModernControlStyle(true);
 }
+#else
+TEST_CASE("a non-QOL build keeps the Modern control styles locked off")
+{
+    sithControl_SetModernControlStyle(true);
+    CHECK_FALSE(sithControl_IsModernGamepadStyle());
+    CHECK_FALSE(sithControl_IsModernKeyboardStyle());
+    CHECK_FALSE(sithControl_IsModernControlStyle());
+    CHECK(JonesUiControls_GetModernStickOwnership(JONESCONTROL_ACTION_WALKFORWARD)
+        == JonesUiStickOwnership::None);
+    CHECK(JonesUiControls_GetModernStickOwnership(JONESCONTROL_ACTION_LOOK)
+        == JonesUiStickOwnership::None);
+    sithControl_SetModernControlStyle(false);
+}
+#endif
 
 
 TEST_CASE("Back on an unchanged built-in scheme closes without nagging")
