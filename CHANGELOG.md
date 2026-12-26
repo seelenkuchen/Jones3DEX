@@ -1,4 +1,5 @@
 ## Unreleased
+  - Fixed: the Babylon intro no longer hangs without Indy after finishing the first level; other level intros had the same risk.
   - Added: a D-pad display (Options > Gameplay). With a gamepad in the Modern style, a small cross in the corner
     shows the lighter, the best health item, the two weapon slots and the weapon in hand. The slots show the
     weapons assigned to them, or previous and next weapon with the wheel off; when unused it dims like the
