@@ -37,6 +37,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
 
 #include <sith/Devices/sithControl.h>
+#include <sith/Engine/sithModernCamera.h>
 
 #include <std/Babylon/stdBabylon.h>
 #include <std/Babylon/stdControlDevicesBabylon.h>
@@ -342,6 +343,8 @@ bool JonesUiControls_InitModel(JonesUiControlsModel& model, JonesControlsConfig&
         ? stdConfig_GetBool(JONESCONTROL_CFG_CONTROLS_MOUSE, false)
         : J3D_QOL_VALUE(true, false);
     model.bRumble  = stdControl_IsRumbleEnabled();
+    model.bInvertX = sithModernCamera_GetInvertX();
+    model.bInvertY = sithModernCamera_GetInvertY();
     model.bKeyboardModern = sithControl_IsModernKeyboardStyle();
     model.bGamepadModern  = sithControl_IsModernGamepadStyle();
     return true;
@@ -431,6 +434,24 @@ int JonesUiControls_Apply(JonesUiControlsModel& model, JonesControlsConfig& conf
     stdControl_EnableRumble(model.bRumble);
 
 #ifdef J3D_QOL_IMPROVEMENTS
+    // Added: the invert rows write their keys only when the row changed, so a missing key stays
+    // absent until the player changes it.
+    const bool bInvertXChanged = model.bInvertX != sithModernCamera_GetInvertX();
+    const bool bInvertYChanged = model.bInvertY != sithModernCamera_GetInvertY();
+#endif
+    sithModernCamera_SetInvertStick(model.bInvertX, model.bInvertY);
+#ifdef J3D_QOL_IMPROVEMENTS
+    if ( bInvertXChanged )
+    {
+        static_cast<void>(stdConfig_SetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAX,
+            model.bInvertX));
+    }
+    if ( bInvertYChanged )
+    {
+        static_cast<void>(stdConfig_SetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAY,
+            model.bInvertY));
+    }
+
     // Added: the per-device styles are stored individually; the old single key is no longer
     // written and stays only as a migration source. A key is written only when the player changed
     // that style here, so opening Options and pressing Apply never rewrites a config that still

@@ -5,6 +5,9 @@ void TEST_JonesFixedTick_GROUP_RUNNER(void);
 #ifdef JONES3D_CONTROL_SCHEMES_TEST
 void TEST_JonesControlSchemes_GROUP_RUNNER(void);
 #endif
+#ifdef JONES3D_CONTROL_INVERT_TEST
+void TEST_JonesControlInvert_GROUP_RUNNER(void);
+#endif
 
 // Altered: the JonesCapture group runs in its own executable (jonesCaptureTests, JonesCaptureTestRunner.c).
 static void Jones3DTest_RunAllTests(void)
@@ -13,6 +16,9 @@ static void Jones3DTest_RunAllTests(void)
     TEST_JonesFixedTick_GROUP_RUNNER();
 #ifdef JONES3D_CONTROL_SCHEMES_TEST
     TEST_JonesControlSchemes_GROUP_RUNNER();
+#endif
+#ifdef JONES3D_CONTROL_INVERT_TEST
+    TEST_JonesControlInvert_GROUP_RUNNER();
 #endif
 }
 
