@@ -318,7 +318,6 @@ add_executable(jonesGamesaveStepFixedTickTests
     JonesGamesaveStepFixedTickTest.c
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesGamesaveStep.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesFixedTick.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesFixedTickAccumulator.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesFixedTickCameraSector.c"
 )
 
