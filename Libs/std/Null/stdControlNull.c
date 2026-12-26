@@ -7,6 +7,10 @@
 
 #include <std/Null/stdControlNull.h>
 #include <std/General/stdControl.h>
+#ifdef STDCONTROL_BABYLON_DEVICES
+// Added: the Babylon column's capture decision follows activation and mouse changes.
+#include <std/Babylon/stdBabylonMouseCapture.h>
+#endif
 #include <std/General/stdWin95.h>
 
 #include <std/General/std.h>
@@ -108,6 +112,10 @@ bool stdControl_HasStarted(void)
 
 void stdControl_Shutdown(void)
 {
+#ifdef STDCONTROL_BABYLON_DEVICES
+    // Added: closing the controls frees the captured pointer.
+    stdBabylonMouseCapture_Reset();
+#endif
     stdControl_bStartup = false;
 }
 
@@ -145,6 +153,10 @@ void stdControl_Reset(void)
 {
     stdControl_bControlsIdle            = false;
     stdControl_bReadMouse               = false;
+#ifdef STDCONTROL_BABYLON_DEVICES
+    // Added: a reset turns the mouse off in the capture decision too.
+    stdBabylonMouseCapture_MouseEnabled(false);
+#endif
     stdControl_bMouseSensitivityEnabled = false;
 
     // Added: reset releases every held axis.
@@ -514,6 +526,10 @@ int J3DAPI stdControl_SetActivation(int bActive)
     // Added: Acquiring the devices always succeeds on the Null platform, so the DX9
     // success convention (0 after the acquire calls) applies.
     stdControl_bControlsActive = bActive != 0;
+#ifdef STDCONTROL_BABYLON_DEVICES
+    // Added: deactivated controls and a disabled mouse free the captured pointer at once.
+    stdBabylonMouseCapture_ControlsActivated(stdControl_bControlsActive);
+#endif
     return 0;
 }
 
@@ -523,6 +539,12 @@ int J3DAPI stdControl_EnableMouse(int bEnable)
     {
         stdControl_bReadMouse = bEnable != 0;
     }
+
+#ifdef STDCONTROL_BABYLON_DEVICES
+    // Added: turning the mouse off frees the captured pointer; turning it on captures it again
+    // when the other conditions hold.
+    stdBabylonMouseCapture_MouseEnabled(stdControl_bReadMouse);
+#endif
 
     return 1;
 }
