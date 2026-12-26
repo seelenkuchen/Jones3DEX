@@ -8,6 +8,7 @@
 #include <Jones3D/Display/JonesDisplay.h>
 #include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Display/JonesHudDpad.h> // Added: the D-pad display state
+#include <Jones3D/Display/JonesHealthChoiceGame.h> // Added: the healing item choice
 #include <Jones3D/Display/JonesWeaponSlotsGame.h> // Added: the assigned weapon slots
 #include <Jones3D/Display/JonesWeaponWheelGame.h> // Added: the weapon wheel's connection
 #include <Jones3D/Display/JonesHudIcons.h> // Added
@@ -1282,6 +1283,7 @@ int JonesMain_ProcessGame(void)
         // tick turns this frame's input into one queued key press.
         JonesWeaponWheelGame_UpdateFrame();
         JonesWeaponSlotsGame_UpdateFrame(); // Added: the assigned weapon slots, after the wheel state
+        JonesHealthChoiceGame_UpdateFrame(); // Added: the healing item choice, after the slots
 
         bool bFixedTickFrame = false;
         if ( JonesFixedTick_IsEnabled() )

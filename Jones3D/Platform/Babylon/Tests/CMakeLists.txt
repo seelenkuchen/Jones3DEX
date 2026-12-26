@@ -73,6 +73,7 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesPadControl.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelLayout.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelSlotsHint.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelHealthHint.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelWidget.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelWidgetFade.cpp"
     # Added: the two application-layer modules the Gameplay screen calls. The rest of the game
@@ -84,6 +85,7 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheel.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponPendingKey.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponSlotsGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHealthChoiceGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelAllowed.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelCount.c"

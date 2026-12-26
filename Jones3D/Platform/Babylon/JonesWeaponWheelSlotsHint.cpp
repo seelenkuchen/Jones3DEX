@@ -3,20 +3,12 @@
 // loads the two button icons through the host cache, and draws only through the frame painter.
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelSlotsHint.h>
 
+#include <Jones3D/Platform/Babylon/JonesWeaponWheelHint.h>
 #include <Jones3D/Display/JonesWeaponWheelGame.h>
-#include <Jones3D/Platform/Babylon/JonesControlSchemes.h>
-#include <Jones3D/Platform/Babylon/JonesHudPadIcons.h>
-#include <Jones3D/Platform/Babylon/JonesUiButtonLayout.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelLayout.h>
 
 #include <sith/Gameplay/sithWeaponSlots.h>
-
-#include <std/Babylon/stdBabylonEvents.h>
-
-#include <babylon/input/InputState.h>
-#include <babylon/ui/Painter.h>
-#include <babylon/uirender/RenderPainter.h>
 
 #include <algorithm>
 #include <cmath>
@@ -26,60 +18,11 @@ namespace
 {
     using namespace JonesWeaponWheelLayout;
 
-    constexpr float kJonesSlotsHintCenterY      = 432.0f;
-    constexpr float kJonesSlotsHintLineHeight   = 20.0f;
-    constexpr float kJonesSlotsHintIconSize     = 16.0f;
-    constexpr float kJonesSlotsHintPadding      = 8.0f;
-    constexpr float kJonesSlotsHintGap          = 6.0f;
-
     constexpr float kJonesSlotsAssignedRadius   = 97.0f;
     constexpr float kJonesSlotsAssignedIconSize = 12.0f;
 
-    const babylon::ui::Color kJonesSlotsHintBackdrop{ 0.0f, 0.0f, 0.0f, 0.45f };
-    const babylon::ui::Color kJonesSlotsHintText{ 0.95f, 0.92f, 0.85f, 1.0f };
-
-    struct SlotBinding
-    {
-        bool bBound = false;
-        std::string path;
-        babylon::ui::ImageId icon = 0;
-    };
-
-    SlotBinding g_leftBinding;
-    SlotBinding g_rightBinding;
-#ifdef J3D_TEST
-    const JonesControlsScheme* g_pSchemeForTest = nullptr;
-#endif
-
-    const JonesControlsScheme* JonesWeaponWheelSlotsHint_ActiveScheme(void)
-    {
-#ifdef J3D_TEST
-        if ( g_pSchemeForTest )
-        {
-            return g_pSchemeForTest;
-        }
-#endif
-        return JonesControlSchemes_GetActiveScheme();
-    }
-
-    void JonesWeaponWheelSlotsHint_ResolveBinding(SlotBinding& binding,
-        JonesControlActions action, const JonesControlsScheme* pScheme, const char* pSet)
-    {
-        binding.bBound = false;
-        binding.path.clear();
-
-        std::size_t controlId = 0;
-        if ( !pScheme
-            || !JonesUiButtonLayout_GetDeviceBinding(*pScheme, action,
-                JonesUiButtonLayoutDevice::Controller, controlId) )
-        {
-            return;
-        }
-
-        binding.bBound = true;
-        binding.path = JonesUiButtonLayout_GetPromptIconPath(controlId,
-            JonesUiButtonLayoutDevice::Controller, pSet);
-    }
+    JonesWeaponWheelHint::Binding g_leftBinding;
+    JonesWeaponWheelHint::Binding g_rightBinding;
 
     bool JonesWeaponWheelSlotsHint_ShouldShow(void)
     {
@@ -179,38 +122,42 @@ namespace
             ++numItems;
         }
         const float contentWidth = prefixWidth
-            + (pOut->bLeftBound ? kJonesSlotsHintIconSize : 0.0f)
+            + (pOut->bLeftBound ? JonesWeaponWheelHint::kIconSize : 0.0f)
             + (pOut->bHasOr ? orWidth : 0.0f)
-            + (pOut->bRightBound ? kJonesSlotsHintIconSize : 0.0f)
-            + kJonesSlotsHintGap * static_cast<float>(numItems - 1);
-        const float width = contentWidth + kJonesSlotsHintPadding * 2.0f;
+            + (pOut->bRightBound ? JonesWeaponWheelHint::kIconSize : 0.0f)
+            + JonesWeaponWheelHint::kGap * static_cast<float>(numItems - 1);
+        const float width = contentWidth + JonesWeaponWheelHint::kPadding * 2.0f;
         const float left = (canvasWidth - width) * 0.5f;
-        const float top = kJonesSlotsHintCenterY - kJonesSlotsHintLineHeight * 0.5f;
-        pOut->backdrop = babylon::ui::Rect{ left, top, width, kJonesSlotsHintLineHeight };
+        const float top = JonesWeaponWheelHint::kCenterY
+            - JonesWeaponWheelHint::kLineHeight * 0.5f;
+        pOut->backdrop = babylon::ui::Rect{ left, top, width,
+            JonesWeaponWheelHint::kLineHeight };
 
-        float x = left + kJonesSlotsHintPadding;
+        float x = left + JonesWeaponWheelHint::kPadding;
         pOut->prefixRect = babylon::ui::Rect{ x, top, prefixWidth,
-            kJonesSlotsHintLineHeight };
+            JonesWeaponWheelHint::kLineHeight };
         x += prefixWidth;
-        const float iconY = kJonesSlotsHintCenterY - kJonesSlotsHintIconSize * 0.5f;
+        const float iconY = JonesWeaponWheelHint::kCenterY
+            - JonesWeaponWheelHint::kIconSize * 0.5f;
         if ( pOut->bLeftBound )
         {
-            x += kJonesSlotsHintGap;
-            pOut->leftIconRect = babylon::ui::Rect{ x, iconY, kJonesSlotsHintIconSize,
-                kJonesSlotsHintIconSize };
-            x += kJonesSlotsHintIconSize;
+            x += JonesWeaponWheelHint::kGap;
+            pOut->leftIconRect = babylon::ui::Rect{ x, iconY,
+                JonesWeaponWheelHint::kIconSize, JonesWeaponWheelHint::kIconSize };
+            x += JonesWeaponWheelHint::kIconSize;
         }
         if ( pOut->bHasOr )
         {
-            x += kJonesSlotsHintGap;
-            pOut->orRect = babylon::ui::Rect{ x, top, orWidth, kJonesSlotsHintLineHeight };
+            x += JonesWeaponWheelHint::kGap;
+            pOut->orRect = babylon::ui::Rect{ x, top, orWidth,
+                JonesWeaponWheelHint::kLineHeight };
             x += orWidth;
         }
         if ( pOut->bRightBound )
         {
-            x += kJonesSlotsHintGap;
-            pOut->rightIconRect = babylon::ui::Rect{ x, iconY, kJonesSlotsHintIconSize,
-                kJonesSlotsHintIconSize };
+            x += JonesWeaponWheelHint::kGap;
+            pOut->rightIconRect = babylon::ui::Rect{ x, iconY,
+                JonesWeaponWheelHint::kIconSize, JonesWeaponWheelHint::kIconSize };
         }
     }
 
@@ -279,19 +226,15 @@ namespace
 
 void JonesWeaponWheelSlotsHint_Prepare(JonesHudWidgetFrame& frame)
 {
-    const JonesControlsScheme* pScheme = JonesWeaponWheelSlotsHint_ActiveScheme();
-    const char* pSet = JonesHudPadIcons_GetSet(
-        stdBabylonEvents_InputState().lastDevice());
+    const JonesControlsScheme* pScheme = JonesWeaponWheelHint::ActiveScheme();
+    const char* pSet = JonesWeaponWheelHint::PromptSet();
 
-    JonesWeaponWheelSlotsHint_ResolveBinding(g_leftBinding,
+    JonesWeaponWheelHint::ResolveBinding(g_leftBinding,
         JONESCONTROL_ACTION_PREVWEAPON, pScheme, pSet);
-    JonesWeaponWheelSlotsHint_ResolveBinding(g_rightBinding,
+    JonesWeaponWheelHint::ResolveBinding(g_rightBinding,
         JONESCONTROL_ACTION_NEXTWEAPON, pScheme, pSet);
-
-    g_leftBinding.icon = g_leftBinding.bBound && !g_leftBinding.path.empty()
-        ? frame.LoadIcon(g_leftBinding.path.c_str()) : 0;
-    g_rightBinding.icon = g_rightBinding.bBound && !g_rightBinding.path.empty()
-        ? frame.LoadIcon(g_rightBinding.path.c_str()) : 0;
+    JonesWeaponWheelHint::LoadIcon(frame, g_leftBinding);
+    JonesWeaponWheelHint::LoadIcon(frame, g_rightBinding);
 }
 
 void JonesWeaponWheelSlotsHint_DrawAssignedIcons(JonesHudWidgetFrame& frame, float scale,
@@ -325,41 +268,34 @@ void JonesWeaponWheelSlotsHint_Draw(JonesHudWidgetFrame& frame, float fade)
     }
 
     babylon::uirender::RenderPainter& painter = frame.painter;
-    babylon::ui::Color backdrop = kJonesSlotsHintBackdrop;
-    backdrop.a *= fade;
-    painter.fillRect(layout.backdrop, backdrop);
-
-    babylon::ui::Color textTint = kJonesSlotsHintText;
-    textTint.a *= fade;
-    painter.drawText(frame.font, layout.prefixText, layout.prefixRect,
-        babylon::ui::TextAlign::Left, textTint);
-
-    const babylon::ui::Color iconTint{ 1.0f, 1.0f, 1.0f, fade };
-    if ( layout.bLeftBound && layout.leftIcon != 0 )
+    JonesWeaponWheelHint::DrawBackdrop(painter, layout.backdrop, fade);
+    JonesWeaponWheelHint::DrawText(painter, frame.font, layout.prefixText,
+        layout.prefixRect, babylon::ui::TextAlign::Left, JonesWeaponWheelHint::kText, fade);
+    if ( layout.bLeftBound )
     {
-        painter.drawImage(layout.leftIcon, layout.leftIconRect, iconTint);
+        JonesWeaponWheelHint::DrawIcon(painter, layout.leftIcon, layout.leftIconRect, fade);
     }
     if ( layout.bHasOr )
     {
-        painter.drawText(frame.font, layout.orText, layout.orRect,
-            babylon::ui::TextAlign::Left, textTint);
+        JonesWeaponWheelHint::DrawText(painter, frame.font, layout.orText, layout.orRect,
+            babylon::ui::TextAlign::Left, JonesWeaponWheelHint::kText, fade);
     }
-    if ( layout.bRightBound && layout.rightIcon != 0 )
+    if ( layout.bRightBound )
     {
-        painter.drawImage(layout.rightIcon, layout.rightIconRect, iconTint);
+        JonesWeaponWheelHint::DrawIcon(painter, layout.rightIcon, layout.rightIconRect, fade);
     }
 }
 
 void JonesWeaponWheelSlotsHint_Reset(void)
 {
-    g_leftBinding = SlotBinding{};
-    g_rightBinding = SlotBinding{};
+    g_leftBinding = JonesWeaponWheelHint::Binding{};
+    g_rightBinding = JonesWeaponWheelHint::Binding{};
 }
 
 #ifdef J3D_TEST
 void JonesWeaponWheelSlotsHint_SetSchemeForTest(const JonesControlsScheme* pScheme)
 {
-    g_pSchemeForTest = pScheme;
+    JonesWeaponWheelHint::SetSchemeForTest(pScheme);
 }
 
 JonesWeaponWheelSlotsHintLayoutForTest JonesWeaponWheelSlotsHint_DescribeForTest(

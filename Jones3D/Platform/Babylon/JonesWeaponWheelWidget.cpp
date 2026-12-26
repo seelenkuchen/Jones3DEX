@@ -10,6 +10,7 @@
 #include <Jones3D/Platform/Babylon/JonesHudShapes.h>
 #include <Jones3D/Platform/Babylon/JonesHudWheelShapes.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelLayout.h>
+#include <Jones3D/Platform/Babylon/JonesWeaponWheelHealthHint.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelSlotsHint.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelWidgetFade.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
@@ -468,6 +469,7 @@ void JonesWeaponWheelWidget_Prepare(JonesHudWidgetFrame& frame)
     JonesWeaponWheelWidget_EnsureCacheKeys(frame.painter, pixelScale);
     JonesWeaponWheelWidget_PrepareFonts(frame);
     JonesWeaponWheelSlotsHint_Prepare(frame);
+    JonesWeaponWheelHealthHint_Prepare(frame);
     const Geometry geometry =
         MakeGeometry(frame.canvasWidth, pixelScale);
 
@@ -567,6 +569,7 @@ void JonesWeaponWheelWidget_Draw(JonesHudWidgetFrame& frame)
         painter.drawImage(g_cache.disc.id, discRect, tint);
     }
     JonesWeaponWheelSlotsHint_Draw(frame, fade);
+    JonesWeaponWheelHealthHint_Draw(frame, fade);
 
     if ( pointedPlace < 0 || pointedPlace >= JONESWEAPONWHEEL_NUMPLACES
         || !pSnapshot || !pSnapshot->bValid
@@ -670,6 +673,7 @@ void JonesWeaponWheelWidget_Reset(void)
     std::memset(&g_cache, 0, sizeof(g_cache));
     g_segmentBytes = 0;
     JonesWeaponWheelSlotsHint_Reset();
+    JonesWeaponWheelHealthHint_Reset();
 }
 
 #ifdef J3D_TEST

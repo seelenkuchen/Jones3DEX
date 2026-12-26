@@ -173,6 +173,13 @@ SithWeaponId J3DAPI sithQuickSelect_GetWeaponInHand(const SithThing* pThing)
     return JonesWeaponWheelGameTest_weaponInHand;
 }
 
+bool J3DAPI sithQuickSelect_CarriesHealthItem(SithThing* pThing, int itemId)
+{
+    (void)pThing;
+    (void)itemId;
+    return false;
+}
+
 SithControlFunction J3DAPI sithWeapon_GetControlKeyForWeapon(SithWeaponId weaponID)
 {
     switch ( weaponID )

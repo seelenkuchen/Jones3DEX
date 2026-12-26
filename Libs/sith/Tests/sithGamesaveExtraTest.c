@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include <sith/Dss/sithGamesaveExtra.h>
+#include <sith/Gameplay/sithHealthChoice.h>
 #include <sith/Gameplay/sithWeaponSlots.h>
 #include <sith/Main/sithMain.h>
 
@@ -90,6 +91,46 @@ static size_t sithGamesaveExtraTest_BuildTrailer(uint8_t* pOut, SithWeaponId lef
     return sizeof(aBytes);
 }
 
+static size_t sithGamesaveExtraTest_BuildHealTrailer(uint8_t* pOut, int healthItem)
+{
+    const uint8_t aBytes[] =
+    {
+        'J', '3', 'E', 'X',
+        1u, 0u,
+        1u, 0u,
+        'H', 'E', 'A', 'L',
+        1u, 0u, 0u, 0u,
+        (uint8_t)healthItem,
+    };
+    memcpy(pOut, aBytes, sizeof(aBytes));
+    return sizeof(aBytes);
+}
+
+static size_t sithGamesaveExtraTest_BuildBothTrailer(uint8_t* pOut, SithWeaponId left,
+    SithWeaponId right, int healthItem)
+{
+    const uint8_t aBytes[] =
+    {
+        'J', '3', 'E', 'X',
+        1u, 0u,
+        2u, 0u,
+        'W', 'S', 'L', 'T',
+        2u, 0u, 0u, 0u,
+        (uint8_t)left,
+        (uint8_t)right,
+        'H', 'E', 'A', 'L',
+        1u, 0u, 0u, 0u,
+        (uint8_t)healthItem,
+    };
+    memcpy(pOut, aBytes, sizeof(aBytes));
+    return sizeof(aBytes);
+}
+
+static void sithGamesaveExtraTest_AssertHealthChoice(int expected)
+{
+    TEST_ASSERT_EQUAL_INT(expected, sithHealthChoice_Get());
+}
+
 static void sithGamesaveExtraTest_RestoreFromFile(const uint8_t* pPrefix, size_t prefixSize,
     const uint8_t* pTrailer, size_t trailerSize)
 {
@@ -145,6 +186,8 @@ TEST_SETUP(sithGamesaveExtra)
     sithGamesaveExtraTest_numLogs = 0;
     sithGamesaveExtraTest_failWrite = 0;
     sithWeaponSlots_Reset();
+    sithHealthChoice_Reset();
+    sithHealthChoice_SetActive(false);
 }
 
 TEST_TEAR_DOWN(sithGamesaveExtra)
@@ -152,6 +195,8 @@ TEST_TEAR_DOWN(sithGamesaveExtra)
     remove(SITHGAMESAVEEXTRA_TEST_FILE);
     sithGamesaveExtraTest_failWrite = 0;
     sithWeaponSlots_Reset();
+    sithHealthChoice_Reset();
+    sithHealthChoice_SetActive(false);
     std_g_pHS  = NULL;
     sith_g_pHS = NULL;
 }
@@ -225,6 +270,273 @@ TEST(sithGamesaveExtra, WritesTheExactTaggedTrailerAndRoundTrips)
         (int)sithWeaponSlots_Get(SITHWEAPONSLOT_LEFT));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_MAUSER,
         (int)sithWeaponSlots_Get(SITHWEAPONSLOT_RIGHT));
+}
+
+TEST(sithGamesaveExtra, HealChoiceWritesExactTrailerBytesAndRoundTrips)
+{
+    static const uint8_t aExpectedHeal[] =
+    {
+        'J', '3', 'E', 'X',
+        1u, 0u,
+        1u, 0u,
+        'H', 'E', 'A', 'L',
+        1u, 0u, 0u, 0u,
+        48u,
+    };
+    sithHealthChoice_Restore(48);
+
+    tFileHandle fh = stdFileOpen(SITHGAMESAVEEXTRA_TEST_FILE, "wb");
+    TEST_ASSERT_TRUE(fh != 0);
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtra_Save(fh));
+    stdFileClose(fh);
+
+    uint8_t aRead[64];
+    size_t size = sithGamesaveExtraTest_ReadFile(aRead, sizeof(aRead));
+    TEST_ASSERT_EQUAL_size_t(sizeof(aExpectedHeal), size);
+    TEST_ASSERT_EQUAL_MEMORY(aExpectedHeal, aRead, sizeof(aExpectedHeal));
+
+    sithHealthChoice_Reset();
+    sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aRead, size);
+    sithGamesaveExtraTest_AssertFree();
+    sithGamesaveExtraTest_AssertHealthChoice(48);
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
+
+    // Both slots and a heal choice: WSLT first, then HEAL.
+    static const uint8_t aExpectedBoth[] =
+    {
+        'J', '3', 'E', 'X',
+        1u, 0u,
+        2u, 0u,
+        'W', 'S', 'L', 'T',
+        2u, 0u, 0u, 0u,
+        (uint8_t)SITHWEAPON_PISTOL, (uint8_t)SITHWEAPON_SHOTGUN,
+        'H', 'E', 'A', 'L',
+        1u, 0u, 0u, 0u,
+        38u,
+    };
+    sithWeaponSlots_Reset();
+    sithHealthChoice_Reset();
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_LEFT, SITHWEAPON_PISTOL);
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_RIGHT, SITHWEAPON_SHOTGUN);
+    sithHealthChoice_Restore(38);
+
+    fh = stdFileOpen(SITHGAMESAVEEXTRA_TEST_FILE, "wb");
+    TEST_ASSERT_TRUE(fh != 0);
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtra_Save(fh));
+    stdFileClose(fh);
+
+    size = sithGamesaveExtraTest_ReadFile(aRead, sizeof(aRead));
+    TEST_ASSERT_EQUAL_size_t(sizeof(aExpectedBoth), size);
+    TEST_ASSERT_EQUAL_MEMORY(aExpectedBoth, aRead, sizeof(aExpectedBoth));
+
+    sithWeaponSlots_Reset();
+    sithHealthChoice_Reset();
+    sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aRead, size);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL,
+        (int)sithWeaponSlots_Get(SITHWEAPONSLOT_LEFT));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_SHOTGUN,
+        (int)sithWeaponSlots_Get(SITHWEAPONSLOT_RIGHT));
+    sithGamesaveExtraTest_AssertHealthChoice(38);
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
+
+    // Automatic with active set and both slots free writes nothing, like today.
+    static const uint8_t aPrefix[] = { 'O', 'L', 'D', '!' };
+    sithWeaponSlots_Reset();
+    sithHealthChoice_Reset();
+    sithHealthChoice_SetActive(true);
+    sithGamesaveExtraTest_WriteBytes(aPrefix, sizeof(aPrefix));
+    fh = stdFileOpen(SITHGAMESAVEEXTRA_TEST_FILE, "ab");
+    TEST_ASSERT_TRUE(fh != 0);
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtra_Save(fh));
+    stdFileClose(fh);
+    size = sithGamesaveExtraTest_ReadFile(aRead, sizeof(aRead));
+    TEST_ASSERT_EQUAL_size_t(sizeof(aPrefix), size);
+    TEST_ASSERT_EQUAL_MEMORY(aPrefix, aRead, sizeof(aPrefix));
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
+
+    // A trailer without HEAL restores automatic and frees the slots.
+    uint8_t aSlotsTrailer[32];
+    const size_t slotsSize = sithGamesaveExtraTest_BuildTrailer(aSlotsTrailer,
+        SITHWEAPON_PISTOL, SITHWEAPON_SHOTGUN);
+    sithHealthChoice_Restore(48);
+    sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aSlotsTrailer, slotsSize);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL,
+        (int)sithWeaponSlots_Get(SITHWEAPONSLOT_LEFT));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_SHOTGUN,
+        (int)sithWeaponSlots_Get(SITHWEAPONSLOT_RIGHT));
+    sithGamesaveExtraTest_AssertHealthChoice(0);
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
+}
+
+TEST(sithGamesaveExtra, HealIdsAndBlocksRestoreRules)
+{
+    // HEAL without WSLT gives free slots.
+    uint8_t aTrailer[40];
+    size_t size = sithGamesaveExtraTest_BuildHealTrailer(aTrailer, 48);
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_LEFT, SITHWEAPON_PISTOL);
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_RIGHT, SITHWEAPON_SHOTGUN);
+    sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aTrailer, size);
+    sithGamesaveExtraTest_AssertFree();
+    sithGamesaveExtraTest_AssertHealthChoice(48);
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
+
+    // Every valid id restores; unknown ids (including 0) become automatic without a warning.
+    static const int aValidIds[] = { 39, 49, 38, 48 };
+    for ( size_t i = 0u; i < sizeof(aValidIds) / sizeof(aValidIds[0]); ++i )
+    {
+        size = sithGamesaveExtraTest_BuildHealTrailer(aTrailer, aValidIds[i]);
+        sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aTrailer, size);
+        sithGamesaveExtraTest_AssertHealthChoice(aValidIds[i]);
+        TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
+    }
+
+    static const int aInvalidIds[] = { 0, 1, 37, 40, 47, 50, 200, 255 };
+    for ( size_t i = 0u; i < sizeof(aInvalidIds) / sizeof(aInvalidIds[0]); ++i )
+    {
+        sithHealthChoice_Restore(39);
+        size = sithGamesaveExtraTest_BuildHealTrailer(aTrailer, aInvalidIds[i]);
+        sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aTrailer, size);
+        sithGamesaveExtraTest_AssertHealthChoice(0);
+        TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
+    }
+
+    // Two HEAL blocks: the last wins and the trailer is still valid.
+    static const uint8_t aTwoHeals[] =
+    {
+        'J', '3', 'E', 'X', 1u, 0u, 2u, 0u,
+        'H', 'E', 'A', 'L', 1u, 0u, 0u, 0u, 38u,
+        'H', 'E', 'A', 'L', 1u, 0u, 0u, 0u, 48u,
+    };
+    sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aTwoHeals, sizeof(aTwoHeals));
+    sithGamesaveExtraTest_AssertHealthChoice(48);
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
+
+    // Two HEAL blocks plus WSLT: slots restored too.
+    static const uint8_t aTwoHealsAndSlots[] =
+    {
+        'J', '3', 'E', 'X', 1u, 0u, 3u, 0u,
+        'W', 'S', 'L', 'T', 2u, 0u, 0u, 0u,
+        (uint8_t)SITHWEAPON_PISTOL, (uint8_t)SITHWEAPON_MAUSER,
+        'H', 'E', 'A', 'L', 1u, 0u, 0u, 0u, 39u,
+        'H', 'E', 'A', 'L', 1u, 0u, 0u, 0u, 38u,
+    };
+    sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aTwoHealsAndSlots,
+        sizeof(aTwoHealsAndSlots));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL,
+        (int)sithWeaponSlots_Get(SITHWEAPONSLOT_LEFT));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_MAUSER,
+        (int)sithWeaponSlots_Get(SITHWEAPONSLOT_RIGHT));
+    sithGamesaveExtraTest_AssertHealthChoice(38);
+    TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
+}
+
+TEST(sithGamesaveExtra, HealBadLengthIsDamagedAndResetsEverything)
+{
+    uint8_t aTrailer[40];
+    size_t size;
+
+    // HEAL with length 0.
+    size = sithGamesaveExtraTest_BuildHealTrailer(aTrailer, 48);
+    aTrailer[12] = 0u;
+    --size;
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_LEFT, SITHWEAPON_MAUSER);
+    sithHealthChoice_Restore(48);
+    sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aTrailer, size);
+    sithGamesaveExtraTest_AssertFree();
+    sithGamesaveExtraTest_AssertHealthChoice(0);
+    TEST_ASSERT_EQUAL_INT(1, sithGamesaveExtraTest_numLogs);
+
+    // HEAL with length 2 and two data bytes present: rejected for the length itself.
+    static const uint8_t aLength2[] =
+    {
+        'J', '3', 'E', 'X', 1u, 0u, 1u, 0u,
+        'H', 'E', 'A', 'L', 2u, 0u, 0u, 0u, 38u, 0u,
+    };
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_LEFT, SITHWEAPON_MAUSER);
+    sithHealthChoice_Restore(39);
+    sithGamesaveExtraTest_numLogs = 0;
+    sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aLength2, sizeof(aLength2));
+    sithGamesaveExtraTest_AssertFree();
+    sithGamesaveExtraTest_AssertHealthChoice(0);
+    TEST_ASSERT_EQUAL_INT(1, sithGamesaveExtraTest_numLogs);
+
+    // HEAL with length 2 and only one byte present.
+    size = sithGamesaveExtraTest_BuildHealTrailer(aTrailer, 48);
+    aTrailer[12] = 2u;
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_LEFT, SITHWEAPON_MAUSER);
+    sithHealthChoice_Restore(39);
+    sithGamesaveExtraTest_numLogs = 0;
+    sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aTrailer, size);
+    sithGamesaveExtraTest_AssertFree();
+    sithGamesaveExtraTest_AssertHealthChoice(0);
+    TEST_ASSERT_EQUAL_INT(1, sithGamesaveExtraTest_numLogs);
+
+    // HEAL with a huge length.
+    static const uint8_t aHugeLength[] =
+    {
+        'J', '3', 'E', 'X', 1u, 0u, 1u, 0u,
+        'H', 'E', 'A', 'L', 0xFFu, 0xFFu, 0xFFu, 0xFFu, 38u,
+    };
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_LEFT, SITHWEAPON_MAUSER);
+    sithHealthChoice_Restore(39);
+    sithGamesaveExtraTest_numLogs = 0;
+    sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aHugeLength, sizeof(aHugeLength));
+    sithGamesaveExtraTest_AssertFree();
+    sithGamesaveExtraTest_AssertHealthChoice(0);
+    TEST_ASSERT_EQUAL_INT(1, sithGamesaveExtraTest_numLogs);
+}
+
+TEST(sithGamesaveExtra, EveryCutByteOfHealTrailersIsDamagedExceptAnAbsentOne)
+{
+    uint8_t aHealTrailer[32];
+    const size_t healSize = sithGamesaveExtraTest_BuildHealTrailer(aHealTrailer, 38);
+    for ( size_t cut = 0u; cut < healSize; ++cut )
+    {
+        sithWeaponSlots_Assign(SITHWEAPONSLOT_LEFT, SITHWEAPON_MAUSER);
+        sithHealthChoice_Restore(48);
+        sithGamesaveExtraTest_numLogs = 0;
+        sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aHealTrailer, cut);
+        sithGamesaveExtraTest_AssertFree();
+        sithGamesaveExtraTest_AssertHealthChoice(0);
+        char aMessage[64];
+        snprintf(aMessage, sizeof(aMessage), "heal cut at %u", (unsigned)cut);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(cut == 0u ? 0 : 1,
+            sithGamesaveExtraTest_numLogs, aMessage);
+    }
+
+    uint8_t aBothTrailer[40];
+    const size_t bothSize = sithGamesaveExtraTest_BuildBothTrailer(aBothTrailer,
+        SITHWEAPON_PISTOL, SITHWEAPON_SHOTGUN, 48);
+    for ( size_t cut = 0u; cut < bothSize; ++cut )
+    {
+        sithWeaponSlots_Assign(SITHWEAPONSLOT_LEFT, SITHWEAPON_MAUSER);
+        sithWeaponSlots_Assign(SITHWEAPONSLOT_RIGHT, SITHWEAPON_MACHETE);
+        sithHealthChoice_Restore(38);
+        sithGamesaveExtraTest_numLogs = 0;
+        sithGamesaveExtraTest_RestoreFromFile(NULL, 0u, aBothTrailer, cut);
+        sithGamesaveExtraTest_AssertFree();
+        sithGamesaveExtraTest_AssertHealthChoice(0);
+        char aMessage[64];
+        snprintf(aMessage, sizeof(aMessage), "both cut at %u", (unsigned)cut);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(cut == 0u ? 0 : 1,
+            sithGamesaveExtraTest_numLogs, aMessage);
+    }
+}
+
+TEST(sithGamesaveExtra, FailedWriteFailsTrailerWithHealChoice)
+{
+    sithHealthChoice_Restore(48);
+    sithGamesaveExtraTest_failWrite = 1;
+    tFileHandle fh = stdFileOpen(SITHGAMESAVEEXTRA_TEST_FILE, "wb");
+    TEST_ASSERT_TRUE(fh != 0);
+    TEST_ASSERT_EQUAL_INT(1, sithGamesaveExtra_Save(fh));
+    stdFileClose(fh);
+
+    sithWeaponSlots_Assign(SITHWEAPONSLOT_LEFT, SITHWEAPON_PISTOL);
+    fh = stdFileOpen(SITHGAMESAVEEXTRA_TEST_FILE, "wb");
+    TEST_ASSERT_TRUE(fh != 0);
+    TEST_ASSERT_EQUAL_INT(1, sithGamesaveExtra_Save(fh));
+    stdFileClose(fh);
 }
 
 TEST(sithGamesaveExtra, OldSaveAndAnotherMagicGiveFreeSlotsWithoutLog)
@@ -382,17 +694,21 @@ TEST(sithGamesaveExtra, NonQolBuildWritesNothingAndRestoresNothing)
     {
         'J', '3', 'E', 'X',
         1u, 0u,
-        1u, 0u,
+        2u, 0u,
         'W', 'S', 'L', 'T',
         2u, 0u, 0u, 0u,
         (uint8_t)SITHWEAPON_PISTOL,
         (uint8_t)SITHWEAPON_SHOTGUN,
+        'H', 'E', 'A', 'L',
+        1u, 0u, 0u, 0u,
+        38u,
     };
     const uint8_t aPrefix[] = { 'O', 'L', 'D', '!' };
 
-    // Save writes no byte with assigned slots and still returns success.
+    // Save writes no byte with assigned slots and a chosen heal item and still returns success.
     sithWeaponSlots_Assign(SITHWEAPONSLOT_LEFT, SITHWEAPON_PISTOL);
     sithWeaponSlots_Assign(SITHWEAPONSLOT_RIGHT, SITHWEAPON_SHOTGUN);
+    sithHealthChoice_Restore(48);
     tFileHandle fh = stdFileOpen(SITHGAMESAVEEXTRA_TEST_FILE, "wb");
     TEST_ASSERT_TRUE(fh != 0);
     TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtra_Save(fh));
@@ -403,7 +719,8 @@ TEST(sithGamesaveExtra, NonQolBuildWritesNothingAndRestoresNothing)
     TEST_ASSERT_EQUAL_size_t(0u, size);
     TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
 
-    // Restore leaves the file position and the assigned slots alone and logs nothing.
+    // Restore leaves the file position, the assigned slots and the heal choice alone and logs
+    // nothing.
     uint8_t aFile[128];
     TEST_ASSERT_TRUE(sizeof(aPrefix) + sizeof(aTrailer) <= sizeof(aFile));
     memcpy(aFile, aPrefix, sizeof(aPrefix));
@@ -422,6 +739,7 @@ TEST(sithGamesaveExtra, NonQolBuildWritesNothingAndRestoresNothing)
         (int)sithWeaponSlots_Get(SITHWEAPONSLOT_LEFT));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_SHOTGUN,
         (int)sithWeaponSlots_Get(SITHWEAPONSLOT_RIGHT));
+    sithGamesaveExtraTest_AssertHealthChoice(48);
     TEST_ASSERT_EQUAL_INT(0, sithGamesaveExtraTest_numLogs);
 }
 
@@ -432,6 +750,11 @@ TEST_GROUP_RUNNER(sithGamesaveExtra)
     RUN_TEST_CASE(sithGamesaveExtra, FreeSlotsWriteNothingAndLeaveTheBytesUnchanged);
 #ifdef J3D_QOL_IMPROVEMENTS
     RUN_TEST_CASE(sithGamesaveExtra, WritesTheExactTaggedTrailerAndRoundTrips);
+    RUN_TEST_CASE(sithGamesaveExtra, HealChoiceWritesExactTrailerBytesAndRoundTrips);
+    RUN_TEST_CASE(sithGamesaveExtra, HealIdsAndBlocksRestoreRules);
+    RUN_TEST_CASE(sithGamesaveExtra, HealBadLengthIsDamagedAndResetsEverything);
+    RUN_TEST_CASE(sithGamesaveExtra, EveryCutByteOfHealTrailersIsDamagedExceptAnAbsentOne);
+    RUN_TEST_CASE(sithGamesaveExtra, FailedWriteFailsTrailerWithHealChoice);
     RUN_TEST_CASE(sithGamesaveExtra, OldSaveAndAnotherMagicGiveFreeSlotsWithoutLog);
     RUN_TEST_CASE(sithGamesaveExtra, UnknownTagsAreSkippedByLength);
     RUN_TEST_CASE(sithGamesaveExtra, InvalidIdsBecomeFreeAndDuplicateFreesRight);

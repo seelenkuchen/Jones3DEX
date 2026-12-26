@@ -104,9 +104,10 @@ SithWeaponId JonesWeaponWheelGame_GetPlaceWeapon(int place)
 
 void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
 {
-    pOut->bLeftHeld  = JonesWeaponSlotsGameTest_bLeftHeld;
-    pOut->bRightHeld = JonesWeaponSlotsGameTest_bRightHeld;
-    pOut->bFocused   = JonesWeaponSlotsGameTest_bFocused;
+    pOut->bLeftHeld   = JonesWeaponSlotsGameTest_bLeftHeld;
+    pOut->bRightHeld  = JonesWeaponSlotsGameTest_bRightHeld;
+    pOut->bHealthHeld = false;
+    pOut->bFocused    = JonesWeaponSlotsGameTest_bFocused;
 }
 
 void J3DAPI sithControl_SetGamepadKeyMuted(SithControlFunction keyId, bool bMuted)
