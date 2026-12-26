@@ -73,6 +73,7 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesPadControl.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelLayout.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelSlotsHint.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelHealthHint.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelWidget.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelWidgetFade.cpp"
     # Added: the two application-layer modules the Gameplay screen calls. The rest of the game

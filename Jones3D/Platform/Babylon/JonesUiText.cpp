@@ -65,6 +65,8 @@ namespace
         { "BUTTON LAYOUT", "TASTENBELEGUNG" },
         { "Back", "Zur\xC3\xBC" "ck" },
         { "Back to the default.", "Zur\xC3\xBC" "ck zum Standard." },
+        { "Big health pack", "Gro\xC3\x9F" "es Medipack" },
+        { "Big herbs", "Gro\xC3\x9F" "e Kr\xC3\xA4uter" },
         { "Bind", "Belegen" },
         { "Bit depth", "Farbtiefe" },
         { "Blocky, unfiltered textures like the original. Takes effect after a restart.",
@@ -164,6 +166,7 @@ namespace
         { "Gameplay", "Spiel" },
         { "Grab ledges and push blocks from a less exact position.",
             "Kanten greifen und Bl\xC3\xB6" "cke schieben, ohne ganz genau zu stehen." },
+        { "Healing: %s", "Heilung: %s" },
         { "Hi-poly models", "Detaillierte Objekte" },
         { "Hold the draw button, or Q with Modern keyboard controls, to pick a weapon. "
             "D-pad left or right assigns it.",
@@ -304,6 +307,8 @@ namespace
             "Leicht abgedunkelte Bildr\xC3\xA4nder. Ben\xC3\xB6tigt Neustart." },
         { "Slow the game down while the weapon wheel is open.",
             "Verlangsamt das Spiel, solange das Waffenrad offen ist." },
+        { "Small health pack", "Kleines Medipack" },
+        { "Small herbs", "Kleine Kr\xC3\xA4uter" },
         { "Small shadows where feet and objects touch the ground.",
             "Kleine Schatten, wo F\xC3\xBC\xC3\x9F" "e und Gegenst\xC3\xA4nde den Boden "
             "ber\xC3\xBChren." },
