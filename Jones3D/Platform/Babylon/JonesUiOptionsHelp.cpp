@@ -67,6 +67,16 @@ void JonesUiOptionsHelp_Controls(babylon::ui::Screen& screen,
         screen.help[layout.keyboardStyle] = JonesUiText_Get(
             "Classic: the camera follows Indy. Modern: free camera with the mouse.");
     }
+    if ( layout.invertMouseY < screen.help.size() )
+    {
+        screen.help[layout.invertMouseY] = JonesUiText_Get(
+            "Flip up and down on the mouse camera. Needs the Modern keyboard & mouse style.");
+    }
+    if ( layout.invertMouseX < screen.help.size() )
+    {
+        screen.help[layout.invertMouseX] = JonesUiText_Get(
+            "Flip left and right on the mouse camera. Needs the Modern keyboard & mouse style.");
+    }
     if ( layout.gamepadStyle < screen.help.size() )
     {
         screen.help[layout.gamepadStyle] = JonesUiText_Get(

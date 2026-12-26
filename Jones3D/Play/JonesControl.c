@@ -55,6 +55,12 @@ int JonesControl_Startup(void)
     const bool bInvertCameraY = stdConfig_GetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAY, false);
     sithModernCamera_SetInvertStick(bInvertCameraX, bInvertCameraY);
 
+    // Added: the mouse look invert rows. A missing key means off and is not written until the
+    // player changes the row; a non-QOL build ignores the setting.
+    const bool bInvertMouseX = stdConfig_GetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEX, false);
+    const bool bInvertMouseY = stdConfig_GetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEY, false);
+    sithModernCamera_SetInvertMouse(bInvertMouseX, bInvertMouseY);
+
 #ifdef J3D_QOL_IMPROVEMENTS
     // Added: the styles are per device: the keyboard and mouse default to Classic and the gamepad
     // to Modern. The old single key is only read, for migration: "classic" sets both Classic,

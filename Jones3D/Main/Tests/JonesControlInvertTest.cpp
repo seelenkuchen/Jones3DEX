@@ -177,13 +177,19 @@ TEST(JonesControlInvert, MissingKeysStayOffAndAreNotWritten)
 {
     TEST_ASSERT_FALSE(stdConfig_Contains(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAX));
     TEST_ASSERT_FALSE(stdConfig_Contains(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAY));
+    TEST_ASSERT_FALSE(stdConfig_Contains(JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEX));
+    TEST_ASSERT_FALSE(stdConfig_Contains(JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEY));
 
     TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
 
     TEST_ASSERT_FALSE(stdConfig_Contains(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAX));
     TEST_ASSERT_FALSE(stdConfig_Contains(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAY));
+    TEST_ASSERT_FALSE(stdConfig_Contains(JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEX));
+    TEST_ASSERT_FALSE(stdConfig_Contains(JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEY));
     TEST_ASSERT_FALSE(sithModernCamera_GetInvertX());
     TEST_ASSERT_FALSE(sithModernCamera_GetInvertY());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseY());
 }
 
 TEST(JonesControlInvert, StoredKeysAreReadAtStartup)
@@ -194,10 +200,14 @@ TEST(JonesControlInvert, StoredKeysAreReadAtStartup)
 #ifdef J3D_QOL_IMPROVEMENTS
     TEST_ASSERT_TRUE(sithModernCamera_GetInvertX());
     TEST_ASSERT_FALSE(sithModernCamera_GetInvertY());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseY());
     TEST_ASSERT_TRUE(stdConfig_GetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAX, false));
 #else
     TEST_ASSERT_FALSE(sithModernCamera_GetInvertX());
     TEST_ASSERT_FALSE(sithModernCamera_GetInvertY());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseY());
 #endif
 
     ResetModule();
@@ -207,22 +217,67 @@ TEST(JonesControlInvert, StoredKeysAreReadAtStartup)
 #ifdef J3D_QOL_IMPROVEMENTS
     TEST_ASSERT_TRUE(sithModernCamera_GetInvertX());
     TEST_ASSERT_TRUE(sithModernCamera_GetInvertY());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseY());
 #else
     TEST_ASSERT_FALSE(sithModernCamera_GetInvertX());
     TEST_ASSERT_FALSE(sithModernCamera_GetInvertY());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseY());
 #endif
     TEST_ASSERT_TRUE(stdConfig_GetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAX, false));
     TEST_ASSERT_TRUE(stdConfig_GetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAY, false));
+    TEST_ASSERT_FALSE(stdConfig_Contains(JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEX));
+    TEST_ASSERT_FALSE(stdConfig_Contains(JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEY));
 
     sithModernCamera_ResetGlobals();
     TEST_ASSERT_FALSE(sithModernCamera_GetInvertX());
     TEST_ASSERT_FALSE(sithModernCamera_GetInvertY());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseY());
+}
+
+TEST(JonesControlInvert, StoredMouseKeysAreReadAtStartup)
+{
+    TEST_ASSERT_TRUE(stdConfig_SetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEX, true));
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+
+#ifdef J3D_QOL_IMPROVEMENTS
+    TEST_ASSERT_TRUE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseY());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertY());
+#else
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseY());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertY());
+#endif
+
+    ResetModule();
+    TEST_ASSERT_TRUE(stdConfig_SetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEY, true));
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+
+#ifdef J3D_QOL_IMPROVEMENTS
+    TEST_ASSERT_TRUE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_TRUE(sithModernCamera_GetInvertMouseY());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertY());
+#else
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseY());
+#endif
+    TEST_ASSERT_TRUE(stdConfig_GetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEX, false));
+    TEST_ASSERT_TRUE(stdConfig_GetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEY, false));
+    TEST_ASSERT_FALSE(stdConfig_Contains(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAX));
+    TEST_ASSERT_FALSE(stdConfig_Contains(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAY));
 }
 
 static void JonesControlInvert_RunAllTests(void)
 {
     RUN_TEST_CASE(JonesControlInvert, MissingKeysStayOffAndAreNotWritten);
     RUN_TEST_CASE(JonesControlInvert, StoredKeysAreReadAtStartup);
+    RUN_TEST_CASE(JonesControlInvert, StoredMouseKeysAreReadAtStartup);
 }
 
 extern "C" void TEST_JonesControlInvert_GROUP_RUNNER(void)

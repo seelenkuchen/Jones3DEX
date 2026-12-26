@@ -345,6 +345,8 @@ bool JonesUiControls_InitModel(JonesUiControlsModel& model, JonesControlsConfig&
     model.bRumble  = stdControl_IsRumbleEnabled();
     model.bInvertX = sithModernCamera_GetInvertX();
     model.bInvertY = sithModernCamera_GetInvertY();
+    model.bInvertMouseX = sithModernCamera_GetInvertMouseX();
+    model.bInvertMouseY = sithModernCamera_GetInvertMouseY();
     model.bKeyboardModern = sithControl_IsModernKeyboardStyle();
     model.bGamepadModern  = sithControl_IsModernGamepadStyle();
     return true;
@@ -438,8 +440,11 @@ int JonesUiControls_Apply(JonesUiControlsModel& model, JonesControlsConfig& conf
     // absent until the player changes it.
     const bool bInvertXChanged = model.bInvertX != sithModernCamera_GetInvertX();
     const bool bInvertYChanged = model.bInvertY != sithModernCamera_GetInvertY();
+    const bool bInvertMouseXChanged = model.bInvertMouseX != sithModernCamera_GetInvertMouseX();
+    const bool bInvertMouseYChanged = model.bInvertMouseY != sithModernCamera_GetInvertMouseY();
 #endif
     sithModernCamera_SetInvertStick(model.bInvertX, model.bInvertY);
+    sithModernCamera_SetInvertMouse(model.bInvertMouseX, model.bInvertMouseY);
 #ifdef J3D_QOL_IMPROVEMENTS
     if ( bInvertXChanged )
     {
@@ -450,6 +455,16 @@ int JonesUiControls_Apply(JonesUiControlsModel& model, JonesControlsConfig& conf
     {
         static_cast<void>(stdConfig_SetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAY,
             model.bInvertY));
+    }
+    if ( bInvertMouseXChanged )
+    {
+        static_cast<void>(stdConfig_SetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEX,
+            model.bInvertMouseX));
+    }
+    if ( bInvertMouseYChanged )
+    {
+        static_cast<void>(stdConfig_SetBool(JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEY,
+            model.bInvertMouseY));
     }
 
     // Added: the per-device styles are stored individually; the old single key is no longer

@@ -150,8 +150,14 @@ namespace
         { "Field of view", "Sichtfeld" },
         { "Film grain", "Filmkorn" },
         { "Flickering firelight", "Flackerndes Feuerlicht" },
+        { "Flip left and right on the mouse camera. Needs the Modern keyboard & mouse style.",
+            "Kehrt links und rechts bei der Mauskamera um. Braucht den modernen Stil "
+            "f\xC3\xBCr Tastatur & Maus." },
         { "Flip left and right on the right stick's camera.",
             "Kehrt links und rechts bei der Kamera auf dem rechten Stick um." },
+        { "Flip up and down on the mouse camera. Needs the Modern keyboard & mouse style.",
+            "Kehrt oben und unten bei der Mauskamera um. Braucht den modernen Stil "
+            "f\xC3\xBCr Tastatur & Maus." },
         { "Flip up and down on the right stick's camera.",
             "Kehrt oben und unten bei der Kamera auf dem rechten Stick um." },
         { "Fog", "Nebel" },
@@ -191,6 +197,8 @@ namespace
         { "Interaction prompts", "Interaktionshinweise" },
         { "Invert X axis", "X-Achse umkehren" },
         { "Invert Y axis", "Y-Achse umkehren" },
+        { "Invert mouse X axis", "Maus-X-Achse umkehren" },
+        { "Invert mouse Y axis", "Maus-Y-Achse umkehren" },
         { "Jones3D EX closes the game and opens the setup.",
             "Jones3D EX beendet das Spiel und \xC3\xB6" "ffnet die Einrichtung." },
         { "KEYBOARD & MOUSE", "TASTATUR & MAUS" },

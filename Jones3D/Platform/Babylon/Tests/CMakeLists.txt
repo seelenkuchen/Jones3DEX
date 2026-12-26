@@ -22,6 +22,7 @@ add_executable(Jones3DUiPainterTests
     JonesUiStoreTest.cpp
     JonesUiControlsTest.cpp
     JonesUiControlsInvertTest.cpp
+    JonesUiControlsLayoutTest.cpp
     JonesUiButtonLayoutTest.cpp
     JonesUiActionIdsTest.cpp
     JonesHudOverlayTest.cpp
