@@ -10,6 +10,7 @@
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Display/JonesReticle.h>
 #include <Jones3D/Main/JonesFixedTick.h>
+#include <Jones3D/Main/JonesGamesaveStep.h>
 #include <Jones3D/Main/JonesLevel.h>
 #include <Jones3D/Main/JonesMain.h>
 #include <Jones3D/Main/jonesString.h>
@@ -3771,7 +3772,9 @@ int JonesHud_ShowExitGame(void)
             // stores the simulation state, not the interpolated pose.
             JonesFixedTick_EndDraw();
             sithGamesave_Save(aSaveGameFilename, 1);
-            if ( sithGamesave_Process() )
+            // Fixed: process the save through the shared step so the fixed-tick snapshots are
+            // re-captured afterwards.
+            if ( JonesGamesaveStep_ProcessSave() )
             {
                 const char* pNoSaveFormat = jonesString_GetString("JONES_STR_NOSAVE");
                 if ( pNoSaveFormat )

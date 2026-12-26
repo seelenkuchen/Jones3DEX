@@ -1,5 +1,6 @@
 #include "JonesMain.h"
 #include <Jones3D/Main/JonesFixedTick.h>
+#include <Jones3D/Main/JonesGamesaveStep.h>
 #include <Jones3D/Main/JonesMainSys.h>
 #include <Jones3D/Main/JonesQuickSave.h> // Added: the F5/F8 quick save and load keys
 
@@ -1864,11 +1865,12 @@ int JonesMain_ProcessGamesaveState(void)
     {
         case SITHGAMESAVE_SAVE:
         {
-            // Fixed: the game-over and exit dialogs reach this inside the fixed-tick draw bracket;
-            // end the drawn pose so the save stores the simulation state, not the interpolated one.
-            // A no-op between frames.
-            JonesFixedTick_EndDraw();
-            if ( sithGamesave_Process() )
+            // Fixed: the level-start autosave runs after the first fixed tick; the master cog's
+            // user0 changes simulation state when it starts the intro, and without re-capturing
+            // the snapshots the next drawn frame restored the pre-intro flags and the intro hung
+            // (GitHub #43). The game-over and exit dialogs also reach this inside the fixed-tick
+            // draw bracket; the step ends that pose before the save and syncs after it.
+            if ( JonesGamesaveStep_ProcessSave() )
             {
                 // Error
                 const char* pFormat = jonesString_GetString("JONES_STR_SAVEERROR");

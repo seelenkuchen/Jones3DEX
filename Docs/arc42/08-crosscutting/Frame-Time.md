@@ -738,3 +738,12 @@ arrived once the level's startup cogs had finished: `07_tem`'s intro takes its p
 request stays pending and runs on the first frame that has ticked, restoring the retail order.
 Restores, saves made later in the level and the measured-clock path (option off, Retail profile) are
 unchanged.
+
+`sithGamesave_Process` sends `user0` to the level's master cog, which starts the intro and changes
+simulation state outside any tick (it clears `SITH_TF_DISABLED` on Indy's stand-in). Because the
+deferred autosave now runs after the first tick, the current snapshot still held the pre-intro
+state, so the next `BeginDraw`/`EndDraw` restored the old flags and the intro waited for an actor
+that never moved (GitHub #43). `JonesGamesaveStep_ProcessSave` therefore ends the drawn pose,
+processes the save and re-captures the snapshots with `JonesFixedTick_SyncToSimulation`, even when
+the save failed because `user0` is sent either way; `JonesMain_ProcessGamesaveState`'s save case
+and the save-and-quit path both use it.

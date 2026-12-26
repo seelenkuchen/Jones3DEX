@@ -265,6 +265,98 @@ set_tests_properties(Jones3D.File PROPERTIES
     TIMEOUT 60
 )
 
+# Added: JonesGamesaveStep ends the fixed-tick draw, processes the pending save or restore and
+# re-captures the snapshots. The test renames the three calls to recording stubs so it checks the
+# order and that the process result is passed through on success and failure.
+add_executable(jonesGamesaveStepTests
+    JonesGamesaveStepTestRunner.c
+    JonesGamesaveStepTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesGamesaveStep.c"
+)
+
+target_include_directories(jonesGamesaveStepTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesGamesaveStepTests PRIVATE
+    JonesFixedTick_EndDraw=JonesGamesaveStepTest_EndDraw
+    JonesFixedTick_SyncToSimulation=JonesGamesaveStepTest_SyncToSimulation
+    sithGamesave_Process=JonesGamesaveStepTest_Process
+)
+
+if (APPLE OR MSVC)
+    target_link_libraries(jonesGamesaveStepTests PRIVATE
+        ${JONES3D_CAPTURE_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesGamesaveStepTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_CAPTURE_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+
+set_target_properties(jonesGamesaveStepTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesGamesaveStepTestRunner.c
+    JonesGamesaveStepTest.c
+)
+
+add_test(NAME Jones3D.GamesaveStep COMMAND jonesGamesaveStepTests)
+set_tests_properties(Jones3D.GamesaveStep PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: JonesGamesaveStep with the real fixed tick. The stub sithGamesave_Process clears
+# SITH_TF_DISABLED as the level intro does, and the next drawn frame must keep the flag clear.
+add_executable(jonesGamesaveStepFixedTickTests
+    JonesGamesaveStepFixedTickTestRunner.c
+    JonesGamesaveStepFixedTickTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesGamesaveStep.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesFixedTick.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesFixedTickAccumulator.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesFixedTickCameraSector.c"
+)
+
+target_include_directories(jonesGamesaveStepFixedTickTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesGamesaveStepFixedTickTests PRIVATE
+    sithGamesave_Process=JonesGamesaveStepFixedTickTest_Process
+)
+
+if (APPLE OR MSVC)
+    target_link_libraries(jonesGamesaveStepFixedTickTests PRIVATE
+        ${JONES3D_CAPTURE_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesGamesaveStepFixedTickTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_CAPTURE_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+
+set_target_properties(jonesGamesaveStepFixedTickTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesGamesaveStepFixedTickTestRunner.c
+    JonesGamesaveStepFixedTickTest.c
+)
+
+add_test(NAME Jones3D.GamesaveStepFixedTick COMMAND jonesGamesaveStepFixedTickTests)
+set_tests_properties(Jones3D.GamesaveStepFixedTick PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
 # Added: the video mode lookup JonesMain_FindClosestVideoMode (JonesMainTest.c). JonesMain.c needs
 # the rest of the application layer, so the test links the Jones3DGame objects and the platform
 # helpers of Platform/Null without its main(), like the Babylon column's Jones3D-headless. The

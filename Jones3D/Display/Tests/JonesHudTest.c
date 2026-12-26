@@ -144,7 +144,8 @@ static int J3DAPI JonesHudTest_GamesaveSave(const char* pFilename, int bOverwrit
     JonesHudTest_LogCall(JonesHudTest_Call_GamesaveSave);
     return 0;
 }
-static int JonesHudTest_GamesaveProcess(void)
+// Added: non-static so the separately compiled JonesGamesaveStep.c can call the stub.
+int JonesHudTest_GamesaveProcess(void)
 {
     JonesHudTest_LogCall(JonesHudTest_Call_GamesaveProcess);
     return 0;
@@ -1032,17 +1033,20 @@ TEST(JonesHud, ChoosingAWeaponFromTheMenuEndsTheDrawPoseFirst)
 }
 
 // Fixed: Save and quit runs inside the fixed-tick draw bracket; the save must store the simulation
-// state, so the drawn pose ends before the save is written.
+// state, so the drawn pose ends before the save is written. Processing the save re-captures the
+// fixed-tick snapshots through JonesGamesaveStep, which also ends the drawn pose (a no-op here).
 TEST(JonesHud, SaveAndQuitEndsTheDrawPoseBeforeSaving)
 {
     JonesHudTest_exitDialogResult = 1187;
 
     TEST_ASSERT_EQUAL_INT(1, JonesHud_ShowExitGame());
 
-    TEST_ASSERT_EQUAL_size_t(3, JonesHudTest_numCalls);
+    TEST_ASSERT_EQUAL_size_t(5, JonesHudTest_numCalls);
     TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_EndDraw, JonesHudTest_aCallLog[0]);
     TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_GamesaveSave, JonesHudTest_aCallLog[1]);
-    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_GamesaveProcess, JonesHudTest_aCallLog[2]);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_EndDraw, JonesHudTest_aCallLog[2]);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_GamesaveProcess, JonesHudTest_aCallLog[3]);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_SyncToSimulation, JonesHudTest_aCallLog[4]);
     TEST_ASSERT_EQUAL_INT(1, JonesHud_bExitActivated);
 }
 
