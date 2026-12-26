@@ -15,13 +15,28 @@ static bool sithQuickSelect_IsPlayerThing(const SithThing* pThing)
         && pThing->thingInfo.actorInfo.pPlayer;
 }
 
+bool J3DAPI sithQuickSelect_CarriesHealthItem(SithThing* pThing, int itemId)
+{
+    if ( !sithQuickSelect_IsPlayerThing(pThing)
+        || !sithHealthChoice_IsValidItem(itemId) )
+    {
+        return false;
+    }
+
+    return sithInventory_GetInventory(pThing, (size_t)itemId) != 0.0f
+        && sithInventory_IsInventoryAvailableOrDisabled(pThing, (size_t)itemId);
+}
+
 static bool sithQuickSelect_CanUseHealthItem(SithThing* pThing, int itemId,
     bool bIgnoreDisabled)
 {
+    if ( bIgnoreDisabled )
+    {
+        return sithQuickSelect_CarriesHealthItem(pThing, itemId);
+    }
+
     return sithInventory_GetInventory(pThing, (size_t)itemId) != 0.0f
-        && (bIgnoreDisabled
-            ? sithInventory_IsInventoryAvailableOrDisabled(pThing, (size_t)itemId)
-            : sithInventory_IsInventoryAvailable(pThing, (size_t)itemId));
+        && sithInventory_IsInventoryAvailable(pThing, (size_t)itemId);
 }
 
 static int sithQuickSelect_GetHealthItemFrom(SithThing* pThing, bool bIgnoreDisabled)

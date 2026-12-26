@@ -16,6 +16,11 @@ J3D_EXTERN_C_START
 // when there is none. Changes no state.
 int J3DAPI sithQuickSelect_GetHealthItem(SithThing* pThing);
 
+// Added: true when the player carries the health item, ignoring the temporary disabled bit (the
+// D-pad display's test). False for NULL, a non-player, an invalid item id or an unowned item.
+// Changes no state.
+bool J3DAPI sithQuickSelect_CarriesHealthItem(SithThing* pThing, int itemId);
+
 // Added: the inventory id the D-pad display shows for health: when the healing item choice is
 // active and set, that item if it is owned and available ignoring the disabled bit, otherwise
 // the first owned and available one in the order 39 small herbs, 49 small health pack, 38 big

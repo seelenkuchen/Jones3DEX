@@ -84,6 +84,7 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheel.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponPendingKey.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponSlotsGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHealthChoiceGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelAllowed.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelCount.c"
