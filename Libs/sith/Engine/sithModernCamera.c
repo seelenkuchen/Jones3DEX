@@ -27,6 +27,8 @@ static float sithModernCamera_snapTime;
 static bool  sithModernCamera_bHoldLook; // Added: the weapon wheel's mouse part holds the look inputs
 static bool  sithModernCamera_bInvertX; // Added: invert the right stick's camera axes
 static bool  sithModernCamera_bInvertY; // Added
+static bool  sithModernCamera_bInvertMouseX; // Added: invert the mouse look axes
+static bool  sithModernCamera_bInvertMouseY; // Added
 
 static float sithModernCamera_ReadStickAxis(size_t numJoysticks, size_t axisIndex)
 {
@@ -97,6 +99,8 @@ void sithModernCamera_ResetGlobals(void)
     sithModernCamera_bHoldLook      = false; // Added
     sithModernCamera_bInvertX       = false; // Added
     sithModernCamera_bInvertY       = false; // Added
+    sithModernCamera_bInvertMouseX  = false; // Added
+    sithModernCamera_bInvertMouseY  = false; // Added
 }
 
 // Added: hold or release the look inputs; reset turns the hold off.
@@ -128,6 +132,31 @@ bool J3DAPI sithModernCamera_GetInvertX(void)
 bool J3DAPI sithModernCamera_GetInvertY(void)
 {
     return sithModernCamera_bInvertY;
+}
+
+// Added: invert the mouse look axes. The setting is a QOL option; a non-QOL build ignores the
+// setter and reports both off.
+void J3DAPI sithModernCamera_SetInvertMouse(bool bInvertX, bool bInvertY)
+{
+#ifdef J3D_QOL_IMPROVEMENTS
+    sithModernCamera_bInvertMouseX = bInvertX;
+    sithModernCamera_bInvertMouseY = bInvertY;
+#else
+    J3D_UNUSED(bInvertX);
+    J3D_UNUSED(bInvertY);
+    sithModernCamera_bInvertMouseX = false;
+    sithModernCamera_bInvertMouseY = false;
+#endif
+}
+
+bool J3DAPI sithModernCamera_GetInvertMouseX(void)
+{
+    return sithModernCamera_bInvertMouseX;
+}
+
+bool J3DAPI sithModernCamera_GetInvertMouseY(void)
+{
+    return sithModernCamera_bInvertMouseY;
 }
 
 float J3DAPI sithModernCamera_GetYaw(void)
@@ -334,6 +363,18 @@ bool J3DAPI sithModernCamera_Update(const SithCamera* pCamera, const SithThing* 
     // Look snap below and the camera follow still run.
     float mouseX = sithControl_GetAxis(SITHCONTROL_MOUSETURN);
     float mouseY = sithControl_GetAxis(SITHCONTROL_PITCH);
+
+    // Added: the mouse invert switches flip the look axes once, after they are read and before
+    // the look hold. The stick switches stay separate.
+    if ( sithModernCamera_bInvertMouseX )
+    {
+        mouseX = -mouseX;
+    }
+    if ( sithModernCamera_bInvertMouseY )
+    {
+        mouseY = -mouseY;
+    }
+
     if ( sithModernCamera_bHoldLook ) // Added: weapon wheel holds the look inputs at zero
     {
         stickX = 0.0f;

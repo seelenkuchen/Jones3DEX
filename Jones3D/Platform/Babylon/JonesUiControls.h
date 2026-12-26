@@ -66,6 +66,8 @@ struct JonesUiControlsModel
     bool bRumble = false;
     bool bInvertX = false; // Added: invert the right stick's camera X axis
     bool bInvertY = false; // Added: invert the right stick's camera Y axis
+    bool bInvertMouseX = false; // Added: invert the mouse look X axis
+    bool bInvertMouseY = false; // Added: invert the mouse look Y axis
     bool bKeyboardModern = false; // Added: keyboard and mouse style, 0 Modern/1 Classic on screen
     bool bGamepadModern = false;  // Added: gamepad style, 0 Modern/1 Classic on screen
     std::vector<std::string> deleteFiles;
@@ -84,6 +86,8 @@ struct JonesUiControlsLayout
     std::size_t list = babylon::ui::kNoWidget;
     std::size_t mouse = babylon::ui::kNoWidget;
     std::size_t keyboardStyle = babylon::ui::kNoWidget;
+    std::size_t invertMouseY = babylon::ui::kNoWidget;
+    std::size_t invertMouseX = babylon::ui::kNoWidget;
     std::size_t gamepadStyle = babylon::ui::kNoWidget;
     std::size_t invertY = babylon::ui::kNoWidget;
     std::size_t invertX = babylon::ui::kNoWidget;

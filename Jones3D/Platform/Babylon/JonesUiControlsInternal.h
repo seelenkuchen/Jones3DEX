@@ -30,6 +30,8 @@ namespace JonesUiControlsInternal
     inline constexpr const char* kJonesControlsClassicText    = "Classic";           // TODO: [COMPAT]
     inline constexpr const char* kJonesControlsInvertYText    = "Invert Y axis";     // TODO: [COMPAT]
     inline constexpr const char* kJonesControlsInvertXText    = "Invert X axis";     // TODO: [COMPAT]
+    inline constexpr const char* kJonesControlsInvertMouseYText = "Invert mouse Y axis"; // TODO: [COMPAT]
+    inline constexpr const char* kJonesControlsInvertMouseXText = "Invert mouse X axis"; // TODO: [COMPAT]
     inline constexpr const char* kJonesControlsRumbleText     = "Rumble";            // TODO: [COMPAT]
     inline constexpr const char* kJonesControlsResetText      = "Reset to defaults"; // TODO: [COMPAT]
     inline constexpr const char* kJonesControlsResetQuestionText =

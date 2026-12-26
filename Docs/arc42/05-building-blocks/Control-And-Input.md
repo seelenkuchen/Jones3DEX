@@ -246,8 +246,9 @@ The free camera is world-anchored in `sithModernCamera`: right-stick motion orbi
 gamepad style and mouse motion in the Modern keyboard and mouse style (where the mouse X/Y axes are
 bound to `MOUSETURN`/`PITCH`), the original camera collision stays, and a camera set by a COG script
 or cutscene wins while active. `engine.input.invertCameraX` and `engine.input.invertCameraY` (both
-off by default, QOL builds only) flip the right stick's left/right and up/down camera axes; the
-mouse, target lock, snap and follow are unchanged.
+off by default, QOL builds only) flip the right stick's left/right and up/down camera axes, and
+`engine.input.invertMouseX` and `engine.input.invertMouseY` do the same for the mouse camera; the
+classic mouse bindings, target lock, snap and follow are unchanged.
 Quick-step is a held modifier, RB or Left Alt, plus a direction. The camera-relative push is
 resolved to the nearest of Indy's four directions: left and right play the original sidestep force
 move; forward and back play one shared timed step over the sidestep's 0.1-unit travel. The timed

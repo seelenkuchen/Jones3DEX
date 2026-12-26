@@ -13,6 +13,8 @@ J3D_EXTERN_C_START
 #define JONESCONTROL_CFG_ENGINE_INPUT_RUMBLE "engine.input.rumble"
 #define JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAX "engine.input.invertCameraX"
 #define JONESCONTROL_CFG_ENGINE_INPUT_INVERTCAMERAY "engine.input.invertCameraY"
+#define JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEX "engine.input.invertMouseX"
+#define JONESCONTROL_CFG_ENGINE_INPUT_INVERTMOUSEY "engine.input.invertMouseY"
 
 int JonesControl_Startup(void);
 void JonesControl_Shutdown(void);

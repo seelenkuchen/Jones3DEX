@@ -369,13 +369,15 @@ TEST_CASE("the Controls tab reads and writes the per-device control styles")
     ui::Ui ui(painter, testContext.cvars);
 
     // Controls tab focus order (the scheme list is empty, so the Controller and Keyboard & Mouse
-    // buttons are disabled): Scheme, New, Mouse camera, Keyboard & mouse style, Gamepad style,
-    // Invert Y axis, Invert X axis, Rumble, Apply.
+    // buttons are disabled): Scheme, New, Mouse camera, Keyboard & mouse style, Invert mouse Y
+    // axis, Invert mouse X axis, Gamepad style, Invert Y axis, Invert X axis, Rumble, Apply.
     testContext.platform.PushKey(platform::Key::E);     // Controls
     testContext.platform.PushKey(platform::Key::Down);  // New
     testContext.platform.PushKey(platform::Key::Down);  // Mouse camera
     testContext.platform.PushKey(platform::Key::Down);  // Keyboard & mouse style
     testContext.platform.PushKey(platform::Key::Right); // Modern -> Classic
+    testContext.platform.PushKey(platform::Key::Down);  // Invert mouse Y axis
+    testContext.platform.PushKey(platform::Key::Down);  // Invert mouse X axis
     testContext.platform.PushKey(platform::Key::Down);  // Gamepad style
     testContext.platform.PushKey(platform::Key::Left);  // Classic -> Modern
     testContext.platform.PushKey(platform::Key::Down);  // Invert Y axis

@@ -284,14 +284,28 @@ babylon::ui::Screen JonesUiControls_BuildOptionsTabScreen(const JonesUiControlsM
     // Enhanced options, so a Retail profile or a non-QOL build locks them.
 #ifdef J3D_QOL_IMPROVEMENTS
     const bool bStyleEnabled = true;
+    const bool bInvertEnabled = true;
 #else
     const bool bStyleEnabled = false;
+    const bool bInvertEnabled = false;
 #endif
     layout.keyboardStyle = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Choice{
         JonesUiText_Get(kJonesControlsKeyboardStyleText), std::string(),
         { kJonesControlsModernText, JonesUiText_Get(kJonesControlsClassicText) }, bStyleEnabled,
         model.bKeyboardModern ? 0u : 1u });
+
+    // Added: the mouse look invert rows sit under the keyboard and mouse style. They are QOL
+    // options, disabled in a non-QOL build like the style rows and never locked in Retail.
+    layout.invertMouseY = screen.widgets.size();
+    screen.widgets.emplace_back(babylon::ui::Toggle{
+        JonesUiText_Get(kJonesControlsInvertMouseYText), std::string(), bInvertEnabled,
+        model.bInvertMouseY });
+
+    layout.invertMouseX = screen.widgets.size();
+    screen.widgets.emplace_back(babylon::ui::Toggle{
+        JonesUiText_Get(kJonesControlsInvertMouseXText), std::string(), bInvertEnabled,
+        model.bInvertMouseX });
 
     layout.gamepadStyle = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Choice{
@@ -301,11 +315,6 @@ babylon::ui::Screen JonesUiControls_BuildOptionsTabScreen(const JonesUiControlsM
 
     // Added: the right stick camera invert rows sit under the gamepad style. They are QOL
     // options, disabled in a non-QOL build like the style rows and never locked in Retail.
-#ifdef J3D_QOL_IMPROVEMENTS
-    const bool bInvertEnabled = true;
-#else
-    const bool bInvertEnabled = false;
-#endif
     layout.invertY = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Toggle{
         JonesUiText_Get(kJonesControlsInvertYText), std::string(), bInvertEnabled,
@@ -490,6 +499,15 @@ void JonesUiControls_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId
         {
             model.bGamepadModern = style == 0;
         }
+    }
+
+    if ( layout.invertMouseY != babylon::ui::kNoWidget )
+    {
+        static_cast<void>(ReadToggle(ui, screen, layout.invertMouseY, model.bInvertMouseY));
+    }
+    if ( layout.invertMouseX != babylon::ui::kNoWidget )
+    {
+        static_cast<void>(ReadToggle(ui, screen, layout.invertMouseX, model.bInvertMouseX));
     }
 
     if ( layout.invertY != babylon::ui::kNoWidget )
