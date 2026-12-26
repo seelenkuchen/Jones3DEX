@@ -14,6 +14,17 @@
 static bool JonesQuickSave_bF5Active = false;
 static bool JonesQuickSave_bF8Active = false;
 
+bool JonesQuickSave_IsAllowed(void)
+{
+    if ( !jonesCog_g_bEnableGamesave )
+    {
+        return false;
+    }
+
+    const char* pCurFilename = NULL;
+    return sithGamesave_GetState(&pCurFilename) == SITHGAMESAVE_NONE;
+}
+
 void JonesQuickSave_ResetGlobals(void)
 {
     // Added: a key held across a reset must be released before it acts, so seed the press edge
@@ -44,13 +55,7 @@ void JonesQuickSave_ProcessFrame(void)
     // key messages; poll them once per rendered frame instead. Refuse where the pause menu
     // cannot open (dead, cutscene, loading, inventory, console, paused), while saving is
     // disabled, or while a save or restore is pending.
-    if ( !jonesCog_g_bEnableGamesave || !JonesMain_CanOpenPauseMenu() )
-    {
-        return;
-    }
-
-    const char* pCurFilename = NULL;
-    if ( sithGamesave_GetState(&pCurFilename) != SITHGAMESAVE_NONE )
+    if ( !JonesQuickSave_IsAllowed() || !JonesMain_CanOpenPauseMenu() )
     {
         return;
     }

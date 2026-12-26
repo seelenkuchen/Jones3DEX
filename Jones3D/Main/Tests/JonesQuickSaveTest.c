@@ -353,6 +353,32 @@ TEST(JonesQuickSave, PendingSaveOrRestoreRefusesBothKeysUntilReleased)
     }
 }
 
+
+TEST(JonesQuickSave, IsAllowedRequiresEnabledAndNoPendingSaveOrRestore)
+{
+    jonesCog_g_bEnableGamesave      = 1;
+    JonesQuickSaveTest_gamesaveState = SITHGAMESAVE_NONE;
+    TEST_ASSERT_TRUE(JonesQuickSave_IsAllowed());
+
+    // Any non-zero value counts as enabled, like the original flag.
+    jonesCog_g_bEnableGamesave = 3;
+    TEST_ASSERT_TRUE(JonesQuickSave_IsAllowed());
+
+    jonesCog_g_bEnableGamesave = 0;
+    TEST_ASSERT_FALSE(JonesQuickSave_IsAllowed());
+
+    jonesCog_g_bEnableGamesave = 1;
+    const int aStates[2] = { SITHGAMESAVE_SAVE, SITHGAMESAVE_RESTORE };
+    for ( size_t i = 0; i < STD_ARRAYLEN(aStates); ++i )
+    {
+        JonesQuickSaveTest_gamesaveState = aStates[i];
+        TEST_ASSERT_FALSE(JonesQuickSave_IsAllowed());
+    }
+
+    JonesQuickSaveTest_gamesaveState = SITHGAMESAVE_NONE;
+    TEST_ASSERT_TRUE(JonesQuickSave_IsAllowed());
+}
+
 TEST_GROUP_RUNNER(JonesQuickSave)
 {
     RUN_TEST_CASE(JonesQuickSave, PressEdgeCallsSaveOnceAndHoldingDoesNotRepeat);
@@ -363,4 +389,5 @@ TEST_GROUP_RUNNER(JonesQuickSave)
     RUN_TEST_CASE(JonesQuickSave, DeveloperGammaBindingOnF5TakesTheKey);
     RUN_TEST_CASE(JonesQuickSave, DisabledOrBlockedStateRefusesBothKeysUntilReleased);
     RUN_TEST_CASE(JonesQuickSave, PendingSaveOrRestoreRefusesBothKeysUntilReleased);
+    RUN_TEST_CASE(JonesQuickSave, IsAllowedRequiresEnabledAndNoPendingSaveOrRestore);
 }

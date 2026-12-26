@@ -253,6 +253,7 @@ namespace
         { "Pull", "Ziehen" },
         { "Push", "Schieben" },
         { "Push | Pull", "Schieben | Ziehen" },
+        { "QUICK SAVE", "Schnellspeichern" },
         { "Quick whip", "Direkte Peitsche" },
         { "RESUME", "FORTSETZEN" },
         { "Rays of light from the sky. Higher is stronger. Takes effect after a restart.",

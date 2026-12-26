@@ -87,6 +87,10 @@ across a refusal, a reset or a load waits for a release before it acts again. A 
 quick save file logs an error with its path and leaves the current level running; F8 never falls
 back to another save file. F5 and F8 on the same frame save only.
 
+The pause menu's Quick Save row runs the same F5 handler and slot; it is greyed out, and skipped by
+focus, while saving is disabled or a save or restore is pending. The thumbnail captured before the
+menu opened is kept for the pending save, so the save list shows the game, not the menu.
+
 Architecturally, the defaults are still data baked into code rather than an external action-map asset. The runtime config system changes where those bindings are stored and reloaded, but the underlying action model is still the original one.
 
 ## Platform Device Layer

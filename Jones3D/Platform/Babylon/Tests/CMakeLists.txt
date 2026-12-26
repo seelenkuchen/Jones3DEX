@@ -97,6 +97,9 @@ add_executable(Jones3DUiPainterTests
     # Added: the release table the menu language detection reads through JonesMain_GetDataRelease;
     # the test stubs that getter, so only this table module is compiled in.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Main/JonesData.c"
+    # Added: the pause menu's Quick Save row asks the F5 quick save module whether saving is
+    # allowed.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Main/JonesQuickSave.c"
     # Added: the sound layer compiled with J3D_TEST, so the Game Over case can install a synthetic
     # sound bank without a game asset. The library's copy is not pulled because this object
     # defines every Sound function.
@@ -104,6 +107,12 @@ add_executable(Jones3DUiPainterTests
 )
 
 target_compile_definitions(Jones3DUiPainterTests PRIVATE J3D_TEST)
+
+# Added: the pause menu tests set the pending save/restore state the Quick Save row checks
+# without writing a save file; only the quick save module's sithGamesave_GetState is replaced.
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../../../Main/JonesQuickSave.c" PROPERTY COMPILE_DEFINITIONS
+    sithGamesave_GetState=JonesUiPauseMenuTest_GetState
+)
 
 target_include_directories(Jones3DUiPainterTests PRIVATE
     "${JONES3D_UI_TEST_ROOT}"
