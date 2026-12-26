@@ -3,6 +3,7 @@
 // loads the two button icons through the host cache, and draws only through the frame painter.
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelSlotsHint.h>
 
+#include <Jones3D/Platform/Babylon/JonesHealthPageWidget.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelHint.h>
 #include <Jones3D/Display/JonesWeaponWheelGame.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
@@ -26,7 +27,7 @@ namespace
 
     bool JonesWeaponWheelSlotsHint_ShouldShow(void)
     {
-        if ( !JonesWeaponWheelGame_IsPadActive() )
+        if ( !JonesWeaponWheelGame_IsPadActive() || JonesHealthPageWidget_IsShown() )
         {
             return false;
         }
@@ -173,7 +174,8 @@ namespace
     std::size_t JonesWeaponWheelSlotsHint_BuildAssignedIcons(const Geometry& geometry,
         float scale, AssignedIcon* pOut, std::size_t maxIcons)
     {
-        if ( !pOut || maxIcons == 0u || !JonesWeaponWheelGame_IsPadActive() )
+        if ( !pOut || maxIcons == 0u || !JonesWeaponWheelGame_IsPadActive()
+            || JonesHealthPageWidget_IsShown() )
         {
             return 0u;
         }

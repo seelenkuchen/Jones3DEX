@@ -6,11 +6,12 @@
 #define JONES3D_DISPLAY_JONESHEALTHPAGE_H
 #include <j3dcore/j3d.h>
 #include <Jones3D/Display/JonesWheelPointing.h>
+#include <sith/Gameplay/sithHealthChoice.h>
 #include <stdbool.h>
 
 J3D_EXTERN_C_START
 
-#define JONESHEALTHPAGE_NUMPLACES 5
+#define JONESHEALTHPAGE_NUMPLACES SITHHEALTHCHOICE_NUMITEMS
 
 typedef struct sJonesHealthPagePlaceInput
 {

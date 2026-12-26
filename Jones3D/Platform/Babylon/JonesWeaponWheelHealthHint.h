@@ -1,6 +1,7 @@
-// Added: the weapon wheel's healing line. Shown below the slot hint for the whole time a
-// pad-opened wheel is open and the pad part is active, it names the bound health button and the
-// current healing choice. Its icons are loaded in Prepare, so Draw loads nothing.
+// Added: the weapon wheel's two hint lines. On the weapon page the first line is the slot hint
+// and the second names the health button ("Healing items"); on the healing page the first names
+// what pressing health does on the marked item and the second returns to weapons. A line whose
+// pad button is unbound is hidden. Icons are loaded in Prepare, so Draw loads nothing.
 #ifndef JONES3D_PLATFORM_BABYLON_JONESWEAPONWHEELHEALTHHINT_H
 #define JONES3D_PLATFORM_BABYLON_JONESWEAPONWHEELHEALTHHINT_H
 #ifndef __cplusplus
@@ -13,33 +14,41 @@
 
 #include <string>
 
-// Resolves the bound health button for the last used pad and loads its icon.
+// Resolves the bound health and lighter buttons for the last used pad and loads their icons.
 void JonesWeaponWheelHealthHint_Prepare(JonesHudWidgetFrame& frame);
 
-// Draws "<icon> Healing: <choice>" directly below the slot hint while a pad-opened wheel is
-// open and a pad button is bound to health. A chosen item that is not carried is drawn dimmed.
+// Draws the two hint lines that belong to the current wheel page while a pad-opened wheel is
+// open.
 void JonesWeaponWheelHealthHint_Draw(JonesHudWidgetFrame& frame, float fade);
 
-// Forgets the cached icon and binding when the host drops its painter and icon cache.
+// Forgets the cached icons and bindings when the host drops its painter and icon cache.
 void JonesWeaponWheelHealthHint_Reset(void);
+
+// The loaded health button icon, for the healing page's set-item badge. 0 before Prepare loaded
+// a bound icon.
+babylon::ui::ImageId JonesWeaponWheelHealthHint_GetHealthIcon(void);
 
 #ifdef J3D_TEST
 #include <Jones3D/Platform/Babylon/JonesControlSchemes.h>
 
 #include <babylon/ui/Painter.h>
 
-struct JonesWeaponWheelHealthHintLayoutForTest
+struct JonesWeaponWheelHealthHintLineForTest
 {
     bool bShown = false;
     bool bBound = false;
     bool bHasIcon = false;
-    bool bDimmed = false;
     std::string text;
     std::string path;
     babylon::ui::Rect backdrop;
     babylon::ui::Rect iconRect;
     babylon::ui::Rect textRect;
     babylon::ui::Color textColor;
+};
+
+struct JonesWeaponWheelHealthHintLayoutForTest
+{
+    JonesWeaponWheelHealthHintLineForTest aLines[2];
 };
 
 // Test seam: uses a scheme instead of the loaded active scheme, shared with the slot hint.

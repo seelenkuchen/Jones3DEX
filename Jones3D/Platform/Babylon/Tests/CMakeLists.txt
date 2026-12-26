@@ -32,7 +32,11 @@ add_executable(Jones3DUiPainterTests
     JonesHudWheelShapesTest.cpp
     JonesPadControlTest.cpp
     JonesWeaponWheelSlotsHintTest.cpp
+    JonesWeaponWheelHealthHintTest.cpp
     JonesWeaponWheelWidgetTest.cpp
+    JonesHealthPageWidgetTest.cpp
+    JonesHealthPageSetIconTest.cpp
+    JonesHealthPageSampleTest.cpp
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiAssets.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiSkin.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiPrompts.cpp"
@@ -78,6 +82,8 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudWheelShapes.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesPadControl.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelLayout.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCanvas.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthPageWidget.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelSlotsHint.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelHealthHint.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelWidget.cpp"

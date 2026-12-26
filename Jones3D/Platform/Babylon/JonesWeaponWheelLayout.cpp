@@ -11,6 +11,9 @@
 
 namespace JonesWeaponWheelLayout
 {
+    static_assert(HalfAngleDegrees(kPlaceStepDegrees) == kHalfAngle,
+        "the generic half angle must keep the weapon wheel geometry exact");
+
     namespace
     {
         constexpr float kDegreesToRadians = 3.14159265358979323846f / 180.0f;
@@ -30,11 +33,12 @@ namespace JonesWeaponWheelLayout
             return std::fabs(diff) <= half;
         }
 
-        void SegmentRelativeBounds(int place, float& minX, float& maxX, float& minY,
-            float& maxY)
+        void SegmentRelativeBounds(int place, int placeCount, float stepDegrees,
+            float& minX, float& maxX, float& minY, float& maxY)
         {
-            const float center = static_cast<float>(place) * kPlaceStepDegrees;
-            const float aAngles[2] = { center - kHalfAngle, center + kHalfAngle };
+            const float center = PlaceAngleDegrees(place, placeCount, stepDegrees);
+            const float halfAngle = HalfAngleDegrees(stepDegrees);
+            const float aAngles[2] = { center - halfAngle, center + halfAngle };
             const float aCardinals[4] = { 0.0f, 90.0f, 180.0f, 270.0f };
             float angles[6];
             int numAngles = 0;
@@ -44,7 +48,7 @@ namespace JonesWeaponWheelLayout
             }
             for ( float cardinal : aCardinals )
             {
-                if ( AngleInRange(cardinal, center, kHalfAngle) )
+                if ( AngleInRange(cardinal, center, halfAngle) )
                 {
                     angles[numAngles++] = cardinal;
                 }
@@ -135,14 +139,28 @@ namespace JonesWeaponWheelLayout
         };
     }
 
+    float PlaceAngleDegrees(int place, int placeCount, float stepDegrees)
+    {
+        const int wrapped = placeCount > 0 ? (place % placeCount + placeCount) % placeCount
+            : place;
+        return static_cast<float>(wrapped) * stepDegrees;
+    }
+
     SegmentGeometry MakeSegmentGeometry(const Geometry& geometry, int place)
+    {
+        return MakeSegmentGeometry(geometry, place, JONESWEAPONWHEEL_NUMPLACES,
+            kPlaceStepDegrees);
+    }
+
+    SegmentGeometry MakeSegmentGeometry(const Geometry& geometry, int place, int placeCount,
+        float stepDegrees)
     {
         SegmentGeometry out;
         float minX = 0.0f;
         float maxX = 0.0f;
         float minY = 0.0f;
         float maxY = 0.0f;
-        SegmentRelativeBounds(place, minX, maxX, minY, maxY);
+        SegmentRelativeBounds(place, placeCount, stepDegrees, minX, maxX, minY, maxY);
 
         const long x0 = static_cast<long>(std::floor(
             static_cast<double>(geometry.centerX + minX) * geometry.pixelScale));
@@ -182,7 +200,14 @@ namespace JonesWeaponWheelLayout
 
     babylon::ui::Rect IconRect(const Geometry& geometry, int place, bool bPointed)
     {
-        const float angle = static_cast<float>(place) * kPlaceStepDegrees
+        return IconRect(geometry, place, bPointed, JONESWEAPONWHEEL_NUMPLACES,
+            kPlaceStepDegrees);
+    }
+
+    babylon::ui::Rect IconRect(const Geometry& geometry, int place, bool bPointed,
+        int placeCount, float stepDegrees)
+    {
+        const float angle = PlaceAngleDegrees(place, placeCount, stepDegrees)
             * kDegreesToRadians;
         const float x = geometry.centerX + kIconRadius * std::sin(angle);
         const float y = geometry.centerY - kIconRadius * std::cos(angle);

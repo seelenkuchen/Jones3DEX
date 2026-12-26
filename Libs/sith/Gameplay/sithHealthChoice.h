@@ -35,7 +35,8 @@ void sithHealthChoice_Restore(int itemId);
 // is.
 void sithHealthChoice_Reset(void);
 
-// Added: sets the choice; an invalid id becomes automatic (0). Not saved.
+// Added: sets the choice; an invalid id becomes automatic (0). The choice is saved in the HEAL
+// block; only the use request and the active flag are not saved.
 void sithHealthChoice_Set(int itemId);
 
 // Added: the choice only counts while active. Default inactive; the game layer sets it while

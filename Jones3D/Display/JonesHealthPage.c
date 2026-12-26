@@ -4,15 +4,6 @@
 
 #include <stddef.h>
 
-static const int JonesHealthPage_aItems[JONESHEALTHPAGE_NUMPLACES] =
-{
-    39, // Herbs small
-    49, // Health pack small
-    38, // Herbs big
-    48, // Health pack big
-    46, // Poison kit
-};
-
 static void JonesHealthPage_Close(JonesHealthPage* pPage)
 {
     pPage->bShown = false;
@@ -37,7 +28,7 @@ int JonesHealthPage_GetItem(int place)
         return 0;
     }
 
-    return JonesHealthPage_aItems[place];
+    return sithHealthChoice_aItems[place];
 }
 
 void JonesHealthPage_Reset(JonesHealthPage* pPage)
@@ -92,7 +83,7 @@ JonesHealthPageResult JonesHealthPage_Update(JonesHealthPage* pPage,
             && place >= 0 && place < JONESHEALTHPAGE_NUMPLACES;
         if ( bMarked )
         {
-            const int itemId = JonesHealthPage_aItems[place];
+            const int itemId = sithHealthChoice_aItems[place];
             if ( itemId == pInput->setItem )
             {
                 // The already set item goes back to automatic, also when it is used up.
@@ -128,7 +119,7 @@ JonesHealthPageResult JonesHealthPage_Update(JonesHealthPage* pPage,
             && pInput->aPlaces[place].bUsable
             && !pPage->bSuppressUse )
         {
-            const int itemId = JonesHealthPage_aItems[place];
+            const int itemId = sithHealthChoice_aItems[place];
             result = JONESHEALTHPAGE_RESULT_USE;
             JonesHealthPage_SetOutput(pOutput, result, itemId);
         }

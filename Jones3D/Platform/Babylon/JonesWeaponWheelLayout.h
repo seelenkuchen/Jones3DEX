@@ -22,6 +22,9 @@ namespace JonesWeaponWheelLayout
     inline constexpr float kOuterRadius      = 173.3f;
     inline constexpr float kPlaceStepDegrees = 30.0f;
     inline constexpr float kHalfAngle        = 14.2f;
+    // The angular gap between two neighbouring segments; the five-place healing page uses the
+    // same gap with its 72 degree step.
+    inline constexpr float kSegmentGapDegrees = 1.6f;
     inline constexpr float kIconRadius       = 130.7f;
     inline constexpr float kIconBox          = 53.3f;
     inline constexpr float kIconBoxPointed   = 63.3f;
@@ -64,9 +67,23 @@ namespace JonesWeaponWheelLayout
         float pixelScale);
     babylon::ui::Rect ScaledRect(const babylon::ui::Rect& rect, const Geometry& geometry,
         float scale);
+    inline constexpr float HalfAngleDegrees(float stepDegrees)
+    {
+        return stepDegrees * 0.5f - kSegmentGapDegrees * 0.5f;
+    }
+
+    // The centre angle of a place in degrees clockwise from the top.
+    float PlaceAngleDegrees(int place, int placeCount, float stepDegrees);
+
+    // The weapon wheel's twelve-place geometry, kept as the convenience overloads.
     SegmentGeometry MakeSegmentGeometry(const Geometry& geometry, int place);
-    babylon::ui::Rect DiscRect(const Geometry& geometry);
     babylon::ui::Rect IconRect(const Geometry& geometry, int place, bool bPointed);
+    // The same geometry for any ring of placeCount equal segments of stepDegrees.
+    SegmentGeometry MakeSegmentGeometry(const Geometry& geometry, int place, int placeCount,
+        float stepDegrees);
+    babylon::ui::Rect DiscRect(const Geometry& geometry);
+    babylon::ui::Rect IconRect(const Geometry& geometry, int place, bool bPointed,
+        int placeCount, float stepDegrees);
     int PointedPlace(const JonesWeaponWheelState* pState,
         const JonesWeaponWheelSnapshot* pSnapshot);
     NameLayout MakeNameLayout(const babylon::ui::Painter& painter, babylon::ui::FontId font,
