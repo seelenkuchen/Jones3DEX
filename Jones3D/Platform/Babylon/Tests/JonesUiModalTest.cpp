@@ -32,6 +32,7 @@
 
 #include <std/Babylon/stdBabylon.h>
 #include <std/Babylon/stdBabylonEvents.h>
+#include <std/Babylon/stdBabylonMouseCapture.h>
 
 #include <cstring>
 #include <string>
@@ -559,4 +560,64 @@ TEST_CASE("the modal loop omits Back when the screen has no back result")
         platform::KeyChanged{ 1, platform::Key::Enter, true, false });
     CHECK(JonesUiModal_RunHandled(ui, &painter, screen, Identity, handler) == 0);
     CHECK(labels == std::vector<std::string>{ "Select" });
+}
+
+TEST_CASE("the modal loop releases the captured pointer before its first event and keeps it free when nested")
+{
+    TestContext testContext;
+    std::unique_ptr<platform::Window> pWindow =
+        testContext.platform.createWindow({ "capture modal", { 640, 480 }, false });
+    REQUIRE(pWindow);
+    testContext.context.pWindow = pWindow.get();
+
+    // A captured gameplay pointer, as the first controls read of a gameplay frame leaves it.
+    stdBabylonMouseCapture_Reset();
+    static_cast<void>(stdBabylonMouseCapture_ControlsRead(true));
+    REQUIRE(pWindow->relativeMouse());
+
+    ui::NullPainter painter;
+    cvars::Registry cvars;
+    ui::Ui ui(painter, cvars);
+    REQUIRE(ui.setSkin(JonesUiSkin_Create(0, 0, &painter)));
+
+    ui::Screen outer;
+    outer.title      = "Outer";
+    outer.widgets    = { ui::Button{ "One", 1, true } };
+    outer.backResult = 2;
+
+    bool bNested              = false;
+    bool bReleasedInHandler   = false;
+    const JonesUiModalEventHandler handler = [&](ui::Ui& uiRef, ui::ScreenId,
+        const ui::UiEvent& event) -> bool
+    {
+        if ( !std::get_if<ui::ActionPressed>(&event) )
+        {
+            return false;
+        }
+
+        if ( !bNested )
+        {
+            bNested             = true;
+            bReleasedInHandler  = !pWindow->relativeMouse();
+            testContext.platform.pushEvent(
+                platform::KeyChanged{ pWindow->id(), platform::Key::Escape, true, false });
+            CHECK(JonesUiModal_Run(uiRef, &painter, MakeMessageScreen(), Identity) == 2);
+            CHECK_FALSE(pWindow->relativeMouse());
+        }
+
+        return false;
+    };
+
+    testContext.platform.pushEvent(
+        platform::KeyChanged{ pWindow->id(), platform::Key::Enter, true, false });
+    CHECK(JonesUiModal_RunHandled(ui, &painter, outer, Identity, handler) == 1);
+    CHECK(bNested);
+    CHECK(bReleasedInHandler);
+    CHECK_FALSE(pWindow->relativeMouse());
+
+    // Play captures again on its next gameplay controls read.
+    static_cast<void>(stdBabylonMouseCapture_ControlsRead(true));
+    CHECK(pWindow->relativeMouse());
+
+    stdBabylonMouseCapture_Reset();
 }

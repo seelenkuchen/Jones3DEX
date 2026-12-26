@@ -2,6 +2,7 @@
 # the activation callback hand-over and the window resize). Only that column builds it, guarded
 # in the parent directory; the Null column has no wkernel behavior to test here.
 set(WKERNEL_BABYLON_TESTED_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../../std/Babylon/stdBabylonEvents.cpp")
+set(WKERNEL_BABYLON_MOUSE_CAPTURE_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../../std/Babylon/stdBabylonMouseCapture.cpp")
 
 add_executable(wkernelTests
     wkernelTestRunner.c
@@ -10,6 +11,7 @@ add_executable(wkernelTests
     # available. The std archive's copy of the same file stays out of the link: its symbols are
     # already defined here, and an archive member is only pulled in for what is still undefined.
     "${WKERNEL_BABYLON_TESTED_SOURCE}"
+    "${WKERNEL_BABYLON_MOUSE_CAPTURE_SOURCE}"
 )
 
 target_compile_definitions(wkernelTests PRIVATE
@@ -37,7 +39,8 @@ set_target_properties(wkernelTests PROPERTIES
     FOLDER "Tests/Libs/wkernel"
 )
 
-source_group("Tested Sources" FILES "${WKERNEL_BABYLON_TESTED_SOURCE}")
+source_group("Tested Sources" FILES "${WKERNEL_BABYLON_TESTED_SOURCE}"
+    "${WKERNEL_BABYLON_MOUSE_CAPTURE_SOURCE}")
 
 add_test(NAME wkernel COMMAND wkernelTests)
 set_tests_properties(wkernel PROPERTIES
