@@ -466,6 +466,209 @@ TEST(JonesWeaponWheel, ClockGoingBackwardDuringAPressDoesNotOpenOrTap)
     TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE, JonesWeaponWheelTest_Update(&input, NULL));
 }
 
+
+TEST(JonesWeaponWheel, OtherPageStopsWeaponPointingAndReleaseReturnsOtherPage)
+{
+    JonesWeaponWheelInput input;
+    JonesWeaponWheelOutput output;
+    JonesWeaponWheelTest_OpenWithPointedPlace(&input, 5);
+    TEST_ASSERT_EQUAL_INT(5, JonesWeaponWheel_GetState()->pointedPlace);
+    TEST_ASSERT_TRUE(JonesWeaponWheel_GetState()->bHasPointed);
+
+    // Moving the stick while the other page is shown never points at a weapon.
+    input.msecNow += 1u;
+    input.bOtherPage = true;
+    JonesWeaponWheelTest_PointAtAngle(&input, 270.0f);
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    TEST_ASSERT_EQUAL_INT(-1, JonesWeaponWheel_GetState()->pointedPlace);
+    TEST_ASSERT_FALSE(JonesWeaponWheel_GetState()->bHasPointed);
+
+    // A normal release while the other page is shown reports OTHERPAGE, never SELECT or TOGGLE.
+    input.bButtonHeld = false;
+    input.msecNow += 1u;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_OTHERPAGE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_OTHERPAGE, output.result);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, output.weaponId);
+    TEST_ASSERT_FALSE(JonesWeaponWheel_IsOpen());
+}
+
+TEST(JonesWeaponWheel, OtherPageClearWithCentredStickStartsLikeOpening)
+{
+    JonesWeaponWheelInput input;
+    JonesWeaponWheelOutput output;
+    JonesWeaponWheelTest_FillInput(&input, 0u);
+    input.weaponInHand = SITHWEAPON_PISTOL; // place 1
+    input.bButtonHeld  = true;
+    JonesWeaponWheelTest_Update(&input, NULL);
+    input.msecNow = JONESWEAPONWHEEL_HOLD_MS;
+    JonesWeaponWheelTest_Update(&input, NULL);
+    TEST_ASSERT_TRUE(JonesWeaponWheel_IsOpen());
+
+    // Point at place 5 for a while, then hide the weapon page.
+    input.msecNow += 1u;
+    JonesWeaponWheelTest_PointAtAngle(&input, 150.0f);
+    JonesWeaponWheelTest_Update(&input, NULL);
+    TEST_ASSERT_EQUAL_INT(5, JonesWeaponWheel_GetState()->pointedPlace);
+
+    input.msecNow += 1u;
+    input.bOtherPage = true;
+    JonesWeaponWheelTest_Update(&input, NULL);
+    TEST_ASSERT_EQUAL_INT(-1, JonesWeaponWheel_GetState()->pointedPlace);
+    TEST_ASSERT_FALSE(JonesWeaponWheel_GetState()->bHasPointed);
+
+    // Returning to the weapon page with a centred stick marks the weapon in hand and nothing
+    // is picked until the stick points.
+    input.msecNow += 1u;
+    input.bOtherPage = false;
+    input.stickX = 0.0f;
+    input.stickY = 0.0f;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    TEST_ASSERT_EQUAL_INT(1, JonesWeaponWheel_GetState()->pointedPlace);
+    TEST_ASSERT_FALSE(JonesWeaponWheel_GetState()->bHasPointed);
+
+    input.bButtonHeld = false;
+    input.msecNow += 1u;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, output.weaponId);
+
+    // Pointing again selects normally.
+    JonesWeaponWheelTest_ResetReady(0u);
+    JonesWeaponWheelTest_OpenWithPointedPlace(&input, 5);
+    input.weaponInHand = SITHWEAPON_PISTOL; // place 1
+    input.msecNow += 1u;
+    input.bOtherPage = true;
+    JonesWeaponWheelTest_Update(&input, NULL);
+    input.msecNow += 1u;
+    input.bOtherPage = false;
+    input.stickX = 0.0f;
+    input.stickY = 0.0f;
+    JonesWeaponWheelTest_Update(&input, NULL);
+    TEST_ASSERT_EQUAL_INT(1, JonesWeaponWheel_GetState()->pointedPlace);
+    TEST_ASSERT_FALSE(JonesWeaponWheel_GetState()->bHasPointed);
+
+    input.msecNow += 1u;
+    JonesWeaponWheelTest_PointAtAngle(&input, 210.0f); // place 7
+    JonesWeaponWheelTest_Update(&input, NULL);
+    TEST_ASSERT_EQUAL_INT(7, JonesWeaponWheel_GetState()->pointedPlace);
+    TEST_ASSERT_TRUE(JonesWeaponWheel_GetState()->bHasPointed);
+
+    input.bButtonHeld = false;
+    input.msecNow += 1u;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_SELECT,
+        JonesWeaponWheelTest_Update(&input, &output));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_BAZOOKA, output.weaponId);
+}
+
+TEST(JonesWeaponWheel, OtherPageClearWithPushedStickWaitsLikeOpening)
+{
+    JonesWeaponWheelInput input;
+    JonesWeaponWheelOutput output;
+    JonesWeaponWheelTest_OpenWithPointedPlace(&input, 5);
+
+    input.msecNow += 1u;
+    input.bOtherPage = true;
+    JonesWeaponWheelTest_PointAtAngle(&input, 240.0f); // place 8
+    JonesWeaponWheelTest_Update(&input, NULL);
+
+    input.msecNow += 1u;
+    input.bOtherPage = false;
+    JonesWeaponWheelTest_Update(&input, &output);
+    TEST_ASSERT_EQUAL_INT(-1, JonesWeaponWheel_GetState()->pointedPlace);
+    TEST_ASSERT_FALSE(JonesWeaponWheel_GetState()->bHasPointed);
+
+    // Still pushed in the same direction: no point yet.
+    input.msecNow += 1u;
+    JonesWeaponWheelTest_PointAtAngle(&input, 240.0f);
+    JonesWeaponWheelTest_Update(&input, NULL);
+    TEST_ASSERT_EQUAL_INT(-1, JonesWeaponWheel_GetState()->pointedPlace);
+    TEST_ASSERT_FALSE(JonesWeaponWheel_GetState()->bHasPointed);
+
+    // A turn of more than 20 degrees points.
+    input.msecNow += 1u;
+    JonesWeaponWheelTest_PointAtAngle(&input, 265.0f);
+    JonesWeaponWheelTest_Update(&input, NULL);
+    TEST_ASSERT_EQUAL_INT(9, JonesWeaponWheel_GetState()->pointedPlace);
+    TEST_ASSERT_TRUE(JonesWeaponWheel_GetState()->bHasPointed);
+
+    // Returning below the threshold and deflecting again also points.
+    input.msecNow += 1u;
+    input.bOtherPage = true;
+    JonesWeaponWheelTest_Update(&input, NULL);
+    input.msecNow += 1u;
+    input.bOtherPage = false;
+    JonesWeaponWheelTest_PointAtAngle(&input, 120.0f);
+    JonesWeaponWheelTest_Update(&input, NULL);
+    TEST_ASSERT_FALSE(JonesWeaponWheel_GetState()->bHasPointed);
+    input.msecNow += 1u;
+    input.stickX = 0.1f;
+    input.stickY = 0.1f;
+    JonesWeaponWheelTest_Update(&input, NULL);
+    TEST_ASSERT_FALSE(JonesWeaponWheel_GetState()->bHasPointed);
+    input.msecNow += 1u;
+    JonesWeaponWheelTest_PointAtAngle(&input, 120.0f);
+    JonesWeaponWheelTest_Update(&input, NULL);
+    TEST_ASSERT_TRUE(JonesWeaponWheel_GetState()->bHasPointed);
+    TEST_ASSERT_EQUAL_INT(4, JonesWeaponWheel_GetState()->pointedPlace);
+
+    input.bButtonHeld = false;
+    input.msecNow += 1u;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_SELECT,
+        JonesWeaponWheelTest_Update(&input, &output));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_SIMONOV, output.weaponId);
+}
+
+TEST(JonesWeaponWheel, OtherPageRefusalsCloseWithNone)
+{
+    for ( int reason = 0; reason < 3; ++reason )
+    {
+        JonesWeaponWheelTest_ResetReady(0u);
+        JonesWeaponWheelInput input;
+        JonesWeaponWheelOutput output;
+        JonesWeaponWheelTest_OpenWithPointedPlace(&input, 4);
+
+        input.msecNow += 1u;
+        input.bOtherPage = true;
+        JonesWeaponWheelTest_Update(&input, NULL);
+        TEST_ASSERT_TRUE(JonesWeaponWheel_IsOpen());
+
+        input.msecNow += 1u;
+        if ( reason == 0 )
+        {
+            input.bAllowed = false;
+        }
+        else if ( reason == 1 )
+        {
+            input.bFocused = false;
+        }
+        else
+        {
+            input.msecNow -= 10000u;
+        }
+        TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+            JonesWeaponWheelTest_Update(&input, &output));
+        TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE, output.result);
+        TEST_ASSERT_FALSE(JonesWeaponWheel_IsOpen());
+    }
+
+    // Reset while the other page is shown closes with no action on the next update too.
+    JonesWeaponWheelTest_ResetReady(0u);
+    JonesWeaponWheelInput input;
+    JonesWeaponWheelTest_OpenWithPointedPlace(&input, 4);
+    input.msecNow += 1u;
+    input.bOtherPage = true;
+    JonesWeaponWheelTest_Update(&input, NULL);
+    JonesWeaponWheel_Reset();
+    TEST_ASSERT_FALSE(JonesWeaponWheel_IsOpen());
+    input.msecNow += 1u;
+    input.bButtonHeld = false;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, NULL));
+}
+
 TEST_GROUP_RUNNER(JonesWeaponWheel)
 {
     RUN_TEST_CASE(JonesWeaponWheel, TapTogglesOnReleaseInsideTwoHundredMilliseconds);
@@ -483,6 +686,11 @@ TEST_GROUP_RUNNER(JonesWeaponWheel)
     RUN_TEST_CASE(JonesWeaponWheel, LongFrameNeverOpensAndPicksInOneFrame);
     RUN_TEST_CASE(JonesWeaponWheel, ClockGoingBackwardClosesWithoutPick);
     RUN_TEST_CASE(JonesWeaponWheel, ClockGoingBackwardDuringAPressDoesNotOpenOrTap);
+    RUN_TEST_CASE(JonesWeaponWheel,
+        OtherPageStopsWeaponPointingAndReleaseReturnsOtherPage);
+    RUN_TEST_CASE(JonesWeaponWheel, OtherPageClearWithCentredStickStartsLikeOpening);
+    RUN_TEST_CASE(JonesWeaponWheel, OtherPageClearWithPushedStickWaitsLikeOpening);
+    RUN_TEST_CASE(JonesWeaponWheel, OtherPageRefusalsCloseWithNone);
 }
 
 static void JonesWeaponWheelTest_RunAllTests(void)

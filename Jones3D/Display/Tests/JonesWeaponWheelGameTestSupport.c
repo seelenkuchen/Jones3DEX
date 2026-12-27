@@ -33,9 +33,11 @@ void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
 {
     if ( pOut )
     {
-        pOut->bLeftHeld  = false;
-        pOut->bRightHeld = false;
-        pOut->bFocused   = true;
+        pOut->bLeftHeld    = false;
+        pOut->bRightHeld   = false;
+        pOut->bHealthHeld  = false;
+        pOut->bLighterHeld = false;
+        pOut->bFocused     = true;
     }
 }
 

@@ -7,9 +7,13 @@
 #include <Jones3D/Platform/Babylon/JonesControlSchemes.h>
 #include <Jones3D/Platform/Babylon/JonesUiButtonLayout.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
+#include <Jones3D/Platform/Babylon/JonesWeaponWheelHealthHint.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelLayout.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelSlotsHint.h>
 
+#include <sith/Gameplay/sithHealthChoice.h>
+#include <sith/Gameplay/sithInventory.h>
+#include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithWeaponSlots.h>
 
 #include <std/Babylon/stdBabylonEvents.h>
@@ -32,6 +36,8 @@ namespace
 {
     using namespace babylon;
     using namespace JonesUiSettingsTest;
+
+    extern "C" void JonesUiTest_SetString(const char* pKey, const char* pValue);
 
     constexpr std::uint32_t kPadSouth = STDCONTROL_JOYSTICK_GETBUTTON(0, 0);
     constexpr std::uint32_t kPadEast  = STDCONTROL_JOYSTICK_GETBUTTON(0, 1);
@@ -57,6 +63,8 @@ namespace
         std::unique_ptr<uirender::RenderPainter> painter;
         JonesControlsScheme scheme{};
         std::uint32_t nextGamepad = 1u;
+        SithThing playerThing{};
+        SithPlayer player{};
 
         HintTest()
         {
@@ -66,18 +74,34 @@ namespace
             JonesUiText_SetLanguage(JonesUiLanguage::English);
             JonesWeaponWheelGame_Reset();
             JonesWeaponWheelGame_SetActiveForTest(true, true);
+            JonesWeaponWheelGame_SetOpenedByPadForTest(true, true);
             JonesWeaponWheelSlotsHint_Reset();
+            JonesWeaponWheelHealthHint_Reset();
             JonesWeaponWheelSlotsHint_SetSchemeForTest(&scheme);
             sithWeaponSlots_Reset();
+
+            playerThing.type = SITH_THING_PLAYER;
+            playerThing.thingInfo.actorInfo.pPlayer = &player;
+            sithPlayer_g_pLocalPlayerThing = &playerThing;
+            sithInventory_ResetGlobals();
+            sithHealthChoice_Reset();
+            sithHealthChoice_SetActive(true);
         }
 
         ~HintTest()
         {
             JonesWeaponWheelSlotsHint_SetSchemeForTest(nullptr);
             JonesWeaponWheelSlotsHint_Reset();
+            JonesWeaponWheelHealthHint_Reset();
+            JonesWeaponWheelGame_SetOpenedByPadForTest(false, false);
             JonesWeaponWheelGame_SetActiveForTest(false, false);
             JonesWeaponWheelGame_Reset();
             sithWeaponSlots_Reset();
+            sithHealthChoice_Reset();
+            sithHealthChoice_SetActive(false);
+            sithPlayer_g_pLocalPlayerThing = nullptr;
+            sithInventory_ResetGlobals();
+            JonesUiTest_SetString(nullptr, nullptr);
             JonesUiText_SetLanguage(JonesUiLanguage::English);
             stdBabylonEvents_Reset();
             painter.reset();
@@ -171,13 +195,35 @@ namespace
             JonesWeaponWheelSlotsHint_Prepare(frame);
         }
 
-        JonesWeaponWheelSlotsHintLayoutForTest Describe()
+        JonesWeaponWheelSlotsHintLayoutForTest Describe(float canvasWidth = 640.0f)
         {
             ui::NullPainterDesc desc;
             desc.glyphWidth = 8.0f;
             desc.lineHeight = 16.0f;
             ui::NullPainter uiPainter(desc);
-            return JonesWeaponWheelSlotsHint_DescribeForTest(uiPainter, 1u, 640.0f);
+            return JonesWeaponWheelSlotsHint_DescribeForTest(uiPainter, 1u, canvasWidth);
+        }
+
+        void CloseWheel()
+        {
+            JonesWeaponWheelState& state =
+                *const_cast<JonesWeaponWheelState*>(JonesWeaponWheelGame_GetState());
+            state.bOpen = false;
+        }
+
+        void SetHealthItem(int itemId, float amount, SithInventoryItemStatus status)
+        {
+            sithInventory_g_aTypes[itemId].flags =
+                (SithInventoryTypeFlag)(SITHINVENTORY_TYPE_REGISTERED
+                    | SITHINVENTORY_TYPE_ITEM);
+            player.aItems[itemId].amount = amount;
+            player.aItems[itemId].status = status;
+        }
+
+        void SetHealthCarried(int itemId, bool bCarried)
+        {
+            SetHealthItem(itemId, bCarried ? 1.0f : 0.0f,
+                bCarried ? SITHINVENTORY_ITEM_AVAILABLE : (SithInventoryItemStatus)0);
         }
     };
 }

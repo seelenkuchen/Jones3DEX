@@ -9,12 +9,15 @@
 #include <Jones3D/Display/JonesHudIcons.h>
 #include <Jones3D/Platform/Babylon/JonesControlSchemes.h>
 #include <Jones3D/Platform/Babylon/JonesHudDpadWidget.h>
+#include <Jones3D/Platform/Babylon/JonesHudItemNames.h>
 #include <Jones3D/Platform/Babylon/JonesHudOverlay.h>
 #include <Jones3D/Platform/Babylon/JonesHudShapes.h>
 #include <Jones3D/Platform/Babylon/JonesHudWidget.h>
 #include <Jones3D/Platform/Babylon/JonesUiAssets.h>
+#include <Jones3D/Platform/Babylon/JonesUiContext.h>
 
 #include <sith/Devices/sithControl.h>
+#include <sith/Gameplay/sithHealthChoice.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerControls.h>
@@ -44,6 +47,8 @@
 #include <memory>
 #include <string>
 #include <vector>
+
+extern "C" void JonesUiTest_SetString(const char* pKey, const char* pValue);
 
 namespace
 {
@@ -565,6 +570,51 @@ TEST_CASE("the D-pad widget loads its text font in Prepare and Draw loads nothin
     JonesHudDpadWidget_Prepare(frame);
     CHECK(counter.calls == callsAfterPrepare + 1);
 }
+TEST_CASE("the poison kit has its icon and falls back to its string-table name")
+{
+    WidgetTest test;
+    test.GamepadLastDevice();
+    test.FillAllSlots();
+    test.State().health.inventoryId = SITHHEALTHCHOICE_POISONKIT;
+    test.State().health.count = 2;
+
+    g_iconStub.ids = { 3, 5, 13, SITHHEALTHCHOICE_POISONKIT };
+    g_iconStub.generation = 1;
+    JonesHudWidgetFrame frame = test.Frame(*test.painter, 1.0f);
+    JonesHudDpadWidget_Prepare(frame);
+
+    JonesHudDpadWidgetSlotForTest aSlots[5];
+    REQUIRE(JonesHudDpadWidget_DescribeForTest(640.0f, 1.0f, aSlots, 5u) == 5u);
+    for ( std::size_t i = 0; i < 5u; ++i )
+    {
+        if ( aSlots[i].action == 1 )
+        {
+            CHECK(aSlots[i].inventoryId == SITHHEALTHCHOICE_POISONKIT);
+            CHECK(aSlots[i].bHasIcon);
+            CHECK_FALSE(aSlots[i].bShowName);
+        }
+    }
+
+    // A finished set without the kit's icon names the health slot from the string table.
+    g_iconStub.ids = { 3, 5, 13 };
+    g_iconStub.generation = 2;
+    JonesUiTest_SetString("JONES_STR_INV_VENOM", "Giftkit");
+    JonesHudDpadWidget_Prepare(frame);
+    REQUIRE(JonesHudDpadWidget_DescribeForTest(640.0f, 1.0f, aSlots, 5u) == 5u);
+    for ( std::size_t i = 0; i < 5u; ++i )
+    {
+        if ( aSlots[i].action == 1 )
+        {
+            CHECK_FALSE(aSlots[i].bHasIcon);
+            CHECK(aSlots[i].bShowName);
+        }
+    }
+    CHECK(std::string(JonesHudItemNames_GetKey(SITHHEALTHCHOICE_POISONKIT))
+        == "JONES_STR_INV_VENOM");
+    CHECK(JonesUiContext_ResolveString("JONES_STR_INV_VENOM") == "Giftkit");
+    JonesUiTest_SetString(nullptr, nullptr);
+}
+
 #else
 TEST_CASE("in a non-QOL build the D-pad display is locked off and draws nothing")
 {

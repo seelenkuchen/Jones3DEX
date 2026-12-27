@@ -1,8 +1,10 @@
-// Added: the weapon wheel slots' save game trailer; see sithGamesaveExtra.h and ADR-0050. The
-// bytes are assembled and parsed explicitly in little endian, never by reading or writing a
-// struct, so the layout does not depend on the compiler or the host.
+// Added: the weapon wheel slots' and healing item choice's save game trailer; see
+// sithGamesaveExtra.h and ADR-0050. The bytes are assembled and parsed explicitly in little
+// endian, never by reading or writing a struct, so the layout does not depend on the compiler or
+// the host.
 #include "sithGamesaveExtra.h"
 
+#include <sith/Gameplay/sithHealthChoice.h>
 #include <sith/Gameplay/sithWeaponSlots.h>
 #include <sith/Main/sithMain.h>
 
@@ -13,6 +15,18 @@
 static bool sithGamesaveExtra_ReadExact(tFileHandle fh, uint8_t* pDst, size_t size)
 {
     return size == 0u || (sith_g_pHS->pFileRead(fh, pDst, size) == size);
+}
+
+static bool sithGamesaveExtra_WriteBytes(tFileHandle fh, const uint8_t* pBytes, size_t size)
+{
+    for ( size_t i = 0u; i < size; ++i )
+    {
+        if ( sith_g_pHS->pFileWrite(fh, &pBytes[i], 1u) != 1u )
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 static bool sithGamesaveExtra_Skip(tFileHandle fh, uint32_t length)
@@ -46,7 +60,10 @@ int J3DAPI sithGamesaveExtra_Save(tFileHandle fh)
 #ifdef J3D_QOL_IMPROVEMENTS
     const SithWeaponId left  = sithWeaponSlots_Get(SITHWEAPONSLOT_LEFT);
     const SithWeaponId right = sithWeaponSlots_Get(SITHWEAPONSLOT_RIGHT);
-    if ( left == SITHWEAPON_NO_WEAPON && right == SITHWEAPON_NO_WEAPON )
+    const bool bSlots = left != SITHWEAPON_NO_WEAPON || right != SITHWEAPON_NO_WEAPON;
+    const int healthItem = sithHealthChoice_Get();
+    const bool bHeal = healthItem != 0;
+    if ( !bSlots && !bHeal )
     {
         return 0;
     }
@@ -56,30 +73,54 @@ int J3DAPI sithGamesaveExtra_Save(tFileHandle fh)
         return 1;
     }
 
-    static const uint8_t aTrailer[] =
+    const uint8_t aHeader[] =
     {
         'J', '3', 'E', 'X',
         (uint8_t)SITHGAMESAVEEXTRA_VERSION, 0u,
-        1u, 0u, // one block
-        'W', 'S', 'L', 'T',
-        2u, 0u, 0u, 0u, // block length 2
+        (uint8_t)((bSlots ? 1u : 0u) + (bHeal ? 1u : 0u)), 0u,
     };
-    for ( size_t i = 0u; i < sizeof(aTrailer); ++i )
+    if ( !sithGamesaveExtra_WriteBytes(fh, aHeader, sizeof(aHeader)) )
     {
-        if ( sith_g_pHS->pFileWrite(fh, &aTrailer[i], 1u) != 1u )
+        return 1;
+    }
+
+    if ( bSlots )
+    {
+        static const uint8_t aSlotsHeader[] =
+        {
+            'W', 'S', 'L', 'T',
+            2u, 0u, 0u, 0u, // block length 2
+        };
+        if ( !sithGamesaveExtra_WriteBytes(fh, aSlotsHeader, sizeof(aSlotsHeader)) )
+        {
+            return 1;
+        }
+
+        const uint8_t aSlots[2] =
+        {
+            (uint8_t)left,
+            (uint8_t)right,
+        };
+        if ( !sithGamesaveExtra_WriteBytes(fh, aSlots, sizeof(aSlots)) )
         {
             return 1;
         }
     }
 
-    const uint8_t aSlots[2] =
+    if ( bHeal )
     {
-        (uint8_t)left,
-        (uint8_t)right,
-    };
-    for ( size_t i = 0u; i < sizeof(aSlots); ++i )
-    {
-        if ( sith_g_pHS->pFileWrite(fh, &aSlots[i], 1u) != 1u )
+        static const uint8_t aHealHeader[] =
+        {
+            'H', 'E', 'A', 'L',
+            1u, 0u, 0u, 0u, // block length 1
+        };
+        if ( !sithGamesaveExtra_WriteBytes(fh, aHealHeader, sizeof(aHealHeader)) )
+        {
+            return 1;
+        }
+
+        const uint8_t health = (uint8_t)healthItem;
+        if ( !sithGamesaveExtra_WriteBytes(fh, &health, 1u) )
         {
             return 1;
         }
@@ -95,6 +136,7 @@ void J3DAPI sithGamesaveExtra_Restore(tFileHandle fh)
 {
 #ifdef J3D_QOL_IMPROVEMENTS
     sithWeaponSlots_Reset();
+    sithHealthChoice_Reset();
 
     if ( !sith_g_pHS || !sith_g_pHS->pFileRead || !sith_g_pHS->pFileTell
         || !sith_g_pHS->pFileSeek )
@@ -195,6 +237,20 @@ void J3DAPI sithGamesaveExtra_Restore(tFileHandle fh)
             remaining -= sizeof(aSlots);
             sithWeaponSlots_Restore((SithWeaponId)aSlots[0], (SithWeaponId)aSlots[1]);
         }
+        else if ( memcmp(aBlockHeader, "HEAL", 4u) == 0 )
+        {
+            if ( length != 1u )
+            {
+                goto damaged;
+            }
+            uint8_t health;
+            if ( !sithGamesaveExtra_ReadExact(fh, &health, 1u) )
+            {
+                goto damaged;
+            }
+            remaining -= 1u;
+            sithHealthChoice_Restore((int)health);
+        }
         else
         {
             if ( !sithGamesaveExtra_Skip(fh, length) )
@@ -213,6 +269,7 @@ void J3DAPI sithGamesaveExtra_Restore(tFileHandle fh)
 
 damaged:
     sithWeaponSlots_Reset();
+    sithHealthChoice_Reset();
     SITHLOG_WARNING("RESTORE: ignoring damaged savegame extra data.\n");
 #else
     J3D_UNUSED(fh);

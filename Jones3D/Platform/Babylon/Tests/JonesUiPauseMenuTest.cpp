@@ -24,8 +24,11 @@
 
 #include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Display/jonesConfig.h>
+#include <Jones3D/Main/JonesMainSys.h>
+#include <Jones3D/Main/JonesQuickSave.h>
 #include <Jones3D/Platform/Babylon/JonesUiPauseMenu.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
+#include <Jones3D/Play/jonesCog.h>
 
 #include <sith/Dss/sithGamesave.h>
 #include <sith/Dss/sithGamesaveSys.h>
@@ -48,6 +51,8 @@ namespace
     int g_displayCalls   = 0;
     int g_soundCalls     = 0;
     int g_exitCalls      = 0;
+    int g_quickSaveCalls = 0;
+    int g_gamesaveState  = SITHGAMESAVE_NONE;
 
     int g_saveResult     = 1;
     int g_loadResult     = 1;
@@ -63,6 +68,8 @@ namespace
         g_displayCalls    = 0;
         g_soundCalls      = 0;
         g_exitCalls       = 0;
+        g_quickSaveCalls  = 0;
+        g_gamesaveState   = SITHGAMESAVE_NONE;
 
         g_saveResult = 1;
         g_loadResult = 1;
@@ -197,10 +204,20 @@ namespace
 
             SetupHostServices();
             ResetCalls();
+
+            jonesCog_g_bEnableGamesave = 1;
+            sithGamesaveSys_ReleaseThumbnail();
+            JonesQuickSave_ResetGlobals();
+            sithGamesave_ResetGlobals();
         }
 
         ~ScreenTestContext()
         {
+            sithGamesaveSys_ReleaseThumbnail();
+            JonesQuickSave_ResetGlobals();
+            sithGamesave_ResetGlobals();
+            jonesCog_g_bEnableGamesave = 0;
+            g_gamesaveState            = SITHGAMESAVE_NONE;
             stdBabylon_SetContext(nullptr);
         }
     };
@@ -234,6 +251,34 @@ namespace
 
         return pFrame;
     }
+}
+
+// Added: the game layer is not linked into this test; these are the seams the pause menu and the
+// quick save module call.
+extern "C" int jonesCog_g_bEnableGamesave = 0;
+
+extern "C" int J3DAPI JonesUiPauseMenuTest_GetState(const char** ppCurFilename)
+{
+    if ( ppCurFilename )
+    {
+        *ppCurFilename = "";
+    }
+    return g_gamesaveState;
+}
+
+extern "C" int JonesMain_CanOpenPauseMenu(void)
+{
+    return 1;
+}
+
+extern "C" void JonesMain_OnQuickSaveKey(tSysWindow hWnd)
+{
+    (void)hWnd;
+    ++g_quickSaveCalls;
+}
+
+extern "C" void JonesMain_OnQuickLoadKey(void)
+{
 }
 
 extern "C" int JonesHud_ShowSaveGame(void)
@@ -295,27 +340,31 @@ TEST_CASE("the pause menu prompts use the prompt font, not the menu font")
     CHECK(skin.promptFont == promptFont);
 }
 
-TEST_CASE("the pause menu has the original six entries and back closes it")
+TEST_CASE("the pause menu has the original entries plus Quick Save and back closes it")
 {
     ScreenTestContext testContext;
     ui::NullPainter painter;
     ui::Ui ui(painter, testContext.cvars);
 
     const ui::Screen screen = JonesUiPauseMenu_BuildScreen();
-    REQUIRE(screen.widgets.size() == 6u);
+    REQUIRE(screen.widgets.size() == 7u);
     CHECK(std::get<ui::Button>(screen.widgets[0]).action == 1);
-    CHECK(std::get<ui::Button>(screen.widgets[1]).action == 2);
-    CHECK(std::get<ui::Button>(screen.widgets[2]).action == 3);
-    CHECK(std::get<ui::Button>(screen.widgets[3]).action == 4);
-    CHECK(std::get<ui::Button>(screen.widgets[4]).action == 5);
-    CHECK(std::get<ui::Button>(screen.widgets[5]).action == 6);
+    CHECK(std::get<ui::Button>(screen.widgets[1]).action == 7);
+    CHECK(std::get<ui::Button>(screen.widgets[2]).action == 2);
+    CHECK(std::get<ui::Button>(screen.widgets[3]).action == 3);
+    CHECK(std::get<ui::Button>(screen.widgets[4]).action == 4);
+    CHECK(std::get<ui::Button>(screen.widgets[5]).action == 5);
+    CHECK(std::get<ui::Button>(screen.widgets[6]).action == 6);
+    CHECK(screen.initialFocus == 0);
+    CHECK(std::get<ui::Button>(screen.widgets[1]).enabled);
 
     CHECK(screen.title.empty());
 
     // The main menu style's uppercase list, in the ADR-0028 order. Without a string table the
     // fallbacks are used.
     const char* const aExpectedText[] = {
-        "RESUME", "SAVE GAME", "LOAD GAME", "OPTIONS", "STATISTICS", "EXIT GAME",
+        "RESUME", "QUICK SAVE", "SAVE GAME", "LOAD GAME", "OPTIONS", "STATISTICS",
+        "EXIT GAME",
     };
     for ( std::size_t i = 0; i < screen.widgets.size(); ++i )
     {
@@ -355,14 +404,17 @@ TEST_CASE("the pause menu entries call the shared HUD system item functions")
 
     {
         testContext.platform.PushKey(platform::Key::Down);
+        testContext.platform.PushKey(platform::Key::Down);
         testContext.platform.PushKey(platform::Key::Enter);
         testContext.platform.PushKey(platform::Key::Escape);
         CHECK(JonesUiPauseMenu_RunPauseMenu(ui, &painter) == 1);
         CHECK(g_saveCalls == 1);
+        CHECK(g_quickSaveCalls == 0);
     }
 
     ResetCalls();
     {
+        testContext.platform.PushKey(platform::Key::Down);
         testContext.platform.PushKey(platform::Key::Down);
         testContext.platform.PushKey(platform::Key::Down);
         testContext.platform.PushKey(platform::Key::Enter);
@@ -376,6 +428,7 @@ TEST_CASE("the pause menu entries call the shared HUD system item functions")
         testContext.platform.PushKey(platform::Key::Down);
         testContext.platform.PushKey(platform::Key::Down);
         testContext.platform.PushKey(platform::Key::Down);
+        testContext.platform.PushKey(platform::Key::Down);
         testContext.platform.PushKey(platform::Key::Enter);
         testContext.platform.PushKey(platform::Key::Escape);
         CHECK(JonesUiPauseMenu_RunPauseMenu(ui, &painter) == 1);
@@ -384,6 +437,7 @@ TEST_CASE("the pause menu entries call the shared HUD system item functions")
 
     ResetCalls();
     {
+        testContext.platform.PushKey(platform::Key::Down);
         testContext.platform.PushKey(platform::Key::Down);
         testContext.platform.PushKey(platform::Key::Down);
         testContext.platform.PushKey(platform::Key::Down);
@@ -405,6 +459,7 @@ TEST_CASE("pause menu load closes only when its screen accepts")
     g_loadResult = 2;
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Down);
+    testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter);
     testContext.platform.PushKey(platform::Key::Escape);
     CHECK(JonesUiPauseMenu_RunPauseMenu(ui, &painter) == 1);
@@ -412,6 +467,7 @@ TEST_CASE("pause menu load closes only when its screen accepts")
 
     ResetCalls();
     g_loadResult = 1;
+    testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter);
@@ -431,6 +487,7 @@ TEST_CASE("pause menu exit closes when the exit screen activates and stays on ca
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Down);
+    testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter);
     testContext.platform.PushKey(platform::Key::Escape);
     CHECK(JonesUiPauseMenu_RunPauseMenu(ui, &painter) == 1);
@@ -438,6 +495,7 @@ TEST_CASE("pause menu exit closes when the exit screen activates and stays on ca
 
     ResetCalls();
     g_exitResult = 1;
+    testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Down);
@@ -455,8 +513,8 @@ TEST_CASE("the pause menu offers one Options entry")
     ui::Ui ui(painter, testContext.cvars);
 
     const ui::Screen screen = JonesUiPauseMenu_BuildScreen();
-    REQUIRE(screen.widgets.size() == 6u);
-    const ui::Button& options = std::get<ui::Button>(screen.widgets[3]);
+    REQUIRE(screen.widgets.size() == 7u);
+    const ui::Button& options = std::get<ui::Button>(screen.widgets[4]);
     CHECK(options.text == "OPTIONS");
     CHECK(options.action == 4);
     CHECK(options.enabled);
@@ -470,12 +528,12 @@ TEST_CASE("the pause menu shows the German labels with German menus active")
     const ui::Screen screen = JonesUiPauseMenu_BuildScreen();
     JonesUiText_SetLanguage(JonesUiLanguage::English);
 
-    CHECK(screen.widgets.size() == 6u);
+    CHECK(screen.widgets.size() == 7u);
     const char* const aExpectedText[] = {
-        "FORTSETZEN", "SPIELSTAND SPEICHERN", "SPIELSTAND LADEN", "OPTIONEN",
-        "STATISTIK", "SPIEL VERLASSEN",
+        "FORTSETZEN", "SCHNELLSPEICHERN", "SPIELSTAND SPEICHERN", "SPIELSTAND LADEN",
+        "OPTIONEN", "STATISTIK", "SPIEL VERLASSEN",
     };
-    for ( std::size_t i = 0; i < screen.widgets.size() && i < 6u; ++i )
+    for ( std::size_t i = 0; i < screen.widgets.size() && i < 7u; ++i )
     {
         CHECK_MESSAGE(std::get<ui::Button>(screen.widgets[i]).text == aExpectedText[i], i);
     }
@@ -511,6 +569,83 @@ TEST_CASE("the pause menu thumbnail captures the frame once and replaces an earl
     stdDisplay_VBufferFree(pFirst);
     stdDisplay_VBufferFree(pSecond);
     sithGamesaveSys_ReleaseThumbnail();
+}
+
+TEST_CASE("the pause menu Quick Save runs the F5 handler once and closes the menu")
+{
+    ScreenTestContext testContext;
+    ui::NullPainter painter;
+    ui::Ui ui(painter, testContext.cvars);
+
+    tVBuffer* pFrame = CreateFrame(10u, 20u, 30u);
+    REQUIRE(JonesUiPauseMenu_CaptureThumbnail(pFrame));
+    const std::uint8_t* pThumbnail = (const std::uint8_t*)sithGamesave_hBmpThumbnail;
+    REQUIRE(pThumbnail != nullptr);
+
+    testContext.platform.PushKey(platform::Key::Down);
+    testContext.platform.PushKey(platform::Key::Enter);
+    CHECK(JonesUiPauseMenu_RunPauseMenu(ui, &painter) == 1);
+    CHECK(g_quickSaveCalls == 1);
+    CHECK(g_saveCalls == 0);
+    CHECK(g_loadCalls == 0);
+    CHECK(sithGamesave_bThumbnail == 1);
+    CHECK(sithGamesave_hBmpThumbnail != NULL);
+    CHECK(pThumbnail[0] == 10u);
+    CHECK(pThumbnail[1] == 20u);
+    CHECK(pThumbnail[2] == 30u);
+
+    stdDisplay_VBufferFree(pFrame);
+    sithGamesaveSys_ReleaseThumbnail();
+}
+
+TEST_CASE("the pause menu Quick Save is greyed out and skipped while saving is disabled")
+{
+    ScreenTestContext testContext;
+    ui::NullPainter painter;
+    ui::Ui ui(painter, testContext.cvars);
+
+    jonesCog_g_bEnableGamesave = 0;
+    const ui::Screen screen = JonesUiPauseMenu_BuildScreen();
+    REQUIRE(screen.widgets.size() == 7u);
+    CHECK(std::get<ui::Button>(screen.widgets[0]).enabled);
+    CHECK_FALSE(std::get<ui::Button>(screen.widgets[1]).enabled);
+    CHECK(std::get<ui::Button>(screen.widgets[1]).text == "QUICK SAVE");
+    CHECK(screen.initialFocus == 0);
+
+    // Down skips the disabled Quick Save row and focuses Save Game.
+    testContext.platform.PushKey(platform::Key::Down);
+    testContext.platform.PushKey(platform::Key::Enter);
+    testContext.platform.PushKey(platform::Key::Escape);
+    CHECK(JonesUiPauseMenu_RunPauseMenu(ui, &painter) == 1);
+    CHECK(g_quickSaveCalls == 0);
+    CHECK(g_saveCalls == 1);
+
+    jonesCog_g_bEnableGamesave = 1;
+    const ui::Screen enabledScreen = JonesUiPauseMenu_BuildScreen();
+    CHECK(std::get<ui::Button>(enabledScreen.widgets[1]).enabled);
+}
+
+TEST_CASE("the pause menu Quick Save is greyed out while a save or restore is pending")
+{
+    ScreenTestContext testContext;
+    ui::NullPainter painter;
+    ui::Ui ui(painter, testContext.cvars);
+
+    g_gamesaveState = SITHGAMESAVE_SAVE;
+    const ui::Screen savePending = JonesUiPauseMenu_BuildScreen();
+    REQUIRE(savePending.widgets.size() == 7u);
+    CHECK(std::get<ui::Button>(savePending.widgets[0]).enabled);
+    CHECK_FALSE(std::get<ui::Button>(savePending.widgets[1]).enabled);
+
+    g_gamesaveState = SITHGAMESAVE_RESTORE;
+    const ui::Screen restorePending = JonesUiPauseMenu_BuildScreen();
+    REQUIRE(restorePending.widgets.size() == 7u);
+    CHECK_FALSE(std::get<ui::Button>(restorePending.widgets[1]).enabled);
+
+    g_gamesaveState = SITHGAMESAVE_NONE;
+    const ui::Screen idle = JonesUiPauseMenu_BuildScreen();
+    REQUIRE(idle.widgets.size() == 7u);
+    CHECK(std::get<ui::Button>(idle.widgets[1]).enabled);
 }
 
 TEST_CASE("the headless pause menu answers the closed value")

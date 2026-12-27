@@ -123,6 +123,36 @@ int JonesUiButtonLayout_RunScreen(babylon::ui::Ui& ui, babylon::ui::Painter* pPa
     JonesUiButtonLayoutModel& model);
 
 #ifdef J3D_TEST
+// The layout of the right side as the painter draws it, for the geometry tests: the drawing rect,
+// one label rect per callout, its axis-aligned line segments and its anchor point. callouts are in
+// draw order, with the focused callout last.
+struct JonesUiButtonLayoutSegment
+{
+    babylon::ui::Point a;
+    babylon::ui::Point b;
+};
+
+struct JonesUiButtonLayoutCalloutGeometry
+{
+    std::size_t controlId = kJonesUiButtonLayoutNoControl;
+    std::string text;
+    babylon::ui::Rect labelRect;
+    std::vector<JonesUiButtonLayoutSegment> segments;
+    babylon::ui::Point anchor;
+    bool bFocused = false;
+};
+
+struct JonesUiButtonLayoutGeometry
+{
+    babylon::ui::Rect drawing;
+    std::vector<JonesUiButtonLayoutCalloutGeometry> callouts;
+};
+
+JonesUiButtonLayoutGeometry JonesUiButtonLayout_CalloutLayoutForTest(
+    const JonesUiButtonLayoutModel& model, const babylon::ui::Painter& painter,
+    const babylon::ui::Size& canvas, const babylon::ui::Skin& skin,
+    const JonesUiButtonLayoutAssets& assets);
+
 // Test support: the rect of the visible Reset row on a canvas, so a test clicks the same place the
 // painter draws it. BuildPromptsForTest returns the bar this screen would set for one icon set.
 babylon::ui::Rect JonesUiButtonLayout_ResetRowRectForTest(const babylon::ui::Size& canvas);

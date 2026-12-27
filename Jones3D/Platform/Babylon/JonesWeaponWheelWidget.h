@@ -1,7 +1,8 @@
 // Added: the weapon wheel's HUD widget. It draws the wheel on top of the other HUD widgets
 // through the overlay host: the dimmed screen, twelve ring segments, shaded item icons and the
-// centre disc with the pointed item's name and count. The state comes from JonesWeaponWheelGame;
-// images are made ahead in pfPrepare while the wheel is active for the player.
+// centre disc with the pointed item's name and count, or the five-place healing page while the
+// healing snapshot says that page is shown. The state comes from JonesWeaponWheelGame and
+// JonesHealthChoiceGame; images are made ahead in pfPrepare while the wheel is active.
 #ifndef JONES3D_PLATFORM_BABYLON_JONESWEAPONWHEEL_WIDGET_H
 #define JONES3D_PLATFORM_BABYLON_JONESWEAPONWHEEL_WIDGET_H
 #ifndef __cplusplus

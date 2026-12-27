@@ -292,10 +292,382 @@ TEST(sithModernCameraHold, LookSnapStillRunsWhileLookIsHeld)
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 90.0f, sithModernCamera_GetYaw());
 }
 
+TEST(sithModernCameraHold, InvertStickDefaultsOffAndResetTurnsOff)
+{
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertY());
+#ifdef J3D_QOL_IMPROVEMENTS
+    sithModernCamera_SetInvertStick(true, false);
+    TEST_ASSERT_TRUE(sithModernCamera_GetInvertX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertY());
+
+    sithModernCamera_SetInvertStick(false, true);
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertX());
+    TEST_ASSERT_TRUE(sithModernCamera_GetInvertY());
+#endif
+    sithModernCamera_SetInvertStick(true, true);
+    sithModernCamera_ResetGlobals();
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertY());
+}
+
+TEST(sithModernCameraHold, BothOffMatchesAdvanceExactly)
+{
+    const int rawX = 20000;
+    const int rawY = -10000;
+    const float mouseX = 3.5f;
+    const float mouseY = -2.25f;
+    const float dt = 0.25f;
+    const float stickX = (float)rawX / 32767.0f;
+    const float stickY = (float)rawY / 32767.0f;
+
+    sithModernCamera_SetYawPitch(30.0f, 5.0f);
+    sithModernCamera_Advance(stickX, stickY, mouseX, mouseY, dt);
+    float expectedYaw = sithModernCamera_GetYaw();
+    float expectedPitch = sithModernCamera_GetPitch();
+
+    sithModernCamera_SetYawPitch(30.0f, 5.0f);
+    sithModernCamera_SetInvertStick(false, false);
+    sithModernCamera_SetInvertMouse(false, false);
+    sithModernCameraHoldTest_stickX = rawX;
+    sithModernCameraHoldTest_stickY = rawY;
+    sithModernCameraHoldTest_mouseX = mouseX;
+    sithModernCameraHoldTest_mouseY = mouseY;
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, dt));
+
+    float actualYaw = sithModernCamera_GetYaw();
+    float actualPitch = sithModernCamera_GetPitch();
+    TEST_ASSERT_EQUAL_MEMORY(&expectedYaw, &actualYaw, sizeof(float));
+    TEST_ASSERT_EQUAL_MEMORY(&expectedPitch, &actualPitch, sizeof(float));
+}
+
+#ifdef J3D_QOL_IMPROVEMENTS
+TEST(sithModernCameraHold, InvertStickAllFourCombinations)
+{
+    const int rawX = 20000;
+    const int rawY = -10000;
+    float yaw[4];
+    float pitch[4];
+
+    for ( unsigned mask = 0; mask < 4u; ++mask )
+    {
+        const bool bInvertX = (mask & 1u) != 0u;
+        const bool bInvertY = (mask & 2u) != 0u;
+        sithModernCamera_SetYawPitch(0.0f, 0.0f);
+        sithModernCamera_SetInvertStick(bInvertX, bInvertY);
+        sithModernCameraHoldTest_stickX = rawX;
+        sithModernCameraHoldTest_stickY = rawY;
+        sithModernCameraHoldTest_mouseX = 0.0f;
+        sithModernCameraHoldTest_mouseY = 0.0f;
+        TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+            &sithModernCameraHoldTest_player, 0.25f));
+        yaw[mask] = sithModernCamera_GetYaw();
+        pitch[mask] = sithModernCamera_GetPitch();
+    }
+
+    const float baseYawDelta = stdMath_NormalizeAngleAcute(yaw[0]);
+    const float basePitch = pitch[0];
+    TEST_ASSERT_TRUE(fabsf(baseYawDelta) > 1.0f);
+    TEST_ASSERT_TRUE(fabsf(basePitch) > 1.0f);
+
+    for ( unsigned mask = 0; mask < 4u; ++mask )
+    {
+        const bool bInvertX = (mask & 1u) != 0u;
+        const bool bInvertY = (mask & 2u) != 0u;
+        const float expectedYaw = bInvertX ? -baseYawDelta : baseYawDelta;
+        const float expectedPitch = bInvertY ? -basePitch : basePitch;
+        TEST_ASSERT_FLOAT_WITHIN(0.001f, expectedYaw,
+            stdMath_NormalizeAngleAcute(yaw[mask]));
+        TEST_ASSERT_FLOAT_WITHIN(0.001f, expectedPitch, pitch[mask]);
+    }
+}
+
+TEST(sithModernCameraHold, InvertStickLeavesMouseUnchanged)
+{
+    sithModernCamera_SetInvertStick(false, false);
+    sithModernCamera_SetYawPitch(0.0f, 0.0f);
+    sithModernCameraHoldTest_stickX = 0;
+    sithModernCameraHoldTest_stickY = 0;
+    sithModernCameraHoldTest_mouseX = 10.0f;
+    sithModernCameraHoldTest_mouseY = 5.0f;
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, 0.5f));
+    const float offYaw = sithModernCamera_GetYaw();
+    const float offPitch = sithModernCamera_GetPitch();
+
+    sithModernCamera_SetInvertStick(true, true);
+    sithModernCamera_SetYawPitch(0.0f, 0.0f);
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, 0.5f));
+    const float onYaw = sithModernCamera_GetYaw();
+    const float onPitch = sithModernCamera_GetPitch();
+    TEST_ASSERT_EQUAL_MEMORY(&offYaw, &onYaw, sizeof(float));
+    TEST_ASSERT_EQUAL_MEMORY(&offPitch, &onPitch, sizeof(float));
+}
+
+TEST(sithModernCameraHold, InvertStickLeavesLookHoldZero)
+{
+    sithModernCamera_SetInvertStick(true, true);
+    sithModernCamera_HoldLook(true);
+    sithModernCamera_SetYawPitch(0.0f, 0.0f);
+    sithModernCameraHoldTest_stickX = 32767;
+    sithModernCameraHoldTest_stickY = -32767;
+    sithModernCameraHoldTest_mouseX = 10.0f;
+    sithModernCameraHoldTest_mouseY = -5.0f;
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, 0.5f));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sithModernCamera_GetYaw());
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sithModernCamera_GetPitch());
+}
+
+TEST(sithModernCameraHold, InvertStickLeavesTargetLockUnchanged)
+{
+    sithModernCameraHoldTest_bLock = true;
+    sithModernCameraHoldTest_lockYaw = 90.0f;
+    sithModernCamera_SetYawPitch(0.0f, 0.0f);
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, 0.25f));
+    const float offYaw = sithModernCamera_GetYaw();
+    const float offPitch = sithModernCamera_GetPitch();
+
+    sithModernCamera_SetInvertStick(true, true);
+    sithModernCamera_SetYawPitch(0.0f, 0.0f);
+    sithModernCameraHoldTest_stickX = 32767;
+    sithModernCameraHoldTest_stickY = 32767;
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, 0.25f));
+    const float onYaw = sithModernCamera_GetYaw();
+    const float onPitch = sithModernCamera_GetPitch();
+    TEST_ASSERT_EQUAL_MEMORY(&offYaw, &onYaw, sizeof(float));
+    TEST_ASSERT_EQUAL_MEMORY(&offPitch, &onPitch, sizeof(float));
+}
+
+TEST(sithModernCameraHold, InvertStickLeavesLookSnapUnchanged)
+{
+    sithModernCamera_SetInvertStick(true, true);
+    sithModernCamera_SetInvertMouse(true, true);
+    sithModernCamera_SetYawPitch(0.0f, 0.0f);
+    sithModernCameraHoldTest_focusYaw = 90.0f;
+    sithModernCameraHoldTest_lookPressed = 1;
+    sithModernCameraHoldTest_stickX = 32767;
+    sithModernCameraHoldTest_stickY = 32767;
+    sithModernCameraHoldTest_mouseX = 10.0f;
+    sithModernCameraHoldTest_mouseY = 5.0f;
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, SITHMODERNCAMERA_SNAPSECONDS * 0.5f));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 45.0f, sithModernCamera_GetYaw());
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sithModernCamera_GetPitch());
+}
+#endif
+
+TEST(sithModernCameraHold, InvertMouseDefaultsOffAndResetTurnsOff)
+{
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseY());
+#ifdef J3D_QOL_IMPROVEMENTS
+    sithModernCamera_SetInvertMouse(true, false);
+    TEST_ASSERT_TRUE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseY());
+
+    sithModernCamera_SetInvertMouse(false, true);
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_TRUE(sithModernCamera_GetInvertMouseY());
+#endif
+    sithModernCamera_SetInvertMouse(true, true);
+    sithModernCamera_ResetGlobals();
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseY());
+}
+
+#ifdef J3D_QOL_IMPROVEMENTS
+TEST(sithModernCameraHold, InvertMouseAllFourCombinations)
+{
+    float yaw[4];
+    float pitch[4];
+
+    for ( unsigned mask = 0; mask < 4u; ++mask )
+    {
+        const bool bInvertX = (mask & 1u) != 0u;
+        const bool bInvertY = (mask & 2u) != 0u;
+        sithModernCamera_SetYawPitch(0.0f, 0.0f);
+        sithModernCamera_SetInvertStick(false, false);
+        sithModernCamera_SetInvertMouse(bInvertX, bInvertY);
+        sithModernCameraHoldTest_stickX = 0;
+        sithModernCameraHoldTest_stickY = 0;
+        sithModernCameraHoldTest_mouseX = 10.0f;
+        sithModernCameraHoldTest_mouseY = 5.0f;
+        TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+            &sithModernCameraHoldTest_player, 0.25f));
+        yaw[mask] = sithModernCamera_GetYaw();
+        pitch[mask] = sithModernCamera_GetPitch();
+    }
+
+    const float baseYawDelta = stdMath_NormalizeAngleAcute(yaw[0]);
+    const float basePitch = pitch[0];
+    TEST_ASSERT_TRUE(fabsf(baseYawDelta) > 1.0f);
+    TEST_ASSERT_TRUE(fabsf(basePitch) > 1.0f);
+
+    for ( unsigned mask = 0; mask < 4u; ++mask )
+    {
+        const bool bInvertX = (mask & 1u) != 0u;
+        const bool bInvertY = (mask & 2u) != 0u;
+        const float expectedYaw = bInvertX ? -baseYawDelta : baseYawDelta;
+        const float expectedPitch = bInvertY ? -basePitch : basePitch;
+        TEST_ASSERT_FLOAT_WITHIN(0.001f, expectedYaw,
+            stdMath_NormalizeAngleAcute(yaw[mask]));
+        TEST_ASSERT_FLOAT_WITHIN(0.001f, expectedPitch, pitch[mask]);
+    }
+
+    // Update only reads the mouse axes; the control input itself is not negated.
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 10.0f, sithControl_GetAxis(SITHCONTROL_MOUSETURN));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 5.0f, sithControl_GetAxis(SITHCONTROL_PITCH));
+}
+
+TEST(sithModernCameraHold, InvertMouseSwitchesStayIndependentOfStick)
+{
+    // Mouse input is unchanged by the stick switches.
+    sithModernCamera_SetInvertStick(false, false);
+    sithModernCamera_SetInvertMouse(false, false);
+    sithModernCamera_SetYawPitch(0.0f, 0.0f);
+    sithModernCameraHoldTest_stickX = 0;
+    sithModernCameraHoldTest_stickY = 0;
+    sithModernCameraHoldTest_mouseX = 10.0f;
+    sithModernCameraHoldTest_mouseY = 5.0f;
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, 0.25f));
+    const float mouseYaw = sithModernCamera_GetYaw();
+    const float mousePitch = sithModernCamera_GetPitch();
+
+    sithModernCamera_SetInvertStick(true, true);
+    sithModernCamera_SetYawPitch(0.0f, 0.0f);
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, 0.25f));
+    const float stickSwitchedYaw = sithModernCamera_GetYaw();
+    const float stickSwitchedPitch = sithModernCamera_GetPitch();
+    TEST_ASSERT_EQUAL_MEMORY(&mouseYaw, &stickSwitchedYaw, sizeof(float));
+    TEST_ASSERT_EQUAL_MEMORY(&mousePitch, &stickSwitchedPitch, sizeof(float));
+
+    // Stick input is unchanged by the mouse switches.
+    sithModernCamera_SetInvertStick(false, false);
+    sithModernCamera_SetInvertMouse(false, false);
+    sithModernCamera_SetYawPitch(0.0f, 0.0f);
+    sithModernCameraHoldTest_stickX = 20000;
+    sithModernCameraHoldTest_stickY = -10000;
+    sithModernCameraHoldTest_mouseX = 0.0f;
+    sithModernCameraHoldTest_mouseY = 0.0f;
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, 0.25f));
+    const float stickYaw = sithModernCamera_GetYaw();
+    const float stickPitch = sithModernCamera_GetPitch();
+
+    sithModernCamera_SetInvertMouse(true, true);
+    sithModernCamera_SetYawPitch(0.0f, 0.0f);
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, 0.25f));
+    const float mouseSwitchedYaw = sithModernCamera_GetYaw();
+    const float mouseSwitchedPitch = sithModernCamera_GetPitch();
+    TEST_ASSERT_EQUAL_MEMORY(&stickYaw, &mouseSwitchedYaw, sizeof(float));
+    TEST_ASSERT_EQUAL_MEMORY(&stickPitch, &mouseSwitchedPitch, sizeof(float));
+}
+
+TEST(sithModernCameraHold, InvertMouseLeavesLookHoldZero)
+{
+    sithModernCamera_SetInvertMouse(true, true);
+    sithModernCamera_HoldLook(true);
+    sithModernCamera_SetYawPitch(0.0f, 0.0f);
+    sithModernCameraHoldTest_mouseX = 10.0f;
+    sithModernCameraHoldTest_mouseY = -5.0f;
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, 0.5f));
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sithModernCamera_GetYaw());
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sithModernCamera_GetPitch());
+}
+
+TEST(sithModernCameraHold, InvertMouseLeavesTargetLockUnchanged)
+{
+    sithModernCameraHoldTest_bLock = true;
+    sithModernCameraHoldTest_lockYaw = 90.0f;
+    sithModernCamera_SetInvertMouse(true, true);
+    sithModernCamera_SetYawPitch(0.0f, 0.0f);
+    sithModernCameraHoldTest_mouseX = 10.0f;
+    sithModernCameraHoldTest_mouseY = 5.0f;
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, 0.25f));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 60.0f, sithModernCamera_GetYaw());
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sithModernCamera_GetPitch());
+}
+#endif
+
+TEST(sithModernCameraHold, ClassicGamepadStyleIgnoresInvert)
+{
+    sithModernCamera_SetInvertStick(true, true);
+    sithModernCameraHoldTest_bModernGamepadStyle = false;
+    sithModernCamera_SetYawPitch(10.0f, 5.0f);
+    sithModernCameraHoldTest_stickX = 32767;
+    sithModernCameraHoldTest_stickY = 32767;
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, 0.5f));
+    TEST_ASSERT_EQUAL_FLOAT(10.0f, sithModernCamera_GetYaw());
+    TEST_ASSERT_EQUAL_FLOAT(5.0f, sithModernCamera_GetPitch());
+}
+
+#ifndef J3D_QOL_IMPROVEMENTS
+TEST(sithModernCameraHold, InvertSettingHasNoEffectInNonQolBuild)
+{
+    sithModernCamera_SetInvertStick(true, true);
+    sithModernCamera_SetInvertMouse(true, true);
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertY());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseX());
+    TEST_ASSERT_FALSE(sithModernCamera_GetInvertMouseY());
+
+    const int rawX = 20000;
+    const int rawY = -10000;
+    const float dt = 0.25f;
+    sithModernCamera_SetYawPitch(0.0f, 0.0f);
+    sithModernCamera_Advance((float)rawX / 32767.0f, (float)rawY / 32767.0f,
+        10.0f, 5.0f, dt);
+    const float expectedYaw = sithModernCamera_GetYaw();
+    const float expectedPitch = sithModernCamera_GetPitch();
+
+    sithModernCamera_SetYawPitch(0.0f, 0.0f);
+    sithModernCamera_SetInvertStick(true, true);
+    sithModernCamera_SetInvertMouse(true, true);
+    sithModernCameraHoldTest_stickX = rawX;
+    sithModernCameraHoldTest_stickY = rawY;
+    sithModernCameraHoldTest_mouseX = 10.0f;
+    sithModernCameraHoldTest_mouseY = 5.0f;
+    TEST_ASSERT_TRUE(sithModernCamera_Update(&sithModernCameraHoldTest_camera,
+        &sithModernCameraHoldTest_player, dt));
+    const float actualYaw = sithModernCamera_GetYaw();
+    const float actualPitch = sithModernCamera_GetPitch();
+    TEST_ASSERT_EQUAL_MEMORY(&expectedYaw, &actualYaw, sizeof(float));
+    TEST_ASSERT_EQUAL_MEMORY(&expectedPitch, &actualPitch, sizeof(float));
+}
+#endif
+
 TEST_GROUP_RUNNER(sithModernCameraHold)
 {
     RUN_TEST_CASE(sithModernCameraHold, StickAndMouseLookReadAsZeroWhileHeld);
     RUN_TEST_CASE(sithModernCameraHold, ResetTurnsTheHoldOff);
     RUN_TEST_CASE(sithModernCameraHold, TargetLockStillTracksWhileLookIsHeld);
     RUN_TEST_CASE(sithModernCameraHold, LookSnapStillRunsWhileLookIsHeld);
+    RUN_TEST_CASE(sithModernCameraHold, InvertStickDefaultsOffAndResetTurnsOff);
+    RUN_TEST_CASE(sithModernCameraHold, InvertMouseDefaultsOffAndResetTurnsOff);
+    RUN_TEST_CASE(sithModernCameraHold, BothOffMatchesAdvanceExactly);
+#ifdef J3D_QOL_IMPROVEMENTS
+    RUN_TEST_CASE(sithModernCameraHold, InvertStickAllFourCombinations);
+    RUN_TEST_CASE(sithModernCameraHold, InvertStickLeavesMouseUnchanged);
+    RUN_TEST_CASE(sithModernCameraHold, InvertStickLeavesLookHoldZero);
+    RUN_TEST_CASE(sithModernCameraHold, InvertStickLeavesTargetLockUnchanged);
+    RUN_TEST_CASE(sithModernCameraHold, InvertStickLeavesLookSnapUnchanged);
+    RUN_TEST_CASE(sithModernCameraHold, InvertMouseAllFourCombinations);
+    RUN_TEST_CASE(sithModernCameraHold, InvertMouseSwitchesStayIndependentOfStick);
+    RUN_TEST_CASE(sithModernCameraHold, InvertMouseLeavesLookHoldZero);
+    RUN_TEST_CASE(sithModernCameraHold, InvertMouseLeavesTargetLockUnchanged);
+#else
+    RUN_TEST_CASE(sithModernCameraHold, InvertSettingHasNoEffectInNonQolBuild);
+#endif
+    RUN_TEST_CASE(sithModernCameraHold, ClassicGamepadStyleIgnoresInvert);
 }

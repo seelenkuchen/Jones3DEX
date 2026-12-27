@@ -122,12 +122,12 @@ static rdMatrix34 JonesHudIconsTest_hudMatrix;
 static rdCamera JonesHudIconsTest_savedCamera;
 static rdMatrix34 JonesHudIconsTest_savedCamMatrix;
 static rdVector3 JonesHudIconsTest_savedCamPyr;
-#define JONESHUDICONS_TEST_NUM 17
+#define JONESHUDICONS_TEST_NUM 18
 static const int JonesHudIconsTest_aMenuIds[JONESHUDICONS_TEST_NUM] = {
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 40, 21, 22, 23, 24,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 40, 21, 22, 23, 24, 25,
 };
 static const int JonesHudIconsTest_aInventoryIds[JONESHUDICONS_TEST_NUM] = {
-    1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 10, 13, 49, 48, 39, 38,
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 10, 13, 49, 48, 39, 38, 46,
 };
 static rdThing JonesHudIconsTest_aIcons[JONESHUDICONS_TEST_NUM];
 static rdModel3 JonesHudIconsTest_aModels[JONESHUDICONS_TEST_NUM];
@@ -580,7 +580,7 @@ TEST(JonesHudIcons, OneBakePerGenerationCoversEveryInventoryId)
     TEST_ASSERT_EQUAL_STRING("", StdGeneralTest_GetDebugOutput());
 
     static const int aExpectedMenus[JONESHUDICONS_NUM] = {
-        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 40, 21, 22, 23, 24,
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 40, 21, 22, 23, 24, 25,
     };
     for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
     {
@@ -588,7 +588,7 @@ TEST(JonesHudIcons, OneBakePerGenerationCoversEveryInventoryId)
     }
 
     static const int aInventoryIds[JONESHUDICONS_NUM] = {
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 10, 13, 49, 48, 39, 38,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 10, 13, 49, 48, 39, 38, 46,
     };
     for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
     {
@@ -676,14 +676,14 @@ TEST(JonesHudIcons, CellsTileWithoutOverlapAndIconsUseTheirCells)
     }
 }
 
-TEST(JonesHudIcons, OneMissingItemLeavesTheOtherSixteen)
+TEST(JonesHudIcons, OneMissingItemLeavesTheOtherSeventeen)
 {
     const uint32_t generation = JonesHudIcons_GetGeneration();
     JonesHudIconsTest_missingMenu = JONESHUD_MENU_INVITEM_ZIPPO;
     JonesHudIcons_Request();
     JonesHudIcons_Update();
 
-    TEST_ASSERT_EQUAL_size_t(16u, JonesHudIconsTest_numDraw);
+    TEST_ASSERT_EQUAL_size_t(17u, JonesHudIconsTest_numDraw);
     TEST_ASSERT_EQUAL_UINT32(generation + 1u, JonesHudIcons_GetGeneration());
     TEST_ASSERT_NULL(JonesHudIcons_Get(SITHWEAPON_ZIPPO));
     for ( size_t i = 0; i < JONESHUDICONS_TEST_NUM; ++i )
@@ -710,7 +710,7 @@ TEST(JonesHudIcons, OneMissingItemLeavesTheOtherSixteen)
     TEST_ASSERT_EQUAL_size_t(1u, newlines);
 }
 
-TEST(JonesHudIcons, OneEmptyCropLeavesTheOtherSixteen)
+TEST(JonesHudIcons, OneEmptyCropLeavesTheOtherSeventeen)
 {
     JonesHudIcons_Request();
     JonesHudIcons_Update();
@@ -911,8 +911,8 @@ TEST_GROUP_RUNNER(JonesHudIcons)
     RUN_TEST_CASE(JonesHudIcons, NothingHappensWithoutARequest);
     RUN_TEST_CASE(JonesHudIcons, OneBakePerGenerationCoversEveryInventoryId);
     RUN_TEST_CASE(JonesHudIcons, CellsTileWithoutOverlapAndIconsUseTheirCells);
-    RUN_TEST_CASE(JonesHudIcons, OneMissingItemLeavesTheOtherSixteen);
-    RUN_TEST_CASE(JonesHudIcons, OneEmptyCropLeavesTheOtherSixteen);
+    RUN_TEST_CASE(JonesHudIcons, OneMissingItemLeavesTheOtherSeventeen);
+    RUN_TEST_CASE(JonesHudIcons, OneEmptyCropLeavesTheOtherSeventeen);
     RUN_TEST_CASE(JonesHudIcons, FailedAttemptLogsOnceAndWaitsForInvalidate);
     RUN_TEST_CASE(JonesHudIcons, InvalidateDropsAndUpdateBakesAgain);
     RUN_TEST_CASE(JonesHudIcons, DoesNothingWhileWorldHudOrItemsAreMissing);

@@ -87,7 +87,7 @@ bool J3DAPI sithControl_IsKeyboardKeyBound(size_t controlId); // Added
 // act in the game. A no-op in non-QOL builds. Modern key overrides are not affected.
 void sithControl_AwaitKeyRelease(void); // Added
 
-// Added: the per-device control styles. QOL builds start with the keyboard and mouse Classic and the
+// Added: the per-device control styles. QOL builds start with the keyboard and mouse Modern and the
 // gamepad Modern; non-QOL builds always stay Classic. IsModernControlStyle is true when either
 // device is Modern (the shared free camera and the Look snap use it).
 bool J3DAPI sithControl_IsModernKeyboardStyle(void); // Added

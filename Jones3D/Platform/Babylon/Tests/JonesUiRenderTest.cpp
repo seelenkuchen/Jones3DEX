@@ -560,7 +560,7 @@ namespace
         }
 
         uirender::RenderPainter painter(*gpu->device);
-        static_cast<void>(painter.setPixelScale(800.0f / 480.0f));
+        static_cast<void>(painter.setPixelScale(720.0f / 480.0f));
 
         const ui::FontId titleFont = JonesUiAssets_LoadFont(painter, *gpu->files,
             "fonts/Cinzel[wght].ttf", 22.0f);
@@ -601,7 +601,7 @@ namespace
         const ui::Skin skin = JonesUiSkin_Create(titleFont, rowFont, &painter, rowFont);
 
         constexpr std::uint32_t kWidth = 1280u;
-        constexpr std::uint32_t kHeight = 800u;
+        constexpr std::uint32_t kHeight = 720u;
         const render::TextureHandle target = gpu->device->createTexture(render::TextureDesc{
             kWidth, kHeight, 1, render::TextureFormat::Rgba8,
             render::TextureUsage::ColorTarget });

@@ -5,6 +5,7 @@
 // level changes, cutscenes and death.
 #include "JonesWeaponSlotsGame.h"
 
+#include <Jones3D/Display/JonesHealthChoiceGame.h> // Added: the healing page leaves the slots alone
 #include <Jones3D/Display/JonesWeaponPendingKey.h>
 #include <Jones3D/Display/JonesWeaponWheel.h>
 #include <Jones3D/Display/JonesWeaponWheelAllowed.h>
@@ -156,8 +157,9 @@ void JonesWeaponSlotsGame_UpdateFrame(void)
             JonesWeaponSlotsGame_bRightAwaitRelease = true;
         }
 
-        if ( bBaseAllowed && bFocused )
+        if ( bBaseAllowed && bFocused && !JonesHealthChoiceGame_IsPageShown() )
         {
+            // Added: on the healing page the left and right buttons assign nothing.
             if ( bLeftEdge )
             {
                 JonesWeaponSlotsGame_AssignMarkedPlace(SITHWEAPONSLOT_LEFT);

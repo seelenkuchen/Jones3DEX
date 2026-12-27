@@ -3,13 +3,14 @@
 // disc and shaded icon images ahead a few at a time, and draws them on the real-time clock.
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelWidget.h>
 
-#include <Jones3D/Display/JonesHudIconImage.h>
 #include <Jones3D/Display/JonesHudIcons.h>
 #include <Jones3D/Display/JonesWeaponWheelGame.h>
 #include <Jones3D/Platform/Babylon/JonesHudItemNames.h>
 #include <Jones3D/Platform/Babylon/JonesHudShapes.h>
-#include <Jones3D/Platform/Babylon/JonesHudWheelShapes.h>
+#include <Jones3D/Platform/Babylon/JonesHealthPageWidget.h>
+#include <Jones3D/Platform/Babylon/JonesWeaponWheelCanvas.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelLayout.h>
+#include <Jones3D/Platform/Babylon/JonesWeaponWheelHealthHint.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelSlotsHint.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelWidgetFade.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
@@ -36,45 +37,11 @@ namespace
 {
     using namespace JonesWeaponWheelLayout;
 
-    constexpr float kJonesWheelOutlineWidth     = 0.7f;
-    constexpr float kJonesWheelOutlineHotWidth  = 1.4f;
     constexpr int   kJonesWheelImagesPerPrepare = 2;
 
-    constexpr int kJonesWheelSegmentFill     = 0;
-    constexpr int kJonesWheelSegmentOutline  = 1;
-    constexpr int kJonesWheelSegmentHot      = 2;
-
-    constexpr int kJonesWheelIconNormal = 0;
-    constexpr int kJonesWheelIconPointed = 1;
-
-    const babylon::ui::Color kJonesWheelBackdropTint{ 0.0f, 0.0f, 0.0f, 0.35f };
-    const babylon::ui::Color kJonesWheelDiscTint{ 0.0f, 0.0f, 0.0f, 0.45f };
-    const babylon::ui::Color kJonesWheelOutlineTint{ 243.0f / 255.0f, 234.0f / 255.0f,
-        214.0f / 255.0f, 1.0f };
-    const babylon::ui::Color kJonesWheelPointedFillTint{ 224.0f / 255.0f, 176.0f / 255.0f,
-        80.0f / 255.0f, 1.0f };
-    const babylon::ui::Color kJonesWheelNameTint{ 242.0f / 255.0f, 234.0f / 255.0f,
-        215.0f / 255.0f, 1.0f };
-    const babylon::ui::Color kJonesWheelCountTint{ 224.0f / 255.0f, 176.0f / 255.0f,
-        80.0f / 255.0f, 1.0f };
-
-    struct CachedShape
-    {
-        babylon::ui::ImageId id = 0;
-        std::uint32_t segmentBytes = 0;
-    };
-
-    struct SegmentCache
-    {
-        CachedShape fill;
-        CachedShape outline;
-        CachedShape outlineHot;
-    };
-
-    struct IconCache
-    {
-        babylon::ui::ImageId id = 0;
-    };
+    using JonesWeaponWheelCanvas::CachedShape;
+    using JonesWeaponWheelCanvas::IconCache;
+    using JonesWeaponWheelCanvas::SegmentCache;
 
     struct SegmentDescription
     {
@@ -113,18 +80,11 @@ namespace
         IconCache icons[JONESWEAPONWHEEL_NUMPLACES][2];
         int shapeProgress = 0;
         int iconProgress = 0;
-        bool bFixedFontsTried = false;
-        babylon::ui::FontId nameFont = 0;
-        babylon::ui::FontId countFont = 0;
-        babylon::ui::FontId shrunkFont = 0;
-        int shrunkHeight = 0;
+        JonesWeaponWheelCanvas::CentreTextCache centreText;
     };
 
     WheelCache g_cache;
-
-    std::size_t g_imagesMade = 0;
-    std::size_t g_imagesReleased = 0;
-    std::size_t g_segmentBytes = 0;
+    JonesWeaponWheelCanvas::ImageStats g_stats;
 
     int JonesWeaponWheelWidget_ShapeTaskCount(void)
     {
@@ -136,81 +96,17 @@ namespace
         return JONESWEAPONWHEEL_NUMPLACES * 2;
     }
 
-    babylon::ui::ImageId JonesWeaponWheelWidget_AddShape(babylon::uirender::RenderPainter& painter,
-        const babylon::image::Image& image, bool bSegment)
-    {
-        const std::uint32_t bytes = bSegment
-            ? image.width * image.height * 4u : 0u;
-        const babylon::ui::ImageId id = painter.addImage(image);
-        if ( id != 0 && !image.pixels.empty() )
-        {
-            ++g_imagesMade;
-            if ( bSegment )
-            {
-                g_segmentBytes += bytes;
-            }
-        }
-        return id;
-    }
-
-    std::uint32_t JonesWeaponWheelWidget_ShapeBytes(const babylon::image::Image& image)
-    {
-        return image.pixels.empty() ? 0u : image.width * image.height * 4u;
-    }
-
-    void JonesWeaponWheelWidget_ReleaseShape(babylon::uirender::RenderPainter& painter,
-        CachedShape& shape)
-    {
-        if ( shape.id != 0 )
-        {
-            painter.releaseImage(shape.id);
-            ++g_imagesReleased;
-            if ( shape.segmentBytes <= g_segmentBytes )
-            {
-                g_segmentBytes -= shape.segmentBytes;
-            }
-            else
-            {
-                g_segmentBytes = 0;
-            }
-            shape.id = 0;
-            shape.segmentBytes = 0;
-        }
-    }
-
-    babylon::ui::ImageId JonesWeaponWheelWidget_AddIcon(babylon::uirender::RenderPainter& painter,
-        const babylon::image::Image& image)
-    {
-        const babylon::ui::ImageId id = painter.addImage(image);
-        if ( id != 0 && !image.pixels.empty() )
-        {
-            ++g_imagesMade;
-        }
-        return id;
-    }
-
-    void JonesWeaponWheelWidget_ReleaseIcon(babylon::uirender::RenderPainter& painter,
-        IconCache& icon)
-    {
-        if ( icon.id != 0 )
-        {
-            painter.releaseImage(icon.id);
-            ++g_imagesReleased;
-            icon.id = 0;
-        }
-    }
-
     void JonesWeaponWheelWidget_ReleaseAll(babylon::uirender::RenderPainter& painter)
     {
-        JonesWeaponWheelWidget_ReleaseShape(painter, g_cache.disc);
+        JonesWeaponWheelCanvas::ReleaseShape(painter, g_cache.disc, g_stats);
         for ( int place = 0; place < JONESWEAPONWHEEL_NUMPLACES; ++place )
         {
-            JonesWeaponWheelWidget_ReleaseShape(painter, g_cache.segments[place].fill);
-            JonesWeaponWheelWidget_ReleaseShape(painter, g_cache.segments[place].outline);
-            JonesWeaponWheelWidget_ReleaseShape(painter, g_cache.segments[place].outlineHot);
+            JonesWeaponWheelCanvas::ReleaseShape(painter, g_cache.segments[place].fill, g_stats);
+            JonesWeaponWheelCanvas::ReleaseShape(painter, g_cache.segments[place].outline, g_stats);
+            JonesWeaponWheelCanvas::ReleaseShape(painter, g_cache.segments[place].outlineHot, g_stats);
             for ( int kind = 0; kind < 2; ++kind )
             {
-                JonesWeaponWheelWidget_ReleaseIcon(painter, g_cache.icons[place][kind]);
+                JonesWeaponWheelCanvas::ReleaseIcon(painter, g_cache.icons[place][kind], g_stats);
             }
         }
     }
@@ -221,7 +117,7 @@ namespace
         {
             for ( int kind = 0; kind < 2; ++kind )
             {
-                JonesWeaponWheelWidget_ReleaseIcon(painter, g_cache.icons[place][kind]);
+                JonesWeaponWheelCanvas::ReleaseIcon(painter, g_cache.icons[place][kind], g_stats);
             }
         }
     }
@@ -251,29 +147,6 @@ namespace
         }
     }
 
-    babylon::image::Image JonesWeaponWheelWidget_MakeSegmentImage(const Geometry& geometry,
-        const SegmentGeometry& segment, int place, int kind)
-    {
-        const float scaleX = static_cast<float>(segment.imageWidth) / segment.rect.width;
-        const float scaleY = static_cast<float>(segment.imageHeight) / segment.rect.height;
-        const float imageScale = (scaleX + scaleY) * 0.5f;
-        const float centerX = (geometry.centerX - segment.rect.x) * scaleX;
-        const float centerY = (geometry.centerY - segment.rect.y) * scaleY;
-        const float inner = kInnerRadius * imageScale;
-        const float outer = kOuterRadius * imageScale;
-        const float angle = static_cast<float>(place) * kPlaceStepDegrees;
-        if ( kind == kJonesWheelSegmentFill )
-        {
-            return JonesHudWheelShapes_MakeSegmentFill(segment.imageWidth, segment.imageHeight,
-                centerX, centerY, inner, outer, angle, kHalfAngle);
-        }
-        const float width = kind == kJonesWheelSegmentOutline
-            ? kJonesWheelOutlineWidth * imageScale
-            : kJonesWheelOutlineHotWidth * imageScale;
-        return JonesHudWheelShapes_MakeSegmentOutline(segment.imageWidth, segment.imageHeight,
-            centerX, centerY, inner, outer, angle, kHalfAngle, width);
-    }
-
     void JonesWeaponWheelWidget_MakeShapeTask(babylon::uirender::RenderPainter& painter,
         const Geometry& geometry, int task)
     {
@@ -282,24 +155,25 @@ namespace
             const std::uint32_t pixels = PixelSize(
                 kDiscRadius * 2.0f, geometry.pixelScale);
             const babylon::image::Image image = JonesHudShapes_MakeDisc(pixels);
-            g_cache.disc.id = JonesWeaponWheelWidget_AddShape(painter, image, false);
+            g_cache.disc.id = JonesWeaponWheelCanvas::AddShape(painter, image, false,
+                g_stats);
             return;
         }
 
         const int index = task - 1;
         const int place = index / 3;
         const int kind  = index % 3;
-        const SegmentGeometry segment =
-            MakeSegmentGeometry(geometry, place);
-        const babylon::image::Image image =
-            JonesWeaponWheelWidget_MakeSegmentImage(geometry, segment, place, kind);
-        CachedShape& shape = kind == kJonesWheelSegmentFill
+        const SegmentGeometry segment = MakeSegmentGeometry(geometry, place,
+            JONESWEAPONWHEEL_NUMPLACES, kPlaceStepDegrees);
+        const babylon::image::Image image = JonesWeaponWheelCanvas::MakeSegmentImage(
+            geometry, segment, place, JONESWEAPONWHEEL_NUMPLACES, kPlaceStepDegrees, kind);
+        CachedShape& shape = kind == JonesWeaponWheelCanvas::kSegmentFill
             ? g_cache.segments[place].fill
-            : kind == kJonesWheelSegmentOutline
+            : kind == JonesWeaponWheelCanvas::kSegmentOutline
                 ? g_cache.segments[place].outline
                 : g_cache.segments[place].outlineHot;
-        shape.id = JonesWeaponWheelWidget_AddShape(painter, image, true);
-        shape.segmentBytes = JonesWeaponWheelWidget_ShapeBytes(image);
+        shape.id = JonesWeaponWheelCanvas::AddShape(painter, image, true, g_stats);
+        shape.segmentBytes = JonesWeaponWheelCanvas::ShapeBytes(image);
         if ( shape.id == 0 )
         {
             shape.segmentBytes = 0;
@@ -311,7 +185,7 @@ namespace
     {
         const int place = task / 2;
         const int kind  = task % 2;
-        const float box = kind == kJonesWheelIconPointed
+        const float box = kind == JonesWeaponWheelCanvas::kIconPointed
             ? kIconBoxPointed : kIconBox;
         const std::uint32_t pixels =
             PixelSize(box, geometry.pixelScale);
@@ -326,23 +200,8 @@ namespace
             return false;
         }
 
-        JonesHudIconImage made;
-        if ( !JonesHudIconImage_Make(pSource, JONESHUDICON_SHADED, pixels, &made) )
-        {
-            return false;
-        }
-
-        babylon::image::Image image;
-        image.width = made.width;
-        image.height = made.height;
-        const std::size_t numBytes = static_cast<std::size_t>(made.width) * made.height * 4u;
-        if ( made.pPixels && numBytes > 0u )
-        {
-            image.pixels.assign(made.pPixels, made.pPixels + numBytes);
-            g_cache.icons[place][kind].id =
-                JonesWeaponWheelWidget_AddIcon(painter, image);
-        }
-        JonesHudIconImage_Free(&made);
+        g_cache.icons[place][kind].id = JonesWeaponWheelCanvas::AddShadedIcon(
+            painter, pSource, pixels, g_stats);
         return g_cache.icons[place][kind].id != 0;
     }
 
@@ -351,12 +210,13 @@ namespace
         const JonesWeaponWheelSnapshot* pSnapshot, int pointedPlace,
         SegmentDescription& out)
     {
-        const SegmentGeometry segment =
-            MakeSegmentGeometry(geometry, place);
+        const SegmentGeometry segment = MakeSegmentGeometry(geometry, place,
+            JONESWEAPONWHEEL_NUMPLACES, kPlaceStepDegrees);
         out.place = place;
         const SithWeaponId weaponId = JonesWeaponWheelGame_GetPlaceWeapon(place);
         out.weaponId = static_cast<int>(weaponId);
-        out.centerAngleDegrees = static_cast<float>(place) * kPlaceStepDegrees;
+        out.centerAngleDegrees = PlaceAngleDegrees(place, JONESWEAPONWHEEL_NUMPLACES,
+            kPlaceStepDegrees);
         out.rect = segment.rect;
         out.imageWidth = static_cast<int>(segment.imageWidth);
         out.imageHeight = static_cast<int>(segment.imageHeight);
@@ -367,21 +227,16 @@ namespace
         out.bFound = bFound;
         out.bUsable = bValid && pSnapshot->aPlaces[place].bUsable;
         out.bDisabled = bValid && pSnapshot->aPlaces[place].bDisabled;
-        if ( out.bPointed )
-        {
-            out.fillAlpha = out.bUsable ? 0.55f : 0.18f;
-            out.outlineAlpha = out.bUsable ? 0.9f : 0.45f;
-        }
-        else
-        {
-            out.fillAlpha = out.bUsable ? 0.55f : 0.28f;
-            out.outlineAlpha = 0.25f;
-        }
+        JonesWeaponWheelCanvas::SegmentAlphas(out.bPointed, out.bUsable,
+            out.fillAlpha, out.outlineAlpha);
         out.count = bValid ? pSnapshot->aPlaces[place].count
             : JONESWEAPONWHEEL_COUNT_NONE;
         out.bDrawIcon = bFound;
-        out.iconAlpha = !bFound ? 0.0f : (out.bUsable ? 1.0f : 0.35f);
-        out.iconRect = IconRect(geometry, place, out.bPointed);
+        out.iconAlpha = !bFound ? 0.0f
+            : (out.bUsable ? JonesWeaponWheelCanvas::kUsableIconAlpha
+                : JonesWeaponWheelCanvas::kUnusableIconAlpha);
+        out.iconRect = IconRect(geometry, place, out.bPointed,
+            JONESWEAPONWHEEL_NUMPLACES, kPlaceStepDegrees);
 
         const bool bPointedFound = out.bPointed && bFound;
         const char* pKey = JonesHudItemNames_GetKey(out.weaponId);
@@ -394,54 +249,32 @@ namespace
             ? g_cache.segments[place].outlineHot.id != 0
             : g_cache.segments[place].outline.id != 0;
         out.bHasIconImage = bValid
-            && g_cache.icons[place][out.bPointed ? kJonesWheelIconPointed
-                : kJonesWheelIconNormal].id != 0;
+            && g_cache.icons[place][out.bPointed
+                ? JonesWeaponWheelCanvas::kIconPointed
+                : JonesWeaponWheelCanvas::kIconNormal].id != 0;
         (void)pState;
         return 1u;
     }
 
     void JonesWeaponWheelWidget_PrepareFonts(JonesHudWidgetFrame& frame)
     {
-        if ( !g_cache.bFixedFontsTried )
-        {
-            g_cache.bFixedFontsTried = true;
-            g_cache.nameFont = frame.LoadFont(static_cast<int>(kNameSize));
-            g_cache.countFont = frame.LoadFont(static_cast<int>(kCountSize));
-        }
-
-        g_cache.shrunkFont = 0;
-        g_cache.shrunkHeight = 0;
         const JonesWeaponWheelState* pState = JonesWeaponWheelGame_GetState();
         const JonesWeaponWheelSnapshot* pSnapshot = JonesWeaponWheelGame_GetSnapshot();
         const int pointedPlace = PointedPlace(pState, pSnapshot);
-        if ( pointedPlace < 0 || pointedPlace >= JONESWEAPONWHEEL_NUMPLACES
-            || !pSnapshot || !pSnapshot->bValid
-            || !pSnapshot->aPlaces[pointedPlace].bFound )
+        std::string name;
+        if ( pointedPlace >= 0 && pointedPlace < JONESWEAPONWHEEL_NUMPLACES
+            && pSnapshot && pSnapshot->bValid
+            && pSnapshot->aPlaces[pointedPlace].bFound )
         {
-            return;
-        }
-
-        const SithWeaponId weaponId = JonesWeaponWheelGame_GetPlaceWeapon(pointedPlace);
-        const char* pKey = JonesHudItemNames_GetKey(static_cast<int>(weaponId));
-        const std::string name = pKey ? JonesUiContext_ResolveString(pKey) : std::string();
-        const babylon::ui::FontId baseFont =
-            g_cache.nameFont != 0 ? g_cache.nameFont : frame.font;
-        if ( name.empty() || baseFont == 0 )
-        {
-            return;
-        }
-
-        const NameLayout layout = MakeNameLayout(frame.painter, baseFont, name.c_str());
-        if ( layout.bShrunk )
-        {
-            const int height = static_cast<int>(layout.pixelHeight);
-            const babylon::ui::FontId shrunk = frame.LoadFont(height);
-            if ( shrunk != 0 )
+            const SithWeaponId weaponId = JonesWeaponWheelGame_GetPlaceWeapon(pointedPlace);
+            const char* pKey = JonesHudItemNames_GetKey(static_cast<int>(weaponId));
+            if ( pKey )
             {
-                g_cache.shrunkFont = shrunk;
-                g_cache.shrunkHeight = height;
+                name = JonesUiContext_ResolveString(pKey);
             }
         }
+        JonesWeaponWheelCanvas::PrepareCentreFonts(frame, g_cache.centreText,
+            name.empty() ? nullptr : name.c_str());
     }
 }
 
@@ -468,6 +301,7 @@ void JonesWeaponWheelWidget_Prepare(JonesHudWidgetFrame& frame)
     JonesWeaponWheelWidget_EnsureCacheKeys(frame.painter, pixelScale);
     JonesWeaponWheelWidget_PrepareFonts(frame);
     JonesWeaponWheelSlotsHint_Prepare(frame);
+    JonesWeaponWheelHealthHint_Prepare(frame);
     const Geometry geometry =
         MakeGeometry(frame.canvasWidth, pixelScale);
 
@@ -492,6 +326,7 @@ void JonesWeaponWheelWidget_Prepare(JonesHudWidgetFrame& frame)
             }
         }
     }
+    JonesHealthPageWidget_Prepare(frame, kJonesWheelImagesPerPrepare - added);
 }
 
 void JonesWeaponWheelWidget_Draw(JonesHudWidgetFrame& frame)
@@ -511,10 +346,18 @@ void JonesWeaponWheelWidget_Draw(JonesHudWidgetFrame& frame)
     const int pointedPlace = PointedPlace(pState, pSnapshot);
 
     babylon::uirender::RenderPainter& painter = frame.painter;
-    babylon::ui::Color backdrop = kJonesWheelBackdropTint;
+    babylon::ui::Color backdrop = JonesWeaponWheelCanvas::kBackdropTint;
     backdrop.a *= fade;
     painter.fillRect(babylon::ui::Rect{ 0.0f, 0.0f, geometry.canvasWidth,
         geometry.canvasHeight }, backdrop);
+
+    if ( JonesHealthPageWidget_IsShown() )
+    {
+        JonesHealthPageWidget_Draw(frame, geometry, scale, fade);
+        JonesWeaponWheelHealthHint_Draw(frame, fade);
+        JonesHealthPageWidget_DrawCentre(frame, geometry, fade);
+        return;
+    }
 
     for ( int place = 0; place < JONESWEAPONWHEEL_NUMPLACES; ++place )
     {
@@ -528,7 +371,7 @@ void JonesWeaponWheelWidget_Draw(JonesHudWidgetFrame& frame)
         if ( cache.fill.id != 0 )
         {
             babylon::ui::Color tint = segment.bPointed
-                ? kJonesWheelPointedFillTint
+                ? JonesWeaponWheelCanvas::kPointedFillTint
                 : babylon::ui::Color{ 0.0f, 0.0f, 0.0f, 1.0f };
             tint.a = segment.fillAlpha * fade;
             painter.drawImage(cache.fill.id, rect, tint);
@@ -536,7 +379,7 @@ void JonesWeaponWheelWidget_Draw(JonesHudWidgetFrame& frame)
         const CachedShape& outline = segment.bPointed ? cache.outlineHot : cache.outline;
         if ( outline.id != 0 )
         {
-            babylon::ui::Color tint = kJonesWheelOutlineTint;
+            babylon::ui::Color tint = JonesWeaponWheelCanvas::kOutlineTint;
             tint.a = segment.outlineAlpha * fade;
             painter.drawImage(outline.id, rect, tint);
         }
@@ -544,7 +387,8 @@ void JonesWeaponWheelWidget_Draw(JonesHudWidgetFrame& frame)
         if ( segment.bDrawIcon )
         {
             const IconCache& icon = g_cache.icons[place][segment.bPointed
-                ? kJonesWheelIconPointed : kJonesWheelIconNormal];
+                ? JonesWeaponWheelCanvas::kIconPointed
+                : JonesWeaponWheelCanvas::kIconNormal];
             if ( icon.id != 0 )
             {
                 const babylon::ui::Rect iconRect =
@@ -562,11 +406,12 @@ void JonesWeaponWheelWidget_Draw(JonesHudWidgetFrame& frame)
             scale);
     if ( g_cache.disc.id != 0 )
     {
-        babylon::ui::Color tint = kJonesWheelDiscTint;
+        babylon::ui::Color tint = JonesWeaponWheelCanvas::kDiscTint;
         tint.a *= fade;
         painter.drawImage(g_cache.disc.id, discRect, tint);
     }
     JonesWeaponWheelSlotsHint_Draw(frame, fade);
+    JonesWeaponWheelHealthHint_Draw(frame, fade);
 
     if ( pointedPlace < 0 || pointedPlace >= JONESWEAPONWHEEL_NUMPLACES
         || !pSnapshot || !pSnapshot->bValid
@@ -583,28 +428,6 @@ void JonesWeaponWheelWidget_Draw(JonesHudWidgetFrame& frame)
         return;
     }
 
-    const babylon::ui::FontId baseFont =
-        g_cache.nameFont != 0 ? g_cache.nameFont : frame.font;
-    if ( baseFont == 0 )
-    {
-        return;
-    }
-
-    const NameLayout layout = MakeNameLayout(painter, baseFont, name.c_str());
-    if ( layout.numLines <= 0 )
-    {
-        return;
-    }
-
-    babylon::ui::FontId nameFont = baseFont;
-    if ( layout.bShrunk && g_cache.shrunkFont != 0
-        && g_cache.shrunkHeight == static_cast<int>(layout.pixelHeight) )
-    {
-        nameFont = g_cache.shrunkFont;
-    }
-    const float nameHeight = std::max(1.0f, painter.measureText(nameFont,
-        layout.aLines[0]).height);
-
     std::string countText;
     if ( pSnapshot->aPlaces[pointedPlace].bDisabled )
     {
@@ -618,58 +441,18 @@ void JonesWeaponWheelWidget_Draw(JonesHudWidgetFrame& frame)
         countText = aCount;
     }
 
-    babylon::ui::FontId countFont = 0;
-    float countHeight = 0.0f;
-    if ( !countText.empty() )
-    {
-        countFont = g_cache.countFont != 0 ? g_cache.countFont : frame.font;
-        if ( countFont != 0 )
-        {
-            countHeight = std::max(1.0f, painter.measureText(countFont, countText).height);
-        }
-        else
-        {
-            countText.clear();
-        }
-    }
-
-    const bool bTwoNameLines = layout.numLines == 2;
-    const bool bCountLine = !countText.empty();
-    const float totalHeight = TextBlockHeight(layout.numLines, nameHeight, bCountLine,
-        countHeight);
-    float y = geometry.centerY - totalHeight * 0.5f;
-    babylon::ui::Color nameTint = kJonesWheelNameTint;
-    nameTint.a = fade;
-    auto drawLine = [&](babylon::ui::FontId font, const std::string& text, float lineY,
-        float lineHeight, const babylon::ui::Color& color)
-    {
-        painter.drawText(font, text, babylon::ui::Rect{
-            geometry.centerX - kNameWidth * 0.5f, lineY, kNameWidth,
-            lineHeight }, babylon::ui::TextAlign::Center, color);
-    };
-    drawLine(nameFont, layout.aLines[0], y, nameHeight, nameTint);
-    y += nameHeight;
-    if ( bTwoNameLines )
-    {
-        y += kNameGap;
-        drawLine(nameFont, layout.aLines[1], y, nameHeight, nameTint);
-        y += nameHeight;
-    }
-    if ( bCountLine )
-    {
-        y += kNameGap;
-        babylon::ui::Color countTint = kJonesWheelCountTint;
-        countTint.a = fade;
-        drawLine(countFont, countText, y, countHeight, countTint);
-    }
+    JonesWeaponWheelCanvas::DrawCentreText(frame, geometry, g_cache.centreText,
+        name.c_str(), countText, fade);
 }
 
 void JonesWeaponWheelWidget_Reset(void)
 {
     // The host drops the painter with it, so only forget the ids and cache keys here.
     std::memset(&g_cache, 0, sizeof(g_cache));
-    g_segmentBytes = 0;
+    g_stats.segmentBytes = 0;
     JonesWeaponWheelSlotsHint_Reset();
+    JonesWeaponWheelHealthHint_Reset();
+    JonesHealthPageWidget_Reset();
 }
 
 #ifdef J3D_TEST
@@ -768,22 +551,22 @@ float JonesWeaponWheelWidget_GetScaleForTest(void)
 
 std::size_t JonesWeaponWheelWidget_ImagesMadeForTest(void)
 {
-    return g_imagesMade;
+    return g_stats.imagesMade;
 }
 
 std::size_t JonesWeaponWheelWidget_ImagesReleasedForTest(void)
 {
-    return g_imagesReleased;
+    return g_stats.imagesReleased;
 }
 
 std::size_t JonesWeaponWheelWidget_SegmentImageBytesForTest(void)
 {
-    return g_segmentBytes;
+    return g_stats.segmentBytes;
 }
 
 void JonesWeaponWheelWidget_ResetStatsForTest(void)
 {
-    g_imagesMade = 0;
-    g_imagesReleased = 0;
+    g_stats.imagesMade = 0;
+    g_stats.imagesReleased = 0;
 }
 #endif

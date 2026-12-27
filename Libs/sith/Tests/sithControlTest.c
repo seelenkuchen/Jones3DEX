@@ -235,9 +235,10 @@ TEST(sithControl, OutOfRangeAndAxisOnlyIdsAreIgnored)
 TEST(sithControl, ControlStyleIsPerDeviceAndModernInQolBuildsOnly)
 {
 #ifdef J3D_QOL_IMPROVEMENTS
-    // Added: the Enhanced defaults are keyboard and mouse Classic, gamepad Modern. The movement
-    // translator is on in every QOL build, whatever the two styles say.
-    TEST_ASSERT_FALSE(sithControl_IsModernKeyboardStyle());
+    // Added: the Enhanced defaults are keyboard and mouse Modern and gamepad Modern (owner
+    // decision 2026-12-26, ADR-0029). The movement translator is on in every QOL build, whatever
+    // the two styles say.
+    TEST_ASSERT_TRUE(sithControl_IsModernKeyboardStyle());
     TEST_ASSERT_TRUE(sithControl_IsModernGamepadStyle());
     TEST_ASSERT_TRUE(sithControl_IsModernControlStyle());
     TEST_ASSERT_TRUE(sithControl_IsModernMovementEnabled());

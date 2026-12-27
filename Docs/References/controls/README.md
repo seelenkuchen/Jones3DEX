@@ -1,13 +1,20 @@
-# Weapon wheel and D-pad display (README pictures)
+# Weapon wheel, healing page, D-pad display and Button Layout (README pictures)
 
-Two frames of one run of the windowed Babylon build, recorded with Mesa lavapipe on 2026-12-25 at 1920x1080 and scaled to
-1600x900. The gamepad is in the Modern style and `ui.hud.dpadDisplay` is `always`; everything else uses the Enhanced
-defaults.
+`weapon-wheel.webp` and `healing-page.webp` are two frames of one run of the windowed Babylon build, recorded on
+2026-12-27 at 1920x1080 and scaled to 1600x900, commit `eee80eae`. `weapon-wheel-clip.webp` is a second run, 1280x720
+scaled to 800x450, with every fourth frame shown for 0.08 s, 99 frames. These new shots are from an unmodified build
+with `ui.hud.dpadDisplay` `always`, the Modern gamepad style, a scripted gamepad and Mesa lavapipe; everything else
+uses the Enhanced defaults. `dpad-display.webp` is still from 2026-12-25, from a test build that gave Indy the items
+in code.
 
 | Picture | Scene | Notes |
 | --- | --- | --- |
-| `weapon-wheel.webp` | A canyon ledge, the wheel held open | The submachine gun is assigned to D-pad right, the revolver to D-pad left and marked |
-| `dpad-display.webp` | The same spot after the wheel closed | The revolver is in hand |
+| `weapon-wheel.webp` | The wheel held open, the revolver marked, with D-pad signs on the two assigned weapons and the hint lines | Recorded 2026-12-27 at 1920x1080, scaled to 1600x900, commit `eee80eae` |
+| `healing-page.webp` | The healing page with First Aid marked and set; the poison kit is dimmed because Indy is not poisoned | Second frame of the same run as `weapon-wheel.webp` |
+| `weapon-wheel-clip.webp` | The wheel opens, the revolver is put on D-pad left and drawn, then the healing page opens, First Aid is set for quick healing and the Trauma Kit is used | Second run, 1280x720 scaled to 800x450, every fourth frame shown for 0.08 s, 99 frames |
+| `dpad-display.webp` | After the wheel closed, the revolver in hand | Still from 2026-12-25, from a test build that gave Indy the items in code |
+| `button-layout.webp` | Options > Controls > Controller in the pause menu, Modern scheme | Recorded 2026-12-27 at 1920x1080, scaled to 1600x900, commit `70decc02` |
 
-**Staged:** the test build gives Indy all twelve weapons, the lighter and three small health packs. The staging code and
-the raw frames are not committed.
+**Staged:** the new shots load a prepared save in which Indy has all twelve weapons, the lighter, four small herbs,
+three small health packs, two big herbs, one big health pack, one poison kit and low health. The save and raw frames
+are not committed.

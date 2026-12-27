@@ -7,6 +7,8 @@
 
 #include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Display/jonesConfig.h>
+#include <Jones3D/Main/JonesMainSys.h>
+#include <Jones3D/Main/JonesQuickSave.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
 #include <Jones3D/Platform/Babylon/JonesUiModal.h>
 #include <Jones3D/Platform/Babylon/JonesUiOptions.h>
@@ -19,6 +21,7 @@
 #include <std/Babylon/stdBabylon.h>
 #include <std/General/std.h>
 #include <std/General/stdDisplay.h>
+#include <std/General/stdWin95.h>
 
 #include <babylon/ui/Skin.h>
 #include <babylon/ui/UiEvent.h>
@@ -35,6 +38,7 @@ namespace
     constexpr babylon::ui::ActionId kJonesPauseSettings   = 4;
     constexpr babylon::ui::ActionId kJonesPauseStatistics = 5;
     constexpr babylon::ui::ActionId kJonesPauseExit       = 6;
+    constexpr babylon::ui::ActionId kJonesPauseQuickSave  = 7;
 
     // Resume and Back both close; the wrapper always answers the closed value.
     constexpr babylon::ui::ResultCode kJonesPauseClosed = 1;
@@ -93,6 +97,10 @@ babylon::ui::Screen JonesUiPauseMenu_BuildScreen(void)
     // "Game Statistics".
     screen.widgets.emplace_back(babylon::ui::Button{
         Uppercase(JonesUiText_Get("RESUME")), kJonesPauseResume, true });
+    // Added: Quick Save saves to the F5 slot; greyed out while saving is not allowed.
+    screen.widgets.emplace_back(babylon::ui::Button{
+        Uppercase(JonesUiText_Get("QUICK SAVE")), kJonesPauseQuickSave,
+        JonesQuickSave_IsAllowed() });
     screen.widgets.emplace_back(babylon::ui::Button{
         Uppercase(MenuLabel("JONES_STR_INV_SAVE", "Save Game")), kJonesPauseSave, true });
     screen.widgets.emplace_back(babylon::ui::Button{
@@ -143,6 +151,16 @@ int JonesUiPauseMenu_RunPauseMenu(babylon::ui::Ui& ui, babylon::ui::Painter* pPa
         switch ( pAction->action )
         {
             case kJonesPauseResume:
+                static_cast<void>(uiRef.pop(kJonesPauseClosed));
+                return true;
+
+            case kJonesPauseQuickSave:
+                // Added: the pause menu opens only through JonesMain_CanOpenPauseMenu(), so the
+                // handler's menu-visible and loading refusals stay clear while it is open.
+                if ( JonesQuickSave_IsAllowed() )
+                {
+                    JonesMain_OnQuickSaveKey(stdWin95_GetWindow());
+                }
                 static_cast<void>(uiRef.pop(kJonesPauseClosed));
                 return true;
 

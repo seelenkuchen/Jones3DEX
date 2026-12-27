@@ -25,6 +25,10 @@ static float sithModernCamera_snapDeltaYaw;
 static float sithModernCamera_snapStartPitch;
 static float sithModernCamera_snapTime;
 static bool  sithModernCamera_bHoldLook; // Added: the weapon wheel's mouse part holds the look inputs
+static bool  sithModernCamera_bInvertX; // Added: invert the right stick's camera axes
+static bool  sithModernCamera_bInvertY; // Added
+static bool  sithModernCamera_bInvertMouseX; // Added: invert the mouse look axes
+static bool  sithModernCamera_bInvertMouseY; // Added
 
 static float sithModernCamera_ReadStickAxis(size_t numJoysticks, size_t axisIndex)
 {
@@ -93,12 +97,66 @@ void sithModernCamera_ResetGlobals(void)
     sithModernCamera_snapStartPitch = 0.0f;
     sithModernCamera_snapTime       = 0.0f;
     sithModernCamera_bHoldLook      = false; // Added
+    sithModernCamera_bInvertX       = false; // Added
+    sithModernCamera_bInvertY       = false; // Added
+    sithModernCamera_bInvertMouseX  = false; // Added
+    sithModernCamera_bInvertMouseY  = false; // Added
 }
 
 // Added: hold or release the look inputs; reset turns the hold off.
 void J3DAPI sithModernCamera_HoldLook(bool bHold)
 {
     sithModernCamera_bHoldLook = bHold;
+}
+
+// Added: invert the right stick's camera axes. The setting is a QOL option; a non-QOL build
+// ignores the setter and reports both off.
+void J3DAPI sithModernCamera_SetInvertStick(bool bInvertX, bool bInvertY)
+{
+#ifdef J3D_QOL_IMPROVEMENTS
+    sithModernCamera_bInvertX = bInvertX;
+    sithModernCamera_bInvertY = bInvertY;
+#else
+    J3D_UNUSED(bInvertX);
+    J3D_UNUSED(bInvertY);
+    sithModernCamera_bInvertX = false;
+    sithModernCamera_bInvertY = false;
+#endif
+}
+
+bool J3DAPI sithModernCamera_GetInvertX(void)
+{
+    return sithModernCamera_bInvertX;
+}
+
+bool J3DAPI sithModernCamera_GetInvertY(void)
+{
+    return sithModernCamera_bInvertY;
+}
+
+// Added: invert the mouse look axes. The setting is a QOL option; a non-QOL build ignores the
+// setter and reports both off.
+void J3DAPI sithModernCamera_SetInvertMouse(bool bInvertX, bool bInvertY)
+{
+#ifdef J3D_QOL_IMPROVEMENTS
+    sithModernCamera_bInvertMouseX = bInvertX;
+    sithModernCamera_bInvertMouseY = bInvertY;
+#else
+    J3D_UNUSED(bInvertX);
+    J3D_UNUSED(bInvertY);
+    sithModernCamera_bInvertMouseX = false;
+    sithModernCamera_bInvertMouseY = false;
+#endif
+}
+
+bool J3DAPI sithModernCamera_GetInvertMouseX(void)
+{
+    return sithModernCamera_bInvertMouseX;
+}
+
+bool J3DAPI sithModernCamera_GetInvertMouseY(void)
+{
+    return sithModernCamera_bInvertMouseY;
 }
 
 float J3DAPI sithModernCamera_GetYaw(void)
@@ -280,6 +338,17 @@ bool J3DAPI sithModernCamera_Update(const SithCamera* pCamera, const SithThing* 
         sithModernCamera_EnableStickAxes(numJoysticks);
         stickX = sithModernCamera_ReadStickAxis(numJoysticks, STDCONTROL_JOYSTICK_AXIS_RX);
         stickY = sithModernCamera_ReadStickAxis(numJoysticks, STDCONTROL_JOYSTICK_AXIS_RY);
+
+        // Added: the invert rows flip the right stick's axes once, before the look hold, lock,
+        // snap and follow read the inputs.
+        if ( sithModernCamera_bInvertX )
+        {
+            stickX = -stickX;
+        }
+        if ( sithModernCamera_bInvertY )
+        {
+            stickY = -stickY;
+        }
     }
 
     // Added: a held target lock owns the camera yaw and eases it toward Indy -> target.
@@ -294,6 +363,18 @@ bool J3DAPI sithModernCamera_Update(const SithCamera* pCamera, const SithThing* 
     // Look snap below and the camera follow still run.
     float mouseX = sithControl_GetAxis(SITHCONTROL_MOUSETURN);
     float mouseY = sithControl_GetAxis(SITHCONTROL_PITCH);
+
+    // Added: the mouse invert switches flip the look axes once, after they are read and before
+    // the look hold. The stick switches stay separate.
+    if ( sithModernCamera_bInvertMouseX )
+    {
+        mouseX = -mouseX;
+    }
+    if ( sithModernCamera_bInvertMouseY )
+    {
+        mouseY = -mouseY;
+    }
+
     if ( sithModernCamera_bHoldLook ) // Added: weapon wheel holds the look inputs at zero
     {
         stickX = 0.0f;

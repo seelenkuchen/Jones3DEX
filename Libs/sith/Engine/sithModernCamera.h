@@ -58,5 +58,17 @@ void J3DAPI sithModernCamera_ComputeEyePosition(rdVector3* pPos, const rdVector3
 // weapon wheel no longer calls this; its mouse part will.
 void J3DAPI sithModernCamera_HoldLook(bool bHold);
 
+// Added: invert the right stick's two camera axes. Both default off; a non-QOL build ignores
+// the setter and keeps them off. ResetGlobals turns them off.
+void J3DAPI sithModernCamera_SetInvertStick(bool bInvertX, bool bInvertY);
+bool J3DAPI sithModernCamera_GetInvertX(void);
+bool J3DAPI sithModernCamera_GetInvertY(void);
+
+// Added: invert the mouse look axes. Both default off; a non-QOL build ignores the setter and
+// keeps them off. ResetGlobals turns them off.
+void J3DAPI sithModernCamera_SetInvertMouse(bool bInvertX, bool bInvertY);
+bool J3DAPI sithModernCamera_GetInvertMouseX(void);
+bool J3DAPI sithModernCamera_GetInvertMouseY(void);
+
 J3D_EXTERN_C_END
 #endif // SITH_SITHMODERNCAMERA_H

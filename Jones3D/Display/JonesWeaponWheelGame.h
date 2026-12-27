@@ -65,6 +65,10 @@ bool JonesWeaponWheelGame_IsActive(void);
 // display, the slot hint and the assigned-place icons follow this part, not the keyboard.
 bool JonesWeaponWheelGame_IsPadActive(void);
 
+// Added: true while the open wheel was opened by the pad; false when it was opened by the
+// keyboard, when it is closed or after a reset. The healing item choice follows the pad only.
+bool JonesWeaponWheelGame_IsOpenedByPad(void);
+
 // Added: the fixed weapon of a wheel place, or SITHWEAPON_NO_WEAPON for a place out of range.
 SithWeaponId JonesWeaponWheelGame_GetPlaceWeapon(int place);
 
@@ -92,6 +96,9 @@ const JonesWeaponWheelSnapshot* JonesWeaponWheelGame_GetSnapshot(void);
 #ifdef J3D_TEST
 // Test surface: forces IsActive to a value (or back to the normal conditions with bUse=false).
 void JonesWeaponWheelGame_SetActiveForTest(bool bUse, bool bActive);
+
+// Test surface: forces IsOpenedByPad to a value (or back to the normal state with bUse=false).
+void JonesWeaponWheelGame_SetOpenedByPadForTest(bool bUse, bool bOpened);
 #endif
 
 J3D_EXTERN_C_END

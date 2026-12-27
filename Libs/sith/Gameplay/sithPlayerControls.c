@@ -15,6 +15,7 @@
 #include <sith/Engine/sithPhysics.h>
 #include <sith/Gameplay/sithClimbAlign.h> // Added
 #include <sith/Gameplay/sithFX.h>
+#include <sith/Gameplay/sithHealthChoice.h> // Added
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithModernControls.h>
 #include <sith/Gameplay/sithMoveAssist.h> // Added
@@ -2540,6 +2541,18 @@ void J3DAPI sithPlayerControls_ProcessFlyMove(SithThing* pThing, float secDeltaT
     }
 }
 
+// Added: sends the USER0 use message of one healing item's cog, shared by the health key and
+// the healing page's queued request.
+static void sithPlayerControls_UseHealthItem(SithThing* pThing, int itemId)
+{
+    SithInventoryType* pType = sithInventory_GetType(itemId);
+    if ( pType->pCog )
+    {
+        // Send message to health pack cog to use it
+        sithCog_SendMessage(pType->pCog, SITHCOG_MSG_USER0, SITHCOG_SYM_REF_INT, itemId, SITHCOG_SYM_REF_THING, pThing->idx, 0);
+    }
+}
+
 void J3DAPI sithPlayerControls_ProcessHUDControls(SithThing* pThing, float secDeltaTime)
 {
     J3D_UNUSED(secDeltaTime);
@@ -2564,25 +2577,45 @@ void J3DAPI sithPlayerControls_ProcessHUDControls(SithThing* pThing, float secDe
         sithOverlayMap_ZoomOut();
     }
 
-    //
-    // Handle health pack use control
-    //
-    if ( !sithPlayerControls_bHealthKeyActive
-        && sithControl_GetKey(SITHCONTROL_HEALTH, &bPressed) )
+    // Added: a use request from the healing page is consumed once and never repeats. A usable
+    // request sends its item and owns this tick; an unusable one is dropped.
+    const int requestedItem = sithHealthChoice_TakeUseRequest();
+    bool bSkipHealthKey = false;
+    if ( requestedItem != 0 )
     {
-        int senderIdx = sithQuickSelect_GetHealthItem(pThing); // Altered: the health item choice is shared with the quick-select display.
-
-        if ( senderIdx )
+        if ( sithQuickSelect_CanUseHealthItemNow(pThing, requestedItem) )
         {
-            SithInventoryType* pType = sithInventory_GetType(senderIdx);
-            if ( pType->pCog )
-            {
-                // Send message to health pack cog to use it
-                sithCog_SendMessage(pType->pCog, SITHCOG_MSG_USER0, SITHCOG_SYM_REF_INT, senderIdx, SITHCOG_SYM_REF_THING, pThing->idx, 0);
-            }
+            sithPlayerControls_UseHealthItem(pThing, requestedItem);
+            bSkipHealthKey = true;
         }
+    }
 
-        sithPlayerControls_bHealthKeyActive = true;
+    if ( bSkipHealthKey )
+    {
+        // Added: the request used this tick's health action, so a held health key waits for
+        // its release instead of healing a second time.
+        if ( sithControl_GetKey(SITHCONTROL_HEALTH, NULL) )
+        {
+            sithPlayerControls_bHealthKeyActive = true;
+        }
+    }
+    else
+    {
+        //
+        // Handle health pack use control
+        //
+        if ( !sithPlayerControls_bHealthKeyActive
+            && sithControl_GetKey(SITHCONTROL_HEALTH, &bPressed) )
+        {
+            int senderIdx = sithQuickSelect_GetHealthItem(pThing); // Altered: the health item choice is shared with the quick-select display.
+
+            if ( senderIdx )
+            {
+                sithPlayerControls_UseHealthItem(pThing, senderIdx);
+            }
+
+            sithPlayerControls_bHealthKeyActive = true;
+        }
     }
 }
 int J3DAPI sithPlayerControls_ProcessEditorDebugControls(SithThing* pThing, float secDeltaTime)

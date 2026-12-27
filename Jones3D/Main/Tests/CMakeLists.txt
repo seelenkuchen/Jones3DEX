@@ -374,6 +374,7 @@ if (J3D_PLATFORM_BABYLON)
     list(APPEND JONES3D_MAIN_TEST_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/../../Platform/Babylon/JonesControlSchemes.c"
         "JonesControlSchemesTest.cpp"
+        "JonesControlInvertTest.cpp"
     )
 endif()
 
@@ -388,6 +389,7 @@ add_executable(jones3dTests
 if (J3D_PLATFORM_BABYLON)
     target_compile_definitions(jones3dTests PRIVATE
         JONES3D_CONTROL_SCHEMES_TEST
+        JONES3D_CONTROL_INVERT_TEST
         # Added: keep Unity's malloc/free macros out of C++: inline STL code compiled here would
         # share one COMDAT with production and free CRT memory through unity_free, corrupting the
         # heap in Release.
@@ -432,6 +434,59 @@ source_group("Tests" FILES
 
 add_test(NAME Jones3D.Main COMMAND jones3dTests)
 set_tests_properties(Jones3D.Main PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the F5/F8 quick save and load hotkeys (JonesQuickSave.c). The module is compiled with
+# counting JonesMain seams and a controllable gamesave state, while the real sithControl binding
+# table and scripted stdControl key state drive the keys without game assets.
+add_executable(jonesQuickSaveTests
+    JonesQuickSaveTestRunner.c
+    JonesQuickSaveTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesQuickSave.c"
+)
+
+target_include_directories(jonesQuickSaveTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../JonesQuickSave.c" PROPERTY COMPILE_DEFINITIONS
+    JonesMain_CanOpenPauseMenu=JonesQuickSaveTest_CanOpenPauseMenu
+    JonesMain_OnQuickSaveKey=JonesQuickSaveTest_OnQuickSaveKey
+    JonesMain_OnQuickLoadKey=JonesQuickSaveTest_OnQuickLoadKey
+    sithGamesave_GetState=JonesQuickSaveTest_GetState
+)
+
+target_compile_definitions(jonesQuickSaveTests PRIVATE J3D_TEST)
+
+set(STDBABYLON_TEST_MAIN_DIR "${CMAKE_SOURCE_DIR}/Libs/std/Babylon")
+std_use_babylon_test_main(jonesQuickSaveTests "${CMAKE_CURRENT_SOURCE_DIR}/JonesQuickSaveTestRunner.c")
+
+if (APPLE OR MSVC)
+    target_link_libraries(jonesQuickSaveTests PRIVATE
+        ${JONES3D_CAPTURE_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesQuickSaveTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_CAPTURE_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+
+set_target_properties(jonesQuickSaveTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesQuickSaveTestRunner.c
+    JonesQuickSaveTest.c
+)
+
+add_test(NAME Jones3D.QuickSave COMMAND jonesQuickSaveTests)
+set_tests_properties(Jones3D.QuickSave PROPERTIES
     LABELS "unit;Jones3D"
     TIMEOUT 60
 )
