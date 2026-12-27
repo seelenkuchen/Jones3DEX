@@ -375,6 +375,7 @@ if (J3D_PLATFORM_BABYLON)
         "${CMAKE_CURRENT_SOURCE_DIR}/../../Platform/Babylon/JonesControlSchemes.c"
         "JonesControlSchemesTest.cpp"
         "JonesControlInvertTest.cpp"
+        "JonesQuickWhipKeyboardTest.cpp"
     )
 endif()
 
@@ -390,6 +391,7 @@ if (J3D_PLATFORM_BABYLON)
     target_compile_definitions(jones3dTests PRIVATE
         JONES3D_CONTROL_SCHEMES_TEST
         JONES3D_CONTROL_INVERT_TEST
+        JONES3D_QUICKWHIP_KEYBOARD_TEST
         # Added: keep Unity's malloc/free macros out of C++: inline STL code compiled here would
         # share one COMDAT with production and free CRT memory through unity_free, corrupting the
         # heap in Release.

@@ -8,6 +8,9 @@ void TEST_JonesControlSchemes_GROUP_RUNNER(void);
 #ifdef JONES3D_CONTROL_INVERT_TEST
 void TEST_JonesControlInvert_GROUP_RUNNER(void);
 #endif
+#ifdef JONES3D_QUICKWHIP_KEYBOARD_TEST
+void TEST_JonesQuickWhipKeyboard_GROUP_RUNNER(void);
+#endif
 
 // Altered: the JonesCapture group runs in its own executable (jonesCaptureTests, JonesCaptureTestRunner.c).
 static void Jones3DTest_RunAllTests(void)
@@ -19,6 +22,9 @@ static void Jones3DTest_RunAllTests(void)
 #endif
 #ifdef JONES3D_CONTROL_INVERT_TEST
     TEST_JonesControlInvert_GROUP_RUNNER();
+#endif
+#ifdef JONES3D_QUICKWHIP_KEYBOARD_TEST
+    TEST_JonesQuickWhipKeyboard_GROUP_RUNNER();
 #endif
 }
 

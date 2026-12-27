@@ -4,6 +4,9 @@
     set it for quick healing, and again on that item for Automatic. Items Indy does not have and the poison kit while he is
     not poisoned are dimmed and cannot be used. With the wheel closed D-pad down uses the chosen item or the automatic
     order; the choice is saved with the game. Off in Retail.
+  - Added: quick whip on E in the Modern keyboard style when no action is bound to E (a player's own binding wins).
+    The Classic style, the Retail profile and builds without the QOL options keep E as before, and with the quick whip
+    option off E does nothing. Key 1 still quick-whips at a target and otherwise selects the whip.
   - Fixed: F5 saves and F8 loads, as in the original game; they did nothing before in EX. The pause menu has a Quick
     Save row too. A damaged quick save is logged and the game goes on; a key bound to an action stays that action's.
   - Added: camera axis inversion in Options > Controls. Invert Y axis and Invert X axis flip the right stick's camera

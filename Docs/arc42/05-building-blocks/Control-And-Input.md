@@ -350,6 +350,7 @@ and the pad layout of the Classic default.
 | C | Crawl |
 | R | Draw or holster the weapon |
 | Q (when unbound) | Draw or holster the weapon; hold for the weapon wheel |
+| E (when unbound) | Quick whip |
 | L / H | Lighter / best health item |
 | Tab or I | Inventory |
 | 1-0, P, G | Weapons, satchel, grenade |
@@ -363,7 +364,7 @@ and the pad layout of the Classic default.
 | B (East) | Roll |
 | Y (North) | Toggle weapon |
 | RB (hold) + direction | Quick-step: side step or a timed forward or back step |
-| LB | Unbound in this scheme |
+| LB | Quick whip |
 | LT (hold) | Target lock |
 | L3 | Crawl |
 | R3 | Snap the camera behind Indy |

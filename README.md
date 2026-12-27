@@ -95,8 +95,8 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
 
 - **Modern controls:** camera-relative movement, a free camera on the mouse or right stick, target lock, quick
   steps, and swimming that steers with the camera. The keyboard and the gamepad each choose Classic or Modern.
-- **Quick whip** on LB: the whip is in hand at once, cracks or swings, and the previous weapon is back when the
-  attack ends.
+- **Quick whip** on LB (Modern gamepad) or E (Modern keyboard, when E is unbound): the whip is in hand at once,
+  cracks or swings, and the previous weapon is back when the attack ends.
 - **Easier climbing:** Indy grabs ledges in the air and pushes or pulls blocks from a less exact position, and lines up
   with a block before he climbs it. Off in Retail.
 - **Interaction prompts** show the input icon for Use, Pick up, Push, Pull, Climb and Swing when Indy can act.
