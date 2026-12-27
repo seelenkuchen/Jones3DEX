@@ -397,7 +397,7 @@ Controls how software-mixed positional sounds lose volume between their minimum 
 
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `controls.configFile` | string | default scheme | Selected input preset name. A new install is written with the default scheme of the active control styles: `Modern keyboard and gamepad` when either style is Modern, `Keyboard and gamepad` when both are Classic. A remembered value always wins. Usually changed by the Controls tab. |
+| `controls.configFile` | string | default scheme | Selected input preset name. A new install is written with the default scheme of the active control styles: `Modern keyboard and gamepad` when either style is Modern, `Keyboard and gamepad` when both are Classic. The Controls menu labels the latter **Classic keyboard and gamepad**, but this key and the scheme file keep the stored name `Keyboard and gamepad`. A remembered value always wins. Usually changed by the Controls tab. |
 | `controls.mouse` | bool | `true` (Enhanced), `false` (Retail) | Mouse camera. A new Enhanced install is written with `true`; the Retail profile and non-QOL builds keep the original `false`. The Controls tab's **Mouse camera** row changes it. |
 | `engine.input.rumble` | bool | `true` | Gamepad rumble. Presentation only, on by default in both profiles; the Controls screen's Rumble row changes it. |
 | `engine.input.invertCameraX` | bool | `false` | QOL builds only: flips left and right on the right stick's camera in the Modern gamepad style. Off by default; a missing key is not written until the player changes the Controls tab's **Invert X axis** row. Not locked in the Retail profile; non-QOL builds ignore it. |

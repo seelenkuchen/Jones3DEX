@@ -77,8 +77,7 @@ namespace JonesUiControlsInternal
 
     std::vector<babylon::ui::ListItem> BuildActionItems(const JonesControlsScheme& scheme);
 
-    babylon::ui::Screen BuildMainScreen(const JonesControlsConfig& config, std::size_t selected,
-        bool bMouse, bool bRumble);
+    babylon::ui::Screen BuildMainScreen(const JonesUiControlsModel& model);
     bool RunNameScreen(babylon::ui::Ui& ui, babylon::ui::Painter* pPainter,
         const JonesControlsConfig& config, std::string& name);
 

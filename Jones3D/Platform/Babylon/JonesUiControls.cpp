@@ -168,7 +168,9 @@ namespace
             }
         }
 
-        return 0;
+        // The original presets are hidden from the picker, so fall back to the style default.
+        const std::size_t defaultIndex = DefaultSchemeIndexInternal();
+        return defaultIndex < config.numSchemes ? defaultIndex : 0;
     }
 }
 
@@ -336,6 +338,7 @@ bool JonesUiControls_InitModel(JonesUiControlsModel& model, JonesControlsConfig&
     }
 
     model.selected = InitialSelection(model.working);
+    model.openedScheme = model.selected;
     model.working.selectedShemeIdx = (int)model.selected;
     // Added: the same Enhanced first-run default as JonesControl_Startup reads, so the row shows
     // the value the game actually starts with. An existing value wins.

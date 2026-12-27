@@ -22,6 +22,7 @@ add_executable(Jones3DUiPainterTests
     JonesUiStoreTest.cpp
     JonesUiControlsTest.cpp
     JonesUiControlsSchemeTest.cpp
+    JonesUiControlsSchemeListTest.cpp
     JonesUiControlsInvertTest.cpp
     JonesUiControlsLayoutTest.cpp
     JonesUiButtonLayoutTest.cpp
@@ -62,6 +63,7 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiControls.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiControlsEdit.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiControlsScreen.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiControlsSchemeList.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiControlsText.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiButtonLayout.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiButtonLayoutControls.cpp"

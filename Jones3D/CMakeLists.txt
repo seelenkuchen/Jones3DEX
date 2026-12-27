@@ -101,6 +101,8 @@ set(JONES3D_BABYLON_UI_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiControls.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiControlsEdit.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiControlsScreen.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiControlsSchemeList.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiControlsSchemeList.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiControlsText.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiControls.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesUiButtonLayout.cpp"

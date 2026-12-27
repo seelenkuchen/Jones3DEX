@@ -1,5 +1,6 @@
 // Added: the edit, assign and name screens and their lists of the Controls editor.
 #include <Jones3D/Platform/Babylon/JonesUiControls.h>
+#include <Jones3D/Platform/Babylon/JonesUiControlsSchemeList.h>
 
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Play/JonesControl.h>
@@ -128,21 +129,23 @@ namespace
         return items;
     }
 
-    std::string EditTitle(const JonesControlsScheme& scheme)
+    std::string EditTitle(const JonesControlsScheme& scheme, std::size_t schemeIndex)
     {
+        const std::string name = SchemeLabel(schemeIndex, scheme.aName);
         const std::string text = ResolveLabel("JONES_STR_SETTINGS", "Settings");
         if ( text.find('%') != std::string::npos )
         {
-            return FormatLabel(text, scheme.aName);
+            return FormatLabel(text, name);
         }
 
-        return text + " - " + scheme.aName;
+        return text + " - " + name;
     }
 
-    babylon::ui::Screen BuildEditScreen(const JonesControlsScheme& scheme, bool bEditable)
+    babylon::ui::Screen BuildEditScreen(const JonesControlsScheme& scheme, bool bEditable,
+        std::size_t schemeIndex)
     {
         babylon::ui::Screen screen;
-        screen.title = EditTitle(scheme);
+        screen.title = EditTitle(scheme, schemeIndex);
 
         screen.widgets.emplace_back(babylon::ui::List{
             ResolveLabel("JONES_STR_FCTN", "Function"), BuildActionItems(scheme), 0,
@@ -375,7 +378,7 @@ namespace
 
         for ( ;; )
         {
-            const babylon::ui::Screen screen = BuildEditScreen(scheme, bEditable);
+            const babylon::ui::Screen screen = BuildEditScreen(scheme, bEditable, schemeIndex);
 
             const JonesUiModalEventHandler handler = [&](babylon::ui::Ui& uiRef,
                 babylon::ui::ScreenId screenId, const babylon::ui::UiEvent& event) -> bool
@@ -606,12 +609,13 @@ std::string JonesUiControls_GetMissingActions(const JonesControlsScheme& scheme)
 #ifdef J3D_TEST
 void JonesUiControls_AppendScreensForTest(std::vector<babylon::ui::Screen>& screens)
 {
-    JonesControlsConfig config{};
+    JonesUiControlsModel model{};
+    model.bRumble = true;
     JonesControlsScheme scheme{};
     const JonesControlActions action = (JonesControlActions)0;
 
-    screens.push_back(BuildMainScreen(config, 0, false, true));
-    screens.push_back(BuildEditScreen(scheme, true));
+    screens.push_back(BuildMainScreen(model));
+    screens.push_back(BuildEditScreen(scheme, true, 0));
     screens.push_back(BuildAssignScreen(scheme, action, true));
     screens.push_back(BuildNameScreen());
     screens.push_back(BuildReassignScreen(action, action, 0));

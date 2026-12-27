@@ -14,6 +14,8 @@
   - Changed: new installs start with the Modern keyboard and mouse style as well as the Modern gamepad style; picking
     the built-in Modern keyboard and gamepad scheme moves the keyboard and mouse style row to Modern too, and
     resetting it sets both style rows to Modern. Existing settings stay.
+  - Changed: the Scheme row shows two built-in schemes, "Modern keyboard and gamepad" and "Classic keyboard and
+    gamepad" (was "Keyboard and gamepad"); the three presets of the original game show only for players who use one.
   - Added: a D-pad display (Options > Gameplay). With a gamepad in the Modern style, a small cross in the corner
     shows the lighter, the best health item, the two weapon slots and the weapon in hand. The slots show the
     weapons assigned to them, or previous and next weapon with the wheel off; when unused it dims like the

@@ -62,6 +62,9 @@ struct JonesUiControlsModel
 {
     JonesControlsConfig working{};
     std::size_t selected = 0;
+    // Added: the selected scheme when the screen opened; the picker keeps an original preset
+    // visible only when it was that scheme.
+    std::size_t openedScheme = 0;
     bool bMouse = false;
     bool bRumble = false;
     bool bInvertX = false; // Added: invert the right stick's camera X axis

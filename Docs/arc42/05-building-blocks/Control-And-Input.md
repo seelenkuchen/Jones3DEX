@@ -298,7 +298,8 @@ style only. Classic reads only its bindings.
 
 A new install picks the `JONES_STR_DFLTMODERN` ("Modern keyboard and gamepad") scheme when either
 style is Modern and the `JONES_STR_DFLTPAD` ("Keyboard and gamepad") scheme when both are Classic.
-A remembered active scheme is never replaced. See
+The Controls menu labels the latter **Classic keyboard and gamepad**, while its stored name stays
+"Keyboard and gamepad". A remembered active scheme is never replaced. See
 [In-Game-Menus.md](In-Game-Menus.md#default-keyboard-and-gamepad-scheme) for the scheme file format
 and the pad layout of the Classic default.
 
@@ -464,12 +465,15 @@ grave key, `I` opens the HUD menu, and pad bindings are part of the scheme rathe
 Joystick bindings are always applied; the binder no longer removes them when `controls.controller`
 is false, and `JonesControl_Startup` drops that key from the config.
 
-There are four built-in defaults now: the three original schemes and `JONES_STR_DFLTPAD`
-("Keyboard and gamepad"), which a new install uses when `controls.configFile` names no active
-scheme. A remembered active scheme stays as it is. The new scheme keeps the first default's
-keyboard bindings and adds this pad layout inside the classic movement model; Start stays unbound
-because the pause menu reads it directly. The triggers use the original Z and RZ axis ids: LT is
-`Z+` (`JONESCONFIG_JOYAXISKID_GROUND`) and RT is `RZ+` (`JONESCONFIG_JOYAXISKID_TWISTR`).
+There are five built-in defaults now: the three original schemes, `JONES_STR_DFLTPAD`
+("Keyboard and gamepad") and `JONES_STR_DFLTMODERN` ("Modern keyboard and gamepad"). A new install
+uses the Modern scheme when either per-device style is Modern and the `JONES_STR_DFLTPAD` scheme
+when both are Classic; a remembered active scheme stays as it is. The Controls menu shows the
+`JONES_STR_DFLTPAD` scheme as **Classic keyboard and gamepad**, but its stored name and file name
+remain "Keyboard and gamepad". The Keyboard and gamepad scheme keeps the first default's keyboard
+bindings and adds this pad layout inside the classic movement model; Start stays unbound because
+the pause menu reads it directly. The triggers use the original Z and RZ axis ids: LT is `Z+`
+(`JONESCONFIG_JOYAXISKID_GROUND`) and RT is `RZ+` (`JONESCONFIG_JOYAXISKID_TWISTR`).
 
 | Pad | Action |
 |---|---|

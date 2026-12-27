@@ -222,3 +222,12 @@ nothing. The default now matches the Modern scheme it chooses.
   both style rows to Modern. Changing to another scheme or opening the tab with it already selected
   leaves the style rows alone, and values are stored only on Apply.
 - The Retail profile and non-QOL builds stay Classic and write nothing.
+
+## Amendment (2026-12-27): the scheme picker hides the 1999 presets
+
+The Controls **Scheme** row now lists **Modern keyboard and gamepad**, **Classic keyboard and
+gamepad**, an original 1999 preset (indices 0 to 2) only when that preset was the selected scheme
+when the screen opened, and then the custom schemes in list order. Players do not know the three
+1999 presets, and the first already has the same keyboard keys as the Classic scheme; keeping the
+opened preset visible lets a player who uses one keep it. The scheme list, its indices and the
+stored names do not change: the Classic scheme's stored name remains `Keyboard and gamepad`.

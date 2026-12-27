@@ -357,9 +357,9 @@ TEST_CASE("picking the built-in Modern scheme switches the keyboard style row")
     CHECK(ChoiceIndex(ui, screenId, layout.keyboardStyle) == 1u);
     CHECK(ChoiceIndex(ui, screenId, layout.gamepadStyle) == 1u);
 
-    TapControlKey(ui, screenId, layout, model, platform::Key::Right);
+    TapControlKey(ui, screenId, layout, model, platform::Key::Left);
 
-    CHECK(ChoiceIndex(ui, screenId, layout.scheme) == 4u);
+    CHECK(ChoiceIndex(ui, screenId, layout.scheme) == 0u);
     CHECK(model.selected == 4u);
     CHECK(model.bKeyboardModern);
     CHECK_FALSE(model.bGamepadModern);
@@ -425,8 +425,8 @@ TEST_CASE("opening the tab on the Modern scheme or picking another scheme leaves
     CHECK(ChoiceIndex(ui, screenId, layout.gamepadStyle) == 1u);
 
     // Picking another scheme does not touch either style row.
-    TapControlKey(ui, screenId, layout, model, platform::Key::Left);
-    CHECK(ChoiceIndex(ui, screenId, layout.scheme) == 3u);
+    TapControlKey(ui, screenId, layout, model, platform::Key::Right);
+    CHECK(ChoiceIndex(ui, screenId, layout.scheme) == 1u);
     CHECK(model.selected == 3u);
     CHECK_FALSE(model.bKeyboardModern);
     CHECK_FALSE(model.bGamepadModern);
@@ -556,10 +556,10 @@ TEST_CASE("the Options screen stores the Modern scheme's keyboard style on Apply
     ui::NullPainter painter;
     ui::Ui ui(painter, testContext.cvars);
 
-    // Controls tab, pick the Modern scheme (index 3 -> 4), then wrap from the scheme row to
+    // Controls tab, pick the Modern scheme (Classic -> Modern), then wrap from the scheme row to
     // Apply and accept.
     testContext.platform.PushKey(platform::Key::E);
-    testContext.platform.PushKey(platform::Key::Right);
+    testContext.platform.PushKey(platform::Key::Left);
     testContext.platform.PushKey(platform::Key::Up);
     testContext.platform.PushKey(platform::Key::Enter);
 
@@ -604,7 +604,7 @@ TEST_CASE("non-QOL builds keep the style rows Classic when the scheme changes")
     const ui::ScreenId screenId = ui.push(screen);
     REQUIRE(screenId != ui::kInvalidScreen);
 
-    TapControlKey(ui, screenId, layout, model, platform::Key::Right);
+    TapControlKey(ui, screenId, layout, model, platform::Key::Left);
     CHECK(model.selected == 4u);
     CHECK_FALSE(model.bKeyboardModern);
     CHECK_FALSE(model.bGamepadModern);

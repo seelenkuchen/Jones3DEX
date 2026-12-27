@@ -1,5 +1,6 @@
 // Added: the standalone Controls screen and the Options tab screen of the Controls page.
 #include <Jones3D/Platform/Babylon/JonesUiControls.h>
+#include <Jones3D/Platform/Babylon/JonesUiControlsSchemeList.h>
 
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Play/JonesControl.h>
@@ -83,13 +84,14 @@ namespace
         return JonesUiModal_Run(ui, pPainter, screen, Identity) == kJonesDialogOk;
     }
 
-    babylon::ui::Choice BuildSchemeChoice(const JonesControlsConfig& config, std::size_t selected)
+    babylon::ui::Choice BuildSchemeChoice(const JonesUiControlsModel& model)
     {
+        const std::vector<std::size_t> schemes = VisibleSchemes(model);
         std::vector<std::string> options;
-        options.reserve(config.numSchemes);
-        for ( std::size_t cur = 0; cur < config.numSchemes; ++cur )
+        options.reserve(schemes.size());
+        for ( std::size_t schemeIndex : schemes )
         {
-            options.emplace_back(config.aSchemes[cur].aName);
+            options.emplace_back(SchemeLabel(model.working, schemeIndex));
         }
 
         if ( options.empty() )
@@ -98,8 +100,14 @@ namespace
             options.emplace_back(JonesUiText_Get("Default")); // TODO: [COMPAT]
         }
 
+        std::size_t selectedRow = RowForSchemeIndex(model, model.selected);
+        if ( selectedRow == kNoScheme || selectedRow >= options.size() )
+        {
+            selectedRow = 0;
+        }
+
         return babylon::ui::Choice{ JonesUiText_Get(kJonesControlsSchemeText), std::string(),
-            std::move(options), true, std::min(selected, options.size() - 1) };
+            std::move(options), true, selectedRow };
     }
 
     bool IsCustomScheme(const JonesControlsConfig& config, std::size_t selected)
@@ -140,8 +148,7 @@ namespace
         const bool bCustom = IsCustomScheme(config, selected);
 
         static_cast<void>(ui.setWidget(screenId, layout.scheme, babylon::ui::Label{}));
-        static_cast<void>(ui.setWidget(screenId, layout.scheme,
-            BuildSchemeChoice(config, selected)));
+        static_cast<void>(ui.setWidget(screenId, layout.scheme, BuildSchemeChoice(model)));
         static_cast<void>(ui.setWidget(screenId, layout.deleteScheme, babylon::ui::Button{
             JonesUiText_Get(kJonesControlsDeleteText), kJonesControlsActionDelete, bCustom }));
         if ( layout.list != babylon::ui::kNoWidget )
@@ -213,11 +220,9 @@ namespace
     }
 
 #ifdef J3D_QOL_IMPROVEMENTS
-    constexpr std::size_t kJonesControlsModernScheme = 4;
-
     bool IsModernDefaultScheme(const JonesControlsConfig& config, std::size_t selected)
     {
-        return selected == kJonesControlsModernScheme
+        return selected == kModernScheme
             && selected < JonesControlSchemes_GetNumDefaultSchemes()
             && selected < config.numSchemes;
     }
@@ -254,23 +259,24 @@ namespace
 
 namespace JonesUiControlsInternal
 {
-    babylon::ui::Screen BuildMainScreen(const JonesControlsConfig& config, std::size_t selected,
-        bool bMouse, bool bRumble)
+    babylon::ui::Screen BuildMainScreen(const JonesUiControlsModel& model)
     {
+        const JonesControlsConfig& config = model.working;
+        const std::size_t selected = model.selected;
         babylon::ui::Screen screen;
         screen.title = ResolveLabel("JONES_STR_CTRL_OPTS", kJonesControlsFallbackTitle);
 
         const bool bCustom = IsCustomScheme(config, selected);
 
-        screen.widgets.emplace_back(BuildSchemeChoice(config, selected));
+        screen.widgets.emplace_back(BuildSchemeChoice(model));
         screen.widgets.emplace_back(babylon::ui::Button{
             JonesUiText_Get(kJonesControlsNewText), kJonesControlsActionNew, true });
         screen.widgets.emplace_back(babylon::ui::Button{
             JonesUiText_Get(kJonesControlsDeleteText), kJonesControlsActionDelete, bCustom });
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            JonesUiText_Get(kJonesControlsMouseText), std::string(), true, bMouse });
+            JonesUiText_Get(kJonesControlsMouseText), std::string(), true, model.bMouse });
         screen.widgets.emplace_back(babylon::ui::Toggle{
-            JonesUiText_Get(kJonesControlsRumbleText), std::string(), true, bRumble });
+            JonesUiText_Get(kJonesControlsRumbleText), std::string(), true, model.bRumble });
         screen.widgets.emplace_back(EditButton(config, selected));
         // Added: every scheme can be reset; a built-in returns to its built-in data, a custom one
         // to the style defaults.
@@ -303,7 +309,7 @@ babylon::ui::Screen JonesUiControls_BuildOptionsTabScreen(const JonesUiControlsM
     layout.edit = babylon::ui::kNoWidget;
     layout.reset = babylon::ui::kNoWidget;
     layout.scheme = screen.widgets.size();
-    screen.widgets.emplace_back(BuildSchemeChoice(config, selected));
+    screen.widgets.emplace_back(BuildSchemeChoice(model));
 
     layout.newScheme = screen.widgets.size();
     screen.widgets.emplace_back(babylon::ui::Button{
@@ -435,6 +441,12 @@ bool JonesUiControls_HandleAction(babylon::ui::Ui& ui, babylon::ui::ScreenId scr
                     model.selected = model.working.numSchemes
                         ? model.working.numSchemes - 1 : 0;
                 }
+                if ( RowForSchemeIndex(model, model.selected) == kNoScheme )
+                {
+                    const std::size_t defaultIndex = DefaultSchemeIndexInternal();
+                    model.selected = defaultIndex < model.working.numSchemes
+                        ? defaultIndex : 0;
+                }
                 model.working.selectedShemeIdx = (int)model.selected;
                 UpdateScreenWidgets(ui, screenId, model, layout);
             }
@@ -466,7 +478,8 @@ bool JonesUiControls_HandleAction(babylon::ui::Ui& ui, babylon::ui::ScreenId scr
             }
 
             JonesControlsScheme& scheme = model.working.aSchemes[model.selected];
-            if ( !AskResetScheme(ui, pPainter, scheme.aName) )
+            const std::string schemeLabel = SchemeLabel(model.working, model.selected);
+            if ( !AskResetScheme(ui, pPainter, schemeLabel.c_str()) )
             {
                 return true;
             }
@@ -537,25 +550,29 @@ bool JonesUiControls_HandleAction(babylon::ui::Ui& ui, babylon::ui::ScreenId scr
 void JonesUiControls_ReadValues(babylon::ui::Ui& ui, babylon::ui::ScreenId screen,
     const JonesUiControlsLayout& layout, JonesUiControlsModel& model)
 {
-    std::size_t selected = model.selected;
+    std::size_t row = 0;
     if ( layout.scheme != babylon::ui::kNoWidget
-        && ReadChoice(ui, screen, layout.scheme, selected) )
+        && ReadChoice(ui, screen, layout.scheme, row) )
     {
-        const bool bSchemeChanged = selected != model.selected;
-        model.selected = selected;
-        model.working.selectedShemeIdx = (int)model.selected;
-#ifdef J3D_QOL_IMPROVEMENTS
-        // Added: picking the built-in Modern scheme moves the keyboard and mouse style row to
-        // Modern at once, so the player sees it and can still change it back before Apply.
-        if ( bSchemeChanged && IsModernDefaultScheme(model.working, model.selected)
-            && layout.keyboardStyle != babylon::ui::kNoWidget
-            && !model.bKeyboardModern && StyleRowsEnabled() )
+        const std::size_t selected = SchemeIndexAtRow(model, row);
+        if ( selected != kNoScheme )
         {
-            model.bKeyboardModern = true;
-            SetStyleChoice(ui, screen, layout.keyboardStyle,
-                kJonesControlsKeyboardStyleText, true, true);
-        }
+            const bool bSchemeChanged = selected != model.selected;
+            model.selected = selected;
+            model.working.selectedShemeIdx = (int)model.selected;
+#ifdef J3D_QOL_IMPROVEMENTS
+            // Added: picking the built-in Modern scheme moves the keyboard and mouse style row to
+            // Modern at once, so the player sees it and can still change it back before Apply.
+            if ( bSchemeChanged && IsModernDefaultScheme(model.working, model.selected)
+                && layout.keyboardStyle != babylon::ui::kNoWidget
+                && !model.bKeyboardModern && StyleRowsEnabled() )
+            {
+                model.bKeyboardModern = true;
+                SetStyleChoice(ui, screen, layout.keyboardStyle,
+                    kJonesControlsKeyboardStyleText, true, true);
+            }
 #endif
+        }
     }
 
     static_cast<void>(ReadToggle(ui, screen, layout.rumble, model.bRumble));
@@ -611,8 +628,7 @@ int JonesUiControls_RunControlOptionsScreen(babylon::ui::Ui& ui, babylon::ui::Pa
     }
 
     const JonesUiControlsLayout layout = MainScreenLayout();
-    const babylon::ui::Screen screen = BuildMainScreen(model.working, model.selected,
-        model.bMouse, model.bRumble);
+    const babylon::ui::Screen screen = BuildMainScreen(model);
     bool bApply = false;
 
     const JonesUiModalEventHandler handler = [&](babylon::ui::Ui& uiRef,
