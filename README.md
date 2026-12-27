@@ -96,6 +96,16 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   steps, and swimming that steers with the camera. The keyboard and the gamepad each choose Classic or Modern.
 - **Quick whip** on LB: the whip is in hand at once, cracks or swings, and the previous weapon is back when the
   attack ends.
+- **Easier climbing:** Indy grabs ledges in the air and pushes or pulls blocks from a less exact position, and lines up
+  with a block before he climbs it. Off in Retail.
+- **Interaction prompts** show the input icon for Use, Pick up, Push, Pull, Climb and Swing when Indy can act.
+- Gamepads always work alongside the keyboard and mouse, with rumble and a gamepad-friendly inventory.
+- **Button Layout** screens for the controller and for keyboard and mouse rebind every action.
+- **Camera axes:** **Options > Controls** has Invert Y axis and Invert X axis for the right stick's camera in the
+  Modern gamepad style, and Invert mouse Y axis and Invert mouse X axis for the mouse camera in the Modern keyboard
+  and mouse style. Off by default.
+- **Quick save:** F5 saves and F8 loads, as in the original game, and the pause menu has a Quick Save row. A key
+  bound to an action stays that action's.
 - **Weapon wheel:** hold Y on a gamepad in the Modern style and point with the left stick, or hold Q in the Modern
   keyboard style (when Q is unbound) and point with the mouse. Release to pick. The game slows down while the wheel is
   open, and a tap of Y still draws or holsters. Off in Retail.
@@ -103,25 +113,23 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   After that, the button draws it directly, and pressing it again puts the weapon away. A weapon sits in one slot at
   a time, and the slots are saved with the game. A slot stays empty while Indy does not have its weapon, and fills
   again when he finds it.
-- **D-pad display:** a small cross at the bottom right shows what the D-pad does: lighter up, health item with its count
-  down, the two weapon slots left and right, and the weapon in hand in the middle. The icons stay the same while Indy
-  climbs, swings or swims and cannot use them. **Options > Gameplay** shows it always at full strength, dims it like
-  the health indicator when unused (the default) or turns it off. Off in Retail.
 - **Healing item choice:** while a pad-opened weapon wheel is open, D-pad down shows the healing page with the five healing
   items and D-pad up returns to the weapons. Point and release Y to use an item, or press D-pad down on it to set the
   quick-heal item, and again on that item for Automatic. Items Indy does not have and the poison kit while he is not
   poisoned are dimmed and cannot be used. With the wheel closed D-pad down uses the set item or the automatic order, and
   the choice is saved with the game. Off in Retail.
-- **Quick save:** F5 saves and F8 loads, as in the original game, and the pause menu has a Quick Save row. A key
-  bound to an action stays that action's.
-- **Camera axes:** **Options > Controls** has Invert Y axis and Invert X axis for the right stick's camera in the
-  Modern gamepad style, and Invert mouse Y axis and Invert mouse X axis for the mouse camera in the Modern keyboard
-  and mouse style. Off by default.
-- **Easier climbing:** Indy grabs ledges in the air and pushes or pulls blocks from a less exact position, and lines up
-  with a block before he climbs it. Off in Retail.
-- **Interaction prompts** show the input icon for Use, Pick up, Push, Pull, Climb and Swing when Indy can act.
-- Gamepads always work alongside the keyboard and mouse, with rumble and a gamepad-friendly inventory.
-- **Button Layout** screens for the controller and for keyboard and mouse rebind every action.
+- **D-pad display:** a small cross at the bottom right shows what the D-pad does: lighter up, health item with its count
+  down, the two weapon slots left and right, and the weapon in hand in the middle. The icons stay the same while Indy
+  climbs, swings or swims and cannot use them. **Options > Gameplay** shows it always at full strength, dims it like
+  the health indicator when unused (the default) or turns it off. Off in Retail.
+
+<p align="center"><img src="Docs/References/controls/weapon-wheel-clip.webp" width="720" alt="The wheel opens, the revolver is put on D-pad left and drawn, then the healing page opens, First Aid is set for quick healing and the Trauma Kit is used"></p>
+
+| Weapon wheel | Healing page | D-pad display |
+|---|---|---|
+| ![The weapon wheel with the revolver marked, D-pad signs on the two assigned weapons and the hint lines](Docs/References/controls/weapon-wheel.webp) | ![The healing page with First Aid marked and set and the poison kit dimmed because Indy is not poisoned](Docs/References/controls/healing-page.webp) | ![Indy with the revolver and the D-pad display cross at the bottom right](Docs/References/controls/dpad-display.webp) |
+
+The small D-pad signs on the wheel mark what is on the D-pad. Indy got all twelve weapons and healing items for these test shots ([details](Docs/References/controls/README.md)).
 
 ### Menus, setup and saving
 
@@ -187,15 +195,6 @@ the minecar ride are staged test shots ([details](Docs/References/effects/README
 | ![Lighter with a steady flame and light](Docs/References/effects/lighter-off.webp) | ![Lighter with a flickering flame and light](Docs/References/effects/lighter-on.webp) |
 | ![Minecar with steady lamps](Docs/References/effects/minecar-off.webp) | ![Minecar at speed, its red lamp glows on the track](Docs/References/effects/minecar-on.webp) |
 | ![The night sky at sea, original](Docs/References/effects/sky-off.webp) | ![The night sky at sea with real stars](Docs/References/effects/sky-on.webp) |
-
-### Weapon wheel and D-pad
-
-| Weapon wheel | D-pad display |
-|---|---|
-| ![The weapon wheel with the revolver marked and the hint to assign it with D-pad left or right](Docs/References/controls/weapon-wheel.webp) | ![Indy with the revolver, the D-pad cross at the bottom right](Docs/References/controls/dpad-display.webp) |
-
-The small D-pad signs on the wheel mark the two assigned weapons. Indy got all twelve weapons for these test shots
-([details](Docs/References/controls/README.md)).
 
 ### Menus
 
