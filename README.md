@@ -95,8 +95,8 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
 
 - **Modern controls:** camera-relative movement, a free camera on the mouse or right stick, target lock, quick
   steps, and swimming that steers with the camera. The keyboard and the gamepad each choose Classic or Modern.
-- **Quick whip** on LB: the whip is in hand at once, cracks or swings, and the previous weapon is back when the
-  attack ends.
+- **Quick whip** on LB (Modern gamepad) or E (Modern keyboard, when E is unbound): the whip is in hand at once,
+  cracks or swings, and the previous weapon is back when the attack ends.
 - **Easier climbing:** Indy grabs ledges in the air and pushes or pulls blocks from a less exact position, and lines up
   with a block before he climbs it. Off in Retail.
 - **Interaction prompts** show the input icon for Use, Pick up, Push, Pull, Climb and Swing when Indy can act.
@@ -109,7 +109,7 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   bound to an action stays that action's.
 - **Weapon wheel:** hold Y on a gamepad in the Modern style and point with the left stick, or hold Q in the Modern
   keyboard style (when Q is unbound) and point with the mouse. Release to pick. The game slows down while the wheel is
-  open, and a tap of Y still draws or holsters. Off in Retail.
+  open, and a tap of Y or Q still draws or holsters. Off in Retail.
 - **D-pad weapon slots:** press D-pad left or right while a weapon is marked in the wheel to put it on that button.
   After that, the button draws it directly, and pressing it again puts the weapon away. A weapon sits in one slot at
   a time, and the slots are saved with the game. A slot stays empty while Indy does not have its weapon, and fills

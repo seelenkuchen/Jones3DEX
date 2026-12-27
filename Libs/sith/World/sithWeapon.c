@@ -1359,7 +1359,7 @@ static int sithWeapon_IsWhipMoveStatus(SithThingMoveStatus moveStatus)
         || moveStatus == SITHPLAYERMOVE_WHIP_UNK2;
 }
 
-// Added: 1 when the quick whip binding (Modern gamepad LB) is pressed this frame.
+// Added: 1 when the quick whip binding (Modern gamepad LB or Modern keyboard E) is pressed this frame.
 static int sithWeapon_IsQuickWhipKeyPressed(void)
 {
     int keyState = 0;

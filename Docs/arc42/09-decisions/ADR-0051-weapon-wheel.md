@@ -16,9 +16,9 @@ press belong to the game's weapon code, not to an overlay.
 
 1. **A pick becomes one queued press of the weapon's own select key,** so ownership, ammunition and
    buffering rules stay the game's. Releasing the wheel on an owned, available weapon queues the key the
-   number keys use for it (`sithControl_QueueKeyPress`); a quick tap of the draw button queues the
-   draw/holster key. When weapons cannot be used, such as in the air, the queued press waits up to one
-   second of game time and a newer pick replaces it.
+   number keys use for it (`sithControl_QueueKeyPress`); a quick tap of the draw button or Q queues
+   the draw/holster key. When weapons cannot be used, such as in the air, the queued press waits up
+   to one second of game time and a newer pick replaces it.
 2. **Tap or hold on the draw button is told apart on real time, once per rendered frame before the fixed
    tick.** A release within 200 ms is a tap; holding 200 ms opens the wheel and releasing then picks. Real
    time per rendered frame keeps the threshold the same at any frame rate and while the game is slowed.
@@ -30,8 +30,9 @@ press belong to the game's weapon code, not to an overlay.
    while it holds Indy's movement axes at zero and the right stick keeps turning the camera. When no
    action is bound to Q, holding Q opens the same wheel and the mouse points a virtual pointer from the
    centre (160 mouse units are length 1); the camera look is held while open and for 100 ms after a
-   normal close, keyboard movement keeps working and a tap of Q does nothing. One device owns a press
-   until its button is released.
+   normal close, keyboard movement keeps working and a tap of Q draws or holsters like the pad
+   (changed 2026-12-27 on the owner's request). One device owns a press until its button is
+   released.
 5. **Twelve fixed places, so a weapon is always in the same spot; not owned stays empty.** Clockwise from
    the top: whip, pistol, Tokarev, Mauser, Simonov, submachine gun, shotgun, bazooka, grenade, satchel,
    machete and fists. The list never shifts to hide a weapon.

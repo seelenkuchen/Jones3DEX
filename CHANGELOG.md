@@ -6,6 +6,9 @@
     set it for quick healing, and again on that item for Automatic. Items Indy does not have and the poison kit while he is
     not poisoned are dimmed and cannot be used. With the wheel closed D-pad down uses the chosen item or the automatic
     order; the choice is saved with the game. Off in Retail.
+  - Added: quick whip on E in the Modern keyboard style when no action is bound to E (a player's own binding wins).
+    The Classic style, the Retail profile and builds without the QOL options keep E as before, and with the quick whip
+    option off E does nothing. Key 1 still quick-whips at a target and otherwise selects the whip.
   - Fixed: F5 saves and F8 loads, as in the original game; they did nothing before in EX. The pause menu has a Quick
     Save row too. A damaged quick save is logged and the game goes on; a key bound to an action stays that action's.
   - Added: camera axis inversion in Options > Controls. Invert Y axis and Invert X axis flip the right stick's camera
@@ -25,9 +28,9 @@
   - Added: a weapon wheel (Options > Gameplay). With a gamepad in the Modern style, hold Y and point at one of
     twelve weapons with the left stick, or with the keyboard and mouse in the Modern style hold Q (when no
     action is bound to it) and point with the mouse; release picks, and the game slows down while the wheel is
-    open. Press D-pad left or right while a weapon is marked to assign it to that slot; press a slot to draw
-    its weapon or put it away when already in hand, and the two slots travel with your saves; both can be
-    switched off and are off in Retail.
+    open. A short tap of Y or Q draws the weapon or puts it away. Press D-pad left or right while a weapon is
+    marked to assign it to that slot; press a slot to draw its weapon or put it away when already in hand, and
+    the two slots travel with your saves; both can be switched off and are off in Retail.
   - Added: easier climbing (Options > Gameplay). Indy grabs ledges in the air and pushes or pulls blocks from a
     less exact position and angle than before, and turns to face a block when he climbs it; off in Retail.
   - Known issue: the ship level (Pudovkin) and the Aetherium level can crash on Linux systems without a working

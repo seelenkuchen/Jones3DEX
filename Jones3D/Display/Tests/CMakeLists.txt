@@ -542,6 +542,7 @@ set_tests_properties(Jones3D.WeaponWheelPointer PROPERTIES
 # pointer and state machine compiled against stubs for the input reader and simulation state.
 add_executable(jonesWeaponWheelKeyboardTests
     JonesWeaponWheelKeyboardTest.c
+    JonesWeaponWheelKeyboardTestSupport.c
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelGame.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelAllowed.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponPendingKey.c"
@@ -582,10 +583,65 @@ set_target_properties(jonesWeaponWheelKeyboardTests PROPERTIES
 
 source_group("Tests" FILES
     JonesWeaponWheelKeyboardTest.c
+    JonesWeaponWheelKeyboardTestSupport.c
 )
 
 add_test(NAME Jones3D.WeaponWheelKeyboard COMMAND jonesWeaponWheelKeyboardTests)
 set_tests_properties(Jones3D.WeaponWheelKeyboard PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the weapon wheel's Q tap behavior on Modern keyboard and mouse, with the same shared
+# stubs and the same sources as the keyboard test.
+add_executable(jonesWeaponWheelKeyboardTapTests
+    JonesWeaponWheelKeyboardTapTest.c
+    JonesWeaponWheelKeyboardTestSupport.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelAllowed.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponPendingKey.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponSlotsGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthChoiceGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthPage.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWheelPointing.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelOwner.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelPointer.c"
+)
+target_include_directories(jonesWeaponWheelKeyboardTapTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesWeaponWheelKeyboardTapTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_WEAPONWHEELKEYBOARDTAP_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesWeaponWheelKeyboardTapTests PRIVATE
+        ${JONES3D_WEAPONWHEELKEYBOARDTAP_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesWeaponWheelKeyboardTapTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_WEAPONWHEELKEYBOARDTAP_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesWeaponWheelKeyboardTapTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesWeaponWheelKeyboardTapTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesWeaponWheelKeyboardTapTest.c
+    JonesWeaponWheelKeyboardTestSupport.c
+)
+
+add_test(NAME Jones3D.WeaponWheelKeyboardTap COMMAND jonesWeaponWheelKeyboardTapTests)
+set_tests_properties(Jones3D.WeaponWheelKeyboardTap PROPERTIES
     LABELS "unit;Jones3D"
     TIMEOUT 60
 )

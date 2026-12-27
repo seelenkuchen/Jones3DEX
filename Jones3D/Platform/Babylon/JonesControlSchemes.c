@@ -2274,6 +2274,40 @@ void J3DAPI jonesConfig_BindJoystickControl(SithControlFunction functionId, size
     }
 }
 
+// Added: true when one of the scheme's action rows binds this keyboard key, including the rows
+// the binder passes to the menu and inventory rather than sithControl.
+static int JonesControlSchemes_SchemeBindsKeyboardKey(const JonesControlsScheme* pScheme, size_t controlId)
+{
+    for ( size_t i = 0; i < JONESCONTROL_ACTION_NUMACTIONS; ++i )
+    {
+        size_t count = JONESCONTROL_ACTION_GETNUMBINDS(pScheme->aActions[i]);
+        for ( size_t j = 1; j <= count; ++j )
+        {
+            if ( pScheme->aActions[i][j] == controlId )
+            {
+                return 1;
+            }
+        }
+    }
+
+    return 0;
+}
+
+// Added: in the Modern keyboard style E is the quick whip key, like Q for the weapon wheel, unless
+// the scheme binds E to an action or sithControl already has E bound (a player's own binding and
+// the defaults outside the scheme win).
+static void JonesControlSchemes_BindModernKeyboardQuickWhip(const JonesControlsScheme* pScheme)
+{
+    if ( !J3D_QOL_VALUE(sithControl_IsModernKeyboardStyle(), false)
+        || JonesControlSchemes_SchemeBindsKeyboardKey(pScheme, STDKEY_E)
+        || sithControl_IsKeyboardKeyBound(STDKEY_E) )
+    {
+        return;
+    }
+
+    sithControl_BindControl(SITHCONTROL_QUICKWHIP, STDKEY_E, (SithControlBindFlag)0);
+}
+
 void J3DAPI jonesConfig_BindControls(JonesControlsScheme* pConfig)
 {
     if ( !pConfig )
@@ -2530,6 +2564,10 @@ void J3DAPI jonesConfig_BindControls(JonesControlsScheme* pConfig)
             }
         }
     }
+
+    // Added: the action loop has bound every row, so E can take the Modern keyboard quick whip
+    // when the whole scheme and the remaining sithControl bindings leave it free (ADR-0038).
+    JonesControlSchemes_BindModernKeyboardQuickWhip(pConfig);
 }
 
 // --- Listing, creating and deleting schemes ---------------------------------------------------
