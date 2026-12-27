@@ -6,6 +6,15 @@ set(SITH_TEST_SOURCES
     sithHealthChoiceTest.c
     sithControlTest.c
     sithModernControlsTest.c
+    sithModernSlowWalkTest.c
+    sithModernRunKeyTest.c
+    sithModernSlowWalkUpdateTest.c
+    sithModernLockedWalkTest.c
+    sithModernStepHoldTest.c
+    sithModernStepTestSupport.c
+    sithModernQuickStepRepeatTest.c
+    sithModernSlowWalkTapTest.c
+    sithModernKeyboardTestSupport.c
     ../Cog/Tests/sithCogTest.c
     ../Cog/Tests/sithCogParseTest.c
     ../Engine/Tests/sithCameraTest.c
@@ -215,6 +224,47 @@ source_group("Tested Sources" FILES ${SITH_TESTED_SOURCES})
 add_test(NAME sith COMMAND sithTests)
 # The local fixtures perform bounded in-memory I/O; allow slower hosts and file reads.
 set_tests_properties(sith PROPERTIES
+    LABELS "unit;sith"
+    TIMEOUT 60
+)
+
+
+# Added: the Default to Run bit and the climbing rate. The suite compiles the real player controls
+# with the climbing test seam and drives the translator with the shared keyboard fixture.
+add_library(sithModernClimbRunControls OBJECT ../Gameplay/sithPlayerControls.c)
+target_compile_definitions(sithModernClimbRunControls PRIVATE J3D_TEST)
+target_link_libraries(sithModernClimbRunControls PRIVATE sith)
+
+add_executable(sithModernClimbRunTests
+    sithModernClimbRunTestRunner.c
+    sithModernClimbRunTest.c
+    sithModernKeyboardTestSupport.c
+    $<TARGET_OBJECTS:sithModernClimbRunControls>
+)
+
+target_compile_definitions(sithModernClimbRunTests PRIVATE J3D_TEST)
+target_link_libraries(sithModernClimbRunTests PRIVATE
+    sith
+    sound
+    unity
+    w32util
+)
+
+std_use_babylon_test_main(sithModernClimbRunTests "${CMAKE_CURRENT_SOURCE_DIR}/sithModernClimbRunTestRunner.c")
+
+set_target_properties(sithModernClimbRunTests PROPERTIES
+    FOLDER "Tests/Libs/sith"
+)
+
+source_group("Tests" FILES
+    sithModernClimbRunTestRunner.c
+    sithModernClimbRunTest.c
+    sithModernKeyboardTestSupport.c
+    sithModernKeyboardTestSupport.h
+)
+
+add_test(NAME sith.ModernClimbRun COMMAND sithModernClimbRunTests)
+set_tests_properties(sith.ModernClimbRun PROPERTIES
     LABELS "unit;sith"
     TIMEOUT 60
 )

@@ -8,6 +8,7 @@
 #include <std/General/stdMath.h>
 #include <std/General/stdUtil.h>
 #include <std/General/stdControl.h>
+#include <std/General/stdConfig.h>
 
 // Added: Standalone builds have no retail executable to hold these. *_ResetGlobals sets the starting values.
 int sithControl_g_controlOptions;
@@ -703,6 +704,49 @@ void J3DAPI sithControl_SetModernMovementEnabled(bool bEnabled)
     J3D_UNUSED(bEnabled);
     sithControl_bModernMovement = false;
 #endif
+}
+
+// Added: the Default to Run key and default of the current keyboard style. The Modern keyboard
+// style in Enhanced uses its own key (default on); Classic, Retail and QOL-off use the original.
+SithControlDefaultRunSetting J3DAPI sithControl_GetDefaultRunSetting(bool bEnhancedProfile)
+{
+    SithControlDefaultRunSetting setting;
+    if ( J3D_QOL_VALUE(bEnhancedProfile && sithControl_IsModernKeyboardStyle(), false) )
+    {
+        setting.pKey    = SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN;
+        setting.bDefault = true;
+    }
+    else
+    {
+        setting.pKey    = SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN;
+        setting.bDefault = false;
+    }
+
+    return setting;
+}
+
+bool J3DAPI sithControl_GetDefaultRun(bool bEnhancedProfile)
+{
+    const SithControlDefaultRunSetting setting = sithControl_GetDefaultRunSetting(bEnhancedProfile);
+    if ( stdConfig_HasStarted() && stdConfig_Contains(setting.pKey) )
+    {
+        return stdConfig_GetBool(setting.pKey, setting.bDefault);
+    }
+
+    return setting.bDefault;
+}
+
+// Added: applies the Default to Run value to the options run bit.
+void J3DAPI sithControl_ApplyDefaultRunOption(bool bEnhancedProfile)
+{
+    if ( sithControl_GetDefaultRun(bEnhancedProfile) )
+    {
+        sithControl_g_controlOptions |= 2;
+    }
+    else
+    {
+        sithControl_g_controlOptions &= ~2;
+    }
 }
 
 float J3DAPI sithControl_GetKeyAsAxisNormalized(size_t axisId)

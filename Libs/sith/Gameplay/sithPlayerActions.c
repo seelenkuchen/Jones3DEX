@@ -50,9 +50,9 @@ static const float sithPlayerActions_raftActivateSearchRadius = 0.07f;
 // original one. Quick-step without a lock and Classic keep the original rate.
 #define SITHPLAYERACTIONS_LOCKED_SIDESTEP_SPEED 2.0f
 
-// Added: the sidestep force moves check and travel 0.1 world units sideways
-// (sithPlayerControls_CanStrafeMove and sithPlayerActions_StrafeLeft/Right). The Modern forward
-// and backward timed steps use the same distance so all four steps cover the same ground.
+// Added: the original sidestep's floor check reaches 0.1 world units sideways, while a free
+// sidestep was measured at about 0.0465 units of travel in the running game (2026-12-27). The
+// Modern forward and backward timed steps cover 0.1 units over the sidestep animation's time.
 #define SITHPLAYERACTIONS_QUICKSTEP_DISTANCE 0.1f
 #define SITHPLAYERACTIONS_QUICKSTEP_EPSILON  0.0001f
 
@@ -1705,9 +1705,9 @@ void J3DAPI sithPlayerActions_HopBack(SithThing* pThing)
 }
 
 // Added: one shared timed step for the Modern forward and backward quick-step, and the locked
-// continuous backpedal. It covers the sidestep's 0.1-unit ground distance in the sidestep's time
-// (half that time under the lock) through the normal ground movement, so the walking collision and
-// ledge checks stay in charge and the puppet-controlled walk animation matches the feet.
+// continuous backpedal. It covers 0.1 ground units in the sidestep animation's time (half that time
+// under the lock) through the normal ground movement, so the walking collision and ledge checks
+// stay in charge and the puppet-controlled walk animation matches the feet.
 static bool sithPlayerActions_bTimedStepActive;
 static bool sithPlayerActions_bTimedStepContinuous;
 static float sithPlayerActions_secTimedStepTime;
@@ -1715,6 +1715,8 @@ static float sithPlayerActions_secTimedStepDuration;
 static float sithPlayerActions_timedStepSpeed;
 static rdVector3 sithPlayerActions_timedStepDir;
 static SithThing* sithPlayerActions_pTimedStepThing;
+static rdVector3 sithPlayerActions_timedStepStartPos; // Added: for the blocked check
+static bool sithPlayerActions_bTimedStepBlocked; // Added: last finite step was refused or blocked
 
 // Added: the length of one animation at normal playback speed. The sidestep force move lasts
 // exactly one StrafeLeft animation, so this is the time the original side step takes.
@@ -1785,6 +1787,20 @@ bool J3DAPI sithPlayerActions_IsBackpedalActive(void)
     return sithPlayerActions_bTimedStepActive && sithPlayerActions_bTimedStepContinuous;
 }
 
+// Added: a finite step that covered its distance but still waits for the original update to end it.
+bool J3DAPI sithPlayerActions_IsTimedStepFinishing(void)
+{
+    return sithPlayerActions_bTimedStepActive
+        && !sithPlayerActions_bTimedStepContinuous
+        && sithPlayerActions_secTimedStepDuration > 0.0f
+        && sithPlayerActions_secTimedStepTime >= sithPlayerActions_secTimedStepDuration;
+}
+
+bool J3DAPI sithPlayerActions_WasTimedStepBlocked(void)
+{
+    return sithPlayerActions_bTimedStepBlocked;
+}
+
 // Added: the horizontal facing direction, reversed for a backward step.
 static bool sithPlayerActions_GetStepDirection(const SithThing* pThing, bool bBackward, rdVector3* pDir)
 {
@@ -1828,6 +1844,8 @@ static bool sithPlayerActions_BeginTimedStep(SithThing* pThing, bool bBackward, 
 
     sithPlayerActions_bTimedStepActive     = true;
     sithPlayerActions_bTimedStepContinuous = bContinuous;
+    sithPlayerActions_bTimedStepBlocked    = false; // Added
+    sithPlayerActions_timedStepStartPos    = pThing->pos; // Added
     sithPlayerActions_secTimedStepTime     = 0.0f;
     sithPlayerActions_secTimedStepDuration = SITHPLAYERACTIONS_QUICKSTEP_DISTANCE / speed;
     sithPlayerActions_timedStepSpeed       = speed;
@@ -1905,8 +1923,53 @@ void J3DAPI sithPlayerActions_StopTimedStep(SithThing* pThing)
     }
 
     SithThing* pOwner = sithPlayerActions_pTimedStepThing;
+
+    // Added: a finite step that ended early or travelled short was blocked at a wall or ledge.
+    if ( pOwner && !sithPlayerActions_bTimedStepContinuous )
+    {
+        rdVector3 delta;
+        rdVector_Sub3(&delta, &pOwner->pos, &sithPlayerActions_timedStepStartPos);
+        float moved = rdVector_Len3(&delta);
+        if ( moved + SITHPLAYERACTIONS_QUICKSTEP_EPSILON
+                < SITHPLAYERACTIONS_QUICKSTEP_DISTANCE * 0.5f
+            || sithPlayerActions_secTimedStepTime + SITHPLAYERACTIONS_QUICKSTEP_EPSILON
+                < sithPlayerActions_secTimedStepDuration )
+        {
+            sithPlayerActions_bTimedStepBlocked = true;
+        }
+    }
+
     sithPlayerActions_ResetTimedStep();
     sithPlayerActions_EndTimedStep(pOwner);
+}
+
+// Added: hand a running finite step over to the slow walk in the same frame, without EndTimedStep's
+// stand animation or zeroed velocity.
+void J3DAPI sithPlayerActions_HandOverTimedStep(SithThing* pThing, bool bContinuous)
+{
+    if ( !sithPlayerActions_bTimedStepActive || pThing != sithPlayerActions_pTimedStepThing )
+    {
+        return;
+    }
+
+    if ( bContinuous )
+    {
+        // Added: keep the active timed step and its walk-back animation, and let it run on as the
+        // continuous backward walk.
+        sithPlayerActions_bTimedStepContinuous = true;
+        return;
+    }
+
+    if ( pThing->moveStatus == SITHPLAYERMOVE_WALKING )
+    {
+        // Added: keep the walk animation and the current velocity; normal walking takes the thrust.
+        pThing->thingInfo.actorInfo.bControlsDisabled = 0;
+        pThing->moveInfo.physics.flags &= ~SITH_PF_FORCEAPPLIED;
+        sithPlayerActions_ResetTimedStep();
+        return;
+    }
+
+    sithPlayerActions_StopTimedStep(pThing);
 }
 
 // Added: drop the step without touching the thing, for a cutscene or death that owns it now.

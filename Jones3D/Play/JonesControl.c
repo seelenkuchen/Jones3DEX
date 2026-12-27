@@ -177,6 +177,8 @@ int JonesControl_Startup(void)
     // and unbind mouse controller afterwards
     sithControl_Reset();
     sithControl_g_controlOptions = 0x04;
+    // Fixed: apply the stored Default to Run option at startup, so a restart no longer forgets it.
+    sithControl_ApplyDefaultRunOption(J3D_QOL_VALUE(true, false));
     sithControl_RegisterKeyboardBindings();
     sithControl_RegisterJoystickBindings();
     // Note, sithControl_RegisterMouseBindings() is not called probably because jonesconfig would unbind it anyway

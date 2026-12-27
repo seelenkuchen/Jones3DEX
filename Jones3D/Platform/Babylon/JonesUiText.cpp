@@ -193,7 +193,9 @@ namespace
         { "How thick the fog is.", "Wie dicht der Nebel ist." },
         { "How wide the view is.", "Wie weit das Sichtfeld ist." },
         { "Indy and other characters cast shadows.", "Indy und andere Figuren werfen Schatten." },
-        { "Indy runs instead of walking.", "Indy rennt statt zu gehen." },
+        { "Indy runs by default; hold Left Shift to walk.",
+            "Indy rennt standardm\xC3\xA4\xC3\x9Fig; halte die linke Umschalttaste zum Gehen "
+            "gedr\xC3\xBC" "ckt." },
         { "Insert CD 1", "CD 1 einlegen" },
         { "Insert CD 2", "CD 2 einlegen" },
         { "Interaction prompts", "Interaktionshinweise" },

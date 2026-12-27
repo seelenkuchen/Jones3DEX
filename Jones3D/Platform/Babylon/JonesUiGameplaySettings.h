@@ -25,6 +25,8 @@ struct JonesUiGameplayValues
     bool bRotateMap = false;
     std::size_t difficulty = 0;
     bool bDefaultRun = false;
+    const char* pDefaultRunKey = nullptr; // Added: keyboard style key the row was loaded for
+    bool bDefaultRunLoaded = false; // Added: row value loaded for that key, to detect a change
     bool bReticle = false;
     bool bBlood = false;
     bool bInteractionPrompts = false;

@@ -482,6 +482,8 @@ int JonesUiControls_Apply(JonesUiControlsModel& model, JonesControlsConfig& conf
     {
         static_cast<void>(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
             model.bKeyboardModern ? "modern" : "classic"));
+        // Added: switching keyboard style applies the new style's Default to Run setting at once.
+        sithControl_ApplyDefaultRunOption(true);
     }
     if ( bGamepadChanged )
     {

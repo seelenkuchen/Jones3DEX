@@ -52,8 +52,9 @@ Jones3D EX is at the start of its own road. See the [roadmap](Docs/Roadmap.md).
 - **Playable:** the windowed Babylon build plays with sound (through miniaudio), saving with thumbnails and
   the in-game menus. The Win32 and DirectX 9 build inherited from OpenJones3D is gone
   ([ADR-0011](Docs/arc42/09-decisions/ADR-0011-retire-win32-directx.md)).
-- **Released:** `v0.9.1` (2026-12-26), which fixes level intros that hung without Indy after a level change and the
-  mouse camera stopping at the screen edge. `v0.9.0` (2026-12-25) brought over the particle system, firelight, starry sky and minecar lamps
+- **Released:** `v0.10.0` (2026-12-27), which adds a weapon wheel with a healing page, easier climbing, a D-pad display,
+  inverted camera axes and working quick save and quick load. `v0.9.1` (2026-12-26) fixed level intros that hung
+  without Indy after a level change and the mouse camera stopping at the screen edge. `v0.9.0` (2026-12-25) brought over the particle system, firelight, starry sky and minecar lamps
   of the Nintendo 64 version and made water ripple properly. `v0.8.1` (2026-12-23) fixed a memory leak that grew the whole time the game
   ran, lost level shadows, the lens flare on walls and the first beta feedback (F10 console, gamepad bindings,
   jeep boost). `v0.8.0-beta` (2026-12-07) added support for the German community patch: the game data is
@@ -94,8 +95,8 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
 
 - **Modern controls:** camera-relative movement, a free camera on the mouse or right stick, target lock, quick
   steps, and swimming that steers with the camera. The keyboard and the gamepad each choose Classic or Modern.
-- **Quick whip** on LB: the whip is in hand at once, cracks or swings, and the previous weapon is back when the
-  attack ends.
+- **Quick whip** on LB (Modern gamepad) or E (Modern keyboard, when E is unbound): the whip is in hand at once,
+  cracks or swings, and the previous weapon is back when the attack ends.
 - **Easier climbing:** Indy grabs ledges in the air and pushes or pulls blocks from a less exact position, and lines up
   with a block before he climbs it. Off in Retail.
 - **Interaction prompts** show the input icon for Use, Pick up, Push, Pull, Climb and Swing when Indy can act.
@@ -108,7 +109,7 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   bound to an action stays that action's.
 - **Weapon wheel:** hold Y on a gamepad in the Modern style and point with the left stick, or hold Q in the Modern
   keyboard style (when Q is unbound) and point with the mouse. Release to pick. The game slows down while the wheel is
-  open, and a tap of Y still draws or holsters. Off in Retail.
+  open, and a tap of Y or Q still draws or holsters. Off in Retail.
 - **D-pad weapon slots:** press D-pad left or right while a weapon is marked in the wheel to put it on that button.
   After that, the button draws it directly, and pressing it again puts the weapon away. A weapon sits in one slot at
   a time, and the slots are saved with the game. A slot stays empty while Indy does not have its weapon, and fills

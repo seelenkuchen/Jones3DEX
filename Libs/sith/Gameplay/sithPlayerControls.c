@@ -18,6 +18,7 @@
 #include <sith/Gameplay/sithHealthChoice.h> // Added
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithModernControls.h>
+#include <sith/Gameplay/sithModernHeldStep.h>
 #include <sith/Gameplay/sithMoveAssist.h> // Added
 #include <sith/Gameplay/sithOverlayMap.h>
 #include <sith/Gameplay/sithPlayer.h>
@@ -192,6 +193,8 @@ void sithPlayerControls_Reset(void)
     sithPlayerControls_pBoardedVehicleThing   = NULL;
     sithPlayerControls_pTargetThing           = NULL;
     sithModernControls_ResetLock(); // Added
+    sithPlayerActions_CancelTimedStep(); // Added: a level change drops a running step
+    sithModernHeldStep_Reset(); // Added: a level change clears the held-step state
 
     sithPlayerControls_curOrbCamDir           = (rdVector3){ 0.0f, -1.0f, 0.0f };
     sithPlayerControls_curOrbCamDist          = 0.2f;
@@ -470,6 +473,7 @@ int J3DAPI sithPlayerControls_Process(SithThing* pPlayerThing, float secDeltaTim
     if ( sithPlayerControls_g_bCutsceneMode )
     {
         sithPlayerActions_CancelTimedStep(); // Added: a cutscene takes the player over
+        sithModernHeldStep_Interrupt(); // Added: the held step repeat ends, latch kept
         return 0;
     }
 
@@ -1752,6 +1756,12 @@ void J3DAPI sithPlayerControls_ProcessStillMoveForTest(SithThing* pThing, float 
 void J3DAPI sithPlayerControls_ProcessFallingMoveForTest(SithThing* pThing, float secDeltaTime)
 {
     sithPlayerControls_ProcessFallingMove(pThing, secDeltaTime);
+}
+
+// Added: exposes the climbing move alone, so the climbing run-rate test observes the puppet speed.
+void J3DAPI sithPlayerControls_ProcessClimbMoveForTest(SithThing* pThing, float secDeltaTime)
+{
+    sithPlayerControls_ProcessClimbMove(pThing, secDeltaTime);
 }
 #endif
 

@@ -8,6 +8,8 @@
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerActions.h>
 #include <sith/Gameplay/sithPlayerControls.h>
+#include <sith/Gameplay/sithModernSlowWalk.h>
+#include <sith/Gameplay/sithModernHeldStep.h>
 
 #include <rdroid/Math/rdMatrix.h>
 
@@ -48,7 +50,6 @@ static bool sithModernControls_bLockHeld;
 static bool sithModernControls_bLockActive;
 static bool sithModernControls_bLockWasHeld;
 static float sithModernControls_secLockLost;
-static bool sithModernControls_bQuickStepLatched; // Added: this press already took a step
 static float sithModernControls_secClimbDownAhead; // Added: owner report 2026-11-29: held push into the drop
 static bool sithModernControls_bClimbDownAheadTried; // Added: the held push already checked this edge
 static bool sithModernControls_bRunEdgeSeen; // Added: running ahead with a hangable ledge just past him
@@ -845,8 +846,12 @@ void J3DAPI sithModernControls_Compute(const SithModernInput* pIn, SithModernOut
 
         // Added: a sideways stick holds the original sidestep key; the original code repeats the
         // step with its own animation and distance while the key stays down.
-        if ( fabsf(pIn->x) > SITHMODERNCONTROL_LOCK_SIDEWAYS
-            && fabsf(pIn->x) > fabsf(pIn->y) )
+        // Fixed: walking keys give exactly half a unit, so the keys also step at that magnitude;
+        // the stick still needs strictly more than half.
+        const bool bSideways = pIn->bFromKeys
+            ? fabsf(pIn->x) >= SITHMODERNCONTROL_LOCK_SIDEWAYS - SITHMODERNCONTROL_ZERO_EPSILON
+            : fabsf(pIn->x) > SITHMODERNCONTROL_LOCK_SIDEWAYS;
+        if ( bSideways && fabsf(pIn->x) > fabsf(pIn->y) )
         {
             if ( pIn->x > 0.0f )
             {
@@ -923,33 +928,6 @@ static void sithModernControls_SuppressHeldStepKeys(bool bLocked)
     }
 }
 
-// Added: run one step. Left and right are the original sidestep force moves; forward and back are
-// the shared timed step over the same distance, without a hop or a one-frame move.
-static void sithModernControls_TriggerStep(SithThing* pPlayer, SithModernStep step)
-{
-    switch ( step )
-    {
-        case SITHMODERNSTEP_FORWARD:
-            sithPlayerActions_StartTimedStep(pPlayer, /*bBackward=*/false);
-            break;
-
-        case SITHMODERNSTEP_BACK:
-            sithPlayerActions_StartTimedStep(pPlayer, /*bBackward=*/true);
-            break;
-
-        case SITHMODERNSTEP_LEFT:
-            sithPlayerActions_StrafeLeft(pPlayer);
-            break;
-
-        case SITHMODERNSTEP_RIGHT:
-            sithPlayerActions_StrafeRight(pPlayer);
-            break;
-
-        default:
-            break;
-    }
-}
-
 // Added: a Modern gamepad maps LT to target lock, but the jeep boost still reads the Run function
 // (ACT1), which on foot comes from the stick. A boarded vehicle's LT is therefore the boost.
 static bool sithModernControls_IsModernVehicleBoarded(void)
@@ -967,9 +945,18 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         || pPlayer != sithPlayer_g_pLocalPlayerThing
         || pPlayer->moveType != SITH_MT_PHYSICS )
     {
-        sithModernControls_bQuickStepLatched = false;
+        sithModernHeldStep_Reset();
         sithModernControls_ResetClimbDownAhead();
         sithModernControls_ResetLock();
+        return;
+    }
+
+    // Added: a cutscene owns the player; the held step repeat ends and waits for a fresh push.
+    if ( sithPlayerControls_g_bCutsceneMode )
+    {
+        sithPlayerActions_CancelTimedStep();
+        sithModernHeldStep_Interrupt();
+        sithModernControls_ResetClimbDownAhead();
         return;
     }
 
@@ -981,9 +968,11 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
     const bool bKeyboardModern = sithControl_IsModernKeyboardStyle();
 
     // Added: a paused game (the inventory or a pause menu) moves and turns nobody, as the original
-    // player controls stop on the pause. The lock and latch are kept for when the game resumes.
+    // player controls stop on the pause. The lock is kept for when the game resumes; the repeat
+    // ends and the latch keeps a held quick-step from starting again by itself.
     if ( sithTime_IsPaused() )
     {
+        sithModernHeldStep_InterruptQuickStep();
         return;
     }
 
@@ -991,10 +980,6 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
 
     int quickStepPressed = 0;
     bool bQuickStepHeld  = sithControl_GetKey(SITHCONTROL_QUICKSTEP, &quickStepPressed) != 0;
-    if ( !bQuickStepHeld )
-    {
-        sithModernControls_bQuickStepLatched = false;
-    }
 
     float playerYaw   = sithModernControls_GetYaw(&pPlayer->orient);
     float cameraYaw   = playerYaw;
@@ -1040,6 +1025,12 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
 
     if ( mode == SITHMODERNCONTROL_MODE_NONE )
     {
+        const bool bSlowKeyHeld = sithControl_GetKey(SITHCONTROL_FORWARD, NULL) != 0
+            || sithControl_GetKey(SITHCONTROL_BACK, NULL) != 0
+            || (bKeyboardModern
+                && (sithControl_GetKey(SITHCONTROL_LEFT, NULL) != 0
+                    || sithControl_GetKey(SITHCONTROL_RIGHT, NULL) != 0));
+        sithModernHeldStep_HandleModeNone(pPlayer, bQuickStepHeld, bSlowKeyHeld, secDeltaTime);
         sithModernControls_ResetClimbDownAhead();
         return;
     }
@@ -1081,6 +1072,7 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
     {
         bKeyboardRun = false;
     }
+    const bool bSlowWalkTap = bRunOption && bAct1; // Added: the Shift slow walk owns the tap steps
 
     float keyX = (float)((bTurnRight + bRight) - (bTurnLeft + bLeft));
     float keyY = (float)(bForward - bBack);
@@ -1098,6 +1090,7 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         keyYOut = keyY / keyMagnitude * keyOutMagnitude;
     }
 
+    const bool bFromKeys = keyMagnitude > 0.0f && stickMagnitude < keyOutMagnitude;
     SithModernInput in = { 0 };
     if ( stickMagnitude >= keyOutMagnitude )
     {
@@ -1113,6 +1106,7 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
     in.cameraYaw      = cameraYaw;
     in.cameraPitch    = cameraPitch;
     in.playerYaw      = playerYaw;
+    in.bFromKeys      = bFromKeys;
     in.mode           = mode;
     in.bRunKey        = bRunKey;
     in.bLocked        = sithModernControls_IsLockActive();
@@ -1122,19 +1116,25 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         in.lockTargetYaw = sithModernControls_GetDirectionYaw(&pPlayer->pos, &sithModernControls_pLockedTarget->pos);
     }
 
+    // Added: finish or report a tracked step before deciding whether a new one may start.
+    sithModernHeldStep_UpdateTracked(pPlayer);
+
     // Added: quick-step is a grounded Modern action. A held modifier with no direction takes the
     // frame and suppresses normal movement; a direction past the threshold takes one step, and the
-    // latch only clears once the input falls below the re-arm magnitude or the modifier is released.
+    // hold state allows the next step only after the step ended and the hold is long enough.
     float inMagnitude = sqrtf(in.x * in.x + in.y * in.y);
     in.bQuickStepHeld = bQuickStepHeld
         && mode == SITHMODERNCONTROL_MODE_CAMERA_RELATIVE
         && !sithModernControls_IsSwimming(pPlayer);
-    if ( in.bQuickStepHeld && inMagnitude < SITHMODERNCONTROL_QUICKSTEP_REARM )
-    {
-        sithModernControls_bQuickStepLatched = false;
-    }
 
-    in.bQuickStepAllowed = in.bQuickStepHeld && !sithModernControls_bQuickStepLatched;
+    SithModernHeldStepQuickInput quickIn;
+    quickIn.pPlayer        = pPlayer;
+    quickIn.secDeltaTime   = secDeltaTime;
+    quickIn.bQuickStepHeld = bQuickStepHeld;
+    quickIn.bCameraRelative = in.bQuickStepHeld;
+    quickIn.bAboveRearm    = inMagnitude >= SITHMODERNCONTROL_QUICKSTEP_REARM;
+    quickIn.step           = sithModernControls_ResolveQuickStep(&in);
+    in.bQuickStepAllowed   = sithModernHeldStep_UpdateQuickStep(&quickIn);
 
     // Added: the climb-down push only lives on the grounded camera-relative path.
     if ( mode != SITHMODERNCONTROL_MODE_CAMERA_RELATIVE
@@ -1148,12 +1148,36 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
     if ( mode == SITHMODERNCONTROL_MODE_CAMERA_RELATIVE_SWIM
         && sqrtf(in.x * in.x + in.y * in.y) < SITHMODERNCONTROL_ZERO_EPSILON )
     {
+        sithModernHeldStep_ClearSlowTap();
         return;
+    }
+
+    SithModernSlowWalk slowWalk = sithModernSlowWalk_Evaluate(pPlayer, mode, bKeyboardModern,
+        bFromKeys, !bKeyboardRun,
+        in.bLocked, in.bQuickStepHeld, sithModernControls_IsSwimming(pPlayer),
+        bForward != 0, bBack != 0, (bTurnLeft || bLeft) != 0, (bTurnRight || bRight) != 0);
+
+    // Added: a W or S press in the slow walk from standing starts one timed step; held past the
+    // hold time it goes over into the slow walk or the backward walk.
+    SithModernHeldStepTapInput tapIn;
+    tapIn.pPlayer        = pPlayer;
+    tapIn.secDeltaTime   = secDeltaTime;
+    tapIn.slowWalk       = slowWalk;
+    tapIn.bShiftSlowWalk = bSlowWalkTap;
+    tapIn.bForwardKey    = bForward != 0;
+    tapIn.bBackKey       = bBack != 0;
+    bool bSlowTapHandOver = false;
+    SithModernStep slowTapStart = sithModernHeldStep_UpdateSlowTap(&tapIn, &bSlowTapHandOver);
+    if ( bSlowTapHandOver )
+    {
+        sithPlayerActions_HandOverTimedStep(pPlayer, slowWalk == SITHMODERNSLOWWALK_BACK);
     }
 
     // Added: a timed step owns movement until it finishes. Only the lock's facing and the held
     // locked backpedal are read; every movement key stays off, so no other move can interrupt.
-    if ( sithPlayerActions_IsTimedStepActive() )
+    if ( !bSlowTapHandOver
+        && !sithModernSlowWalk_HandleActive(slowWalk, in.bLocked, pPlayer)
+        && sithPlayerActions_IsTimedStepActive() )
     {
         sithModernControls_ResetClimbDownAhead();
 
@@ -1309,12 +1333,28 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         }
     }
 
-    // Added: one quick-step per press. Left and right drive the original sidestep keys for this
-    // frame; forward and back start the shared timed step because neither has a key.
+    // Added: sideways and back slow-walk steps; forward stays the ordinary camera-relative walk.
+    bool bSlowWalkWasStill = slowWalk == SITHMODERNSLOWWALK_BACK
+        && pPlayer->moveStatus == SITHPLAYERMOVE_STILL;
+    bool bSlowTapStarted = false;
+    if ( slowTapStart != SITHMODERNSTEP_NONE )
+    {
+        bSlowTapStarted = sithModernHeldStep_StartSlowTap(
+            pPlayer, slowTapStart, cameraYaw, &out, secDeltaTime);
+        if ( bSlowTapStarted )
+        {
+            bSlowWalkWasStill = false;
+        }
+    }
+
+    const bool bSlowBackpedal = !bSlowTapStarted
+        && sithModernSlowWalk_Apply(pPlayer, slowWalk, cameraYaw, &out);
+
+    // Added: one quick-step per press, or the repeated step once the hold is long enough. Left and
+    // right drive the original sidestep keys for this frame; forward and back start the shared
+    // timed step because neither has a key.
     if ( out.quickStep != SITHMODERNSTEP_NONE )
     {
-        sithModernControls_bQuickStepLatched = true;
-
         // Added: also hold the original sidestep key on the press frame. The direct action has
         // already started the force move, so the original still-state step guard skips it, while
         // the key keeps the edge visible to the original code and to tests.
@@ -1329,7 +1369,7 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
             sithModernControls_ApplyMovementKey(SITHCONTROL_STPRIGHT, &stepKey);
         }
 
-        sithModernControls_TriggerStep(pPlayer, out.quickStep);
+        sithModernHeldStep_StartQuickStep(pPlayer, out.quickStep);
     }
 
     // Added: a held backward stick while locked walks back continuously at the locked sidestep
@@ -1341,7 +1381,7 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         bBackpedalStarted = sithPlayerActions_IsBackpedalActive();
     }
 
-    bool bStepActive = in.bQuickStepHeld || bBackpedalStarted;
+    bool bStepActive = in.bQuickStepHeld || bBackpedalStarted || bSlowBackpedal || bSlowTapStarted;
 
     if ( bStepActive )
     {
@@ -1381,6 +1421,16 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         }
     }
 
+    // Added: while Default to Run is on, the translator's walk/run decision owns ACT1 so the run
+    // bit in sithPlayerControls cannot change it; swimming and vehicles keep the real key.
+    if ( (sithControl_g_controlOptions & 2) != 0
+        && mode != SITHMODERNCONTROL_MODE_NONE
+        && !sithModernControls_IsSwimming(pPlayer)
+        && sithPlayerControls_GetVehicleBoardedThing() == NULL )
+    {
+        sithControl_SetKeyOverride(SITHCONTROL_ACT1, out.run.bPressed ? 0 : 1, 1.0f);
+    }
+
     // Added: underwater the original JUMP path is the swim thrust (and keeps its boost logic);
     // on the surface JUMP stays the real key and still grabs ledges.
     if ( out.swimForward.bPressed )
@@ -1402,7 +1452,8 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         else
         {
             float delta = fabsf(stdMath_NormalizeAngleAcute(out.targetYaw - sithModernControls_GetYaw(&pPlayer->orient)));
-            bool bSnap  = pPlayer->moveStatus == SITHPLAYERMOVE_STILL
+            bool bSnap  = bSlowWalkWasStill
+                || pPlayer->moveStatus == SITHPLAYERMOVE_STILL
                 || delta > SITHMODERNCONTROL_TURN_SNAP_ANGLE;
             sithModernControls_TurnToYaw(pPlayer, out.targetYaw, secDeltaTime, bSnap);
 

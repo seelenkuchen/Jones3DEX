@@ -1,9 +1,23 @@
-## Unreleased
+## Jones3D EX 0.10.0
+  - Changed: with the Modern keyboard style Indy runs by default and Left Shift is a slow walk:
+    A and D step sideways and S walks backwards.
+  - Fixed: the Default to Run option was forgotten after a restart; it is applied again at startup.
+    The Modern keyboard style has its own setting (`gameplay.modernDefaultRun`, on by default), so
+    players who update run by default too; Options > Gameplay > Default to Run switches it off for
+    the keyboard style in use. Classic keeps the original `gameplay.defaultRun`.
+  - Fixed: with the target lock held, A and D step sideways at walking pace too.
+  - Changed: holding the quick-step modifier (RB or Left Alt) for more than 0.4 s keeps stepping,
+    one whole step after the other, while the direction stays held; a short tap still takes one precise step.
+  - Changed: in the Left Shift slow walk a tap of W or S takes one precise quick-step; held past
+    0.4 s the walk or backward walk takes over in the same frame.
   - Added: a healing item page on the weapon wheel. While a pad-opened wheel is open, D-pad down shows the five
     healing items and D-pad up returns to the weapons; point and release Y to use an item, or press D-pad down on it to
     set it for quick healing, and again on that item for Automatic. Items Indy does not have and the poison kit while he is
     not poisoned are dimmed and cannot be used. With the wheel closed D-pad down uses the chosen item or the automatic
     order; the choice is saved with the game. Off in Retail.
+  - Added: quick whip on E in the Modern keyboard style when no action is bound to E (a player's own binding wins).
+    The Classic style, the Retail profile and builds without the QOL options keep E as before, and with the quick whip
+    option off E does nothing. Key 1 still quick-whips at a target and otherwise selects the whip.
   - Fixed: F5 saves and F8 loads, as in the original game; they did nothing before in EX. The pause menu has a Quick
     Save row too. A damaged quick save is logged and the game goes on; a key bound to an action stays that action's.
   - Added: camera axis inversion in Options > Controls. Invert Y axis and Invert X axis flip the right stick's camera
@@ -23,9 +37,9 @@
   - Added: a weapon wheel (Options > Gameplay). With a gamepad in the Modern style, hold Y and point at one of
     twelve weapons with the left stick, or with the keyboard and mouse in the Modern style hold Q (when no
     action is bound to it) and point with the mouse; release picks, and the game slows down while the wheel is
-    open. Press D-pad left or right while a weapon is marked to assign it to that slot; press a slot to draw
-    its weapon or put it away when already in hand, and the two slots travel with your saves; both can be
-    switched off and are off in Retail.
+    open. A short tap of Y or Q draws the weapon or puts it away. Press D-pad left or right while a weapon is
+    marked to assign it to that slot; press a slot to draw its weapon or put it away when already in hand, and
+    the two slots travel with your saves; both can be switched off and are off in Retail.
   - Added: easier climbing (Options > Gameplay). Indy grabs ledges in the air and pushes or pulls blocks from a
     less exact position and angle than before, and turns to face a block when he climbs it; off in Retail.
   - Known issue: the ship level (Pudovkin) and the Aetherium level can crash on Linux systems without a working

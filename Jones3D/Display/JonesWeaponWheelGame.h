@@ -41,8 +41,8 @@ void JonesWeaponWheelGame_SetSlowMotionEnabled(bool bEnabled);
 // stays on until the stick has been below 0.3 once or 400 ms of real time have passed, whichever
 // comes first; that post-close hold never requests slow motion. A keyboard-opened wheel holds
 // the camera look inputs while open and for 100 ms of real time after a normal close, and a
-// short tap of Q does nothing. A reset, focus loss, menu, cutscene, a disallowed state or the
-// feature becoming inactive releases both holds at once.
+// short tap of Q draws or holsters like the pad. A reset, focus loss, menu, cutscene, a
+// disallowed state or the feature becoming inactive releases both holds at once.
 void JonesWeaponWheelGame_UpdateFrame(void);
 
 // Added: returns to the start: closes the wheel, drops a pending pick or tap, clears the mute,

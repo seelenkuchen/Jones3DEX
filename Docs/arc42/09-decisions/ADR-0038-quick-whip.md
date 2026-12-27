@@ -27,7 +27,15 @@ animation, and the previous weapon must be back as soon as the attack ends.
 2. **The keyboard uses the whip's own select row.** The WHIP action row's key (default `1`) quick-whips
    when a target is available and the option is on; otherwise it selects the whip as before. The
    interaction prompt shows **Swing** or **Climb** with the quick-whip binding of the last used device;
-   in the Classic style the pad has no quick whip, so it draws no pad binding.
+   in the Classic style the pad has no quick whip, so it draws no pad binding. **Amended 2026-12-27:**
+   the Modern keyboard style also gets a quick whip key on `E`, like `Q` for the weapon wheel. The
+   binder binds `E` to `SITHCONTROL_QUICKWHIP` when the active scheme binds no action to `E` (a
+   player's own binding wins) and `sithControl` has no other `E` binding; it adds no scheme row and
+   changes no `.kfg` or table, so existing schemes get it too. The step-left row keeps its meaning
+   (a keyboard key there stays the quick-step modifier). Classic, the Retail profile and QOL-off
+   builds leave `E` as before, the Classic scheme's artifact key on `E` keeps working under either
+   style, and with `gameplay.quickWhip` off `E` does nothing, as `LB` does. The WHIP row's key `1`
+   and the interaction prompt, which keeps showing `1`, are unchanged.
 3. **Take the whip in hand without its draw or holster key.** The press remembers the current
    weapon and performs the same selection changes as a normal weapon change, but without the visible
    keys or waits: the previous weapon's COG receives `deselected` and the whip's COG receives

@@ -9,7 +9,7 @@
 // - Its OK handler (line 4586) called sithVoice_ShowText and wrote gameplay.showText,
 //   sithOverlayMap_EnableMapRotation and wrote gameplay.mapRotation,
 //   sithOverlayMap_SetShowHints and wrote gameplay.showHints, sithSetGameDifficulty and wrote
-//   gameplay.difficulty, stored gameplay.defaultRun and changed the control options run bit,
+//   gameplay.difficulty, stored Default to Run and changed the control options run bit,
 //   JonesReticle_Enable and sithWeapon_EnableBloodSplatter (each writes its own key on a change).
 //
 // The profile row shows the run's game.profile. The cvar is ReadOnly and fixed by the build's
@@ -382,8 +382,12 @@ JonesUiGameplayValues JonesUiGameplay_LoadValues(bool bEnhancedProfile)
     values.bShowHints         = sithOverlayMap_GetShowHints() != 0;
     values.bRotateMap         = sithOverlayMap_GetMapRotation() != 0;
     values.difficulty         = (std::size_t)currentDifficulty;
-    values.bDefaultRun        = JonesUiGameplay_ReadConfigBool(
-        JONESCONFIG_CFG_GAMEPLAY_DEFAULTRUN, false);
+    // Altered: the row shows the Default to Run setting of the active keyboard style.
+    const SithControlDefaultRunSetting defaultRunSetting =
+        sithControl_GetDefaultRunSetting(bEnhancedProfile);
+    values.bDefaultRun        = sithControl_GetDefaultRun(bEnhancedProfile);
+    values.pDefaultRunKey     = defaultRunSetting.pKey;
+    values.bDefaultRunLoaded  = values.bDefaultRun;
     values.bReticle           = JonesReticle_IsEnabled();
     values.bBlood             = sithWeapon_IsBloodSplatterEnabled();
     values.bInteractionPrompts = bEnhancedProfile && JonesHud_IsInteractionPromptsEnabled();
@@ -482,8 +486,21 @@ int JonesUiGameplay_Apply(const JonesUiGameplayValues& values, bool bEnhancedPro
     sithSetGameDifficulty(difficulty);
     JonesUiGameplay_SetConfigInt(SITH_CFG_GAMEPLAY_DIFFICULTY, sithGetGameDifficulty());
 
-    JonesUiGameplay_SetConfigBool(JONESCONFIG_CFG_GAMEPLAY_DEFAULTRUN, values.bDefaultRun);
-    if ( values.bDefaultRun )
+    // Added: only a changed row writes the setting of the style the row was loaded for. A style
+    // switched since then keeps its own key untouched.
+    const SithControlDefaultRunSetting currentDefaultRun =
+        sithControl_GetDefaultRunSetting(bEnhancedProfile);
+    const char* pRowKey = values.pDefaultRunKey ? values.pDefaultRunKey : currentDefaultRun.pKey;
+    if ( values.bDefaultRun != values.bDefaultRunLoaded )
+    {
+        JonesUiGameplay_SetConfigBool(pRowKey, values.bDefaultRun);
+    }
+
+    const bool bRowBelongsToCurrentStyle = std::strcmp(pRowKey, currentDefaultRun.pKey) == 0;
+    const bool bRun = bRowBelongsToCurrentStyle
+        ? values.bDefaultRun
+        : sithControl_GetDefaultRun(bEnhancedProfile);
+    if ( bRun )
     {
         sithControl_g_controlOptions |= kJonesGameplayRunOption;
     }

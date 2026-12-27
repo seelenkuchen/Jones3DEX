@@ -150,13 +150,13 @@ void J3DAPI sithPlayerActions_StrafeRight(SithThing* pThing);
 // Added: the original sidestep's duration, measured from the StrafeLeft animation at normal
 // playback speed (frames / fps), in seconds. Falls back to a fixture value without a puppet class.
 float J3DAPI sithPlayerActions_GetSidestepTime(const SithThing* pThing);
-// Added: the ground speed one timed step covers the sidestep distance with, at the current
-// sidestep playback rate (twice as fast while the Modern target lock is held).
+// Added: the ground speed one timed step covers 0.1 units with, at the current sidestep playback
+// rate (twice as fast while the Modern target lock is held).
 float J3DAPI sithPlayerActions_GetTimedStepSpeed(const SithThing* pThing);
 
-// Added: one shared Modern timed step over the sidestep distance, forward or backward, through the
-// normal ground movement. It plays the walk or walk-back animation, blocks other moves until it
-// finishes, then returns to standing.
+// Added: one shared Modern timed step over 0.1 units, forward or backward, through the normal
+// ground movement. It plays the walk or walk-back animation, blocks other moves until it finishes,
+// then returns to standing.
 void J3DAPI sithPlayerActions_StartTimedStep(SithThing* pThing, bool bBackward);
 // Added: the locked backpedal. It keeps the same timed-step movement and walk-back animation but
 // has no end time; it runs until StopTimedStep, at the locked sidestep ground speed.
@@ -167,6 +167,13 @@ void J3DAPI sithPlayerActions_CancelTimedStep(void);
 void J3DAPI sithPlayerActions_UpdateTimedStep(SithThing* pThing, float secDeltaTime);
 bool J3DAPI sithPlayerActions_IsTimedStepActive(void);
 bool J3DAPI sithPlayerActions_IsBackpedalActive(void);
+// Added: true when a finite step has reached its distance and will end on the next update.
+bool J3DAPI sithPlayerActions_IsTimedStepFinishing(void);
+// Added: true when the last finite timed step was refused or ended blocked (wall or ledge).
+bool J3DAPI sithPlayerActions_WasTimedStepBlocked(void);
+// Added: ends a finite step for the slow walk hand-over. Forward opens the walk without a stand
+// frame; bContinuous true keeps the step as the continuous backward walk.
+void J3DAPI sithPlayerActions_HandOverTimedStep(SithThing* pThing, bool bContinuous);
 
 // Added: playback rate for the sidestep force move. 2.0 while the local player holds the Modern
 // target lock (the step covers its original distance in half the time); 1.0 otherwise.
