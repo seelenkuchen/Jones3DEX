@@ -14,7 +14,8 @@ J3D_EXTERN_C_START
 #define SITHCONTROL_CFG_ENGINE_INPUT_CONTROLSTYLE "engine.input.controlStyle" // Added: the old single control style; read once for migration, no longer written
 #define SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE "engine.input.keyboardControlStyle" // Added: modern or classic keyboard and mouse style, QOL builds only
 #define SITHCONTROL_CFG_ENGINE_INPUT_GAMEPADCONTROLSTYLE "engine.input.gamepadControlStyle" // Added: modern or classic gamepad style, QOL builds only
-#define SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN "gameplay.defaultRun" // Added: Default to Run option
+#define SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN "gameplay.defaultRun" // Added: Default to Run option for Classic, Retail and QOL-off builds
+#define SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN "gameplay.modernDefaultRun" // Added: Default to Run option for the Modern keyboard style
 
 extern int sithControl_g_controlOptions;
 // extern int sithControl_g_controlOptions;
@@ -104,9 +105,19 @@ void J3DAPI sithControl_SetModernControlStyle(bool bModern); // Added: sets both
 bool J3DAPI sithControl_IsModernMovementEnabled(void); // Added
 void J3DAPI sithControl_SetModernMovementEnabled(bool bEnabled); // Added
 
-// Added: Default to Run. A stored gameplay.defaultRun always wins; a missing key is on in an
-// Enhanced build with the Modern keyboard style and off otherwise. Startup and the Gameplay
-// options row both ask this one function.
+// Added: the Default to Run setting the current keyboard style and profile use: the key name and
+// the value used when that key is missing. The Modern keyboard style in Enhanced uses
+// gameplay.modernDefaultRun (default true); Classic, the Retail profile and QOL-off builds use
+// gameplay.defaultRun (default false).
+typedef struct sSithControlDefaultRunSetting
+{
+    const char* pKey;
+    bool bDefault;
+} SithControlDefaultRunSetting;
+
+SithControlDefaultRunSetting J3DAPI sithControl_GetDefaultRunSetting(bool bEnhancedProfile); // Added
+// Added: Default to Run for the current style. A stored value of that style's key wins; a missing
+// key uses the setting's default. Startup and the Gameplay options row both ask this function.
 bool J3DAPI sithControl_GetDefaultRun(bool bEnhancedProfile); // Added
 // Added: writes the Default to Run value to the control options run bit.
 void J3DAPI sithControl_ApplyDefaultRunOption(bool bEnhancedProfile); // Added

@@ -235,11 +235,16 @@ stored names do not change: the Classic scheme's stored name remains `Keyboard a
 
 ## Amendment (2026-12-27): running is the default on the Modern keyboard
 
-On the Modern keyboard style running is now the default and Left Shift is a slow walk. The original
-Default to Run option is applied at startup again, so a stored `gameplay.defaultRun` is no longer
-forgotten after a restart. When the key is missing it is on in an Enhanced build with the Modern
-keyboard style and off otherwise (Classic keyboard, the Retail profile and QOL-off builds), and
-Options writes it only when the player changes the Gameplay row. While the Modern movement
+On the Modern keyboard style running is now the default and Left Shift is a slow walk. The Default
+to Run option has two settings, one per keyboard style, and each style reads and writes only its
+own key: the Modern keyboard style uses `gameplay.modernDefaultRun`, on when missing, and the
+Classic keyboard style, the Retail profile and QOL-off builds use the original
+`gameplay.defaultRun`, off when missing, exactly as older versions stored it. There is no
+migration between them. Startup applies the active style's setting. Options > Gameplay has one
+Default to Run row for the active keyboard style; it shows that style's setting and writes only
+its key, only when the player changes the row. Switching the keyboard style applies the other
+style's setting to the run bit at once, and a stale Gameplay row loaded for the old style never
+writes its value to the new style's key. While the Modern movement
 translator writes the movement keys, the run bit no longer changes its walk or run decision: it
 overrides `ACT1` so a small stick push walks and the keys follow the translator, while swimming
 boosts and vehicles keep the real key.

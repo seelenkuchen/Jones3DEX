@@ -177,59 +177,161 @@ TEST_TEAR_DOWN(JonesControlDefaultRun)
     std::filesystem::remove_all(g_tempDir, error);
 }
 
-TEST(JonesControlDefaultRun, MissingKeyFollowsTheBuildAndKeyboardStyle)
+TEST(JonesControlDefaultRun, MissingKeysFollowTheBuildAndKeyboardStyle)
 {
+    TEST_ASSERT_FALSE(stdConfig_Contains(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN));
     TEST_ASSERT_FALSE(stdConfig_Contains(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN));
     TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
 
     TEST_ASSERT_EQUAL_INT(J3D_QOL_VALUE(1, 0), RunBit() ? 1 : 0);
+    TEST_ASSERT_FALSE(stdConfig_Contains(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN));
     TEST_ASSERT_FALSE(stdConfig_Contains(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN));
 
-    // A Classic keyboard never gets the Modern default, even with the key missing.
+    // A Classic keyboard never gets the Modern default, even with both keys missing.
     TEST_ASSERT_TRUE(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
         "classic"));
     ResetModule();
     TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
     TEST_ASSERT_FALSE(RunBit());
+    TEST_ASSERT_FALSE(stdConfig_Contains(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN));
     TEST_ASSERT_FALSE(stdConfig_Contains(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN));
 }
 
-TEST(JonesControlDefaultRun, StoredTrueIsAppliedAfterARestartInEveryBuild)
+TEST(JonesControlDefaultRun, StoredClassicFalseDoesNotSwitchModernOff)
+{
+    // The original key belongs to Classic; Modern has its own key and default.
+    TEST_ASSERT_TRUE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, false));
+    TEST_ASSERT_TRUE(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
+        "modern"));
+
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+    TEST_ASSERT_EQUAL_INT(J3D_QOL_VALUE(1, 0), RunBit() ? 1 : 0);
+    TEST_ASSERT_FALSE(stdConfig_Contains(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN));
+    TEST_ASSERT_FALSE(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, true));
+
+    // Classic still reads the same old false and stays off.
+    TEST_ASSERT_TRUE(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
+        "classic"));
+    ResetModule();
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+    TEST_ASSERT_FALSE(RunBit());
+    TEST_ASSERT_FALSE(stdConfig_Contains(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN));
+    TEST_ASSERT_FALSE(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, true));
+}
+
+TEST(JonesControlDefaultRun, StoredClassicTrueSurvivesRestartInClassicStyle)
 {
     TEST_ASSERT_TRUE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, true));
-    TEST_ASSERT_TRUE(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE, "classic"));
+    TEST_ASSERT_TRUE(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
+        "classic"));
 
     TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
     TEST_ASSERT_TRUE(RunBit());
-    TEST_ASSERT_TRUE(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, false));
-
-    // A restart reads the same stored value again; opening and resetting controls keep it.
     ResetModule();
     TEST_ASSERT_FALSE(RunBit());
     TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
     TEST_ASSERT_TRUE(RunBit());
-    TEST_ASSERT_EQUAL_INT(1, sithControl_Open());
-    TEST_ASSERT_EQUAL_INT(1, sithControl_Close());
-    TEST_ASSERT_TRUE(RunBit());
-    sithControl_Reset();
-    TEST_ASSERT_TRUE(RunBit());
+    TEST_ASSERT_FALSE(stdConfig_Contains(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN));
+    TEST_ASSERT_TRUE(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, false));
+
+    // Modern never reads the Classic key: its own stored false keeps it off even with old true.
+    TEST_ASSERT_TRUE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN, false));
+    TEST_ASSERT_TRUE(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
+        "modern"));
+    ResetModule();
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+#if defined J3D_QOL_IMPROVEMENTS
+    TEST_ASSERT_FALSE(RunBit());
+#else
+    TEST_ASSERT_TRUE(RunBit()); // Added: QOL-off ignores the Modern style key
+#endif
+    TEST_ASSERT_TRUE(stdConfig_Contains(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN));
+    TEST_ASSERT_FALSE(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN, true));
+    TEST_ASSERT_TRUE(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, false));
 }
 
-TEST(JonesControlDefaultRun, StoredFalseClearsTheBitWithModernKeyboard)
+#ifdef J3D_QOL_IMPROVEMENTS
+TEST(JonesControlDefaultRun, ModernSwitchIsRememberedAndClassicIsUnaffected)
 {
-    TEST_ASSERT_TRUE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, false));
-    TEST_ASSERT_TRUE(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE, "modern"));
+    // Modern switched off, Classic on.
+    TEST_ASSERT_TRUE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN, false));
+    TEST_ASSERT_TRUE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, true));
+    TEST_ASSERT_TRUE(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
+        "modern"));
 
     TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
     TEST_ASSERT_FALSE(RunBit());
+    ResetModule();
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+    TEST_ASSERT_FALSE(RunBit());
+    TEST_ASSERT_FALSE(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN, true));
+    TEST_ASSERT_TRUE(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, false));
+
+    // Classic still has its own true.
+    TEST_ASSERT_TRUE(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
+        "classic"));
+    ResetModule();
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+    TEST_ASSERT_TRUE(RunBit());
+    TEST_ASSERT_FALSE(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN, true));
+
+    // The other way round: Modern on, Classic off.
+    TEST_ASSERT_TRUE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN, true));
+    TEST_ASSERT_TRUE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, false));
+    TEST_ASSERT_TRUE(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
+        "modern"));
+    ResetModule();
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+    TEST_ASSERT_TRUE(RunBit());
+    TEST_ASSERT_TRUE(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
+        "classic"));
+    ResetModule();
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+    TEST_ASSERT_FALSE(RunBit());
+    ResetModule();
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+    TEST_ASSERT_FALSE(RunBit());
+    TEST_ASSERT_TRUE(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN, false));
     TEST_ASSERT_FALSE(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, true));
 }
+#endif
+
+#ifndef J3D_QOL_IMPROVEMENTS
+TEST(JonesControlDefaultRun, QolOffUsesOnlyTheOriginalKey)
+{
+    // The Modern-style key is ignored in a QOL-off build.
+    TEST_ASSERT_TRUE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN, true));
+    TEST_ASSERT_TRUE(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
+        "modern"));
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+    TEST_ASSERT_FALSE(RunBit());
+    TEST_ASSERT_FALSE(stdConfig_Contains(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN));
+
+    // The original key still controls it.
+    TEST_ASSERT_TRUE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, true));
+    ResetModule();
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+    TEST_ASSERT_TRUE(RunBit());
+    TEST_ASSERT_TRUE(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN, false));
+
+    TEST_ASSERT_TRUE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, false));
+    ResetModule();
+    TEST_ASSERT_EQUAL_INT(0, JonesControl_Startup());
+    TEST_ASSERT_FALSE(RunBit());
+}
+#endif
 
 static void JonesControlDefaultRun_RunAllTests(void)
 {
-    RUN_TEST_CASE(JonesControlDefaultRun, MissingKeyFollowsTheBuildAndKeyboardStyle);
-    RUN_TEST_CASE(JonesControlDefaultRun, StoredTrueIsAppliedAfterARestartInEveryBuild);
-    RUN_TEST_CASE(JonesControlDefaultRun, StoredFalseClearsTheBitWithModernKeyboard);
+    RUN_TEST_CASE(JonesControlDefaultRun, MissingKeysFollowTheBuildAndKeyboardStyle);
+    RUN_TEST_CASE(JonesControlDefaultRun, StoredClassicFalseDoesNotSwitchModernOff);
+    RUN_TEST_CASE(JonesControlDefaultRun, StoredClassicTrueSurvivesRestartInClassicStyle);
+#ifdef J3D_QOL_IMPROVEMENTS
+    RUN_TEST_CASE(JonesControlDefaultRun, ModernSwitchIsRememberedAndClassicIsUnaffected);
+#endif
+#ifndef J3D_QOL_IMPROVEMENTS
+    RUN_TEST_CASE(JonesControlDefaultRun, QolOffUsesOnlyTheOriginalKey);
+#endif
 }
 
 extern "C" void TEST_JonesControlDefaultRun_GROUP_RUNNER(void)

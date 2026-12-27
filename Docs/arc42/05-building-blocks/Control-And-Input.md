@@ -270,8 +270,11 @@ walking keys (A/D) also step sideways at their 0.5 magnitude, while a stick stil
 0.5. A backward stick is a continuous backpedal at that same locked sidestep ground speed, with
 the walk-back animation and Indy facing the target, and release stops it at once. Pause, menus,
 cutscenes and jumps end a held repeat; a save or level change clears it. On the
-Modern keyboard style running is the default; `gameplay.defaultRun` sets that option and is
-applied at startup, defaulting on with the Modern keyboard in Enhanced builds. Holding Left Shift
+Modern keyboard style running is the default; `gameplay.modernDefaultRun` stores that style's
+setting and is applied at startup, on when missing. Classic keyboard, the Retail profile and QOL-off
+builds use the original `gameplay.defaultRun`, off when missing; each style reads and writes only
+its own key. The Options > Gameplay row shows and changes the active style's setting, and switching
+keyboard style applies the other setting to the run bit at once. Holding Left Shift
 walks slowly. With the keys resolving to walking and no lock, quick-step, swim or crawl, a sideways
 direction faces the camera and holds the original sidestep at its normal rate, and a backward
 direction (S, S+A or S+D) faces the camera and walks backwards continuously with the walk-back

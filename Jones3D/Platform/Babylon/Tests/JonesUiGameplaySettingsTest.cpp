@@ -373,6 +373,8 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     sithSetGameDifficulty(0);
     sithControl_g_controlOptions = 0x04;
     sithControl_SetModernControlStyle(true);
+    const char* pDefaultRunKey = J3D_QOL_VALUE(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN,
+        SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN);
     JonesReticle_Enable(false);
     sithWeapon_EnableBloodSplatter(false);
     sithWeapon_SetQuickWhipEnabled(true);
@@ -386,7 +388,7 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     REQUIRE(stdConfig_SetBool(SITHOVERLAYMAP_CFG_GAMEPLAY_SHOWHINTS, false));
     REQUIRE(stdConfig_SetBool(SITHOVERLAYMAP_CFG_GAMEPLAY_MAPROTATION, false));
     REQUIRE(stdConfig_SetInt(SITH_CFG_GAMEPLAY_DIFFICULTY, 0));
-    REQUIRE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, false));
+    REQUIRE(stdConfig_SetBool(pDefaultRunKey, false));
     REQUIRE(stdConfig_SetBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, true));
     REQUIRE(stdConfig_SetBool(SITHMATERIAL_CFG_CNDWORLDMATERIALS_LOADEXTERNAL, true));
     REQUIRE(stdConfig_SetBool(SITHPUPPET_CFG_CNDWORLDKEYFRAMES_LOADEXTERNAL, true));
@@ -454,7 +456,7 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     CHECK(sithGetGameDifficulty() == 1);
     CHECK(stdConfig_GetInt(SITH_CFG_GAMEPLAY_DIFFICULTY, -1) == 1);
     CHECK((sithControl_g_controlOptions & 0x02) != 0);
-    CHECK(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, false));
+    CHECK(stdConfig_GetBool(pDefaultRunKey, false));
     CHECK(JonesReticle_IsEnabled());
     CHECK(sithWeapon_IsBloodSplatterEnabled());
     CHECK_FALSE(JonesHud_IsInteractionPromptsEnabled());
@@ -511,6 +513,8 @@ TEST_CASE("the gameplay screen back writes nothing")
     sithSetGameDifficulty(0);
     sithControl_g_controlOptions = 0x04;
     sithControl_SetModernControlStyle(true);
+    const char* pDefaultRunKey = J3D_QOL_VALUE(SITHCONTROL_CFG_GAMEPLAY_MODERNDEFAULTRUN,
+        SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN);
     JonesReticle_Enable(false);
     sithWeapon_EnableBloodSplatter(false);
 
@@ -518,7 +522,7 @@ TEST_CASE("the gameplay screen back writes nothing")
     REQUIRE(stdConfig_SetBool(SITHOVERLAYMAP_CFG_GAMEPLAY_SHOWHINTS, false));
     REQUIRE(stdConfig_SetBool(SITHOVERLAYMAP_CFG_GAMEPLAY_MAPROTATION, false));
     REQUIRE(stdConfig_SetInt(SITH_CFG_GAMEPLAY_DIFFICULTY, 0));
-    REQUIRE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, false));
+    REQUIRE(stdConfig_SetBool(pDefaultRunKey, false));
     REQUIRE(stdConfig_SetBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, true));
     REQUIRE(stdConfig_SetBool(SITHMATERIAL_CFG_CNDWORLDMATERIALS_LOADEXTERNAL, true));
     REQUIRE(stdConfig_SetBool(SITHPUPPET_CFG_CNDWORLDKEYFRAMES_LOADEXTERNAL, true));
@@ -542,7 +546,7 @@ TEST_CASE("the gameplay screen back writes nothing")
     CHECK(sithGetGameDifficulty() == 0);
     CHECK(stdConfig_GetInt(SITH_CFG_GAMEPLAY_DIFFICULTY, -1) == 0);
     CHECK((sithControl_g_controlOptions & 0x02) == 0);
-    CHECK_FALSE(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, true));
+    CHECK_FALSE(stdConfig_GetBool(pDefaultRunKey, true));
     CHECK_FALSE(JonesReticle_IsEnabled());
     CHECK_FALSE(sithWeapon_IsBloodSplatterEnabled());
     CHECK(stdConfig_GetBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, false));
