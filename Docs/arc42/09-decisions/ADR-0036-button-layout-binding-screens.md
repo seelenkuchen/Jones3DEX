@@ -28,13 +28,14 @@ diagram or callout lines and labels.
 3. The right side is the Xbox `XboxSeriesX_Diagram_Simple.png` with one callout per bound pad
    input. Directional inputs are grouped: the left stick's walk and turn actions become one "Move"
    callout, and the right stick and D-pad each get one. A callout joins the remaining action names
-   with `" | "`, sits in a left or right column outside the diagram, and is sorted by the anchor's
-   y and spread over the area. Labels wrap to two lines and are ellipsized if still too wide, so
-   they never overlap or run into the image or off screen. Axis-aligned lines drawn with `fillRect`
-   connect each label to its anchor. A small table of normalised anchor points per input lives
-   beside the drawing code. The focused row's binding is highlighted. The Keyboard & Mouse screen
-   swaps the pad for the mouse outline with callouts for the mouse buttons and shows the focused
-   key's large icon and action name below it.
+   with `" | "`, sits in a left or right column outside the diagram, and is sorted by the height
+   where its line enters the diagram and spread over the area. Labels wrap to two lines and are
+   ellipsized if still too wide, so they never overlap or run into the image or off screen.
+   Axis-aligned lines drawn with `fillRect` route through channels in the gap between each label
+   column and the diagram and connect each label to its anchor. A small table of normalised anchor
+   points per input lives beside the drawing code. The focused row's binding is highlighted. The
+   Keyboard & Mouse screen swaps the pad for the mouse outline with callouts for the mouse buttons
+   and shows the focused key's large icon and action name below it.
 4. **Bind** captures the next input of that screen's device and replaces that action's first binding
    of the device, leaving the other device's bindings untouched. A control already bound to another
    action uses the existing reassign question. Escape or pad East/Back cancels. **Reset to defaults**
