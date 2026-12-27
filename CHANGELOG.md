@@ -9,6 +9,8 @@
   - Added: camera axis inversion in Options > Controls. Invert Y axis and Invert X axis flip the right stick's camera
     in the Modern gamepad style; Invert mouse Y axis and Invert mouse X axis flip the mouse camera in the Modern
     keyboard and mouse style. Off by default.
+  - Fixed: the Button Layout screen for the controller draws the controller in its real shape, and the lines end
+    at the buttons they name.
   - Changed: new installs start with the Modern keyboard and mouse style as well as the Modern gamepad style; picking
     the built-in Modern keyboard and gamepad scheme moves the keyboard and mouse style row to Modern too, and
     resetting it sets both style rows to Modern. Existing settings stay.

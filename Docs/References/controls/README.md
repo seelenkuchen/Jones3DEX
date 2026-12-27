@@ -1,4 +1,4 @@
-# Weapon wheel, healing page and D-pad display (README pictures)
+# Weapon wheel, healing page, D-pad display and Button Layout (README pictures)
 
 `weapon-wheel.webp` and `healing-page.webp` are two frames of one run of the windowed Babylon build, recorded on
 2026-12-27 at 1920x1080 and scaled to 1600x900, commit `eee80eae`. `weapon-wheel-clip.webp` is a second run, 1280x720
@@ -13,6 +13,7 @@ in code.
 | `healing-page.webp` | The healing page with First Aid marked and set; the poison kit is dimmed because Indy is not poisoned | Second frame of the same run as `weapon-wheel.webp` |
 | `weapon-wheel-clip.webp` | The wheel opens, the revolver is put on D-pad left and drawn, then the healing page opens, First Aid is set for quick healing and the Trauma Kit is used | Second run, 1280x720 scaled to 800x450, every fourth frame shown for 0.08 s, 99 frames |
 | `dpad-display.webp` | After the wheel closed, the revolver in hand | Still from 2026-12-25, from a test build that gave Indy the items in code |
+| `button-layout.webp` | Options > Controls > Controller in the pause menu, Modern scheme | Recorded 2026-12-27 at 1920x1080, scaled to 1600x900, commit `70decc02` |
 
 **Staged:** the new shots load a prepared save in which Indy has all twelve weapons, the lighter, four small herbs,
 three small health packs, two big herbs, one big health pack, one poison kit and low health. The save and raw frames

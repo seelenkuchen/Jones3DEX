@@ -125,9 +125,13 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
 
 <p align="center"><img src="Docs/References/controls/weapon-wheel-clip.webp" width="720" alt="The wheel opens, the revolver is put on D-pad left and drawn, then the healing page opens, First Aid is set for quick healing and the Trauma Kit is used"></p>
 
-| Weapon wheel | Healing page | D-pad display |
-|---|---|---|
-| ![The weapon wheel with the revolver marked, D-pad signs on the two assigned weapons and the hint lines](Docs/References/controls/weapon-wheel.webp) | ![The healing page with First Aid marked and set and the poison kit dimmed because Indy is not poisoned](Docs/References/controls/healing-page.webp) | ![Indy with the revolver and the D-pad display cross at the bottom right](Docs/References/controls/dpad-display.webp) |
+| Weapon wheel | Healing page |
+|---|---|
+| ![The weapon wheel with the revolver marked, D-pad signs on the two assigned weapons and the hint lines](Docs/References/controls/weapon-wheel.webp) | ![The healing page with First Aid marked and set and the poison kit dimmed because Indy is not poisoned](Docs/References/controls/healing-page.webp) |
+
+| D-pad display | Button Layout |
+|---|---|
+| ![Indy with the revolver and the D-pad display cross at the bottom right](Docs/References/controls/dpad-display.webp) | ![The Button Layout screen for the controller, each button joined by a line to its action](Docs/References/controls/button-layout.webp) |
 
 The small D-pad signs on the wheel mark what is on the D-pad. Indy got all twelve weapons and healing items for these test shots ([details](Docs/References/controls/README.md)).
 
