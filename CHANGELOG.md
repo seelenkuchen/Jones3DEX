@@ -23,9 +23,9 @@
   - Added: a weapon wheel (Options > Gameplay). With a gamepad in the Modern style, hold Y and point at one of
     twelve weapons with the left stick, or with the keyboard and mouse in the Modern style hold Q (when no
     action is bound to it) and point with the mouse; release picks, and the game slows down while the wheel is
-    open. Press D-pad left or right while a weapon is marked to assign it to that slot; press a slot to draw
-    its weapon or put it away when already in hand, and the two slots travel with your saves; both can be
-    switched off and are off in Retail.
+    open. A short tap of Y or Q draws the weapon or puts it away. Press D-pad left or right while a weapon is
+    marked to assign it to that slot; press a slot to draw its weapon or put it away when already in hand, and
+    the two slots travel with your saves; both can be switched off and are off in Retail.
   - Added: easier climbing (Options > Gameplay). Indy grabs ledges in the air and pushes or pulls blocks from a
     less exact position and angle than before, and turns to face a block when he climbs it; off in Retail.
   - Known issue: the ship level (Pudovkin) and the Aetherium level can crash on Linux systems without a working

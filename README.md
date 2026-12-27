@@ -109,7 +109,7 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   bound to an action stays that action's.
 - **Weapon wheel:** hold Y on a gamepad in the Modern style and point with the left stick, or hold Q in the Modern
   keyboard style (when Q is unbound) and point with the mouse. Release to pick. The game slows down while the wheel is
-  open, and a tap of Y still draws or holsters. Off in Retail.
+  open, and a tap of Y or Q still draws or holsters. Off in Retail.
 - **D-pad weapon slots:** press D-pad left or right while a weapon is marked in the wheel to put it on that button.
   After that, the button draws it directly, and pressing it again puts the weapon away. A weapon sits in one slot at
   a time, and the slots are saved with the game. A slot stays empty while Indy does not have its weapon, and fills

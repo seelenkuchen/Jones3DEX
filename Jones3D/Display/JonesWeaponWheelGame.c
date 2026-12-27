@@ -534,7 +534,6 @@ void JonesWeaponWheelGame_UpdateFrame(void)
     {
         input.bButtonHeld = bOwnerHeld;
     }
-    input.bSuppressTap = owner == JONESWEAPONWHEELDEVICE_KEYBOARD; // Added: a Q tap does nothing
     input.bOtherPage   = bPadActive && JonesHealthChoiceGame_IsPageShown(); // Added: the healing page hides the weapon places
 
     SithThing* pLivePlayer  = JonesWeaponWheelAllowed_LivePlayer();
@@ -559,9 +558,8 @@ void JonesWeaponWheelGame_UpdateFrame(void)
 
     const bool bNewPress = input.bButtonHeld && !JonesWeaponWheelGame_bLastButtonHeld;
     JonesWeaponWheelGame_bLastButtonHeld = input.bButtonHeld;
-    if ( bNewPress && owner != JONESWEAPONWHEELDEVICE_KEYBOARD )
+    if ( bNewPress )
     {
-        // Added: a keyboard Q tap does nothing, so it leaves a waiting pick until the wheel opens.
         JonesWeaponPendingKey_Clear();
     }
 
@@ -610,10 +608,6 @@ void JonesWeaponWheelGame_UpdateFrame(void)
     {
         JonesWeaponWheelGame_bOpenedByPad = owner == JONESWEAPONWHEELDEVICE_PAD; // Added
         JonesWeaponWheelPointer_Reset(&JonesWeaponWheelGame_pointer); // Added
-        if ( owner == JONESWEAPONWHEELDEVICE_KEYBOARD )
-        {
-            JonesWeaponPendingKey_Clear(); // Added: the held Q press now owns the wheel
-        }
     }
     if ( !bOpen )
     {

@@ -349,6 +349,7 @@ and the pad layout of the Classic default.
 | F / right mouse button | Target lock |
 | C | Crawl |
 | R | Draw or holster the weapon |
+| Q (when unbound) | Draw or holster the weapon; hold for the weapon wheel |
 | L / H | Lighter / best health item |
 | Tab or I | Inventory |
 | 1-0, P, G | Weapons, satchel, grenade |
