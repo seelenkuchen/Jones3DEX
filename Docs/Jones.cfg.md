@@ -80,7 +80,7 @@ Defaults below assume the standard build with `JONES3D_QOL_IMPROVEMENTS=ON` unle
     }
   },
   "gameplay": {
-    "defaultRun": false,
+    "defaultRun": true,
     "bloodSplatter": true,
     "quickWhip": true,
     "easierMoves": true
@@ -407,7 +407,7 @@ Controls how software-mixed positional sounds lose volume between their minimum 
 | `engine.input.keyboardControlStyle` | string | `modern` | `modern` or `classic`. QOL builds only: the keyboard and mouse camera extras. Classic keeps the camera following Indy, the pre-option keyboard translator (no A/D lateral movement) and the original mouse turn/walk bindings; Modern adds A/D lateral movement and lets the mouse orbit the free camera. A stored value wins; an unknown value falls back to the new default, modern. The Controls tab's **Keyboard & mouse style** row changes it, and picking the built-in Modern scheme moves the row to Modern. Non-QOL builds always use classic and neither read nor write the key. |
 | `engine.input.gamepadControlStyle` | string | `modern` | `modern` or `classic`. QOL builds only: the gamepad camera. Modern orbits a free camera with the right stick; Classic keeps the original follow camera. The left stick movement translator runs in both. An unknown value falls back to modern. The Controls tab's **Gamepad style** row changes it. Non-QOL builds always use classic and neither read nor write the key. |
 | `engine.input.controlStyle` | string | unset | The old single style, read once for migration and no longer written. `classic` sets both per-device styles to classic; `modern` or an unknown value gives the old defaults, keyboard classic and gamepad modern. Startup writes the new keys only on a new install or after Options writes them, so an existing file with only this key is left alone until the player changes the style. |
-| `gameplay.defaultRun` | bool | `false` | Makes running the default movement mode. |
+| `gameplay.defaultRun` | bool | `true` (Enhanced, Modern keyboard), `false` otherwise | Makes running the default movement mode, so Left Shift walks slowly instead. A stored value always wins and works after a restart; a missing key is on only in an Enhanced build with the Modern keyboard style and is not written until the player changes the Options > Gameplay row. Classic keyboard, the Retail profile and QOL-off builds default off. |
 | `gameplay.startLevel` | string | empty | Developer/startup override. |
 | `gameplay.difficulty` | int | `5` | Difficulty slider value used by the game. |
 | `gameplay.showText` | bool | `false` | Shows spoken subtitle text. |

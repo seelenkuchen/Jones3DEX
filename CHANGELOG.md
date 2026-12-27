@@ -1,4 +1,6 @@
 ## Jones3D EX 0.10.0
+  - Changed: on the Modern keyboard style Indy runs by default and Left Shift walks slowly; walking sideways steps and walking backwards walks back, and the Default to Run help says so.
+  - Fixed: the Default to Run option was forgotten after a restart; a stored value is applied again at startup, and a missing key defaults on with the Modern keyboard style.
   - Added: a healing item page on the weapon wheel. While a pad-opened wheel is open, D-pad down shows the five
     healing items and D-pad up returns to the weapons; point and release Y to use an item, or press D-pad down on it to
     set it for quick healing, and again on that item for Automatic. Items Indy does not have and the poison kit while he is

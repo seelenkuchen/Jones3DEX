@@ -482,6 +482,12 @@ int JonesUiControls_Apply(JonesUiControlsModel& model, JonesControlsConfig& conf
     {
         static_cast<void>(stdConfig_SetString(SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE,
             model.bKeyboardModern ? "modern" : "classic"));
+        // Added: re-evaluate the missing-key Default to Run default only while the key is absent.
+        if ( !stdConfig_HasStarted()
+            || !stdConfig_Contains(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN) )
+        {
+            sithControl_ApplyDefaultRunOption(true);
+        }
     }
     if ( bGamepadChanged )
     {

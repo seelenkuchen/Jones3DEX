@@ -264,7 +264,17 @@ suppressed. While the target lock is held, a sideways stick keeps the step key h
 plays at twice its animation rate (same distance per step, half the time) and the original
 immediately starts the next step while the stick stays sideways; a backward stick is a continuous
 backpedal at that same locked sidestep ground speed, with the walk-back animation and Indy facing
-the target, and release stops it at once. Quick select uses the scheme's D-pad bindings: up toggles
+the target, and release stops it at once. On the Modern keyboard style running is the default;
+`gameplay.defaultRun` sets that option and is applied at startup, defaulting on with the Modern
+keyboard in Enhanced builds. Holding Left Shift
+walks slowly. With the keys resolving to walking and no lock, quick-step, swim or crawl, a sideways
+direction faces the camera and holds the original sidestep at its normal rate, and a backward
+direction (S, S+A or S+D) faces the camera and walks backwards continuously with the walk-back
+animation at the walk speed; a forward direction (W, W+A or W+D) keeps the camera-relative walk.
+The back step stops at once on release and changes at once when Shift is released or another
+direction is pressed. While the Default to Run bit is set, the translator owns `ACT1` so the bit
+cannot turn its walking decision into a run; swimming boosts and vehicles still read the real key.
+Quick select uses the scheme's D-pad bindings: up toggles
 the lighter, down uses the best health item (herbs, then small health pack, then big herbs, then big
 health pack, as the original HEALTH function does; the poison kit 46 is used only when the healing
 item choice selects it while Indy is poisoned, never in the automatic order), and left/right remain
@@ -342,7 +352,7 @@ and the pad layout of the Classic default.
 | A / D | Move left / right, relative to the camera |
 | Arrow keys | Forward / back and left / right, relative to the camera |
 | Mouse | Free camera (with `controls.mouse` on) |
-| Left Shift | Hold to run; a small stick push walks |
+| Left Shift | Walk slowly; running is the default. Sideways-only keys sidestep and back (S) walks backwards with the walk-back animation |
 | Space | Jump |
 | Left Ctrl / left mouse button | Activate and fire |
 | Left Alt (hold) + direction | Quick-step: side step or a timed forward or back step |

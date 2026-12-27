@@ -382,8 +382,8 @@ JonesUiGameplayValues JonesUiGameplay_LoadValues(bool bEnhancedProfile)
     values.bShowHints         = sithOverlayMap_GetShowHints() != 0;
     values.bRotateMap         = sithOverlayMap_GetMapRotation() != 0;
     values.difficulty         = (std::size_t)currentDifficulty;
-    values.bDefaultRun        = JonesUiGameplay_ReadConfigBool(
-        JONESCONFIG_CFG_GAMEPLAY_DEFAULTRUN, false);
+    // Altered: use the one Default to Run rule so a missing key follows the keyboard style.
+    values.bDefaultRun        = sithControl_GetDefaultRun(bEnhancedProfile);
     values.bReticle           = JonesReticle_IsEnabled();
     values.bBlood             = sithWeapon_IsBloodSplatterEnabled();
     values.bInteractionPrompts = bEnhancedProfile && JonesHud_IsInteractionPromptsEnabled();
@@ -482,7 +482,11 @@ int JonesUiGameplay_Apply(const JonesUiGameplayValues& values, bool bEnhancedPro
     sithSetGameDifficulty(difficulty);
     JonesUiGameplay_SetConfigInt(SITH_CFG_GAMEPLAY_DIFFICULTY, sithGetGameDifficulty());
 
-    JonesUiGameplay_SetConfigBool(JONESCONFIG_CFG_GAMEPLAY_DEFAULTRUN, values.bDefaultRun);
+    // Added: a missing key stays absent until the player changes the row.
+    if ( values.bDefaultRun != sithControl_GetDefaultRun(bEnhancedProfile) )
+    {
+        JonesUiGameplay_SetConfigBool(JONESCONFIG_CFG_GAMEPLAY_DEFAULTRUN, values.bDefaultRun);
+    }
     if ( values.bDefaultRun )
     {
         sithControl_g_controlOptions |= kJonesGameplayRunOption;

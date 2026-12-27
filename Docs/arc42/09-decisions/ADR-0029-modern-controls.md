@@ -231,3 +231,25 @@ when the screen opened, and then the custom schemes in list order. Players do no
 1999 presets, and the first already has the same keyboard keys as the Classic scheme; keeping the
 opened preset visible lets a player who uses one keep it. The scheme list, its indices and the
 stored names do not change: the Classic scheme's stored name remains `Keyboard and gamepad`.
+
+
+## Amendment (2026-12-27): running is the default on the Modern keyboard
+
+On the Modern keyboard style running is now the default and Left Shift is a slow walk. The original
+Default to Run option is applied at startup again, so a stored `gameplay.defaultRun` is no longer
+forgotten after a restart. When the key is missing it is on in an Enhanced build with the Modern
+keyboard style and off otherwise (Classic keyboard, the Retail profile and QOL-off builds), and
+Options writes it only when the player changes the Gameplay row. While the Modern movement
+translator writes the movement keys, the run bit no longer changes its walk or run decision: it
+overrides `ACT1` so a small stick push walks and the keys follow the translator, while swimming
+boosts and vehicles keep the real key.
+
+With the keys resolving to walking, a grounded camera-relative Modern keyboard move without target
+lock, quick-step, swim or crawl changes two directions: sideways-only input faces the camera and
+holds the original sidestep at its normal rate, and backward input (S, S+A or S+D) faces the camera
+and walks backwards continuously with the walk-back animation at the walk speed, like the locked
+backpedal. Forward input, including W+A and W+D, keeps the camera-relative walk. The back walk stops
+at once on release and changes at once when Shift is released or another direction is pressed. The
+step rule also applies with the option off and Shift not held, where the keys normally walk. Classic
+keyboard, the Retail profile and QOL-off builds keep their old movement except for the stored option
+at startup. The Options > Gameplay help now says that Shift walks, in English and German.

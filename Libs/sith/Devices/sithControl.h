@@ -14,6 +14,7 @@ J3D_EXTERN_C_START
 #define SITHCONTROL_CFG_ENGINE_INPUT_CONTROLSTYLE "engine.input.controlStyle" // Added: the old single control style; read once for migration, no longer written
 #define SITHCONTROL_CFG_ENGINE_INPUT_KEYBOARDCONTROLSTYLE "engine.input.keyboardControlStyle" // Added: modern or classic keyboard and mouse style, QOL builds only
 #define SITHCONTROL_CFG_ENGINE_INPUT_GAMEPADCONTROLSTYLE "engine.input.gamepadControlStyle" // Added: modern or classic gamepad style, QOL builds only
+#define SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN "gameplay.defaultRun" // Added: Default to Run option
 
 extern int sithControl_g_controlOptions;
 // extern int sithControl_g_controlOptions;
@@ -102,6 +103,13 @@ void J3DAPI sithControl_SetModernControlStyle(bool bModern); // Added: sets both
 // also toggles it for the tests and the non-QOL fallback.
 bool J3DAPI sithControl_IsModernMovementEnabled(void); // Added
 void J3DAPI sithControl_SetModernMovementEnabled(bool bEnabled); // Added
+
+// Added: Default to Run. A stored gameplay.defaultRun always wins; a missing key is on in an
+// Enhanced build with the Modern keyboard style and off otherwise. Startup and the Gameplay
+// options row both ask this one function.
+bool J3DAPI sithControl_GetDefaultRun(bool bEnhancedProfile); // Added
+// Added: writes the Default to Run value to the control options run bit.
+void J3DAPI sithControl_ApplyDefaultRunOption(bool bEnhancedProfile); // Added
 
 void sithControl_ReadControls(void);
 void sithControl_FinishRead(void);

@@ -790,6 +790,8 @@ TEST(sithModernControls, UpdateKeyboardModernTurnsASideStepIntoCameraRelativeMov
 
     sithControl_SetModernKeyboardStyle(true);
     sithControl_SetModernGamepadStyle(false);
+    // Running keeps the pre-slow-walk camera-relative translation for a lateral key.
+    sithModernControlsTest_ReadKey(STDKEY_LSHIFT, 1);
     sithModernControlsTest_ReadKey(STDKEY_A, 1);
 
     sithModernControls_Update(&sithModernControlsTest_player, 0.01f);
@@ -797,11 +799,12 @@ TEST(sithModernControls, UpdateKeyboardModernTurnsASideStepIntoCameraRelativeMov
     // A is lateral movement into the Modern layer and never reaches the original sidestep.
     TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_LEFT, NULL));
     TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_FORWARD, &pressed));
-    TEST_ASSERT_EQUAL_FLOAT(0.5f,
+    TEST_ASSERT_EQUAL_FLOAT(1.0f,
         sithControl_GetKeyAsAxisNormalized(SITHCONTROL_FORWARD));
     TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_TURNLEFT, NULL));
 
     sithModernControlsTest_ReadKey(STDKEY_A, 0);
+    sithModernControlsTest_ReadKey(STDKEY_LSHIFT, 0);
 }
 
 TEST(sithModernControls, UpdateKeyboardClassicKeepsTheTranslatorButNotAD)
@@ -847,8 +850,10 @@ TEST(sithModernControls, UpdateAppliesOverridesWhenModern)
     TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_TURNRIGHT, NULL));
     TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_RUNFWD, NULL));
 
-    // A real BACK press becomes a forward move toward the camera and never a backpedal.
+    // A real BACK press while running becomes a forward move toward the camera and never a
+    // backpedal (walking down uses the slow-walk back step).
     sithModernControlsTest_ReadKey(STDKEY_UP, 0);
+    sithModernControlsTest_ReadKey(STDKEY_LSHIFT, 1);
     sithModernControlsTest_ReadKey(STDKEY_DOWN, 1);
     sithModernControls_Update(&sithModernControlsTest_player, 0.01f);
 
@@ -858,6 +863,7 @@ TEST(sithModernControls, UpdateAppliesOverridesWhenModern)
     TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_TURNRIGHT, NULL));
 
     sithModernControlsTest_ReadKey(STDKEY_DOWN, 0);
+    sithModernControlsTest_ReadKey(STDKEY_LSHIFT, 0);
 }
 
 TEST(sithModernControls, UpdateSwimUsesCameraPitchAndSwimForward)
@@ -979,6 +985,8 @@ TEST(sithModernControls, UpdateStartSnapsFacingAtOnce)
     int pressed = -1;
 
     sithControl_SetModernControlStyle(true);
+    // Running down keeps the camera-relative turn; walking down is the slow-walk back step.
+    sithModernControlsTest_ReadKey(STDKEY_LSHIFT, 1);
     sithModernControlsTest_ReadKey(STDKEY_DOWN, 1);
 
     sithModernControls_Update(&sithModernControlsTest_player, 0.01f);
@@ -993,6 +1001,7 @@ TEST(sithModernControls, UpdateStartSnapsFacingAtOnce)
     TEST_ASSERT_FLOAT_WITHIN(0.1f, 180.0f, fabsf(sithModernControlsTest_PlayerYaw()));
 
     sithModernControlsTest_ReadKey(STDKEY_DOWN, 0);
+    sithModernControlsTest_ReadKey(STDKEY_LSHIFT, 0);
 }
 
 // Added: the inventory and the pause menu pause the game; the Modern layer then neither turns Indy

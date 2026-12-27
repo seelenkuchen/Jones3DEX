@@ -8,6 +8,7 @@
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerActions.h>
 #include <sith/Gameplay/sithPlayerControls.h>
+#include <sith/Gameplay/sithModernSlowWalk.h>
 
 #include <rdroid/Math/rdMatrix.h>
 
@@ -1151,9 +1152,15 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         return;
     }
 
+    SithModernSlowWalk slowWalk = sithModernSlowWalk_Evaluate(pPlayer, mode, bKeyboardModern,
+        keyMagnitude > 0.0f && stickMagnitude < keyOutMagnitude, !bKeyboardRun,
+        in.bLocked, in.bQuickStepHeld, sithModernControls_IsSwimming(pPlayer),
+        bForward != 0, bBack != 0, (bTurnLeft || bLeft) != 0, (bTurnRight || bRight) != 0);
+
     // Added: a timed step owns movement until it finishes. Only the lock's facing and the held
     // locked backpedal are read; every movement key stays off, so no other move can interrupt.
-    if ( sithPlayerActions_IsTimedStepActive() )
+    if ( !sithModernSlowWalk_HandleActive(slowWalk, in.bLocked, pPlayer)
+        && sithPlayerActions_IsTimedStepActive() )
     {
         sithModernControls_ResetClimbDownAhead();
 
@@ -1309,6 +1316,11 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         }
     }
 
+    // Added: sideways and back slow-walk steps; forward stays the ordinary camera-relative walk.
+    const bool bSlowWalkWasStill = slowWalk == SITHMODERNSLOWWALK_BACK
+        && pPlayer->moveStatus == SITHPLAYERMOVE_STILL;
+    const bool bSlowBackpedal = sithModernSlowWalk_Apply(pPlayer, slowWalk, cameraYaw, &out);
+
     // Added: one quick-step per press. Left and right drive the original sidestep keys for this
     // frame; forward and back start the shared timed step because neither has a key.
     if ( out.quickStep != SITHMODERNSTEP_NONE )
@@ -1341,7 +1353,7 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         bBackpedalStarted = sithPlayerActions_IsBackpedalActive();
     }
 
-    bool bStepActive = in.bQuickStepHeld || bBackpedalStarted;
+    bool bStepActive = in.bQuickStepHeld || bBackpedalStarted || bSlowBackpedal;
 
     if ( bStepActive )
     {
@@ -1381,6 +1393,16 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         }
     }
 
+    // Added: while Default to Run is on, the translator's walk/run decision owns ACT1 so the run
+    // bit in sithPlayerControls cannot change it; swimming and vehicles keep the real key.
+    if ( (sithControl_g_controlOptions & 2) != 0
+        && mode != SITHMODERNCONTROL_MODE_NONE
+        && !sithModernControls_IsSwimming(pPlayer)
+        && sithPlayerControls_GetVehicleBoardedThing() == NULL )
+    {
+        sithControl_SetKeyOverride(SITHCONTROL_ACT1, out.run.bPressed ? 0 : 1, 1.0f);
+    }
+
     // Added: underwater the original JUMP path is the swim thrust (and keeps its boost logic);
     // on the surface JUMP stays the real key and still grabs ledges.
     if ( out.swimForward.bPressed )
@@ -1402,7 +1424,8 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
         else
         {
             float delta = fabsf(stdMath_NormalizeAngleAcute(out.targetYaw - sithModernControls_GetYaw(&pPlayer->orient)));
-            bool bSnap  = pPlayer->moveStatus == SITHPLAYERMOVE_STILL
+            bool bSnap  = bSlowWalkWasStill
+                || pPlayer->moveStatus == SITHPLAYERMOVE_STILL
                 || delta > SITHMODERNCONTROL_TURN_SNAP_ANGLE;
             sithModernControls_TurnToYaw(pPlayer, out.targetYaw, secDeltaTime, bSnap);
 

@@ -6,6 +6,10 @@ set(SITH_TEST_SOURCES
     sithHealthChoiceTest.c
     sithControlTest.c
     sithModernControlsTest.c
+    sithModernSlowWalkTest.c
+    sithModernRunKeyTest.c
+    sithModernSlowWalkUpdateTest.c
+    sithModernKeyboardTestSupport.c
     ../Cog/Tests/sithCogTest.c
     ../Cog/Tests/sithCogParseTest.c
     ../Engine/Tests/sithCameraTest.c

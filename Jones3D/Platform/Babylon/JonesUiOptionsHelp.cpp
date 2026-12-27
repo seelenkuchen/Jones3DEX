@@ -16,7 +16,8 @@ void JonesUiOptionsHelp_Gameplay(babylon::ui::Screen& screen,
     screen.help[layout.rotateMap] = JonesUiText_Get("The map turns with Indy.");
     screen.help[layout.difficulty] =
         JonesUiText_Get("Choose how hard combat and puzzles are.");
-    screen.help[layout.defaultRun] = JonesUiText_Get("Indy runs instead of walking.");
+    screen.help[layout.defaultRun] = JonesUiText_Get(
+        "Indy runs by default; hold Left Shift to walk.");
     screen.help[layout.reticle] =
         JonesUiText_Get("Draw an aim reticle for the equipped weapon.");
     screen.help[layout.blood] =
