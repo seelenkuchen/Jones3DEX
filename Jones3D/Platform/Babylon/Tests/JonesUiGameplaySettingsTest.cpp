@@ -5,6 +5,7 @@
 #include <Jones3D/Display/JonesWeaponWheelGame.h>
 #include <sith/Gameplay/sithMoveAssist.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
+#include <sith/Devices/sithControl.h>
 
 namespace
 {
@@ -385,7 +386,7 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     REQUIRE(stdConfig_SetBool(SITHOVERLAYMAP_CFG_GAMEPLAY_SHOWHINTS, false));
     REQUIRE(stdConfig_SetBool(SITHOVERLAYMAP_CFG_GAMEPLAY_MAPROTATION, false));
     REQUIRE(stdConfig_SetInt(SITH_CFG_GAMEPLAY_DIFFICULTY, 0));
-    REQUIRE(stdConfig_SetBool(JONESCONFIG_CFG_GAMEPLAY_DEFAULTRUN, false));
+    REQUIRE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, false));
     REQUIRE(stdConfig_SetBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, true));
     REQUIRE(stdConfig_SetBool(SITHMATERIAL_CFG_CNDWORLDMATERIALS_LOADEXTERNAL, true));
     REQUIRE(stdConfig_SetBool(SITHPUPPET_CFG_CNDWORLDKEYFRAMES_LOADEXTERNAL, true));
@@ -453,7 +454,7 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     CHECK(sithGetGameDifficulty() == 1);
     CHECK(stdConfig_GetInt(SITH_CFG_GAMEPLAY_DIFFICULTY, -1) == 1);
     CHECK((sithControl_g_controlOptions & 0x02) != 0);
-    CHECK(stdConfig_GetBool(JONESCONFIG_CFG_GAMEPLAY_DEFAULTRUN, false));
+    CHECK(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, false));
     CHECK(JonesReticle_IsEnabled());
     CHECK(sithWeapon_IsBloodSplatterEnabled());
     CHECK_FALSE(JonesHud_IsInteractionPromptsEnabled());
@@ -517,7 +518,7 @@ TEST_CASE("the gameplay screen back writes nothing")
     REQUIRE(stdConfig_SetBool(SITHOVERLAYMAP_CFG_GAMEPLAY_SHOWHINTS, false));
     REQUIRE(stdConfig_SetBool(SITHOVERLAYMAP_CFG_GAMEPLAY_MAPROTATION, false));
     REQUIRE(stdConfig_SetInt(SITH_CFG_GAMEPLAY_DIFFICULTY, 0));
-    REQUIRE(stdConfig_SetBool(JONESCONFIG_CFG_GAMEPLAY_DEFAULTRUN, false));
+    REQUIRE(stdConfig_SetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, false));
     REQUIRE(stdConfig_SetBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, true));
     REQUIRE(stdConfig_SetBool(SITHMATERIAL_CFG_CNDWORLDMATERIALS_LOADEXTERNAL, true));
     REQUIRE(stdConfig_SetBool(SITHPUPPET_CFG_CNDWORLDKEYFRAMES_LOADEXTERNAL, true));
@@ -541,7 +542,7 @@ TEST_CASE("the gameplay screen back writes nothing")
     CHECK(sithGetGameDifficulty() == 0);
     CHECK(stdConfig_GetInt(SITH_CFG_GAMEPLAY_DIFFICULTY, -1) == 0);
     CHECK((sithControl_g_controlOptions & 0x02) == 0);
-    CHECK_FALSE(stdConfig_GetBool(JONESCONFIG_CFG_GAMEPLAY_DEFAULTRUN, true));
+    CHECK_FALSE(stdConfig_GetBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, true));
     CHECK_FALSE(JonesReticle_IsEnabled());
     CHECK_FALSE(sithWeapon_IsBloodSplatterEnabled());
     CHECK(stdConfig_GetBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, false));

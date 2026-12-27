@@ -79,6 +79,9 @@ void J3DAPI sithPlayerControls_ProcessStillMoveForTest(SithThing* pThing, float 
 
 // Added: runs the falling move alone, so the easier-moves tests drive the real air ledge grab.
 void J3DAPI sithPlayerControls_ProcessFallingMoveForTest(SithThing* pThing, float secDeltaTime);
+
+// Added: runs the climbing move alone, so the climbing run-rate test observes the puppet speed.
+void J3DAPI sithPlayerControls_ProcessClimbMoveForTest(SithThing* pThing, float secDeltaTime);
 #endif
 
 // Added: reports whether sithPlayerControls_BoardVehicle would board right now, without changing

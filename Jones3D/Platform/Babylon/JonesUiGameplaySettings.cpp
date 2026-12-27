@@ -485,7 +485,7 @@ int JonesUiGameplay_Apply(const JonesUiGameplayValues& values, bool bEnhancedPro
     // Added: a missing key stays absent until the player changes the row.
     if ( values.bDefaultRun != sithControl_GetDefaultRun(bEnhancedProfile) )
     {
-        JonesUiGameplay_SetConfigBool(JONESCONFIG_CFG_GAMEPLAY_DEFAULTRUN, values.bDefaultRun);
+        JonesUiGameplay_SetConfigBool(SITHCONTROL_CFG_GAMEPLAY_DEFAULTRUN, values.bDefaultRun);
     }
     if ( values.bDefaultRun )
     {

@@ -71,6 +71,7 @@ typedef struct sSithModernInput
     bool bLocked; // Added: target lock is held.
     bool bHasLockTarget; // Added: the lock has a live target.
     float lockTargetYaw; // Added: direction from Indy to the locked target, same convention.
+    bool bFromKeys; // Added: the movement keys, not the stick, own the direction.
     bool bQuickStepHeld; // Added: the Modern quick-step modifier is held.
     bool bQuickStepAllowed; // Added: the press-edge rule allows a new step this frame.
 } SithModernInput;

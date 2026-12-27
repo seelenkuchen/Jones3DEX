@@ -10,6 +10,7 @@
 #include <sith/Devices/sithControl.h>
 #include <sith/Engine/sithCamera.h>
 #include <sith/Gameplay/sithModernControls.h>
+#include <sith/Gameplay/sithModernHeldStep.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerActions.h>
 #include <sith/Gameplay/sithPlayerControls.h>
@@ -162,6 +163,7 @@ void sithModernKeyboardTest_ResetWorld(void)
     sithPlayerControls_SetVehicleBoardedThing(NULL);
     sithModernControls_ResetLock();
     sithPlayerActions_CancelTimedStep();
+    sithModernHeldStep_Reset();
     sithControl_g_controlOptions = 0x04;
     sithControl_SetModernControlStyle(J3D_QOL_VALUE(true, false));
 }

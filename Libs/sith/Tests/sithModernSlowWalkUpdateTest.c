@@ -33,6 +33,27 @@ static void sithModernSlowWalkUpdate_FaceBackwards(SithThing* pPlayer)
     pPlayer->orient.uvec = (rdVector3){ 0.0f, 0.0f, 1.0f };
 }
 
+static void sithModernSlowWalkUpdate_RunFrames(SithThing* pPlayer, int frames, float secDeltaTime)
+{
+    for ( int i = 0; i < frames; ++i )
+    {
+        sithModernControls_Update(pPlayer, secDeltaTime);
+        sithPlayerActions_UpdateTimedStep(pPlayer, secDeltaTime);
+    }
+}
+
+static void sithModernSlowWalkUpdate_StartBackWalk(SithThing* pPlayer)
+{
+    sithModernSlowWalkUpdate_FaceBackwards(pPlayer);
+    sithModernKeyboardTest_ReadKey(STDKEY_S, 1);
+    sithModernKeyboardTest_ReadKey(STDKEY_LSHIFT, 1);
+    for ( int i = 0; i < 60 && !sithPlayerActions_IsBackpedalActive(); ++i )
+    {
+        sithModernControls_Update(pPlayer, 0.02f);
+        sithPlayerActions_UpdateTimedStep(pPlayer, 0.02f);
+    }
+}
+
 TEST_SETUP(sithModernSlowWalkUpdate)
 {
     sithModernKeyboardTest_Startup();
@@ -89,10 +110,15 @@ TEST(sithModernSlowWalkUpdate, ForwardPartKeepsTheCameraRelativeWalk)
     sithControl_SetModernKeyboardStyle(true);
     sithControl_g_controlOptions = SITHMODERNSLOWWALK_TEST_OPTION_ON;
 
+    // A W tap is one quick-step first; held past the step it goes over into the slow walk.
     sithModernKeyboardTest_ReadKey(STDKEY_W, 1);
     sithModernKeyboardTest_ReadKey(STDKEY_LSHIFT, 1);
     sithModernControls_Update(pPlayer, 0.01f);
+    TEST_ASSERT_TRUE(sithPlayerActions_IsTimedStepActive());
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_FORWARD, NULL));
 
+    sithModernSlowWalkUpdate_RunFrames(pPlayer, 21, 0.02f);
+    TEST_ASSERT_FALSE(sithPlayerActions_IsTimedStepActive());
     TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_FORWARD, NULL));
     TEST_ASSERT_EQUAL_FLOAT(0.5f,
         sithControl_GetKeyAsAxisNormalized(SITHCONTROL_FORWARD));
@@ -101,9 +127,9 @@ TEST(sithModernSlowWalkUpdate, ForwardPartKeepsTheCameraRelativeWalk)
     TEST_ASSERT_FALSE(sithPlayerActions_IsBackpedalActive());
     TEST_ASSERT_FLOAT_WITHIN(0.1f, 0.0f, sithModernKeyboardTest_GetPlayerYaw());
 
-    // W+A still walks and turns toward the diagonal heading.
+    // W+A still walks and turns toward the diagonal heading while walking.
     sithModernKeyboardTest_ReadKey(STDKEY_A, 1);
-    sithModernControls_Update(pPlayer, 0.01f);
+    sithModernSlowWalkUpdate_RunFrames(pPlayer, 1, 0.1f);
     TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_FORWARD, NULL));
     TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_STPLEFT, NULL));
     TEST_ASSERT_FALSE(sithPlayerActions_IsBackpedalActive());
@@ -122,12 +148,13 @@ TEST(sithModernSlowWalkUpdate, BackFacesCameraAndStartsWalkBackAtWalkSpeed)
     sithControl_g_controlOptions = SITHMODERNSLOWWALK_TEST_OPTION_ON;
     sithModernSlowWalkUpdate_FaceBackwards(pPlayer);
 
+    // S is a backward tap step first; held past the step it goes over into the backward walk.
     sithModernKeyboardTest_ReadKey(STDKEY_S, 1);
     sithModernKeyboardTest_ReadKey(STDKEY_LSHIFT, 1);
     sithModernControls_Update(pPlayer, 0.01f);
 
     TEST_ASSERT_TRUE(sithPlayerActions_IsTimedStepActive());
-    TEST_ASSERT_TRUE(sithPlayerActions_IsBackpedalActive());
+    TEST_ASSERT_FALSE(sithPlayerActions_IsBackpedalActive());
     TEST_ASSERT_EQUAL_INT(SITHPLAYERMOVE_WALKING, pPlayer->moveStatus);
     TEST_ASSERT_EQUAL_INT(1, pPlayer->thingInfo.actorInfo.bControlsDisabled);
     TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_FORWARD, NULL));
@@ -141,20 +168,23 @@ TEST(sithModernSlowWalkUpdate, BackFacesCameraAndStartsWalkBackAtWalkSpeed)
     TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.25f, sithPlayerActions_GetTimedStepSpeed(pPlayer));
     TEST_ASSERT_TRUE(rdVector_IsZero3(&pPlayer->moveInfo.physics.velocity));
 
-    // The next frame keeps walking back and facing the camera.
-    sithModernControls_Update(pPlayer, 0.01f);
+    sithModernSlowWalkUpdate_RunFrames(pPlayer, 21, 0.02f);
     TEST_ASSERT_TRUE(sithPlayerActions_IsBackpedalActive());
     TEST_ASSERT_FLOAT_WITHIN(0.1f, 0.0f, sithModernKeyboardTest_GetPlayerYaw());
-    TEST_ASSERT_TRUE(rdVector_IsZero3(&pPlayer->moveInfo.physics.velocity));
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_BACK, NULL));
 
     // S with either sideways key is still a backward walk.
     sithModernKeyboardTest_ReadKey(STDKEY_LSHIFT, 0);
     sithModernKeyboardTest_ReadKey(STDKEY_S, 0);
     sithModernControls_Update(pPlayer, 0.01f);
+    sithModernSlowWalkUpdate_FaceBackwards(pPlayer);
     sithModernKeyboardTest_ReadKey(STDKEY_S, 1);
     sithModernKeyboardTest_ReadKey(STDKEY_A, 1);
     sithModernKeyboardTest_ReadKey(STDKEY_LSHIFT, 1);
     sithModernControls_Update(pPlayer, 0.01f);
+    TEST_ASSERT_TRUE(sithPlayerActions_IsTimedStepActive());
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_STPLEFT, NULL));
+    sithModernSlowWalkUpdate_RunFrames(pPlayer, 21, 0.02f);
     TEST_ASSERT_TRUE(sithPlayerActions_IsBackpedalActive());
     TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_STPLEFT, NULL));
     TEST_ASSERT_FLOAT_WITHIN(0.1f, 0.0f, sithModernKeyboardTest_GetPlayerYaw());
@@ -171,11 +201,8 @@ TEST(sithModernSlowWalkUpdate, BackStopsAtOnceOnReleaseShiftAndSidewaysChange)
     sithControl_SetModernKeyboardStyle(true);
     sithControl_g_controlOptions = SITHMODERNSLOWWALK_TEST_OPTION_ON;
 
-    // Release stops the walk at once.
-    sithModernSlowWalkUpdate_FaceBackwards(pPlayer);
-    sithModernKeyboardTest_ReadKey(STDKEY_S, 1);
-    sithModernKeyboardTest_ReadKey(STDKEY_LSHIFT, 1);
-    sithModernControls_Update(pPlayer, 0.01f);
+    // Release stops the continuous backward walk at once.
+    sithModernSlowWalkUpdate_StartBackWalk(pPlayer);
     TEST_ASSERT_TRUE(sithPlayerActions_IsBackpedalActive());
 
     sithModernKeyboardTest_ReadKey(STDKEY_S, 0);
@@ -189,10 +216,7 @@ TEST(sithModernSlowWalkUpdate, BackStopsAtOnceOnReleaseShiftAndSidewaysChange)
     TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_BACK, NULL));
 
     // Releasing Shift while S stays down turns him around and runs in the same frame.
-    sithModernSlowWalkUpdate_FaceBackwards(pPlayer);
-    sithModernKeyboardTest_ReadKey(STDKEY_S, 1);
-    sithModernKeyboardTest_ReadKey(STDKEY_LSHIFT, 1);
-    sithModernControls_Update(pPlayer, 0.01f);
+    sithModernSlowWalkUpdate_StartBackWalk(pPlayer);
     TEST_ASSERT_TRUE(sithPlayerActions_IsBackpedalActive());
 
     sithModernKeyboardTest_ReadKey(STDKEY_LSHIFT, 0);
@@ -209,10 +233,7 @@ TEST(sithModernSlowWalkUpdate, BackStopsAtOnceOnReleaseShiftAndSidewaysChange)
     sithModernKeyboardTest_ReadKey(STDKEY_S, 0);
     sithModernKeyboardTest_ReadKey(STDKEY_LSHIFT, 0);
     sithModernControls_Update(pPlayer, 0.01f);
-    sithModernSlowWalkUpdate_FaceBackwards(pPlayer);
-    sithModernKeyboardTest_ReadKey(STDKEY_S, 1);
-    sithModernKeyboardTest_ReadKey(STDKEY_LSHIFT, 1);
-    sithModernControls_Update(pPlayer, 0.01f);
+    sithModernSlowWalkUpdate_StartBackWalk(pPlayer);
     TEST_ASSERT_TRUE(sithPlayerActions_IsBackpedalActive());
 
     sithModernKeyboardTest_ReadKey(STDKEY_S, 0);
@@ -234,11 +255,7 @@ TEST(sithModernSlowWalkUpdate, OpposingForwardKeyStopsBackAtOnce)
     SithThing* pPlayer = sithModernKeyboardTest_GetPlayer();
     sithControl_SetModernKeyboardStyle(true);
     sithControl_g_controlOptions = SITHMODERNSLOWWALK_TEST_OPTION_ON;
-    sithModernSlowWalkUpdate_FaceBackwards(pPlayer);
-
-    sithModernKeyboardTest_ReadKey(STDKEY_S, 1);
-    sithModernKeyboardTest_ReadKey(STDKEY_LSHIFT, 1);
-    sithModernControls_Update(pPlayer, 0.01f);
+    sithModernSlowWalkUpdate_StartBackWalk(pPlayer);
     TEST_ASSERT_TRUE(sithPlayerActions_IsBackpedalActive());
 
     sithModernKeyboardTest_ReadKey(STDKEY_W, 1);

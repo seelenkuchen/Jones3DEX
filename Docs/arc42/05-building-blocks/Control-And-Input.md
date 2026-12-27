@@ -255,25 +255,36 @@ off by default, QOL builds only) flip the right stick's left/right and up/down c
 classic mouse bindings, target lock, snap and follow are unchanged.
 Quick-step is a held modifier, RB or Left Alt, plus a direction. The camera-relative push is
 resolved to the nearest of Indy's four directions: left and right play the original sidestep force
-move; forward and back play one shared timed step over the sidestep's 0.1-unit travel. The timed
-step lasts the StrafeLeft animation's measured time (frames / fps), uses the walk or walk-back
+move; forward and back play one shared timed step over 0.1 units (the original sidestep covers
+about 0.047 units). The timed step lasts the StrafeLeft animation's measured time (frames / fps), uses the walk or walk-back
 submode, moves through the normal ground physics so the walking collision and ledge checks apply,
-and blocks other moves until it ends. One step per press: the direction must fall below 0.3 or the
-modifier be released before the next. While the modifier is held, normal movement and running are
-suppressed. While the target lock is held, a sideways stick keeps the step key held, the force move
-plays at twice its animation rate (same distance per step, half the time) and the original
-immediately starts the next step while the stick stays sideways; a backward stick is a continuous
-backpedal at that same locked sidestep ground speed, with the walk-back animation and Indy facing
-the target, and release stops it at once. On the Modern keyboard style running is the default;
-`gameplay.defaultRun` sets that option and is applied at startup, defaulting on with the Modern
-keyboard in Enhanced builds. Holding Left Shift
+and blocks other moves until it ends. A short tap takes one step. Holding the direction (or stick
+past the re-arm) for 0.4 s since the push began keeps stepping, one whole step after the other,
+with the next step starting as soon as the previous ends, in the direction held now, until the
+direction or modifier is released; a step that is refused or blocked at a wall or ledge is not
+retried. While the modifier is held,
+normal movement and running are suppressed. While the target lock is held, a sideways stick keeps
+the step key held, the force move plays at twice its animation rate (same distance per step, half
+the time) and the original immediately starts the next step while the stick stays sideways; the
+walking keys (A/D) also step sideways at their 0.5 magnitude, while a stick still needs more than
+0.5. A backward stick is a continuous backpedal at that same locked sidestep ground speed, with
+the walk-back animation and Indy facing the target, and release stops it at once. Pause, menus,
+cutscenes and jumps end a held repeat; a save or level change clears it. On the
+Modern keyboard style running is the default; `gameplay.defaultRun` sets that option and is
+applied at startup, defaulting on with the Modern keyboard in Enhanced builds. Holding Left Shift
 walks slowly. With the keys resolving to walking and no lock, quick-step, swim or crawl, a sideways
 direction faces the camera and holds the original sidestep at its normal rate, and a backward
 direction (S, S+A or S+D) faces the camera and walks backwards continuously with the walk-back
 animation at the walk speed; a forward direction (W, W+A or W+D) keeps the camera-relative walk.
-The back step stops at once on release and changes at once when Shift is released or another
-direction is pressed. While the Default to Run bit is set, the translator owns `ACT1` so the bit
-cannot turn its walking decision into a run; swimming boosts and vehicles still read the real key.
+In the Shift slow walk a W or S tap from standing takes one shared timed step (forward turns to the
+pushed direction first; backward faces the camera first); held past 0.4 s the running tap step
+ends and goes over into the slow walk or backward walk in the same frame without a stand frame, and
+Shift released during the step lets it finish. An
+already walking or running Indy pressing Shift goes straight into the walk. A and D keep the
+original sidestep, so a tap is one step. The back step stops at once on release and changes at once
+when Shift is released or another direction is pressed. While the Default to Run bit is set, the
+translator owns `ACT1` so the bit cannot turn its walking decision into a run; swimming boosts and
+vehicles still read the real key.
 Quick select uses the scheme's D-pad bindings: up toggles
 the lighter, down uses the best health item (herbs, then small health pack, then big herbs, then big
 health pack, as the original HEALTH function does; the poison kit 46 is used only when the healing
@@ -352,10 +363,10 @@ and the pad layout of the Classic default.
 | A / D | Move left / right, relative to the camera |
 | Arrow keys | Forward / back and left / right, relative to the camera |
 | Mouse | Free camera (with `controls.mouse` on) |
-| Left Shift | Walk slowly; running is the default. Sideways-only keys sidestep and back (S) walks backwards with the walk-back animation |
+| Left Shift | Walk slowly; running is the default. A W or S tap takes one step; held longer it walks or walks backwards with the walk-back animation; A and D step sideways |
 | Space | Jump |
 | Left Ctrl / left mouse button | Activate and fire |
-| Left Alt (hold) + direction | Quick-step: side step or a timed forward or back step |
+| Left Alt (hold) + direction | Quick-step: a tap steps once; held past 0.4 s it keeps stepping, one whole step after the other |
 | F / right mouse button | Target lock |
 | C | Crawl |
 | R | Draw or holster the weapon |
@@ -373,7 +384,7 @@ and the pad layout of the Classic default.
 | RT | Activate as well (fire) |
 | B (East) | Roll |
 | Y (North) | Toggle weapon |
-| RB (hold) + direction | Quick-step: side step or a timed forward or back step |
+| RB (hold) + direction | Quick-step: a tap steps once; held past 0.4 s it keeps stepping, one whole step after the other |
 | LB | Quick whip |
 | LT (hold) | Target lock |
 | L3 | Crawl |

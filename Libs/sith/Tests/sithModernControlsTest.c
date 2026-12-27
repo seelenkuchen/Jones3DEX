@@ -14,6 +14,7 @@
 #include <sith/Engine/sithPhysics.h>
 #include <sith/Engine/sithPuppet.h>
 #include <sith/Gameplay/sithModernControls.h>
+#include <sith/Gameplay/sithModernHeldStep.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerActions.h>
 #include <sith/Gameplay/sithPlayerControls.h>
@@ -108,6 +109,7 @@ static void sithModernControlsTest_ResetWorld(void)
     sithPlayer_g_pLocalPlayerThing = &sithModernControlsTest_player;
     sithCamera_g_pCurCamera        = &sithModernControlsTest_camera;
     sithPlayerControls_SetVehicleBoardedThing(NULL);
+    sithModernHeldStep_Reset();
 }
 
 static SithModernOutput sithModernControlsTest_Compute(float x, float y, float cameraYaw,

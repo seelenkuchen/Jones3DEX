@@ -109,13 +109,14 @@ pitch (eased near the target, pitch limited to the original 75 degrees), and the
 runs from an override of its JUMP key. On the surface the original camera-relative thrust and ledge
 grab stay as they were. The fifth makes quick-step a held modifier, RB or Left Alt, plus a
 direction: the camera-relative push is resolved to the nearest of Indy's four directions and takes
-one step. The sixth gives forward and back one shared timed step: it covers the sidestep's 0.1-unit
-ground distance in the sidestep animation's measured time (frames / fps; half that time while
+one step. The sixth gives forward and back one shared timed step: it covers 0.1 ground units in the
+sidestep animation's measured time (frames / fps; half that time while
 locked, like the locked sidesteps) through the normal ground movement, so the walking collision and
 ledge checks stop it at walls and edges, and the puppet-controlled walk or walk-back animation
 matches the feet to the actual velocity. It holds the walking status with the controls disabled
 until it ends, then returns to standing; there is no teleport and no hop. Left and right stay the
-original sidestep force moves. While target-locked, a held backward stick is a continuous backpedal
+original sidestep force moves, and travel about 0.047 units free in the running game (measured
+2026-12-27). While target-locked, a held backward stick is a continuous backpedal
 at the locked sidestep ground speed, with the walk-back animation and Indy facing the target; release
 stops it at once. The M7.7k locked hop-back path is removed. The step is not saved: a save
 ends a running step first, so a loaded player is never left with its controls disabled.
@@ -232,7 +233,6 @@ when the screen opened, and then the custom schemes in list order. Players do no
 opened preset visible lets a player who uses one keep it. The scheme list, its indices and the
 stored names do not change: the Classic scheme's stored name remains `Keyboard and gamepad`.
 
-
 ## Amendment (2026-12-27): running is the default on the Modern keyboard
 
 On the Modern keyboard style running is now the default and Left Shift is a slow walk. The original
@@ -253,3 +253,26 @@ at once on release and changes at once when Shift is released or another directi
 step rule also applies with the option off and Shift not held, where the keys normally walk. Classic
 keyboard, the Retail profile and QOL-off builds keep their old movement except for the stored option
 at startup. The Options > Gameplay help now says that Shift walks, in English and German.
+
+## Amendment (2026-12-27): held quick-step, slow-walk tap and locked walking sidestep
+
+The target lock's sideways step also works with the walking movement keys at their 0.5
+magnitude; a stick still needs more than 0.5, so the gamepad is unchanged.
+
+The held quick-step modifier repeats. Once the direction and modifier have been held past 0.4 s
+since the push began, it keeps stepping, one whole step after the other, with the next step
+starting when the previous one ends, in the direction held now, through the same distance, rate,
+ledge, wall and climb-down rules, until the direction or the modifier is released. A short tap
+still takes one step, a running step always finishes, and a refused or blocked step is not retried
+every frame. Pause, menus,
+cutscenes and jump states end the repeat while keeping the latch for a held push; a save
+or level change clears it. The hold timing and latch live in the pure `sithModernStepHold` module,
+and the tracked step and held-step state in `sithModernHeldStep`.
+
+In the Left Shift slow walk, a W or S tap from standing takes one shared timed step: forward turns
+to the pushed direction first, backward faces the camera first. The timed step covers 0.1 units;
+the original sidestep covers about 0.047 units in the running game. Held past 0.4 s the running tap
+step ends and the slow walk or the backward walk takes over in the same frame, without a stand
+frame or stopped velocity, keeping the walk animation running. Shift released during the step lets
+it finish. An already walking or running Indy pressing Shift goes straight into the walk without a
+step. A and D keep the original sidestep, so a tap is one step.
