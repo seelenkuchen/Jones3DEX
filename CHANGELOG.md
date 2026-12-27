@@ -1,4 +1,4 @@
-## Unreleased
+## Jones3D EX 0.10.0
   - Added: a healing item page on the weapon wheel. While a pad-opened wheel is open, D-pad down shows the five
     healing items and D-pad up returns to the weapons; point and release Y to use an item, or press D-pad down on it to
     set it for quick healing, and again on that item for Automatic. Items Indy does not have and the poison kit while he is
