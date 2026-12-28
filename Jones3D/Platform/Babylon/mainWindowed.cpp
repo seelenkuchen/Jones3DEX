@@ -37,6 +37,7 @@
 #include <std/General/stdUserDir.h>
 
 #include <Jones3D/Main/JonesDataLocate.h>
+#include <Jones3D/Main/JonesFile.h>
 #include <Jones3D/Main/JonesGlobals.h>
 #include <Jones3D/Platform/Babylon/JonesBabylon.h>
 #include <Jones3D/Platform/Babylon/JonesSetupHost.h>
@@ -297,6 +298,10 @@ int main(int argc, char** argv)
     // Added: the game data search no longer reads platform paths itself. The composition root
     // passes what it already has from the file system.
     JonesDataLocate_SetHostDirs(exeDir.c_str(), pFileSystem->currentPath().c_str());
+
+    // Added: the game files shipped next to the real executable (Docs/arc42/07-deployment.md),
+    // which in an AppImage is not the folder of the .AppImage file.
+    JonesFile_SetBundledPath(babylon::files::joinPath(realExeDir, "Data/resource").c_str());
 
     // Added: the scripted tour's options are taken out before the game command line is built, so
     // they never reach JonesMain_Startup. Parsing the whole tour command line up front means a bad

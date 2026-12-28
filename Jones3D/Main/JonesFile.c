@@ -17,6 +17,7 @@
 #define JF_RES_CWD      1 // current working dir
 #define JF_RES_CD       2
 #define JF_RES_RESOURCE 3 // Added
+#define JF_RES_BUNDLED  4 // Added: files shipped with the program, searched last
 
 #define JF_ISVALID_FH(fh) (((fh) >= (1)) ? (((fh) <= JF_MAX_HANDLES) ? 1 : 0) : 0)
 
@@ -28,7 +29,8 @@ tHostServices* JonesFile_pHS;
 tHostServices JonesFile_sysHS;
 tHostServices* JonesFile_pSysEnv;
 
-JonesResource JonesFile_aResources[4] = { 0 }; // Changed: Expand array for resource path; Added: Init to 0
+JonesResource JonesFile_aResources[5] = { 0 }; // Changed: Expand array for resource path and bundled files; Added: Init to 0
+static char JonesFile_aBundledPath[JONES_MAX_DATAPATH]; // Added: set by the host, outlives JonesFile_Close
 
 char JonesFile_aPathBuf[JONES_MAX_DATAPATH]; // Altered: room for long data paths (M8 wizard), was 128
 JonesFileHandle JonesFile_aFileHandles[JF_MAX_HANDLES];
@@ -97,6 +99,7 @@ int J3DAPI JonesFile_Open(tHostServices* pEnv, const char* pInstallPath, const c
     // 1 - current work dir
     // 2 - CD path
     // 3 - resource dir
+    // 4 - files shipped with the program
     STD_ZEROMEM(JonesFile_aResources, sizeof(JonesFile_aResources));
 
     if ( pInstallPath )
@@ -111,6 +114,12 @@ int J3DAPI JonesFile_Open(tHostServices* pEnv, const char* pInstallPath, const c
 
     // Add path to current working dir
     JonesFile_OpenResource(&JonesFile_aResources[JF_RES_CWD], ".");
+
+    // Added: Add path to the files shipped with the program
+    if ( JonesFile_aBundledPath[0] )
+    {
+        JonesFile_OpenResource(&JonesFile_aResources[JF_RES_BUNDLED], JonesFile_aBundledPath);
+    }
 
     STD_ZEROMEM(JonesFile_aFileHandles, sizeof(JonesFile_aFileHandles));
 
@@ -141,6 +150,7 @@ void JonesFile_Close(void)
     JonesFile_CloseResource(&JonesFile_aResources[JF_RES_CD]);
     JonesFile_CloseResource(&JonesFile_aResources[JF_RES_CWD]);
     JonesFile_CloseResource(&JonesFile_aResources[JF_RES_RESOURCE]); // Added
+    JonesFile_CloseResource(&JonesFile_aResources[JF_RES_BUNDLED]);  // Added
     STD_ZEROMEM(JonesFile_aResources, sizeof(JonesFile_aResources)); // Added: clear
     JonesFile_bOpened = false;
 }
@@ -237,6 +247,15 @@ void J3DAPI JonesFile_SetCDPath(const char* pPath)
 const char* JonesFile_GetCDPath(void)
 {
     return JonesFile_aResources[JF_RES_CD].aPath;
+}
+
+void J3DAPI JonesFile_SetBundledPath(const char* pPath)
+{
+    JonesFile_aBundledPath[0] = '\0';
+    if ( pPath && strlen(pPath) < sizeof(JonesFile_aBundledPath) )
+    {
+        STD_STRCPY(JonesFile_aBundledPath, pPath);
+    }
 }
 
 void JonesFile_InitServices(void)
@@ -374,6 +393,8 @@ tFileHandle J3DAPI JonesFile_OpenFile(const char* pFilename, const char* mode)
         // 0 - install path
         // 1 - current work dir path
         // 2 - CD path
+        // 3 - resource dir
+        // 4 - files shipped with the program
         JonesResource* pCurRes = JonesFile_aResources;
         for ( size_t resNum = 0; resNum < STD_ARRAYLEN(JonesFile_aResources) && !bFileFound; ++resNum )
         {
