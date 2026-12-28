@@ -18,15 +18,32 @@ vendoring adds about 100 MB of source; a package manager is an extra tool for tw
 
 - Babylon is **C++20**. C++20 modules stay deferred
   ([ADR-0015](ADR-0015-babylon-modules-as-cmake-targets.md)).
-- **SDL3** comes through CMake `FetchContent`, pinned to an exact release tag, never a branch. With
-  `FIND_PACKAGE_ARGS` an installed SDL3 of that version is used instead when one is found.
+- **SDL3** comes through CMake `FetchContent`, pinned to an exact release tag, never a branch, and patched
+  (see below). **Amended 2026-12-29:** an installed SDL3 is no longer used when one is found, because it lacks
+  the patches. A developer can still ask for one, of any version, with
+  `-DFETCHCONTENT_TRY_FIND_PACKAGE_MODE=ALWAYS`; the configure then warns, and such a build is not for release
+  packages.
 - **miniaudio**, a single header, is vendored into `Babylon/` at a recorded version.
 - Babylon's tests use **doctest** (MIT). Game and adapter code keep Unity Fixture.
+
+## SDL3 patches
+
+`Babylon/cmake/sdl-patches/` holds changes to the pinned SDL3 3.4.18, each marked "Altered by Babylon" in the
+source as SDL's zlib license asks. The configure step applies them to the fetched source
+(`Babylon/cmake/BabylonApplySdlPatches.cmake`) and stops if one doesn't apply.
+
+| Patch | Why |
+|---|---|
+| `0001-vulkan-skip-draws-without-descriptor-sets.patch` | When the driver couldn't allocate a descriptor set, SDL bound a null one and the driver crashed. The draw is skipped, the next one tries again, and the Vulkan error is logged |
+| `0002-d3d12-switch-descriptor-heaps-before-a-draw.patch` | A command buffer that needs more than one descriptor heap (2048 samplers) could write past the heap's end, and draws after the switch read bindings from the old heap. The heaps are switched before a draw, and everything is bound again |
+
+Both bugs are still in SDL 3.4.22. Recheck the patches on every SDL3 update: drop the ones that are fixed
+upstream, redo the others. `babylon.render` covers both, the first on Linux and the second on a D3D12 device.
 
 ## Consequences
 
 - Every OS builds against the same SDL3 version, and nothing of SDL3 is committed.
 - The first configure needs network access to GitHub; later configures use the copy in the build tree. Offline
-  builds need a pre-filled `FETCHCONTENT_BASE_DIR` or an installed SDL3.
+  builds need a pre-filled `FETCHCONTENT_BASE_DIR`.
 - Updating SDL3 or miniaudio is a deliberate change of the pinned version, checked by the license check.
 - C++20 sets the minimum compilers for all three platforms; the exact versions are recorded in chapter 7.

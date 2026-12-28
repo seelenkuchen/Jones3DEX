@@ -1,0 +1,263 @@
+Skip a Vulkan draw when a descriptor set can't be allocated
+
+SDL's Vulkan backend ignored the failure: it wrote into and bound a null
+descriptor set, which crashes the driver, and later draws used the null set
+again. Now the draw is skipped, the next draw tries again, and the Vulkan
+error is logged (rate-limited). A descriptor pool whose sets can't be
+allocated is destroyed instead of kept.
+
+For SDL 3.4.18 (still wrong in 3.4.22). An altered version of SDL source
+code, under SDL's zlib license; the changes are marked "Altered by Babylon".
+
+diff --git a/src/gpu/vulkan/SDL_gpu_vulkan.c b/src/gpu/vulkan/SDL_gpu_vulkan.c
+index 2782f41acd77..9f09f56157a7 100644
+--- a/src/gpu/vulkan/SDL_gpu_vulkan.c
++++ b/src/gpu/vulkan/SDL_gpu_vulkan.c
+@@ -1174,6 +1174,8 @@ struct VulkanRenderer
+ 
+     SDL_AtomicInt layoutResourceID;
+ 
++    SDL_AtomicInt skippedDrawCount; // Altered by Babylon: draws skipped without a descriptor set
++
+     Uint32 minUBOAlignment;
+ 
+     // Deferred resource destruction
+@@ -3815,16 +3817,10 @@ static bool VULKAN_INTERNAL_AllocateDescriptorsFromPool(
+ 
+     CHECK_VULKAN_ERROR_AND_RETURN(vulkanResult, vkCreateDescriptorPool, false);
+ 
+-    descriptorSetPool->poolCount += 1;
+-    descriptorSetPool->descriptorPools = SDL_realloc(
+-        descriptorSetPool->descriptorPools,
+-        sizeof(VkDescriptorPool) * descriptorSetPool->poolCount);
+-
+-    descriptorSetPool->descriptorPools[descriptorSetPool->poolCount - 1] = pool;
+-
++    // Altered by Babylon: the pool is only kept once its sets are allocated
+     descriptorSetPool->descriptorSets = SDL_realloc(
+         descriptorSetPool->descriptorSets,
+-        sizeof(VkDescriptorSet) * descriptorSetPool->poolCount * DESCRIPTOR_POOL_SIZE);
++        sizeof(VkDescriptorSet) * (descriptorSetPool->poolCount + 1) * DESCRIPTOR_POOL_SIZE);
+ 
+     if (!VULKAN_INTERNAL_AllocateDescriptorSets(
+         renderer,
+@@ -3832,9 +3828,20 @@ static bool VULKAN_INTERNAL_AllocateDescriptorsFromPool(
+         descriptorSetLayout->descriptorSetLayout,
+         DESCRIPTOR_POOL_SIZE,
+         &descriptorSetPool->descriptorSets[descriptorSetPool->descriptorSetCount])) {
++        renderer->vkDestroyDescriptorPool(
++            renderer->logicalDevice,
++            pool,
++            NULL);
+         return false;
+     }
+ 
++    descriptorSetPool->poolCount += 1;
++    descriptorSetPool->descriptorPools = SDL_realloc(
++        descriptorSetPool->descriptorPools,
++        sizeof(VkDescriptorPool) * descriptorSetPool->poolCount);
++
++    descriptorSetPool->descriptorPools[descriptorSetPool->poolCount - 1] = pool;
++
+     descriptorSetPool->descriptorSetCount += DESCRIPTOR_POOL_SIZE;
+ 
+     return true;
+@@ -5164,12 +5171,73 @@ static VkDescriptorSet VULKAN_INTERNAL_FetchDescriptorSet(
+     return descriptorSet;
+ }
+ 
+-static void VULKAN_INTERNAL_BindGraphicsDescriptorSets(
++// Altered by Babylon: gets every descriptor set the next draw needs before any of them is used.
++// If one can't be allocated, the others go back to their pools and nothing else changes, so the
++// draw has to be skipped and the next one tries again.
++static bool VULKAN_INTERNAL_FetchGraphicsDescriptorSets(
++    VulkanRenderer *renderer,
++    VulkanCommandBuffer *commandBuffer,
++    VulkanGraphicsPipelineResourceLayout *resourceLayout)
++{
++    const bool needed[4] = {
++        commandBuffer->needNewVertexResourceDescriptorSet,
++        commandBuffer->needNewVertexUniformDescriptorSet,
++        commandBuffer->needNewFragmentResourceDescriptorSet,
++        commandBuffer->needNewFragmentUniformDescriptorSet
++    };
++    VkDescriptorSet *current[4] = {
++        &commandBuffer->vertexResourceDescriptorSet,
++        &commandBuffer->vertexUniformDescriptorSet,
++        &commandBuffer->fragmentResourceDescriptorSet,
++        &commandBuffer->fragmentUniformDescriptorSet
++    };
++    VkDescriptorSet fetched[4];
++
++    for (Uint32 i = 0; i < 4; i += 1) {
++        if (!needed[i]) {
++            continue;
++        }
++
++        fetched[i] = VULKAN_INTERNAL_FetchDescriptorSet(
++            renderer,
++            commandBuffer,
++            resourceLayout->descriptorSetLayouts[i]);
++
++        if (fetched[i] == VK_NULL_HANDLE) {
++            for (Uint32 j = 0; j < i; j += 1) {
++                if (needed[j]) {
++                    commandBuffer->descriptorSetCache->pools[resourceLayout->descriptorSetLayouts[j]->ID].descriptorSetIndex -= 1;
++                }
++            }
++
++            // Logged for the 1st, 2nd, 4th, 8th... skipped draw, so a lasting failure can't flood the log
++            Uint32 skippedDrawCount = (Uint32)SDL_AddAtomicInt(&renderer->skippedDrawCount, 1) + 1;
++            if ((skippedDrawCount & (skippedDrawCount - 1)) == 0) {
++                SDL_LogError(
++                    SDL_LOG_CATEGORY_GPU,
++                    "Skipped a draw, no descriptor set: %s (%" SDL_PRIu32 " skipped so far)",
++                    SDL_GetError(),
++                    skippedDrawCount);
++            }
++            return false;
++        }
++    }
++
++    for (Uint32 i = 0; i < 4; i += 1) {
++        if (needed[i]) {
++            *current[i] = fetched[i];
++        }
++    }
++
++    return true;
++}
++
++// Altered by Babylon: returns false when the draw has to be skipped
++static bool VULKAN_INTERNAL_BindGraphicsDescriptorSets(
+     VulkanRenderer *renderer,
+     VulkanCommandBuffer *commandBuffer)
+ {
+     VulkanGraphicsPipelineResourceLayout *resourceLayout;
+-    DescriptorSetLayout *descriptorSetLayout;
+     VkWriteDescriptorSet writeDescriptorSets[
+         (MAX_TEXTURE_SAMPLERS_PER_STAGE +
+         MAX_STORAGE_TEXTURES_PER_STAGE +
+@@ -5192,7 +5260,7 @@ static void VULKAN_INTERNAL_BindGraphicsDescriptorSets(
+         !commandBuffer->needNewFragmentUniformDescriptorSet &&
+         !commandBuffer->needNewFragmentUniformOffsets
+     ) {
+-        return;
++        return true;
+     }
+ 
+     if (commandBuffer->needVertexBufferBind && commandBuffer->vertexBufferCount > 0) {
+@@ -5208,14 +5276,11 @@ static void VULKAN_INTERNAL_BindGraphicsDescriptorSets(
+ 
+     resourceLayout = commandBuffer->currentGraphicsPipeline->resourceLayout;
+ 
+-    if (commandBuffer->needNewVertexResourceDescriptorSet) {
+-        descriptorSetLayout = resourceLayout->descriptorSetLayouts[0];
+-
+-        commandBuffer->vertexResourceDescriptorSet = VULKAN_INTERNAL_FetchDescriptorSet(
+-            renderer,
+-            commandBuffer,
+-            descriptorSetLayout);
++    if (!VULKAN_INTERNAL_FetchGraphicsDescriptorSets(renderer, commandBuffer, resourceLayout)) {
++        return false;
++    }
+ 
++    if (commandBuffer->needNewVertexResourceDescriptorSet) {
+         for (Uint32 i = 0; i < resourceLayout->vertexSamplerCount; i += 1) {
+             VkWriteDescriptorSet *currentWriteDescriptorSet = &writeDescriptorSets[writeCount];
+ 
+@@ -5289,13 +5354,6 @@ static void VULKAN_INTERNAL_BindGraphicsDescriptorSets(
+     }
+ 
+     if (commandBuffer->needNewVertexUniformDescriptorSet) {
+-        descriptorSetLayout = resourceLayout->descriptorSetLayouts[1];
+-
+-        commandBuffer->vertexUniformDescriptorSet = VULKAN_INTERNAL_FetchDescriptorSet(
+-            renderer,
+-            commandBuffer,
+-            descriptorSetLayout);
+-
+         for (Uint32 i = 0; i < resourceLayout->vertexUniformBufferCount; i += 1) {
+             VkWriteDescriptorSet *currentWriteDescriptorSet = &writeDescriptorSets[writeCount];
+ 
+@@ -5328,13 +5386,6 @@ static void VULKAN_INTERNAL_BindGraphicsDescriptorSets(
+     }
+ 
+     if (commandBuffer->needNewFragmentResourceDescriptorSet) {
+-        descriptorSetLayout = resourceLayout->descriptorSetLayouts[2];
+-
+-        commandBuffer->fragmentResourceDescriptorSet = VULKAN_INTERNAL_FetchDescriptorSet(
+-            renderer,
+-            commandBuffer,
+-            descriptorSetLayout);
+-
+         for (Uint32 i = 0; i < resourceLayout->fragmentSamplerCount; i += 1) {
+             VkWriteDescriptorSet *currentWriteDescriptorSet = &writeDescriptorSets[writeCount];
+ 
+@@ -5408,13 +5459,6 @@ static void VULKAN_INTERNAL_BindGraphicsDescriptorSets(
+     }
+ 
+     if (commandBuffer->needNewFragmentUniformDescriptorSet) {
+-        descriptorSetLayout = resourceLayout->descriptorSetLayouts[3];
+-
+-        commandBuffer->fragmentUniformDescriptorSet = VULKAN_INTERNAL_FetchDescriptorSet(
+-            renderer,
+-            commandBuffer,
+-            descriptorSetLayout);
+-
+         for (Uint32 i = 0; i < resourceLayout->fragmentUniformBufferCount; i += 1) {
+             VkWriteDescriptorSet *currentWriteDescriptorSet = &writeDescriptorSets[writeCount];
+ 
+@@ -5471,6 +5515,8 @@ static void VULKAN_INTERNAL_BindGraphicsDescriptorSets(
+ 
+     commandBuffer->needNewVertexUniformOffsets = false;
+     commandBuffer->needNewFragmentUniformOffsets = false;
++
++    return true;
+ }
+ 
+ static void VULKAN_DrawIndexedPrimitives(
+@@ -5484,7 +5530,9 @@ static void VULKAN_DrawIndexedPrimitives(
+     VulkanCommandBuffer *vulkanCommandBuffer = (VulkanCommandBuffer *)commandBuffer;
+     VulkanRenderer *renderer = vulkanCommandBuffer->renderer;
+ 
+-    VULKAN_INTERNAL_BindGraphicsDescriptorSets(renderer, vulkanCommandBuffer);
++    if (!VULKAN_INTERNAL_BindGraphicsDescriptorSets(renderer, vulkanCommandBuffer)) {
++        return;
++    }
+ 
+     renderer->vkCmdDrawIndexed(
+         vulkanCommandBuffer->commandBuffer,
+@@ -5505,7 +5553,9 @@ static void VULKAN_DrawPrimitives(
+     VulkanCommandBuffer *vulkanCommandBuffer = (VulkanCommandBuffer *)commandBuffer;
+     VulkanRenderer *renderer = vulkanCommandBuffer->renderer;
+ 
+-    VULKAN_INTERNAL_BindGraphicsDescriptorSets(renderer, vulkanCommandBuffer);
++    if (!VULKAN_INTERNAL_BindGraphicsDescriptorSets(renderer, vulkanCommandBuffer)) {
++        return;
++    }
+ 
+     renderer->vkCmdDraw(
+         vulkanCommandBuffer->commandBuffer,
+@@ -5527,7 +5577,9 @@ static void VULKAN_DrawPrimitivesIndirect(
+     Uint32 pitch = sizeof(SDL_GPUIndirectDrawCommand);
+     Uint32 i;
+ 
+-    VULKAN_INTERNAL_BindGraphicsDescriptorSets(renderer, vulkanCommandBuffer);
++    if (!VULKAN_INTERNAL_BindGraphicsDescriptorSets(renderer, vulkanCommandBuffer)) {
++        return;
++    }
+ 
+     if (renderer->supportsMultiDrawIndirect) {
+         // Real multi-draw!
+@@ -5564,7 +5616,9 @@ static void VULKAN_DrawIndexedPrimitivesIndirect(
+     Uint32 pitch = sizeof(SDL_GPUIndexedIndirectDrawCommand);
+     Uint32 i;
+ 
+-    VULKAN_INTERNAL_BindGraphicsDescriptorSets(renderer, vulkanCommandBuffer);
++    if (!VULKAN_INTERNAL_BindGraphicsDescriptorSets(renderer, vulkanCommandBuffer)) {
++        return;
++    }
+ 
+     if (renderer->supportsMultiDrawIndirect) {
+         // Real multi-draw!

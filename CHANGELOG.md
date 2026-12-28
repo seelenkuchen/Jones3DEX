@@ -1,3 +1,7 @@
+## Unreleased
+  - Fixed: two graphics errors that could crash the game are now handled: a Vulkan driver that runs out of descriptor
+    sets, and a Direct3D 12 frame with very many texture changes. No reported crash is confirmed to come from them.
+
 ## Jones3D EX 0.10.0
   - Changed: with the Modern keyboard style Indy runs by default and Left Shift is a slow walk:
     A and D step sideways and S walks backwards.
