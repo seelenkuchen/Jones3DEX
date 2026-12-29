@@ -143,8 +143,11 @@ The game writes these to a per-user directory:
 | User directory | `~/.local/share/Jones3DEX` | `%APPDATA%\Jones3DEX` |
 
 The game keeps `Jones.cfg`, `SaveGames/`, `ScreenShots/`, `KeySets/`, `JonesLog.txt`,
-`JonesError.txt` and `datacheck.txt` (the data check's cache) there. The game data the wizard installed
-is in `GameData/`.
+`JonesLog-previous.txt`, `JonesError.txt` and `datacheck.txt` (the data check's cache) there. The game data
+the wizard installed is in `GameData/`.
+
+`JonesLog.txt` is the [log](Jones.cfg.md#log-file) of the last run and `JonesLog-previous.txt` that of the run before
+it. Send both when you report a crash.
 
 When the user directory has no `Jones.cfg`, the game copies the one in the working directory there.
 When it has no `.nds` savegame, it copies the saves from the old save folder next to the data. It

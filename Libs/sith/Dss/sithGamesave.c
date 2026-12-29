@@ -483,6 +483,7 @@ int sithGamesave_Process(void)
 
 int J3DAPI sithGamesave_RestoreFile(const char* pFilename, int bNotify)
 {
+    SITHLOG_STATUS("Loading savegame %s.\n", pFilename); // Added
     if ( !stdConffile_OpenMode(pFilename, "rb") )
     {
         SITHLOG_ERROR("RESTORE: could not open restore file!\n");

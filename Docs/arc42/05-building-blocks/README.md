@@ -56,11 +56,11 @@ the modal loop and screens from M7.10. Threads are still planned.
 | Module | Role | Backends | Adapter that uses it | State |
 |---|---|---|---|---|
 | core | Shared types, version, locale-free number parsing | | | M5 |
-| Log | Leveled logging with sinks | | | M5 (the game still logs through `STDLOG_*`) |
-| Platform | Windows and the one event queue (window, key, mouse, gamepad and text-input events) | SDL3, Null | `wkernelBabylon.cpp`, `stdBabylonEvents.cpp` | M5; text input and gamepads in M7.7 |
+| Log | Leveled logging with sinks | | `stdBabylonLogSink.cpp`, `stdRunLogBabylon.cpp` | M5 (the game still logs through `STDLOG_*`; its [run log](Platform-Layer.md#run-log) takes both) |
+| Platform | Windows and the one event queue (window, key, mouse, gamepad and text-input events); SDL's own log messages and a description of the system | SDL3, Null | `wkernelBabylon.cpp`, `stdBabylonEvents.cpp` | M5; text input and gamepads in M7.7 |
 | Input | Input state built from platform events; input scripts (ADR-0018) | none of its own: events come from Platform or a script | `stdControlDevicesBabylon.cpp` | M5 (keys and mouse buttons); mouse axes, gamepads and text input in M7.7 |
 | Time | Monotonic clock and a caller-driven Null clock | SDL3, Null | `stdPlatformTimeBabylon.cpp` | M5 |
-| Files | Files, directory listing, base, current and user directories | SDL3, Null | `stdFileBabylon.cpp`, `stdFileUtilBabylon.cpp`, `stdBabylonPath.cpp` | M5 |
+| Files | Files, directory listing, base, current, home and user directories | SDL3, Null | `stdFileBabylon.cpp`, `stdFileUtilBabylon.cpp`, `stdBabylonPath.cpp` | M5 |
 | Cvars | Named, typed settings with flags, ranges and change callbacks (ADR-0020) | | `stdCvarBabylon.cpp` (`game.profile`) | M5 |
 | Render | Devices, textures, buffers, shaders, draw submission | SDL3 GPU, Null | `std3D` (from M6.6), `stdDisplay` (from M6.7) | M6.4 (interface and both backends; game use in M6.6 and M6.7) |
 | Audio | Devices, voices, 3D positioning, streams | Null, miniaudio | `Driver_*` (M7.3), `DsndBabylon.cpp` (M7.4) | M7.1: interface and Null backend; M7.2: miniaudio backend (low-level `ma_device` with own mixer, null-device mode for tests); M7.3: the game's driver; M7.4: the SMUSH stream; M7.5: the output device choice |

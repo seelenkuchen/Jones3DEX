@@ -378,6 +378,29 @@ bool J3DAPI stdConfig_GetString(const char* pKey, char* pDstStr, size_t size, co
     return true;
 }
 
+bool J3DAPI stdConfig_GetObjectText(const char* pKey, char* pDstStr, size_t size)
+{
+    STD_ASSERTREL(pKey);
+    STD_ASSERTREL(size > 0);
+    STD_ASSERTREL(pDstStr);
+
+    StdJSONHandle hObject = stdConfig_bStarted ? stdJSON_GetObject(stdConfig_hJson, pKey) : NULL;
+    if ( !hObject )
+    {
+        return false;
+    }
+
+    char* pText = stdJSON_ToString(hObject, /*bPretty=*/false);
+    if ( pText )
+    {
+        stdUtil_StringCopy(pDstStr, size, pText);
+        STDFREE(pText);
+    }
+
+    stdJSON_Free(hObject);
+    return pText != NULL;
+}
+
 // Internal helper functions
 static const char* stdConfig_GetRegistryKey(const char* pConfigKey)
 {

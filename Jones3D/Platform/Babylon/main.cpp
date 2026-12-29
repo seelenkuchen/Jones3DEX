@@ -26,6 +26,7 @@
 #include <std/Babylon/stdBabylonCvars.h>
 #include <std/Babylon/stdBabylonTour.h>
 #include <std/Babylon/stdRenderBabylon.h>
+#include <std/Babylon/stdRunLogBabylon.h>
 
 #include <Jones3D/Main/JonesDataLocate.h>
 #include <Jones3D/Platform/Null/JonesHeadless.h>
@@ -36,6 +37,26 @@
 // function uses one calling convention.
 extern "C" __declspec(dllimport) unsigned int __stdcall GetACP(void);
 #endif
+
+namespace
+{
+
+    // Added: the value behind pName on the command line, or nullptr. The shared runner reads the
+    // same options later; the run log needs two of them before the render device exists.
+    const char* FindOption(int argc, char** argv, const char* pName)
+    {
+        for ( int i = 1; i + 1 < argc; ++i )
+        {
+            if ( strcmp(argv[i], pName) == 0 )
+            {
+                return argv[i + 1];
+            }
+        }
+
+        return nullptr;
+    }
+
+}
 
 int main(int argc, char** argv)
 {
@@ -120,6 +141,17 @@ int main(int argc, char** argv)
         return 1;
     }
 
+    std::unique_ptr<babylon::files::FileSystem> pFileSystem = babylon::files::createSdlFileSystem();
+
+    // Added: the log file of this run (stdRunLog.h), in --user-dir or else the working directory,
+    // like the run's other output. The --hash-data tool writes none.
+    StdRunLogSession runLog(*pFileSystem);
+    if ( !FindOption(argc, argv, "--hash-data") )
+    {
+        const char* pUserDir = FindOption(argc, argv, "--user-dir");
+        runLog.Open(pUserDir ? pUserDir : "");
+    }
+
     // Added: the Babylon log's warnings and device information go to the game log from here on.
     // The log's host services are only installed by stdStartup inside the run, so earlier records
     // are dropped by the sink rather than crashed on.
@@ -146,7 +178,7 @@ int main(int argc, char** argv)
         pRenderDevice   = babylon::render::createNullDevice(nullDesc);
     }
 
-    std::unique_ptr<babylon::files::FileSystem> pFileSystem = babylon::files::createSdlFileSystem();
+    stdRunLog_WriteDevice(pRenderDevice->info()); // Added
     // Added: the game data search takes the host paths from here, so the game layer no longer reads
     // platform paths itself.
     JonesDataLocate_SetHostDirs(pFileSystem->basePath().c_str(), pFileSystem->currentPath().c_str());

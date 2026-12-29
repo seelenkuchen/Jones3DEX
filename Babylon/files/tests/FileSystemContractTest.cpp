@@ -402,12 +402,15 @@ TEST_CASE("The SDL file system honors the FileSystem contract")
 }
 
 #ifndef _WIN32
-TEST_CASE("The SDL user path accepts an empty organization under a temporary data home")
+TEST_CASE("The SDL user path accepts an empty organization under a temporary data home, "
+    "and the home path is the user's home directory")
 {
     namespace stdfs = std::filesystem;
 
-    // SDL_GetPrefPath reads XDG_DATA_HOME each call, so the case points it at a fresh directory
-    // and leaves the real user profile untouched.
+    // SDL copies the environment when it first reads a variable, so the case points XDG_DATA_HOME
+    // at a fresh directory before any path of the user is asked for, and leaves the real user
+    // profile untouched. HOME is checked here for the same reason: asking for it earlier would
+    // take the copy too soon.
     stdfs::path root;
     for ( int attempt = 0; attempt < 64 && root.empty(); ++attempt )
     {
@@ -447,6 +450,23 @@ TEST_CASE("The SDL user path accepts an empty organization under a temporary dat
         CHECK(fs->userPath("", "Field Trip", CreateMode::Create) == expected);
         CHECK(fs->exists(expected));
         CHECK(sink.records().empty());
+
+        const char* const pHome = std::getenv("HOME");
+        if ( pHome != nullptr )
+        {
+            std::string home = pHome;
+            if ( !home.ends_with('/') )
+            {
+                home += '/';
+            }
+            CHECK(fs->homePath() == home);
+            CHECK(sink.records().empty());
+        }
+        else
+        {
+            CHECK(fs->homePath().empty());
+            CHECK(sink.records().size() == 1);
+        }
     }
 
     if ( oldDataHome )
@@ -461,5 +481,19 @@ TEST_CASE("The SDL user path accepts an empty organization under a temporary dat
     std::error_code error;
     stdfs::remove_all(root, error);
     CHECK(!stdfs::exists(root));
+}
+#else
+TEST_CASE("The SDL home path is the user's profile, with forward slashes")
+{
+    CaptureSink sink;
+    const std::unique_ptr<FileSystem> fs = babylon::files::createSdlFileSystem();
+    REQUIRE(fs != nullptr);
+
+    const std::string home = fs->homePath();
+    REQUIRE_FALSE(home.empty());
+    CHECK(home.back() == '/');
+    CHECK(home.find('\\') == std::string::npos);
+    CHECK(fs->exists(home));
+    CHECK(sink.records().empty());
 }
 #endif

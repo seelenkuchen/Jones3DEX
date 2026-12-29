@@ -1,3 +1,10 @@
+## Unreleased
+  - Added: every run now writes a log file, `JonesLog.txt` in the user folder, so a crash or a frozen picture can be
+    looked into afterwards; the run before it stays as `JonesLog-previous.txt`. It holds the game version, the system,
+    the graphics card and driver, the graphics settings, the levels and saves loaded, and warnings and errors. Each file
+    stays under 2 MB, and your user name and home folder are left out. Please attach both files when you report a
+    crash. `log.mode` 2 now adds more detail to the same file.
+
 ## Jones3D EX 0.10.0
   - Changed: with the Modern keyboard style Indy runs by default and Left Shift is a slow walk:
     A and D step sideways and S walks backwards.

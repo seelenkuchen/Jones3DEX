@@ -209,6 +209,9 @@ namespace
         m_state->info.hasSwapchain = false;
         m_state->info.swapchainFormat = TextureFormat::Bgra8;
         m_state->info.limits = DeviceLimits{ 8192, 256, 256u * 1024u * 1024u };
+        m_state->info.adapterName = "none";
+        m_state->info.driverName = "null";
+        m_state->info.driverVersion = "0";
         m_state->unsupportedFormats = desc.unsupportedFormats;
         m_state->record = desc.record;
     }

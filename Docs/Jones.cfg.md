@@ -111,9 +111,11 @@ cancels when `--load` is absent.
 
 | Value | Meaning |
 | --- | --- |
-| `0` | Disabled |
+| `0` | No extra output |
 | `1` | Console |
-| `2` | Log file |
+| `2` | More detail in the log file, by `log.level` |
+
+The game writes its [log file](#log-file) in every mode.
 
 ### `log.level`
 
@@ -122,6 +124,35 @@ cancels when `--load` is absent.
 | `0` | Errors only |
 | `1` | Normal |
 | `2` | Verbose |
+
+With `log.mode` `2`, level `1` adds the status messages of the game while it is played (the quick whip, the
+interaction prompt and so on) to the log file, and level `2` also the debug messages. Level `0` adds nothing.
+
+<a id="log-file"></a>
+### Log file
+
+Every run writes `JonesLog.txt` in the user directory ([Install.md](Install.md#settings-saves-and-logs) names it),
+whatever `log.mode` says. At the start the last run's file becomes `JonesLog-previous.txt`; older ones are not kept.
+After a crash, start the game at most once before you save the files, or the log of the crash is gone. When the file
+can't be written, the game runs without it.
+
+- **Contents:** the game version, the operating system, the graphics backend, the graphics card and its driver, the
+  sizes of the window and the picture, the `graphics` and `engine.renderer` settings stored in `Jones.cfg` (a setting
+  that isn't listed has its default), every level and savegame loaded, messages of SDL and its GPU layer, and all
+  warnings and errors. The first graphics error starts with `FIRST GRAPHICS ERROR`.
+- **Lines** start with the seconds since the start of the program. A message that keeps coming is written once and
+  then counted: `(repeated 57 more times) ...`. The last line is `The game closed without a crash.`; when it is
+  missing, the game crashed, was stopped from outside or is still running. A fatal error the game reports itself also
+  ends without it.
+- **Size:** at most 2 MB (2,000,000 bytes) per file, so about 4 MB for both. When the file is full, the first 256 KB
+  and the newest 800 KB stay, and a line between them says how many lines were dropped. If the first graphics error
+  was one of them, it is repeated there. A line longer than about 4000 bytes is cut.
+- **Left out:** the home folder and the user name in paths (`<home>`, `<user-dir>` and `<user>` stand for them), the
+  computer name, environment variables, and the console and multiplayer messages. The names you give your saves and
+  folders outside of the home folder do show.
+
+The `Jones3D-headless` runner of the Babylon column writes the same file into its `--user-dir`, or into the working
+directory without one. The Null column writes no log file.
 
 ### `graphics.mipmapFilter`
 
@@ -390,7 +421,7 @@ Controls how software-mixed positional sounds lose volume between their minimum 
 | `sourcePath` | string | empty | Source/CD path used when the game requests original data. |
 | `devMode` | bool | `false` | Enables developer mode features. |
 | `startMode` | int | `2` | Uses the `startMode` enum above. The windowed Babylon build treats a missing value and `2` as `5` (main menu). |
-| `log.mode` | int | `0` | Uses the `log.mode` enum above. |
+| `log.mode` | int | `0` | Uses the `log.mode` enum above. The [log file](#log-file) is written in every mode. |
 | `log.level` | int | `1` | Uses the `log.level` enum above. |
 
 ## Controls and gameplay options

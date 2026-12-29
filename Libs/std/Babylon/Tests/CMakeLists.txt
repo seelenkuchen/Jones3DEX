@@ -79,3 +79,50 @@ add_test(NAME std.Babylon COMMAND stdBabylonTests)
 set_tests_properties(std.Babylon PROPERTIES
     LABELS "unit;std"
 )
+
+# Added: the run log and its parts. Their own executable, because the program's one log and the
+# stand-ins for the display do not mix with the suites above.
+add_executable(stdRunLogTests
+    stdRunLogFileTest.cpp
+    stdRunLogRepeatsTest.cpp
+    stdRunLogRedactTest.cpp
+    stdRunLogWriterTest.cpp
+    stdRunLogBabylonTest.cpp
+    stdRunLogTestSupport.cpp
+    "${STDBABYLON_SOURCE_DIR}/stdBabylonLogSink.cpp"
+    "${STDBABYLON_SOURCE_DIR}/stdRunLogBabylon.cpp"
+    "${STDBABYLON_SOURCE_DIR}/stdRunLogFile.cpp"
+    "${STDBABYLON_SOURCE_DIR}/stdRunLogInfo.cpp"
+    "${STDBABYLON_SOURCE_DIR}/stdRunLogRedact.cpp"
+    "${STDBABYLON_SOURCE_DIR}/stdRunLogRepeats.cpp"
+    "${STDBABYLON_SOURCE_DIR}/stdRunLogWriter.cpp"
+)
+
+target_compile_definitions(stdRunLogTests PRIVATE
+    J3D_TEST
+    # As for stdBabylonTests: no Unity malloc macros in C++.
+    $<$<COMPILE_LANGUAGE:CXX>:UNITY_FIXTURE_NO_EXTRAS>
+)
+
+target_link_libraries(stdRunLogTests PRIVATE
+    j3dcore
+    j3dTestSupport
+    babylon::files
+    babylon::log
+    babylon::platform
+    babylon::render
+    # stdBabylon.h names the types of these.
+    babylon::time
+    babylon::input
+    babylon::cvars
+)
+
+set_target_properties(stdRunLogTests PROPERTIES
+    FOLDER "Tests/Libs/std"
+    LINKER_LANGUAGE CXX
+)
+
+add_test(NAME std.RunLog COMMAND stdRunLogTests)
+set_tests_properties(std.RunLog PROPERTIES
+    LABELS "unit;std"
+)

@@ -310,6 +310,33 @@ TEST(stdConfig, TestStartupCleansUpAfterFileWriteFailure)
     TEST_ASSERT_TRUE(stdConfig_Startup(stdConfigTest_pPath));
 }
 
+TEST(stdConfig, TestObjectTextIsWhatTheFileStoresBelowAKey)
+{
+    char aText[64] = "untouched";
+
+    TEST_ASSERT_FALSE(stdConfig_GetObjectText("graphics", aText, sizeof(aText))); // not started
+    stdConfigTest_StartupConfig();
+    TEST_ASSERT_FALSE(stdConfig_GetObjectText("graphics", aText, sizeof(aText)));
+    TEST_ASSERT_TRUE(stdConfig_SetInt("graphics.width", 1280));
+    TEST_ASSERT_TRUE(stdConfig_SetBool("graphics.msaa.enabled", true));
+    TEST_ASSERT_FALSE(stdConfig_GetObjectText("graphics.width", aText, sizeof(aText))); // a single value
+    TEST_ASSERT_EQUAL_STRING("untouched", aText);
+
+    const size_t initialTotalBytes = stdMemory_g_curState.totalBytes;
+    TEST_ASSERT_TRUE(stdConfig_GetObjectText("graphics", aText, sizeof(aText)));
+    TEST_ASSERT_EQUAL_STRING("{\"width\": 1280, \"msaa\": {\"enabled\": true}}", aText);
+    TEST_ASSERT_TRUE(stdConfig_GetObjectText("graphics.msaa", aText, sizeof(aText)));
+    TEST_ASSERT_EQUAL_STRING("{\"enabled\": true}", aText);
+
+    // Text that doesn't fit is cut.
+    TEST_ASSERT_TRUE(stdConfig_GetObjectText("graphics", aText, 9));
+    TEST_ASSERT_EQUAL_STRING("{\"width\"", aText);
+    TEST_ASSERT_EQUAL_size_t(initialTotalBytes, stdMemory_g_curState.totalBytes);
+
+    // The config still works after its object was handed out.
+    TEST_ASSERT_EQUAL_INT(1280, stdConfig_GetInt("graphics.width", 0));
+}
+
 TEST_GROUP_RUNNER(stdConfig)
 {
     RUN_TEST_CASE(stdConfig, TestStartupCreatesConfigFileAndVersion);
@@ -325,4 +352,5 @@ TEST_GROUP_RUNNER(stdConfig)
     RUN_TEST_CASE(stdConfig, TestStartupCleansUpAfterAllocationFailure);
     RUN_TEST_CASE(stdConfig, TestStartupCleansUpAfterFileOpenFailure);
     RUN_TEST_CASE(stdConfig, TestStartupCleansUpAfterFileWriteFailure);
+    RUN_TEST_CASE(stdConfig, TestObjectTextIsWhatTheFileStoresBelowAKey);
 }

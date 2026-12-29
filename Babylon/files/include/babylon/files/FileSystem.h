@@ -154,6 +154,11 @@ namespace babylon::files
         // not a valid path.
         virtual std::string currentPath() = 0;
 
+        // The home directory of the user running the program, ending with '/'.
+        // For recognizing it in other paths; programs write to userPath().
+        // Empty string and a warning if the backend cannot determine it.
+        virtual std::string homePath() = 0;
+
         // A per-user writable directory for this organization and
         // application, ending with '/'. CreateMode::Create makes it if
         // missing; CreateMode::NoCreate returns the same path without

@@ -308,6 +308,32 @@ their audio into a Babylon stream ([Sound-System.md](Sound-System.md)):
 - **Skip:** the intro window procedure's skip keys (Enter, Escape, left mouse button up) reach `JonesMain_OnSkipIntro`
   through `wkernel_SetIntroSkipCallback`, which `JonesMainSys_UseIntroWindowProc` installs.
 
+<a id="run-log"></a>
+## Run log
+
+Every run of the Babylon column writes `JonesLog.txt` into the user directory, to be sent in after a crash
+([what is in it](../../Jones.cfg.md#log-file)). `Libs/std/General/stdRunLog.h` is the C interface; the Null column
+implements it with functions that do nothing.
+
+```text
+game log (STDLOG_*, SITHLOG_* ...) -> JonesRunLog.c (filter) -> stdRunLog_Write --+
+babylon::log ------------------------------------------------------- sink -------+--> StdRunLogWriter -> JonesLog.txt
+SDL's log -> platform::SdlLogCapture ------------------------------- sink -------+
+```
+
+- **One writer.** `StdRunLogSession` lives in the composition root, from before the platform is created until after it
+  is gone. It keeps messages in memory until the user directory is known; `log.mode` only changes what the game adds.
+- **The game's side.** `JonesRunLog_Install` puts functions in front of the host services' five print functions, which
+  still get every message. `JonesRunLogFilter.c` decides by level and source file what the run log takes.
+- **Threads.** SDL and Babylon can log on any thread, and the game log's text buffers are shared, so their messages go
+  to the writer directly; the writer has its own lock and calls neither SDL nor either log. Babylon records that
+  `stdBabylonLogSink.cpp` also passes on to the game log are not written twice.
+- **Size.** `stdRunLogFile.h` never writes a line that would pass the limit: it first copies the newest part of the file
+  down behind the kept beginning and cuts the rest. Every line goes to the operating system at once, without a sync.
+- **Privacy.** `stdRunLogRedact.h` replaces the user directory, the home folder (`files::FileSystem::homePath`) and the
+  account name in paths before a line is written.
+- **No feedback.** Its clock is its own, and nothing of it reaches the simulation.
+
 <a id="file-services"></a>
 ## File services
 

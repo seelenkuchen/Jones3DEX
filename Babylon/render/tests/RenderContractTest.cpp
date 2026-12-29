@@ -43,7 +43,7 @@ namespace
         const DeviceInfo& info() const override
         {
             static const DeviceInfo info{ "refusing", ShaderFormat::None, false,
-                TextureFormat::Bgra8, {} };
+                TextureFormat::Bgra8, {}, {}, {}, {} };
             return info;
         }
 
@@ -174,6 +174,8 @@ TEST_CASE("A render device reports what it is and what it accepts")
     {
         const DeviceInfo& info = device.info();
         CHECK_FALSE(info.backend.empty());
+        // Both SDL GPU backends the tests can meet and Null name their device.
+        CHECK_FALSE(info.adapterName.empty());
         CHECK(info.shaderFormats != ShaderFormat::None);
         // The floors every backend must reach, so callers can rely on them.
         CHECK(info.limits.maxTextureDimension >= 4096);

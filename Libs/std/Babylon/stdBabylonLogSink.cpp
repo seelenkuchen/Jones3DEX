@@ -23,6 +23,9 @@ namespace
 
     constexpr size_t kMaxBufferedRecords = 128;
 
+    // Added: set while this thread hands a record to the game log, for stdBabylon_IsForwardingLog.
+    thread_local bool stdBabylon_bForwardingLog = false;
+
     class StdBabylonLogSink final : public babylon::log::Sink
     {
     public:
@@ -95,6 +98,7 @@ namespace
             // log writers do not end the line themselves; the newline is added unless one is there.
             const bool bEndsWithNewline = messageSize > 0 && message[messageSize - 1] == '\n';
 
+            stdBabylon_bForwardingLog = true;
             switch ( level )
             {
                 case babylon::log::Level::Error:
@@ -131,6 +135,8 @@ namespace
                     // Trace and Debug are below the game log's interests.
                     break;
             }
+
+            stdBabylon_bForwardingLog = false;
         }
 
         std::vector<BufferedRecord> m_pending;
@@ -155,4 +161,9 @@ void stdBabylon_DetachLogSink(void)
 extern "C" void stdBabylon_FlushLogSink(void)
 {
     stdBabylon_logSink.FlushPending();
+}
+
+extern "C" bool stdBabylon_IsForwardingLog(void)
+{
+    return stdBabylon_bForwardingLog;
 }

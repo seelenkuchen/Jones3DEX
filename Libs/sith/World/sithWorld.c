@@ -347,6 +347,7 @@ int J3DAPI sithWorld_Load(SithWorld* pWorld, const char* pFilename)
 
     if ( pFilename )
     {
+        SITHLOG_STATUS("Loading level %s.\n", pFilename); // Added: before the load, so a crash in it can be told
         sithWorld_g_bLoading         = 1;
         sithWorld_g_pLastLoadedWorld = pWorld;
 

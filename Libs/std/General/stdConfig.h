@@ -132,6 +132,11 @@ bool J3DAPI stdConfig_SetString(const char* pKey, const char* pStr);
  */
 bool J3DAPI stdConfig_GetString(const char* pKey, char* pDstStr, size_t size, const char* pDefaultValue);
 
+// Added: Gets everything stored below the given key, such as "graphics", as compact JSON text. Unlike the
+// functions above it doesn't look at the fallback, so it tells what the config file has. Text that doesn't
+// fit is cut. Returns false and leaves pDstStr alone when the key isn't stored or holds a single value.
+bool J3DAPI stdConfig_GetObjectText(const char* pKey, char* pDstStr, size_t size);
+
 /**
  * Sets color value for given key using stdColor format.
  * Color is stored as hex string in format "#RRGGBBAA" for readability.

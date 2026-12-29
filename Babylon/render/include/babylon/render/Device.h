@@ -86,6 +86,13 @@ namespace babylon::render
         TextureFormat swapchainFormat = TextureFormat::Bgra8;
 
         DeviceLimits limits;
+
+        // The graphics card and its driver as the system names them, such as
+        // "GeForce RTX 3060", "NVIDIA" and "560.94"; for logs, never for
+        // branching. Empty where the backend can't tell.
+        std::string adapterName;
+        std::string driverName;
+        std::string driverVersion;
     };
 
     // The GPU: owns every texture, buffer, sampler and pipeline, records
