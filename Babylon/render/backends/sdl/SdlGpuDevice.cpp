@@ -29,7 +29,6 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -73,7 +72,7 @@ namespace babylon::render::sdl
 {
 
     SdlGpuDevice::SdlGpuDevice(SDL_GPUDevice* device, SDL_Window* window, DeviceInfo info)
-        : m_device(device), m_window(window), m_info(std::move(info))
+        : m_device(device), m_window(window), m_info(std::move(info)), m_uploads(*this, device)
     {
         // The window is already claimed here. Vsync is always supported; the
         // others are what the driver offers for this window's surface.
@@ -112,6 +111,8 @@ namespace babylon::render::sdl
             abandonDevice(m_device);
             return;
         }
+        // Nobody can look at what the last uploads would have written.
+        m_uploads.discard();
         m_textures.forEach([this](SdlTexture& t) { SDL_ReleaseGPUTexture(m_device, t.texture); });
         m_buffers.forEach([this](SdlBuffer& b) { SDL_ReleaseGPUBuffer(m_device, b.buffer); });
         m_samplers.forEach([this](SdlSampler& s) { SDL_ReleaseGPUSampler(m_device, s.sampler); });
@@ -265,31 +266,26 @@ namespace babylon::render::sdl
 
     void SdlGpuDevice::doDestroyTexture(TextureHandle texture)
     {
-        SDL_ReleaseGPUTexture(m_device, m_textures.find(texture)->texture);
+        SDL_GPUTexture* const released = m_textures.find(texture)->texture;
+        m_uploads.forget(released);
+        SDL_ReleaseGPUTexture(m_device, released);
         m_textures.erase(texture);
     }
 
     bool SdlGpuDevice::doUploadTexture(TextureHandle texture, const TextureRegion& region,
         std::span<const std::byte> data)
     {
-        SDL_GPUTexture* const target = m_textures.find(texture)->texture;
-        return upload("uploadTexture", data, [&](SDL_GPUCopyPass* pass,
-            SDL_GPUTransferBuffer* transfer)
-        {
-            SDL_GPUTextureTransferInfo source{};
-            source.transfer_buffer = transfer;
-            source.pixels_per_row = region.width;
-            source.rows_per_layer = region.height;
-            SDL_GPUTextureRegion destination{};
-            destination.texture = target;
-            destination.mip_level = region.mip;
-            destination.x = region.x;
-            destination.y = region.y;
-            destination.w = region.width;
-            destination.h = region.height;
-            destination.d = 1;
-            SDL_UploadToGPUTexture(pass, &source, &destination, false);
-        });
+        const SdlTexture& target = *m_textures.find(texture);
+        SDL_GPUTextureRegion destination{};
+        destination.texture = target.texture;
+        destination.mip_level = region.mip;
+        destination.x = region.x;
+        destination.y = region.y;
+        destination.w = region.width;
+        destination.h = region.height;
+        destination.d = 1;
+        return m_uploads.addTexture("uploadTexture", destination, bytesPerTexel(target.desc.format),
+            data);
     }
 
     std::vector<std::byte> SdlGpuDevice::doReadTexture(TextureHandle texture, std::uint32_t mip)
@@ -338,22 +334,16 @@ namespace babylon::render::sdl
 
     void SdlGpuDevice::doDestroyBuffer(BufferHandle buffer)
     {
-        SDL_ReleaseGPUBuffer(m_device, m_buffers.find(buffer)->buffer);
+        SDL_GPUBuffer* const released = m_buffers.find(buffer)->buffer;
+        m_uploads.forget(released);
+        SDL_ReleaseGPUBuffer(m_device, released);
         m_buffers.erase(buffer);
     }
 
     bool SdlGpuDevice::doUploadBuffer(BufferHandle buffer, std::uint32_t offset,
         std::span<const std::byte> data)
     {
-        SDL_GPUBuffer* const target = m_buffers.find(buffer)->buffer;
-        return upload("uploadBuffer", data, [&](SDL_GPUCopyPass* pass,
-            SDL_GPUTransferBuffer* transfer)
-        {
-            const SDL_GPUTransferBufferLocation source{ transfer, 0 };
-            const SDL_GPUBufferRegion destination{ target, offset,
-                static_cast<Uint32>(data.size()) };
-            SDL_UploadToGPUBuffer(pass, &source, &destination, false);
-        });
+        return m_uploads.addBuffer("uploadBuffer", m_buffers.find(buffer)->buffer, offset, data);
     }
 
     std::vector<std::byte> SdlGpuDevice::doReadBuffer(BufferHandle buffer, std::uint32_t offset,
@@ -581,47 +571,15 @@ namespace babylon::render::sdl
         return transfer;
     }
 
-    bool SdlGpuDevice::upload(const char* call, std::span<const std::byte> data, const CopyRecorder& record)
-    {
-        SDL_GPUTransferBuffer* const transfer =
-            createTransferBuffer(call, data.size(), SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD);
-        if ( transfer == nullptr )
-        {
-            return false;
-        }
-        void* const mapped = SDL_MapGPUTransferBuffer(m_device, transfer, false);
-        if ( mapped == nullptr )
-        {
-            reportFailure(call, "SDL_MapGPUTransferBuffer failed");
-            release(transfer);
-            return false;
-        }
-        std::memcpy(mapped, data.data(), data.size());
-        SDL_UnmapGPUTransferBuffer(m_device, transfer);
-
-        SDL_GPUCommandBuffer* const commands = SDL_AcquireGPUCommandBuffer(m_device);
-        if ( commands == nullptr )
-        {
-            reportFailure(call, "SDL_AcquireGPUCommandBuffer failed");
-            release(transfer);
-            return false;
-        }
-        SDL_GPUCopyPass* const pass = SDL_BeginGPUCopyPass(commands);
-        record(pass, transfer);
-        SDL_EndGPUCopyPass(pass);
-        const bool submitted = SDL_SubmitGPUCommandBuffer(commands);
-        if ( !submitted )
-        {
-            reportFailure(call, "SDL_SubmitGPUCommandBuffer failed");
-        }
-        // Released once the GPU is done with it.
-        release(transfer);
-        return submitted;
-    }
-
     std::vector<std::byte> SdlGpuDevice::download(const char* call, std::size_t size,
         const CopyRecorder& record)
     {
+        // The bytes have to come after the uploads; without them they would be
+        // the wrong ones.
+        if ( !m_uploads.send(call) )
+        {
+            return {};
+        }
         SDL_GPUTransferBuffer* const transfer =
             createTransferBuffer(call, size, SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD);
         if ( transfer == nullptr )

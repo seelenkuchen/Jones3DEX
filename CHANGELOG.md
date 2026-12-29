@@ -1,3 +1,7 @@
+## Jones3D EX (unreleased)
+  - Fixed: levels with many textures no longer overload the graphics driver while they load, which could crash the game
+    on Linux with NVIDIA graphics cards (#60). The reported crash is not yet confirmed to be fixed.
+
 ## Jones3D EX 0.10.2
   - Fixed: a possible crash on Vulkan is now handled: the graphics card can't provide a buffer for shader values. No
     reported crash is confirmed to come from it.

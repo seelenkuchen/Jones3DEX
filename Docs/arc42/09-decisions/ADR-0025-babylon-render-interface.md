@@ -126,3 +126,13 @@ honors the whole contract, and contract tests that run against every backend
 - Creating the device again was left out. Every texture, buffer, pipeline and target of the game would have to be built
   again, and the same work could hang the card again. The game tells the player and closes
   ([Platform-Layer.md](../05-building-blocks/Platform-Layer.md#lost-graphics-card)).
+
+## Amendment (2026-12-29): uploads are sent together
+
+- The SDL GPU backend submitted a command buffer, with a fence and a transfer buffer, for every upload. A level had
+  more than a thousand of them underway before its first frame, more than the open files Linux gives a process by
+  default. It now collects uploads and sends them before the next submit or readback, or when 16 MiB are staged.
+- The order that callers see is the same. What changed is when a failure shows: an accepted upload can still be lost
+  when it is sent. The sending call then logs the one warning, and the frame behind it still runs. `Device.h` says so
+  for every backend; the Null backend applies uploads at once.
+- SDL itself still submits once for every texture it creates on Vulkan.

@@ -78,7 +78,8 @@ namespace babylon::render
     // whole Device contract: the same checks and warnings, handle
     // lifetimes, and texture and buffer contents kept in memory, so uploads,
     // clears of texture targets, copies and buffer updates are applied and
-    // readTexture() and readBuffer() return real bytes. It does not
+    // readTexture() and readBuffer() return real bytes. An upload is applied at
+    // once, so none is lost later. The device does not
     // rasterize: draws change no contents. It is headless (no swapchain), accepts blobs in every shader
     // format without looking at the code, supports every format for every
     // usage its kind allows except NullDeviceDesc::unsupportedFormats, and

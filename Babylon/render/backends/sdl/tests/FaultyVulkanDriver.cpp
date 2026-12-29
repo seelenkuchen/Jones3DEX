@@ -36,6 +36,9 @@ namespace
     using Create = std::int32_t (*)(void* device, const void* info, const void* allocator, void** object);
     using Destroy = void (*)(void* device, void* object, const void* allocator);
     using AllocateSets = std::int32_t (*)(void* device, const void* info, void** sets);
+    using EndCommands = std::int32_t (*)(void* commands);
+    using QueueSubmit = std::int32_t (*)(void* queue, std::uint32_t count, const void* submits,
+        void* fence);
     using BindMemory = std::int32_t (*)(void* device, void* buffer, void* memory, std::uint64_t offset);
 
     constexpr std::int32_t kOutOfDeviceMemory = -2;     // VK_ERROR_OUT_OF_DEVICE_MEMORY
@@ -50,6 +53,9 @@ namespace
         std::uint32_t usage;
     };
     constexpr std::uint32_t kUniformBuffer = 0x10;      // VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT
+    // VK_BUFFER_USAGE_TRANSFER_SRC_BIT and _DST_BIT. SDL gives them to every
+    // buffer except uniform buffers, and to transfer buffers nothing else.
+    constexpr std::uint32_t kTransferBuffer = 0x3;
 
     struct RealDriver
     {
@@ -62,9 +68,12 @@ namespace
         Create createBuffer = nullptr;
         Destroy destroyBuffer = nullptr;
         BindMemory bindBufferMemory = nullptr;
+        EndCommands endCommands = nullptr;
+        QueueSubmit queueSubmit = nullptr;
     };
     RealDriver gReal;
     std::vector<void*> gUniformBuffers;
+    std::vector<void*> gTransferBuffers;
     void* gUnbindable = nullptr;    // the uniform buffer whose memory fails
 
     std::int32_t createPool(void* device, const void* info, const void* allocator, void** pool)
@@ -97,7 +106,13 @@ namespace
 
     std::int32_t createBuffer(void* device, const void* info, const void* allocator, void** buffer)
     {
-        const bool uniform = (static_cast<const BufferInfo*>(info)->usage & kUniformBuffer) != 0;
+        const std::uint32_t usage = static_cast<const BufferInfo*>(info)->usage;
+        const bool uniform = (usage & kUniformBuffer) != 0;
+        const bool transfer = usage == kTransferBuffer;
+        if ( transfer && gDriver.transferBufferFault.fails() )
+        {
+            return kOutOfDeviceMemory;
+        }
         const bool fails = uniform && gDriver.uniformBufferFault.fails();
         if ( fails && !gDriver.failBinding )
         {
@@ -110,12 +125,19 @@ namespace
             ++gDriver.liveUniformBuffers;
             gUnbindable = fails ? *buffer : nullptr;
         }
+        if ( transfer && result == 0 )
+        {
+            gTransferBuffers.push_back(*buffer);
+            ++gDriver.liveTransferBuffers;
+            ++gDriver.transferBuffers;
+        }
         return result;
     }
 
     void destroyBuffer(void* device, void* buffer, const void* allocator)
     {
         gDriver.liveUniformBuffers -= static_cast<int>(std::erase(gUniformBuffers, buffer));
+        gDriver.liveTransferBuffers -= static_cast<int>(std::erase(gTransferBuffers, buffer));
         if ( buffer == gUnbindable )
         {
             gUnbindable = nullptr;
@@ -128,6 +150,17 @@ namespace
     {
         return buffer == gUnbindable ? kOutOfDeviceMemory
             : gReal.bindBufferMemory(device, buffer, memory, offset);
+    }
+
+    std::int32_t endCommands(void* commands)
+    {
+        return gDriver.endFault.fails() ? kOutOfDeviceMemory : gReal.endCommands(commands);
+    }
+
+    std::int32_t queueSubmit(void* queue, std::uint32_t count, const void* submits, void* fence)
+    {
+        ++gDriver.queueSubmits;
+        return gReal.queueSubmit(queue, count, submits, fence);
     }
 
     // Keeps the driver's function in real and returns the one above for it.
@@ -173,6 +206,14 @@ namespace
         {
             return replace(function, gReal.bindBufferMemory, &bindBufferMemory);
         }
+        if ( std::strcmp(name, "vkEndCommandBuffer") == 0 )
+        {
+            return replace(function, gReal.endCommands, &endCommands);
+        }
+        if ( std::strcmp(name, "vkQueueSubmit") == 0 )
+        {
+            return replace(function, gReal.queueSubmit, &queueSubmit);
+        }
         return function;
     }
 
@@ -200,6 +241,7 @@ namespace babylon::render::test
         gDriver = state;
         gReal = RealDriver{};
         gUniformBuffers.clear();
+        gTransferBuffers.clear();
         gUnbindable = nullptr;
         std::unique_ptr<Device> device = createSdlGpuDevice(nullptr);
         if ( device == nullptr )
@@ -220,6 +262,8 @@ namespace babylon::render::test
         REQUIRE(gReal.createBuffer != nullptr);
         REQUIRE(gReal.destroyBuffer != nullptr);
         REQUIRE(gReal.bindBufferMemory != nullptr);
+        REQUIRE(gReal.endCommands != nullptr);
+        REQUIRE(gReal.queueSubmit != nullptr);
         return device;
     }
 

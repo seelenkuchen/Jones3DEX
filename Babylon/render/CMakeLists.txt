@@ -8,6 +8,7 @@ babylon_add_module(render
         src/DeviceSubmit.cpp src/NullDevice.cpp
         backends/sdl/SdlGpuConvert.cpp backends/sdl/SdlGpuDevice.cpp
         backends/sdl/SdlGpuDeviceLoss.cpp backends/sdl/SdlGpuSubmit.cpp
+        backends/sdl/SdlGpuUploadBatch.cpp
     DEPS log platform
     LIBS ${BABYLON_SDL3_TARGET})
 babylon_add_module_tests(render
@@ -15,7 +16,7 @@ babylon_add_module_tests(render
     SOURCES tests/RenderContractTest.cpp tests/TextureContractTest.cpp
         tests/BufferContractTest.cpp tests/PassContractTest.cpp
         tests/NullDeviceTest.cpp tests/PipelineDescTest.cpp
-        tests/DeviceLossTest.cpp
+        tests/DeviceLossTest.cpp tests/UploadContractTest.cpp
         backends/sdl/tests/DeviceLossMessageTest.cpp
         backends/sdl/tests/SdlGpuDeviceTest.cpp)
 if (TARGET babylon_render_tests)
@@ -50,7 +51,8 @@ if (TARGET babylon_render_tests)
             target_sources(babylon_render_tests PRIVATE
                 backends/sdl/tests/FaultyVulkanDriver.cpp
                 backends/sdl/tests/VulkanDescriptorFailureTest.cpp
-                backends/sdl/tests/VulkanUniformBufferFailureTest.cpp)
+                backends/sdl/tests/VulkanUniformBufferFailureTest.cpp
+                backends/sdl/tests/VulkanUploadBatchTest.cpp)
             target_link_options(babylon_render_tests PRIVATE
                 "LINKER:--wrap=SDL_LoadFunction_REAL")
 

@@ -27,20 +27,26 @@
 namespace babylon::render::sdl
 {
 
-    // Translates one checked frame into one SDL command buffer. Copies and
-    // buffer updates between passes share a copy pass, which ends before the
-    // next render pass begins. A pass to the swapchain of a headless device,
-    // or of a window that has no image (minimized), is skipped whole. Without a
-    // swapchain acquisition to throttle submits, at most kMaxFramesInFlight
-    // submits run ahead of the CPU. Returns false, having logged one warning,
-    // when the command buffer could not be acquired or submitted; a minimized
-    // window is not a failure. When the device turns out to be lost, it stops
-    // right there: the command buffer is left as it is, neither submitted nor
-    // cancelled, because SDL's Direct3D 12 backend crashes on the next uniforms
-    // it can't get a buffer for.
+    // Sends the uploads made before this frame, then translates the checked
+    // frame into one SDL command buffer. Copies and buffer updates between
+    // passes share a copy pass, which ends before the next render pass begins.
+    // A pass to the swapchain of a headless device, or of a window that has no
+    // image (minimized), is skipped whole. Without a swapchain acquisition to
+    // throttle submits, at most kMaxFramesInFlight submits run ahead of the CPU.
+    // Returns false, having logged one warning, when the command buffer could not
+    // be acquired or submitted; a minimized window is not a failure. When the
+    // device turns out to be lost, it stops right there: the command buffer is
+    // left as it is, neither submitted nor cancelled, because SDL's Direct3D 12
+    // backend crashes on the next uniforms it can't get a buffer for.
     bool SdlGpuDevice::doSubmit(std::vector<Command> commands, bool drawsToSwapchain)
     {
         (void)drawsToSwapchain;   // presenting is part of submitting the acquired image
+        // Before anything that can end this early. Without its uploads the
+        // frame still runs, with old contents; the one warning said why.
+        if ( !m_uploads.send("submit") && isLost() )
+        {
+            return false;
+        }
         SDL_ClearError();         // an old text must not explain a new failure
         SDL_GPUCommandBuffer* const buffer = SDL_AcquireGPUCommandBuffer(m_device);
         if ( buffer == nullptr )
