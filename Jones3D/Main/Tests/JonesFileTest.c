@@ -37,7 +37,7 @@
 
 #define JONESFILE_TEST_MAX_PATH 1024
 
-extern JonesResource JonesFile_aResources[4];
+extern JonesResource JonesFile_aResources[5];
 extern bool JonesFile_bOpened;
 
 // Added: the resource search behind the host file-open hook is not in the public header.
@@ -485,6 +485,7 @@ TEST_TEAR_DOWN(JonesFile)
         JonesFile_Close();
     }
 
+    JonesFile_SetBundledPath(NULL);
     JonesFile_Shutdown();
     std_g_pHS = NULL;
 
@@ -565,9 +566,76 @@ TEST(JonesFile, TestTooLongInstallPathIsRejected)
     TEST_ASSERT_EQUAL_STRING("", JonesFile_GetInstallPath());
 }
 
+static void JonesFileTest_AssertContent(const char* pFilename, const char* pExpected)
+{
+    char aText[32] = { 0 };
+
+    tFileHandle fh = JonesFile_OpenFile(pFilename, "rb");
+    TEST_ASSERT_TRUE_MESSAGE(fh != 0, pFilename);
+    JonesFile_FileRead(fh, aText, sizeof(aText) - 1);
+    JonesFile_CloseFile(fh);
+    TEST_ASSERT_EQUAL_STRING(pExpected, aText);
+}
+
+// Added: the files shipped with the program are found without a copy in the game data, but a loose
+// file or a GOB entry of the game data wins over them (#49).
+TEST(JonesFile, TestBundledFilesAreSearchedLast)
+{
+    char aInstallDir[JONESFILE_TEST_MAX_PATH];
+    char aResourceDir[JONESFILE_TEST_MAX_PATH];
+    char aBundledDir[JONESFILE_TEST_MAX_PATH];
+    char aPath[JONESFILE_TEST_MAX_PATH];
+
+    JonesFileTest_BuildPath(aInstallDir, sizeof(aInstallDir), g_aTempDir, "install");
+    JonesFileTest_BuildPath(aResourceDir, sizeof(aResourceDir), aInstallDir, "Resource");
+    JonesFileTest_BuildPath(aPath, sizeof(aPath), aResourceDir, "mat");
+    JonesFileTest_MakeDirs(aPath);
+    JonesFileTest_BuildPath(aPath, sizeof(aPath), aResourceDir, "CD1.GOB");
+    JonesFileTest_WriteFakeGob(aPath);
+    JonesFileTest_BuildPath(aPath, sizeof(aPath), aResourceDir, "CD2.GOB");
+    JonesFileTest_WriteFakeGob(aPath);
+
+    JonesFileTest_BuildPath(aBundledDir, sizeof(aBundledDir), g_aTempDir, "bundled");
+    JonesFileTest_BuildPath(aPath, sizeof(aPath), aBundledDir, "mat");
+    JonesFileTest_MakeDirs(aPath);
+    JonesFileTest_BuildPath(aPath, sizeof(aPath), aBundledDir, "mat/wake.mat");
+    JonesFileTest_WriteTextFile(aPath, "shipped");
+    JonesFileTest_BuildPath(aPath, sizeof(aPath), aBundledDir, "dummy");
+    JonesFileTest_WriteTextFile(aPath, "shipped");
+
+    JonesFile_SetBundledPath(aBundledDir);
+    JonesFile_Startup(&g_hostServices);
+    TEST_ASSERT_EQUAL_INT(0, JonesFile_Open(&g_hostServices, aInstallDir, NULL));
+
+    // Only in the shipped files, opened with the game's own path style.
+    JonesFileTest_AssertContent("mat\\wake.mat", "shipped");
+    TEST_ASSERT_TRUE(JonesFile_OpenFile("mat\\missing.mat", "rb") == 0);
+
+    // The GOB entry (one byte, 0x5A) wins over the shipped file of the same name.
+    JonesFileTest_AssertContent("dummy", "Z");
+
+    // The player's loose file wins, also after the archives were closed and opened again.
+    JonesFileTest_BuildPath(aPath, sizeof(aPath), aResourceDir, "mat/wake.mat");
+    JonesFileTest_WriteTextFile(aPath, "player");
+    JonesFileTest_AssertContent("mat\\wake.mat", "player");
+
+    JonesFile_Close();
+    TEST_ASSERT_EQUAL_INT(0, JonesFile_Open(&g_hostServices, aInstallDir, NULL));
+    JonesFileTest_AssertContent("mat\\wake.mat", "player");
+    TEST_ASSERT_EQUAL_INT(0, remove(aPath));
+    JonesFileTest_AssertContent("mat\\wake.mat", "shipped");
+
+    // Without a shipped folder the file is not found.
+    JonesFile_Close();
+    JonesFile_SetBundledPath(NULL);
+    TEST_ASSERT_EQUAL_INT(0, JonesFile_Open(&g_hostServices, aInstallDir, NULL));
+    TEST_ASSERT_TRUE(JonesFile_OpenFile("mat\\wake.mat", "rb") == 0);
+}
+
 TEST_GROUP_RUNNER(JonesFile)
 {
     RUN_TEST_CASE(JonesFile, TestOpenResourceKeepsEachGobPath);
     RUN_TEST_CASE(JonesFile, TestLongInstallPathOpensLooseFileAndGobs);
     RUN_TEST_CASE(JonesFile, TestTooLongInstallPathIsRejected);
+    RUN_TEST_CASE(JonesFile, TestBundledFilesAreSearchedLast);
 }

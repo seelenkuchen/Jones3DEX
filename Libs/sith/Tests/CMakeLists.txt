@@ -481,3 +481,53 @@ set_tests_properties(sith.ModernCameraHold PROPERTIES
     LABELS "unit;sith"
     TIMEOUT 60
 )
+
+# Added: the raft wake's sprite (#49). The real sithFX.c and sithSprite.c load the shipped
+# wake_ripple.spr and a stand-in default.spr from memory; everything around them is a seam. The
+# effect exists only with the QOL improvements.
+if (JONES3D_QOL_IMPROVEMENTS)
+    add_executable(sithRaftWakeTests
+        sithRaftWakeTestRunner.c
+        sithRaftWakeTest.c
+        ../Gameplay/sithFX.c
+        ../World/sithSprite.c
+    )
+
+    set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../Gameplay/sithFX.c" PROPERTY COMPILE_DEFINITIONS
+        sithTemplate_GetTemplate=sithRaftWakeTest_GetTemplate
+        sithThing_CreateThingAtPos=sithRaftWakeTest_CreateThingAtPos
+        sithCollision_FindSectorInRadius=sithRaftWakeTest_FindSectorInRadius
+        sithAnimate_StartAnimateSpriteSize=sithRaftWakeTest_StartAnimateSpriteSize
+    )
+    set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../World/sithSprite.c" PROPERTY COMPILE_DEFINITIONS
+        stdConfig_GetInt=sithRaftWakeTest_ConfigGetInt
+        stdConfig_Contains=sithRaftWakeTest_ConfigContains
+        stdConfig_SetInt=sithRaftWakeTest_ConfigSetInt
+    )
+
+    target_compile_definitions(sithRaftWakeTests PRIVATE
+        J3D_TEST
+        SITHRAFTWAKE_TEST_RESOURCE_DIR="${CMAKE_SOURCE_DIR}/Data/resource"
+    )
+    target_link_libraries(sithRaftWakeTests PRIVATE
+        sith
+        sound
+        unity
+        w32util
+    )
+
+    set_target_properties(sithRaftWakeTests PROPERTIES
+        FOLDER "Tests/Libs/sith"
+    )
+
+    source_group("Tests" FILES
+        sithRaftWakeTestRunner.c
+        sithRaftWakeTest.c
+    )
+
+    add_test(NAME sith.RaftWake COMMAND sithRaftWakeTests)
+    set_tests_properties(sith.RaftWake PROPERTIES
+        LABELS "unit;sith"
+        TIMEOUT 60
+    )
+endif()
