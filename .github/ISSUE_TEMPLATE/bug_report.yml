@@ -82,5 +82,6 @@ body:
 
         - Windows: `%APPDATA%\Jones3DEX`
         - Linux: `~/.local/share/Jones3DEX`
+        - If you installed the game data next to the game: beside the program
 
         Save them before you start the game again, because only the last two runs are kept. Your user name and home folder are left out, but the names of your saves can show. The files will be public.
