@@ -1,8 +1,13 @@
-## Unreleased
+## Jones3D EX 0.10.2
   - Fixed: a possible crash on Vulkan is now handled: the graphics card can't provide a buffer for shader values. No
     reported crash is confirmed to come from it.
+  - Known issue: the ship level (Pudovkin) and the Aetherium level can crash on Linux systems without a working
+    graphics driver, where the software driver (lavapipe) is used. Real graphics cards are not expected to be
+    affected.
 
 ## Jones3D EX 0.10.1
+Not published; its changes are part of 0.10.2.
+
   - Added: every run now writes a log file, `JonesLog.txt` in the user folder, so a crash or a frozen picture can be
     looked into afterwards; the run before it stays as `JonesLog-previous.txt`. It holds the game version, the system,
     the graphics card and driver, the graphics settings, the levels and saves loaded, and warnings and errors. Each file
