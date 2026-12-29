@@ -1,4 +1,4 @@
-## Unreleased
+## Jones3D EX 0.10.1
   - Added: every run now writes a log file, `JonesLog.txt` in the user folder, so a crash or a frozen picture can be
     looked into afterwards; the run before it stays as `JonesLog-previous.txt`. It holds the game version, the system,
     the graphics card and driver, the graphics settings, the levels and saves loaded, and warnings and errors. Each file
@@ -13,6 +13,9 @@
   - Changed: when the graphics card stops responding, the game now says so in a message, names the log file and closes,
     instead of crashing or freezing in most cases. Progress since the last save is lost. This doesn't prevent the
     graphics card from failing.
+  - Known issue: the ship level (Pudovkin) and the Aetherium level can crash on Linux systems without a working
+    graphics driver, where the software driver (lavapipe) is used. Real graphics cards are not expected to be
+    affected.
 
 ## Jones3D EX 0.10.0
   - Changed: with the Modern keyboard style Indy runs by default and Left Shift is a slow walk:

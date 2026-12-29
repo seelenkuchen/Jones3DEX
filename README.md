@@ -52,8 +52,9 @@ Jones3D EX is at the start of its own road. See the [roadmap](Docs/Roadmap.md).
 - **Playable:** the windowed Babylon build plays with sound (through miniaudio), saving with thumbnails and
   the in-game menus. The Win32 and DirectX 9 build inherited from OpenJones3D is gone
   ([ADR-0011](Docs/arc42/09-decisions/ADR-0011-retire-win32-directx.md)).
-- **Released:** `v0.10.0` (2026-12-27), which adds a weapon wheel with a healing page, easier climbing, a D-pad display,
-  inverted camera axes and working quick save and quick load. `v0.9.1` (2026-12-26) fixed level intros that hung
+- **Released:** `v0.10.1` (2026-12-29), which writes a log of every run, says so when the graphics card stops
+  responding, and fixes the raft's wake and several graphics errors. `v0.10.0` (2026-12-27) added a weapon wheel with a
+  healing page, easier climbing, a D-pad display, inverted camera axes and working quick save and quick load. `v0.9.1` (2026-12-26) fixed level intros that hung
   without Indy after a level change and the mouse camera stopping at the screen edge. `v0.9.0` (2026-12-25) brought over the particle system, firelight, starry sky and minecar lamps
   of the Nintendo 64 version and made water ripple properly. `v0.8.1` (2026-12-23) fixed a memory leak that grew the whole time the game
   ran, lost level shadows, the lens flare on walls and the first beta feedback (F10 console, gamepad bindings,
