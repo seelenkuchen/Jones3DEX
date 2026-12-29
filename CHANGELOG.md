@@ -1,6 +1,9 @@
-## Jones3D EX (unreleased)
+## Jones3D EX 0.10.3
   - Fixed: levels with many textures no longer overload the graphics driver while they load, which could crash the game
     on Linux with NVIDIA graphics cards (#60). The reported crash is not yet confirmed to be fixed.
+  - Known issue: the ship level (Pudovkin) and the Aetherium level can crash on Linux systems without a working
+    graphics driver, where the software driver (lavapipe) is used. Real graphics cards are not expected to be
+    affected.
 
 ## Jones3D EX 0.10.2
   - Fixed: a possible crash on Vulkan is now handled: the graphics card can't provide a buffer for shader values. No
