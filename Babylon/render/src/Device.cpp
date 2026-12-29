@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace babylon::render
@@ -22,8 +23,23 @@ namespace babylon::render
     using detail::checkTextureDesc;
     using detail::describe;
 
+    void Device::markLost(const char* call, const std::string& reason)
+    {
+        if ( m_lost )
+        {
+            return;
+        }
+        m_lost = true;
+        m_lossReason = std::string(call) + ": " + reason;
+        log::error("render: the graphics device was lost: {}", m_lossReason);
+    }
+
     TextureHandle Device::createTexture(const TextureDesc& desc)
     {
+        if ( m_lost )
+        {
+            return {};
+        }
         if ( const auto reason = checkTextureDesc(*this, desc) )
         {
             log::warning("render: createTexture: {}", *reason);
@@ -34,6 +50,10 @@ namespace babylon::render
 
     void Device::destroyTexture(TextureHandle texture)
     {
+        if ( m_lost )
+        {
+            return;
+        }
         if ( texture.isNull() )
         {
             return;   // like closing something that isn't open
@@ -49,6 +69,10 @@ namespace babylon::render
     bool Device::uploadTexture(TextureHandle texture, const TextureRegion& region,
         std::span<const std::byte> data)
     {
+        if ( m_lost )
+        {
+            return false;
+        }
         const TextureDesc* const desc = findTexture(texture);
         if ( desc == nullptr )
         {
@@ -84,6 +108,10 @@ namespace babylon::render
     bool Device::uploadTexture(TextureHandle texture, std::uint32_t mip,
         std::span<const std::byte> data)
     {
+        if ( m_lost )
+        {
+            return false;
+        }
         const TextureDesc* const desc = findTexture(texture);
         if ( desc == nullptr )
         {
@@ -95,6 +123,10 @@ namespace babylon::render
 
     std::vector<std::byte> Device::readTexture(TextureHandle texture, std::uint32_t mip)
     {
+        if ( m_lost )
+        {
+            return {};
+        }
         const TextureDesc* const desc = findTexture(texture);
         if ( desc == nullptr )
         {
@@ -122,6 +154,10 @@ namespace babylon::render
 
     BufferHandle Device::createBuffer(const BufferDesc& desc)
     {
+        if ( m_lost )
+        {
+            return {};
+        }
         const std::uint32_t maxSize = info().limits.maxBufferSize;
         if ( desc.size == 0 || desc.size > maxSize )
         {
@@ -139,6 +175,10 @@ namespace babylon::render
 
     void Device::destroyBuffer(BufferHandle buffer)
     {
+        if ( m_lost )
+        {
+            return;
+        }
         if ( buffer.isNull() )
         {
             return;
@@ -154,6 +194,10 @@ namespace babylon::render
     bool Device::uploadBuffer(BufferHandle buffer, std::uint32_t offset,
         std::span<const std::byte> data)
     {
+        if ( m_lost )
+        {
+            return false;
+        }
         const BufferDesc* const desc = findBuffer(buffer);
         if ( desc == nullptr )
         {
@@ -172,6 +216,10 @@ namespace babylon::render
     std::vector<std::byte> Device::readBuffer(BufferHandle buffer, std::uint32_t offset,
         std::uint32_t size)
     {
+        if ( m_lost )
+        {
+            return {};
+        }
         const BufferDesc* const desc = findBuffer(buffer);
         if ( desc == nullptr )
         {
@@ -189,11 +237,19 @@ namespace babylon::render
 
     SamplerHandle Device::createSampler(const SamplerDesc& desc)
     {
+        if ( m_lost )
+        {
+            return {};
+        }
         return doCreateSampler(desc);
     }
 
     void Device::destroySampler(SamplerHandle sampler)
     {
+        if ( m_lost )
+        {
+            return;
+        }
         if ( sampler.isNull() )
         {
             return;
@@ -208,6 +264,10 @@ namespace babylon::render
 
     PipelineHandle Device::createPipeline(const PipelineDesc& desc)
     {
+        if ( m_lost )
+        {
+            return {};
+        }
         if ( const auto reason = checkPipelineDesc(*this, desc) )
         {
             log::warning("render: createPipeline: {}", *reason);
@@ -218,6 +278,10 @@ namespace babylon::render
 
     void Device::destroyPipeline(PipelineHandle pipeline)
     {
+        if ( m_lost )
+        {
+            return;
+        }
         if ( pipeline.isNull() )
         {
             return;

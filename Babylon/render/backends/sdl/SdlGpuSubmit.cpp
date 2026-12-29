@@ -34,14 +34,18 @@ namespace babylon::render::sdl
     // swapchain acquisition to throttle submits, at most kMaxFramesInFlight
     // submits run ahead of the CPU. Returns false, having logged one warning,
     // when the command buffer could not be acquired or submitted; a minimized
-    // window is not a failure.
+    // window is not a failure. When the device turns out to be lost, it stops
+    // right there: the command buffer is left as it is, neither submitted nor
+    // cancelled, because SDL's Direct3D 12 backend crashes on the next uniforms
+    // it can't get a buffer for.
     bool SdlGpuDevice::doSubmit(std::vector<Command> commands, bool drawsToSwapchain)
     {
         (void)drawsToSwapchain;   // presenting is part of submitting the acquired image
+        SDL_ClearError();         // an old text must not explain a new failure
         SDL_GPUCommandBuffer* const buffer = SDL_AcquireGPUCommandBuffer(m_device);
         if ( buffer == nullptr )
         {
-            log::warning("render: submit: SDL_AcquireGPUCommandBuffer failed: {}", SDL_GetError());
+            reportFailure("submit", "SDL_AcquireGPUCommandBuffer failed");
             return false;
         }
 
@@ -66,10 +70,13 @@ namespace babylon::render::sdl
                 : nullptr;
             if ( transfer != nullptr && mapped == nullptr )
             {
-                log::warning("render: submit: SDL_MapGPUTransferBuffer failed: {}",
-                    SDL_GetError());
-                SDL_ReleaseGPUTransferBuffer(m_device, transfer);
+                reportFailure("submit", "SDL_MapGPUTransferBuffer failed");
+                release(transfer);
                 transfer = nullptr;
+            }
+            if ( isLost() )
+            {
+                return false;
             }
             if ( mapped != nullptr )
             {
@@ -125,8 +132,11 @@ namespace babylon::render::sdl
                     if ( !SDL_WaitAndAcquireGPUSwapchainTexture(buffer, m_window, &swapchain,
                         nullptr, nullptr) )
                     {
-                        log::warning("render: submit: acquiring the swapchain image failed: {}",
-                            SDL_GetError());
+                        reportFailure("submit", "acquiring the swapchain image failed");
+                        if ( isLost() )
+                        {
+                            return false;
+                        }
                         swapchain = nullptr;
                     }
                 }
@@ -170,9 +180,12 @@ namespace babylon::render::sdl
                     begin->desc.depthTarget.has_value() ? &depth : nullptr);
                 if ( renderPass == nullptr )
                 {
-                    log::warning("render: submit: SDL_BeginGPURenderPass failed: {}",
-                        SDL_GetError());
+                    reportFailure("submit", "SDL_BeginGPURenderPass failed");
                     skipping = true;
+                }
+                if ( isLost() || lostSilently("submit") )
+                {
+                    return false;
                 }
                 continue;
             }
@@ -220,6 +233,11 @@ namespace babylon::render::sdl
             if ( const auto* const set = std::get_if<SetPipeline>(&command) )
             {
                 SDL_BindGPUGraphicsPipeline(renderPass, m_pipelines.find(set->pipeline)->pipeline);
+                // Direct3D 12 gets the uniform buffers here.
+                if ( lostSilently("submit") )
+                {
+                    return false;
+                }
             }
             else if ( const auto* const viewport = std::get_if<SetViewport>(&command) )
             {
@@ -305,6 +323,10 @@ namespace babylon::render::sdl
             }
         }
         closeCopyPass();
+        if ( lostSilently("submit") )
+        {
+            return false;
+        }
 
         bool submitted = true;
         // Submitting the buffer that acquired the swapchain image presents it. A window with no
@@ -313,8 +335,7 @@ namespace babylon::render::sdl
         {
             if ( !SDL_SubmitGPUCommandBuffer(buffer) )
             {
-                log::warning("render: submit: SDL_SubmitGPUCommandBuffer failed: {}",
-                    SDL_GetError());
+                reportFailure("submit", "SDL_SubmitGPUCommandBuffer failed");
                 submitted = false;
             }
         }
@@ -323,8 +344,7 @@ namespace babylon::render::sdl
             SDL_GPUFence* const fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
             if ( fence == nullptr )
             {
-                log::warning("render: submit: SDL_SubmitGPUCommandBufferAndAcquireFence failed: {}",
-                    SDL_GetError());
+                reportFailure("submit", "SDL_SubmitGPUCommandBufferAndAcquireFence failed");
                 submitted = false;
             }
             else
@@ -335,8 +355,11 @@ namespace babylon::render::sdl
                     SDL_GPUFence* const oldest = m_inFlight.front();
                     if ( !SDL_WaitForGPUFences(m_device, true, &oldest, 1) )
                     {
-                        log::warning("render: submit: SDL_WaitForGPUFences failed: {}",
-                            SDL_GetError());
+                        reportFailure("submit", "SDL_WaitForGPUFences failed");
+                        if ( isLost() )
+                        {
+                            return false;
+                        }
                     }
                     SDL_ReleaseGPUFence(m_device, oldest);
                     m_inFlight.pop_front();
@@ -345,7 +368,7 @@ namespace babylon::render::sdl
         }
         if ( transfer != nullptr )
         {
-            SDL_ReleaseGPUTransferBuffer(m_device, transfer);
+            release(transfer);
         }
         return submitted;
     }

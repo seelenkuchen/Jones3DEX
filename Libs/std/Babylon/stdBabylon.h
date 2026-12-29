@@ -55,6 +55,9 @@ StdBabylonContext* stdBabylon_GetContext();
 // installed!" to stderr and aborts: every caller needs the context and cannot recover.
 StdBabylonContext& stdBabylon_RequireContext(const char* pFunction);
 
+// True when a context with a render device is installed and that device is lost (Device::isLost()).
+bool stdBabylon_IsRenderDeviceLost();
+
 // True while the headless virtual clock is latched (stdPlatformNull_UseVirtualClock).
 // Presentation waits must stay off then, so nothing in a headless run depends on
 // wall-clock pacing.

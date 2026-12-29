@@ -8,6 +8,9 @@
     sets, and a Direct3D 12 frame with very many texture changes. No reported crash is confirmed to come from them.
   - Fixed: large dark squares piled up behind the raft instead of its wake (#49). The packages now contain the
     wake's two files, and without them the original ripples are drawn.
+  - Changed: when the graphics card stops responding, the game now says so in a message, names the log file and closes,
+    instead of crashing or freezing in most cases. Progress since the last save is lost. This doesn't prevent the
+    graphics card from failing.
 
 ## Jones3D EX 0.10.0
   - Changed: with the Modern keyboard style Indy runs by default and Left Shift is a slow walk:

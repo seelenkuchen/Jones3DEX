@@ -155,12 +155,12 @@ const std::vector<babylon::platform::Event>& stdBabylonEvents_LastEvents()
 
 bool stdBabylonEvents_PeekQuitRequest()
 {
-    return quitRequested;
+    return quitRequested || stdBabylon_IsRenderDeviceLost();
 }
 
 bool stdBabylonEvents_TakeQuitRequest()
 {
-    const bool bQuit = quitRequested;
+    const bool bQuit = stdBabylonEvents_PeekQuitRequest();
     quitRequested = false;
     return bQuit;
 }

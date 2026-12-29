@@ -27,6 +27,9 @@ public:
     static constexpr const char* kFileName         = "JonesLog.txt";
     static constexpr const char* kPreviousFileName = "JonesLog-previous.txt";
 
+    // The last line of a run that ended as it should.
+    static constexpr const char* kNormalEnd = "The game closed without a crash.";
+
     // The messages kept while the file is not open yet. Later ones are counted.
     static constexpr size_t kMaxEarlyMessages = 512;
 
@@ -51,8 +54,9 @@ public:
     // After a failure or Close() the log stays off.
     bool Open(const std::filesystem::path& directory);
 
-    // Writes the counts still held and a last line that tells a normal end from a crash.
-    void Close();
+    // Writes the counts still held and lastLine, which tells a normal end from a crash. Does nothing
+    // once the log is closed.
+    void Close(std::string_view lastLine = kNormalEnd);
 
     // The absolute path of the file, "" when none was opened. The pointer stays valid as long as the
     // writer; the text does not change once Open() has returned.

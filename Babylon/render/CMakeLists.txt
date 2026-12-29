@@ -7,7 +7,7 @@ babylon_add_module(render
     SOURCES src/CommandList.cpp src/Device.cpp src/DeviceChecks.cpp
         src/DeviceSubmit.cpp src/NullDevice.cpp
         backends/sdl/SdlGpuConvert.cpp backends/sdl/SdlGpuDevice.cpp
-        backends/sdl/SdlGpuSubmit.cpp
+        backends/sdl/SdlGpuDeviceLoss.cpp backends/sdl/SdlGpuSubmit.cpp
     DEPS log platform
     LIBS ${BABYLON_SDL3_TARGET})
 babylon_add_module_tests(render
@@ -15,6 +15,8 @@ babylon_add_module_tests(render
     SOURCES tests/RenderContractTest.cpp tests/TextureContractTest.cpp
         tests/BufferContractTest.cpp tests/PassContractTest.cpp
         tests/NullDeviceTest.cpp tests/PipelineDescTest.cpp
+        tests/DeviceLossTest.cpp
+        backends/sdl/tests/DeviceLossMessageTest.cpp
         backends/sdl/tests/SdlGpuDeviceTest.cpp)
 if (TARGET babylon_render_tests)
     # SDL GPU starts SDL's video subsystem; the offscreen driver needs no
@@ -41,13 +43,34 @@ if (TARGET babylon_render_tests)
             tests/UnfilledSlotTest.cpp tests/ManyBindingsTest.cpp)
 
         # Puts failing Vulkan functions between the static SDL and the driver;
-        # GNU ld and lld only.
+        # GNU ld and lld only. The two tests replace the same SDL function, so
+        # the one for a lost device is a program of its own.
         get_property(sdl3_source GLOBAL PROPERTY BABYLON_SDL3_SOURCE_DIR)
         if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND sdl3_source)
             target_sources(babylon_render_tests PRIVATE
                 backends/sdl/tests/VulkanDescriptorFailureTest.cpp)
             target_link_options(babylon_render_tests PRIVATE
                 "LINKER:--wrap=SDL_LoadFunction_REAL")
+
+            add_executable(babylon_render_loss_tests
+                backends/sdl/tests/VulkanDeviceLossTest.cpp)
+            target_link_libraries(babylon_render_loss_tests PRIVATE babylon_render
+                babylon_log babylon_platform babylon_doctest_main ${BABYLON_SDL3_TARGET})
+            target_link_options(babylon_render_loss_tests PRIVATE
+                "LINKER:--wrap=SDL_LoadFunction_REAL")
+            babylon_add_shaders(babylon_render_loss_tests
+                NAMESPACE babylon::render::test::shaders
+                SOURCES tests/shaders/color.vert.hlsl tests/shaders/color.frag.hlsl)
+            set_target_properties(babylon_render_loss_tests PROPERTIES
+                CXX_EXTENSIONS OFF
+                FOLDER Babylon)
+            _babylon_target_settings(babylon_render_loss_tests)
+            add_test(NAME babylon.render.loss COMMAND babylon_render_loss_tests)
+            # Sanitizer builds don't look for leaks here: a lost device is left
+            # to the end of the process with all it owns, on purpose.
+            set_tests_properties(babylon.render.loss PROPERTIES
+                LABELS "babylon;unit"
+                ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;ASAN_OPTIONS=detect_leaks=0")
         endif()
     endif()
 endif()

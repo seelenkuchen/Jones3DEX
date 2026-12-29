@@ -200,6 +200,9 @@ namespace
         bool record = true;
         PresentMode presentMode = PresentMode::Vsync;
         std::vector<RecordedCommand> recorded;
+        std::optional<DriverCall> loseAt;
+        std::uint32_t loseAfter = 0;
+        std::uint64_t driverCalls = 0;
     };
 
     NullDevice::NullDevice(const NullDeviceDesc& desc) : m_state(std::make_unique<State>())
@@ -225,6 +228,10 @@ namespace
 
     bool NullDevice::supportsFormat(TextureFormat format, TextureUsage usage) const
     {
+        if ( isLost() )
+        {
+            return false;
+        }
         const auto& unsupported = m_state->unsupportedFormats;
         if ( std::find(unsupported.begin(), unsupported.end(), format) != unsupported.end() )
         {
@@ -249,6 +256,10 @@ namespace
 
     bool NullDevice::setPresentMode(PresentMode mode)
     {
+        if ( isLost() )
+        {
+            return false;
+        }
         if ( !presentModeSupport().supports(mode) )
         {
             log::warning("render: setPresentMode: {} is not supported, using vsync",
@@ -281,6 +292,28 @@ namespace
         return *found;
     }
 
+    void NullDevice::loseAt(DriverCall call, std::uint32_t after)
+    {
+        m_state->loseAt = call;
+        m_state->loseAfter = after;
+    }
+
+    std::uint64_t NullDevice::driverCalls() const
+    {
+        return m_state->driverCalls;
+    }
+
+    bool NullDevice::losesIn(DriverCall call, const char* name)
+    {
+        ++m_state->driverCalls;
+        if ( m_state->loseAt != call || m_state->loseAfter-- > 0 )
+        {
+            return false;
+        }
+        markLost(name, "the test asked for it");
+        return true;
+    }
+
     const TextureDesc* NullDevice::findTexture(TextureHandle texture) const
     {
         const NullTexture* const found = m_state->textures.find(texture);
@@ -305,6 +338,10 @@ namespace
 
     TextureHandle NullDevice::doCreateTexture(const TextureDesc& desc)
     {
+        if ( losesIn(DriverCall::CreateTexture, "createTexture") )
+        {
+            return {};
+        }
         NullTexture texture{ desc, {} };
         texture.mips.reserve(std::size_t{ desc.layers } * desc.mipLevels);
         for ( std::uint32_t layer = 0; layer < desc.layers; ++layer )
@@ -325,12 +362,17 @@ namespace
 
     void NullDevice::doDestroyTexture(TextureHandle texture)
     {
+        ++m_state->driverCalls;
         m_state->textures.erase(texture);
     }
 
     bool NullDevice::doUploadTexture(TextureHandle texture, const TextureRegion& region,
         std::span<const std::byte> data)
     {
+        if ( losesIn(DriverCall::UploadTexture, "uploadTexture") )
+        {
+            return false;
+        }
         NullTexture& target = *m_state->textures.find(texture);
         const std::size_t stride = rowBytes(target.desc, region.mip);
         const std::size_t texel = bytesPerTexel(target.desc.format);
@@ -346,12 +388,20 @@ namespace
 
     std::vector<std::byte> NullDevice::doReadTexture(TextureHandle texture, std::uint32_t mip)
     {
+        if ( losesIn(DriverCall::ReadTexture, "readTexture") )
+        {
+            return {};
+        }
         const NullTexture* const source = m_state->textures.find(texture);
         return source->mips[mipIndex(source->desc, 0, mip)];
     }
 
     BufferHandle NullDevice::doCreateBuffer(const BufferDesc& desc)
     {
+        if ( losesIn(DriverCall::CreateBuffer, "createBuffer") )
+        {
+            return {};
+        }
         const std::optional<BufferHandle> handle =
             m_state->buffers.insert(NullBuffer{ desc, std::vector<std::byte>(desc.size) });
         if ( !handle.has_value() )
@@ -364,12 +414,17 @@ namespace
 
     void NullDevice::doDestroyBuffer(BufferHandle buffer)
     {
+        ++m_state->driverCalls;
         m_state->buffers.erase(buffer);
     }
 
     bool NullDevice::doUploadBuffer(BufferHandle buffer, std::uint32_t offset,
         std::span<const std::byte> data)
     {
+        if ( losesIn(DriverCall::UploadBuffer, "uploadBuffer") )
+        {
+            return false;
+        }
         NullBuffer& target = *m_state->buffers.find(buffer);
         std::memcpy(target.bytes.data() + offset, data.data(), data.size());
         return true;
@@ -378,6 +433,10 @@ namespace
     std::vector<std::byte> NullDevice::doReadBuffer(BufferHandle buffer, std::uint32_t offset,
         std::uint32_t size)
     {
+        if ( losesIn(DriverCall::ReadBuffer, "readBuffer") )
+        {
+            return {};
+        }
         const NullBuffer& source = *m_state->buffers.find(buffer);
         const auto first = source.bytes.begin() + offset;
         return std::vector<std::byte>(first, first + size);
@@ -385,6 +444,10 @@ namespace
 
     SamplerHandle NullDevice::doCreateSampler(const SamplerDesc& desc)
     {
+        if ( losesIn(DriverCall::CreateSampler, "createSampler") )
+        {
+            return {};
+        }
         const std::optional<SamplerHandle> handle = m_state->samplers.insert(desc);
         if ( !handle.has_value() )
         {
@@ -396,11 +459,16 @@ namespace
 
     void NullDevice::doDestroySampler(SamplerHandle sampler)
     {
+        ++m_state->driverCalls;
         m_state->samplers.erase(sampler);
     }
 
     PipelineHandle NullDevice::doCreatePipeline(const PipelineDesc& desc)
     {
+        if ( losesIn(DriverCall::CreatePipeline, "createPipeline") )
+        {
+            return {};
+        }
         const std::optional<PipelineHandle> handle = m_state->pipelines.insert(desc);
         if ( !handle.has_value() )
         {
@@ -416,6 +484,7 @@ namespace
 
     void NullDevice::doDestroyPipeline(PipelineHandle pipeline)
     {
+        ++m_state->driverCalls;
         m_state->pipelines.erase(pipeline);
     }
 
@@ -431,6 +500,10 @@ namespace
 
     bool NullDevice::doSubmit(std::vector<Command> commands, bool drawsToSwapchain)
     {
+        if ( losesIn(DriverCall::Submit, "submit") )
+        {
+            return false;
+        }
         for ( Command& command : commands )
         {
             // Clears of texture targets, copies and buffer updates change the

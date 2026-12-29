@@ -270,6 +270,11 @@ int J3DAPI stdDisplay_Open(size_t deviceNum)
     return 1;
 }
 
+bool stdDisplay_IsDeviceLost(void)
+{
+    return false;
+}
+
 bool stdDisplay_IsOpen(void)
 {
     return stdDisplay_bOpen;

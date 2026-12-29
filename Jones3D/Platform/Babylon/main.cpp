@@ -31,6 +31,7 @@
 
 #include <Jones3D/Main/JonesDataLocate.h>
 #include <Jones3D/Main/JonesFile.h>
+#include <Jones3D/Platform/Babylon/JonesDeviceLost.h>
 #include <Jones3D/Platform/Null/JonesHeadless.h>
 
 #ifdef _WIN32
@@ -224,7 +225,13 @@ int main(int argc, char** argv)
     }
 
     int exitCode = JonesHeadless_Run(argc, argv);
+    const bool bDeviceLost = JonesDeviceLost_Report(); // Added: without a window, to stderr only
     stdBabylonTour_Shutdown();
+    if ( bDeviceLost )
+    {
+        JonesDeviceLost_EndProcess();
+    }
+
     stdBabylon_SetContext(nullptr);
     stdBabylon_DetachLogSink();
     return exitCode;

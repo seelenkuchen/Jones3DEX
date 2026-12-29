@@ -334,6 +334,32 @@ SDL's log -> platform::SdlLogCapture ------------------------------- sink ------
   account name in paths before a line is written.
 - **No feedback.** Its clock is its own, and nothing of it reaches the simulation.
 
+<a id="lost-graphics-card"></a>
+## A graphics card that stops responding
+
+The Babylon device reports a loss ([5.2](README.md)); the adapter and the game end the run. The game does not create the
+device again.
+
+- **Noticing.** `stdDisplay_IsDeviceLost` is the C query. A lost device is also a quit request that stays
+  (`stdBabylonEvents`), so menus, dialogs and cutscenes leave their loops the way they do when the window closes.
+  `JonesMain_Process` ends the game loop and neither saves nor loads any more.
+- **Telling.** `JonesDeviceLost_Report` shows one box of the operating system, after leaving fullscreen, and holds back
+  every later error box. The headless runner writes the text to stderr only.
+- **Ending.** The normal shutdown runs first, so changed settings are saved. `JonesDeviceLost_EndProcess` then writes the
+  last line of the run log and ends the process with exit code 1 through `std::_Exit`: no destructors and no exit
+  handlers, because the graphics driver has some that can wait for the card for ever.
+
+What SDL GPU 3.4.18 still leaves open, because the first call that meets a hung card is made before anyone can know:
+
+| SDL call | On a card that hangs |
+|---|---|
+| `SDL_WaitAndAcquireGPUSwapchainTexture`, `SDL_WaitForGPUFences` (readback), `SDL_SetGPUSwapchainParameters`, `SDL_WaitForGPUIdle` | Block until the driver gives the device up. Windows does that after about two seconds by default; a driver that never does blocks the game for good |
+| `SDL_PushGPU*UniformData` | Crashes when the device is lost between the last successful call and this one: SDL uses the uniform buffer it could not create |
+| `SDL_CreateGPUTexture` on Vulkan | Destroys the image twice when it gets no memory, also without a loss |
+| `SDL_MapGPUTransferBuffer` of a download buffer on Direct3D 12 | Ignores the driver's error and returns an undefined pointer |
+| `SDL_CreateWindow` after the loss | Can crash, because the lost device still listens to the old window's resize events. The game creates no window after a loss |
+| Ending the process | The driver's own unload code still runs on Windows |
+
 <a id="file-services"></a>
 ## File services
 

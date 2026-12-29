@@ -49,6 +49,10 @@ private:
     std::unique_ptr<babylon::platform::SdlLogCapture> m_pSdlLogCapture;
 };
 
+// Ends the log before its session does, for a run that ends in another way than it should: pLastLine
+// says how and replaces the line of a normal end. Later messages are not written.
+void stdRunLog_Close(const char* pLastLine);
+
 // Writes the graphics backend, the graphics card and its driver.
 void stdRunLog_WriteDevice(const babylon::render::DeviceInfo& info);
 

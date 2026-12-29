@@ -2,6 +2,8 @@
 // shares between the composition root and the backend files. No other state.
 #include "stdBabylon.h"
 
+#include <babylon/render/Device.h>
+
 #include <cstdio>
 #include <cstdlib>
 
@@ -27,6 +29,12 @@ StdBabylonContext& stdBabylon_RequireContext(const char* pFunction)
     }
 
     return *stdBabylon_pContext;
+}
+
+bool stdBabylon_IsRenderDeviceLost()
+{
+    return stdBabylon_pContext && stdBabylon_pContext->pRenderDevice
+        && stdBabylon_pContext->pRenderDevice->isLost();
 }
 
 bool stdBabylon_VirtualClockActive()

@@ -13,6 +13,7 @@
 #include <babylon/platform/NullPlatform.h>
 #include <babylon/platform/Platform.h>
 #include <babylon/platform/Window.h>
+#include <babylon/render/NullDevice.h>
 #include <babylon/time/NullClock.h>
 
 #include <std/Babylon/stdBabylon.h>
@@ -51,6 +52,7 @@ TEST_SETUP(stdBabylonEvents)
     context.pScriptPlatform = nullptr;
     context.pWindow         = pWindow.get();
     context.pCvars          = &cvars;
+    context.pRenderDevice   = nullptr;
     stdBabylon_SetContext(&context);
 
     stdBabylonEvents_ResetForTest();
@@ -179,6 +181,33 @@ TEST(stdBabylonEvents, WithoutAGameWindowCloseAndFocusAreIgnoredButQuitIsRecorde
     TEST_ASSERT_TRUE(stdBabylonEvents_TakeQuitRequest());
 }
 
+// Nothing can be drawn any more, so every loop that ends on a quit has to end, whoever takes the request.
+TEST(stdBabylonEvents, ALostRenderDeviceStaysAQuitRequest)
+{
+    const std::unique_ptr<babylon::render::NullDevice> pDevice = babylon::render::createNullDevice();
+    context.pRenderDevice = pDevice.get();
+    TEST_ASSERT_FALSE(stdBabylon_IsRenderDeviceLost());
+    TEST_ASSERT_FALSE(stdBabylonEvents_PeekQuitRequest());
+    TEST_ASSERT_FALSE(stdBabylonEvents_TakeQuitRequest());
+
+    pDevice->loseAt(babylon::render::DriverCall::Submit);
+    babylon::render::CommandList list = pDevice->beginFrame();
+    TEST_ASSERT_FALSE(pDevice->submit(list));
+
+    TEST_ASSERT_TRUE(stdBabylon_IsRenderDeviceLost());
+    TEST_ASSERT_EQUAL_UINT(0u, (unsigned)stdBabylonEvents_Pump());
+    for ( int i = 0; i < 3; ++i )
+    {
+        TEST_ASSERT_TRUE(stdBabylonEvents_PeekQuitRequest());
+        TEST_ASSERT_TRUE(stdBabylonEvents_TakeQuitRequest());
+    }
+    stdBabylonEvents_Reset();
+    TEST_ASSERT_TRUE(stdBabylonEvents_PeekQuitRequest());
+
+    stdBabylon_SetContext(nullptr);
+    TEST_ASSERT_FALSE(stdBabylon_IsRenderDeviceLost());
+}
+
 TEST_GROUP_RUNNER(stdBabylonEvents)
 {
     RUN_TEST_CASE(stdBabylonEvents, PumpReturnsTheNumberOfEventsTakenAndDrainsTheQueue);
@@ -189,4 +218,5 @@ TEST_GROUP_RUNNER(stdBabylonEvents)
     RUN_TEST_CASE(stdBabylonEvents, PumpedKeyEventsReachTheInputState);
     RUN_TEST_CASE(stdBabylonEvents, ResetClearsTheRecordedQuitAndInput);
     RUN_TEST_CASE(stdBabylonEvents, WithoutAGameWindowCloseAndFocusAreIgnoredButQuitIsRecorded);
+    RUN_TEST_CASE(stdBabylonEvents, ALostRenderDeviceStaysAQuitRequest);
 }

@@ -50,6 +50,7 @@ target_link_libraries(stdBabylonTests PRIVATE
     babylon::files
     babylon::log
     babylon::platform
+    babylon::render
     babylon::input
     babylon::cvars
 )
@@ -87,6 +88,7 @@ add_executable(stdRunLogTests
     stdRunLogRepeatsTest.cpp
     stdRunLogRedactTest.cpp
     stdRunLogWriterTest.cpp
+    stdRunLogLastLineTest.cpp
     stdRunLogBabylonTest.cpp
     stdRunLogTestSupport.cpp
     "${STDBABYLON_SOURCE_DIR}/stdBabylonLogSink.cpp"

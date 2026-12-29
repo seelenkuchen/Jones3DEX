@@ -185,7 +185,7 @@ bool StdRunLogWriter::Open(const std::filesystem::path& directory)
     return m_state == State::Open;
 }
 
-void StdRunLogWriter::Close()
+void StdRunLogWriter::Close(std::string_view lastLine)
 {
     const std::lock_guard<std::mutex> lock(m_mutex);
     if ( m_state == State::Open )
@@ -196,7 +196,7 @@ void StdRunLogWriter::Close()
             std::vector<StdRunLogRepeats::Count> counts;
             m_repeats.TakeCounts(counts);
             WriteCounts(seconds, counts);
-            m_file.WriteLine(Stamp(seconds, "info: The game closed without a crash."));
+            m_file.WriteLine(Stamp(seconds, "info: " + std::string(lastLine)));
         }
         catch ( ... )
         {

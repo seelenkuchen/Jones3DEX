@@ -139,6 +139,14 @@ for the GPU. Pipelines and draws are tested: `ShaderDrawTest.cpp` draws a triang
 depth-tested quads through the compiled shaders and compares the read-back image. The contract tests cover
 device info, texture and buffer creation and contents, clears, copies, buffer updates and the swapchain.
 
+**Lost device.** When the graphics card stops responding, is reset or is taken away, the call that finds out logs one
+error with the driver's reason, and `Device::isLost()` stays true. After that the shared entry points fail at once,
+without a driver call, a wait or a warning. The SDL GPU backend recognizes a loss in SDL's error text
+(`SdlGpuDeviceLoss.h`) by its code, never by the words, because Windows translates them: `VK_ERROR_DEVICE_LOST`, or
+0x887A0005, 6, 7 and 0x887A0020 from Direct3D 12. Where SDL hides the code it asks the device once more with a tiny
+buffer and an empty submit. A lost SDL device is never released, because SDL's release waits for the GPU without a time
+limit. `NullDevice::loseAt()` loses the Null device at a chosen call. The device is not created again.
+
 The render contract tests live in `Babylon/render/tests/` and run against both backends
 ([Testing.md](../../Testing.md)).
 

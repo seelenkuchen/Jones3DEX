@@ -35,7 +35,8 @@ enum class JonesSetupResult
 {
     Installed,
     Cancelled,
-    Failed
+    Failed,
+    DeviceLost
 };
 
 // Runs the setup window until the player finishes or cancels. userDir is the user directory that
@@ -43,6 +44,8 @@ enum class JonesSetupResult
 // data folder that now holds a complete install (<chosen base>/GameData) and outUserDir the user
 // directory the player chose (userDir, or exeDir for "next to the game"). Failed means no window
 // or GPU device could be made and the native-dialog fallback was declined or failed too.
+// DeviceLost means that the graphics card stopped responding; an install that was running has been
+// cancelled, and the caller tells the player (JonesDeviceLost_ReportSetup).
 // With bRerun the Location screen is skipped: the copy goes to <userDir>/GameData.new and replaces
 // <userDir>/GameData only after a complete copy, so cancelling keeps the old data.
 JonesSetupResult JonesSetupWindow_Run(babylon::platform::Platform& platform,

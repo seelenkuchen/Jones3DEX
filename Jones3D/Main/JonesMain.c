@@ -1247,6 +1247,12 @@ bool JonesMain_IsAppActive(void)
 
 int JonesMain_Process(void)
 {
+    // Added: the graphics card is gone and nothing can be drawn, so the run ends like a closed window.
+    if ( stdDisplay_IsDeviceLost() )
+    {
+        return 1;
+    }
+
     return JonesMain_pfProcess();
 }
 
@@ -1387,7 +1393,7 @@ int JonesMain_ProcessGame(void)
         stdDisplay_Update();
     }
 
-    if ( JonesMain_bRefreshDisplayDevice )
+    if ( JonesMain_bRefreshDisplayDevice && !stdDisplay_IsDeviceLost() ) // Altered: a lost graphics card can't restart
     {
         // Added: the display may change size or device, so the item icons are made again.
         JonesHudIcons_Invalidate();
@@ -1848,6 +1854,13 @@ int J3DAPI JonesMain_Restore(const char* pNdsFilePath)
 
 int JonesMain_ProcessGamesaveState(void)
 {
+    // Added: no save and no load once the graphics card is gone. The game ends without the player
+    // having seen the state it would save.
+    if ( stdDisplay_IsDeviceLost() )
+    {
+        return 0;
+    }
+
     const char* pNdsFilename;
     JonesMain_curGamesaveState = sithGamesave_GetState(&pNdsFilename);
 
@@ -2471,7 +2484,12 @@ int J3DAPI JonesMain_IntroMovieBlt565(const SmushBitmap* pBitmap, int a2)
     int destWidth;
     int destHeight;
 
-    stdDisplay_LockBackBuffer(&pSurface, &width, &height, &pitch);
+    // Fixed: a refused lock leaves pSurface unset, which happens when the graphics card is lost here.
+    if ( stdDisplay_LockBackBuffer(&pSurface, &width, &height, &pitch) )
+    {
+        return 1; // ends the movie
+    }
+
     JonesMain_GetMovieDestination(pBitmap->width, pBitmap->height, width, height,
         &destX, &destY, &destWidth, &destHeight);
     JonesMain_ClearMovieBars(pSurface, width, height, pitch, sizeof(uint16_t));
@@ -2552,7 +2570,12 @@ int J3DAPI JonesMain_IntroMovieBlt555(const SmushBitmap* pBitmap, int a2)
     int destWidth;
     int destHeight;
 
-    stdDisplay_LockBackBuffer(&pSurface, &width, &height, &pitch);
+    // Fixed: a refused lock leaves pSurface unset, which happens when the graphics card is lost here.
+    if ( stdDisplay_LockBackBuffer(&pSurface, &width, &height, &pitch) )
+    {
+        return 1; // ends the movie
+    }
+
     JonesMain_GetMovieDestination(pBitmap->width, pBitmap->height, width, height,
         &destX, &destY, &destWidth, &destHeight);
     JonesMain_ClearMovieBars(pSurface, width, height, pitch, sizeof(uint16_t));
@@ -2633,7 +2656,12 @@ int J3DAPI JonesMain_IntroMovieBlt32(const SmushBitmap* pBitmap, int a2)
     int destWidth;
     int destHeight;
 
-    stdDisplay_LockBackBuffer(&pSurface, &width, &height, &pitch);
+    // Fixed: a refused lock leaves pSurface unset, which happens when the graphics card is lost here.
+    if ( stdDisplay_LockBackBuffer(&pSurface, &width, &height, &pitch) )
+    {
+        return 1; // ends the movie
+    }
+
     JonesMain_GetMovieDestination(pBitmap->width, pBitmap->height, width, height,
         &destX, &destY, &destWidth, &destHeight);
     JonesMain_ClearMovieBars(pSurface, width, height, pitch, sizeof(uint32_t));

@@ -42,6 +42,7 @@
 #include <Jones3D/Main/JonesFile.h>
 #include <Jones3D/Main/JonesGlobals.h>
 #include <Jones3D/Platform/Babylon/JonesBabylon.h>
+#include <Jones3D/Platform/Babylon/JonesDeviceLost.h>
 #include <Jones3D/Platform/Babylon/JonesSetupHost.h>
 #include <Jones3D/Platform/Babylon/JonesSetupWindow.h>
 
@@ -371,6 +372,13 @@ int main(int argc, char** argv)
             const JonesSetupResult setupResult = JonesSetupWindow_Run(*pPlatform,
                 *pFileSystem, runUserDir, exeDir, setupUserDir, setupDataDir, false,
                 realExeDir);
+            if ( setupResult == JonesSetupResult::DeviceLost )
+            {
+                runLog.Open(userDirPath); // the file then tells why
+                JonesDeviceLost_ReportSetup(*pPlatform);
+                JonesDeviceLost_EndProcess();
+            }
+
             if ( setupResult != JonesSetupResult::Installed )
             {
                 return 0;
@@ -463,10 +471,17 @@ int main(int argc, char** argv)
                 nullptr, pWindow.get(), &cvars, pRenderDevice.get(), pAudioDevice.get() };
             stdBabylon_SetContext(&context);
             exitCode = JonesBabylon_Run(tourArgc, argv, runUserDir.c_str());
+            // Added: the game has shut down and saved its settings; the window is still there.
+            const bool bDeviceLost = JonesDeviceLost_Report();
             stdBabylon_SetContext(nullptr);
 
             // Added: close the present log and forget the tour after the run that used it.
             stdBabylonTour_Shutdown();
+
+            if ( bDeviceLost )
+            {
+                JonesDeviceLost_EndProcess();
+            }
 
             bSetupRequested = JonesBabylon_IsSetupRequested();
         }
@@ -489,6 +504,12 @@ int main(int argc, char** argv)
         std::string setupDataDir;
         const JonesSetupResult setupResult = JonesSetupWindow_Run(*pPlatform, *pFileSystem,
             runUserDir, exeDir, setupUserDir, setupDataDir, true, realExeDir);
+        if ( setupResult == JonesSetupResult::DeviceLost )
+        {
+            JonesDeviceLost_ReportSetup(*pPlatform);
+            JonesDeviceLost_EndProcess();
+        }
+
         if ( setupResult == JonesSetupResult::Installed )
         {
             runUserDir = setupUserDir;

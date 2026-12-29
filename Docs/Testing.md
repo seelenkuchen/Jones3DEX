@@ -572,6 +572,12 @@ was not filled earlier in the pass is dropped with one warning on every device. 
 resource counts and formats `babylon_add_shaders()` generates. The SDL image checks skip on a host without a
 GPU device, as above; the Null cases always run.
 
+`DeviceLossTest.cpp` loses the Null device at every kind of call, and `DeviceLossMessageTest.cpp` checks which SDL error
+texts count as a lost device. `VulkanDeviceLossTest.cpp` is a program of its own, `babylon.render.loss`: the linker puts
+its versions of some Vulkan functions between SDL and the driver, they answer `VK_ERROR_DEVICE_LOST`, and the test counts
+the driver calls and waits that follow (none). It is built on 64-bit Linux with the fetched SDL only and skips like the
+other SDL GPU cases. Direct3D 12 has no such test; there only the error texts are checked.
+
 `Babylon/uirender/tests/RenderPainterTest.cpp` covers the `uirender` module (ADR-0033). Against the Null
 device it checks that quads sharing a texture and clip become one `Draw`, that the clip stack sets the
 scissor, that a baked Jost font is created once and measures the glyphs it draws, and that an uploaded

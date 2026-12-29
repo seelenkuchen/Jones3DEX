@@ -44,6 +44,7 @@ namespace
             "restart.",
             "Ein Farblook f\xC3\xBCr das Bild. Neutral ist das Original. Ben\xC3\xB6tigt "
             "Neustart." },
+        { "A log of this run is in:", "Das Protokoll dieses Spiellaufs liegt hier:" },
         { "A scheme with that name already exists.",
             "Ein Schema unter diesem Namen existiert bereits." },
         { "Add binding", "Belegung hinzuf\xC3\xBCgen" },
@@ -178,6 +179,7 @@ namespace
         { "Gameplay", "Spiel" },
         { "Grab ledges and push blocks from a less exact position.",
             "Kanten greifen und Bl\xC3\xB6" "cke schieben, ohne ganz genau zu stehen." },
+        { "Graphics card problem", "Problem mit der Grafikkarte" },
         { "Healing items", "Heilmittel" },
         { "Hi-poly models", "Detaillierte Objekte" },
         { "Hold the draw button, or Q with Modern keyboard controls, to pick a weapon. "
@@ -268,6 +270,8 @@ namespace
         { "Press a key...", "Taste dr\xC3\xBC" "cken \xE2\x80\xA6" },
         { "Profile", "Profil" },
         { "Profile is fixed by this build.", "In dieser Version fest eingestellt." },
+        { "Progress since your last save is lost.",
+            "Der Fortschritt seit dem letzten Speichern geht verloren." },
         { "Pull", "Ziehen" },
         { "Push", "Schieben" },
         { "Push | Pull", "Schieben | Ziehen" },
@@ -357,6 +361,8 @@ namespace
             "F\xC3\xBCr %s sind bereits alle Tastenpl\xC3\xA4tze belegt." },
         { "The following actions have no keys assigned:",
             "Diese Funktionen m\xC3\xBCssen belegt werden:" },
+        { "The graphics card stopped responding, so the game has to close.",
+            "Die Grafikkarte reagiert nicht mehr. Das Spiel muss deshalb beendet werden." },
         { "The lighter and torches flicker like real flames.",
             "Feuerzeug und Fackeln flackern wie echt." },
         { "The lighter casts shadows. Needs Per-pixel lighting.",

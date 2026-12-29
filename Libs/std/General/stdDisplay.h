@@ -23,6 +23,13 @@ void stdDisplay_Shutdown(void);
 
 int J3DAPI stdDisplay_Open(size_t deviceNum);
 bool stdDisplay_IsOpen(void); // Added
+
+// Added: true from the moment the graphics card stops responding or goes away. It stays true: nothing
+// is drawn any more and the program has to end (wkernel_PeekProcessEvents then answers 1). Can be
+// asked at any time, also before the display is started. This is a query, not recorded in a render
+// capture. Always false without a graphics card (the Null column).
+bool stdDisplay_IsDeviceLost(void);
+
 void stdDisplay_Close(void);
 
 size_t stdDisplay_GetAdapterNum(size_t deviceNum);

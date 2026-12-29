@@ -207,6 +207,7 @@ if (J3D_PLATFORM_BABYLON)
         babylon::platform
         babylon::cvars
         babylon::audio
+        babylon::render
     )
 
     set_target_properties(stdTestsBabylon PROPERTIES
