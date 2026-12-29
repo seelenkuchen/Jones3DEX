@@ -4,6 +4,8 @@
     the graphics card and driver, the graphics settings, the levels and saves loaded, and warnings and errors. Each file
     stays under 2 MB, and your user name and home folder are left out. Please attach both files when you report a
     crash. `log.mode` 2 now adds more detail to the same file.
+  - Fixed: large dark squares piled up behind the raft instead of its wake (#49). The packages now contain the
+    wake's two files, and without them the original ripples are drawn.
 
 ## Jones3D EX 0.10.0
   - Changed: with the Modern keyboard style Indy runs by default and Left Shift is a slow walk:

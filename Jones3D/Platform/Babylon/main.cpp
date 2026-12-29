@@ -13,6 +13,7 @@
 #include <babylon/audio/NullDevice.h>
 #include <babylon/cvars/Registry.h>
 #include <babylon/files/FileSystem.h>
+#include <babylon/files/Path.h>
 #include <babylon/files/SdlFileSystem.h>
 #include <babylon/platform/NullPlatform.h>
 #include <babylon/render/Device.h>
@@ -29,6 +30,7 @@
 #include <std/Babylon/stdRunLogBabylon.h>
 
 #include <Jones3D/Main/JonesDataLocate.h>
+#include <Jones3D/Main/JonesFile.h>
 #include <Jones3D/Platform/Null/JonesHeadless.h>
 
 #ifdef _WIN32
@@ -182,6 +184,8 @@ int main(int argc, char** argv)
     // Added: the game data search takes the host paths from here, so the game layer no longer reads
     // platform paths itself.
     JonesDataLocate_SetHostDirs(pFileSystem->basePath().c_str(), pFileSystem->currentPath().c_str());
+    // Added: the game files shipped next to the executable (Docs/arc42/07-deployment.md).
+    JonesFile_SetBundledPath(babylon::files::joinPath(pFileSystem->basePath(), "Data/resource").c_str());
     std::unique_ptr<babylon::time::Clock> pClock = babylon::time::createSdlClock();
     babylon::time::NullClock virtualClock;
     // Added: the headless run has no OS input, so the platform is a NullPlatform whose queue the
