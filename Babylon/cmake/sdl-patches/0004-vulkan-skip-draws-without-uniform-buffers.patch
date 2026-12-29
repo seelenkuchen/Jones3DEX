@@ -1,0 +1,236 @@
+Skip a Vulkan draw when its uniform buffer can't be created
+
+SDL's Vulkan backend didn't check whether it got a uniform buffer. When the
+driver was out of memory or the device lost, pushing uniform data or binding a
+pipeline wrote through a null pointer. Now the slot stays empty, and draws and
+dispatches that need it are skipped, with a rate-limited log line, until a push
+or bind gets a buffer. Buffers and memory that couldn't be created no longer
+leak a little memory, and the pool made with the device holds only buffers that
+exist.
+
+Applies on top of the patch for the descriptor sets, in the same file. No hunk
+may touch the lines or the context of that one, or it isn't recognized as
+applied any more.
+
+For SDL 3.4.18 (still wrong in 3.4.22). An altered version of SDL source
+code, under SDL's zlib license; the changes are marked "Altered by Babylon".
+
+diff --git a/src/gpu/vulkan/SDL_gpu_vulkan.c b/src/gpu/vulkan/SDL_gpu_vulkan.c
+index 9f09f56157a7..fcbb2948ea33 100644
+--- a/src/gpu/vulkan/SDL_gpu_vulkan.c
++++ b/src/gpu/vulkan/SDL_gpu_vulkan.c
+@@ -1167,6 +1167,7 @@ struct VulkanRenderer
+     VulkanUniformBuffer **uniformBufferPool;
+     Uint32 uniformBufferPoolCount;
+     Uint32 uniformBufferPoolCapacity;
++    SDL_AtomicInt skippedWithoutUniformBufferCount; // Altered by Babylon: draws and dispatches
+ 
+     DescriptorSetCache **descriptorSetCachePool;
+     Uint32 descriptorSetCachePoolCount;
+@@ -1868,6 +1869,9 @@ static Uint8 VULKAN_INTERNAL_AllocateMemory(
+     if (result != VK_SUCCESS) {
+         // Uh oh, we couldn't allocate, time to clean up
+         SDL_free(allocation->freeRegions);
++        // Altered by Babylon: these two leaked
++        SDL_free(allocation->usedRegions);
++        SDL_DestroyMutex(allocation->memoryLock);
+ 
+         allocator->allocationCount -= 1;
+         allocator->allocations = SDL_realloc(
+@@ -5135,6 +5139,32 @@ static void VULKAN_INTERNAL_ReturnDescriptorSetCacheToPool(
+     }
+ }
+ 
++// Altered by Babylon: false when the pipeline's uniform buffers aren't all there, because one of
++// them couldn't be created. The draw or dispatch has to be skipped then, before it clears any
++// flag of the descriptor sets, so that they are written once the next push or bind gets a buffer.
++static bool VULKAN_INTERNAL_HasUniformBuffers(
++    VulkanRenderer *renderer,
++    VulkanUniformBuffer **uniformBuffers,
++    Uint32 uniformBufferCount)
++{
++    for (Uint32 i = 0; i < uniformBufferCount; i += 1) {
++        if (uniformBuffers[i] == NULL) {
++            // Logged for the 1st, 2nd, 4th, 8th... time, so a lasting failure can't flood the log
++            Uint32 skippedCount = (Uint32)SDL_AddAtomicInt(&renderer->skippedWithoutUniformBufferCount, 1) + 1;
++            if ((skippedCount & (skippedCount - 1)) == 0) {
++                SDL_LogError(
++                    SDL_LOG_CATEGORY_GPU,
++                    "Skipped a draw or dispatch, no uniform buffer (%" SDL_PRIu32 " skipped so far), last error: %s",
++                    skippedCount,
++                    SDL_GetError());
++            }
++            return false;
++        }
++    }
++
++    return true;
++}
++
+ static VkDescriptorSet VULKAN_INTERNAL_FetchDescriptorSet(
+     VulkanRenderer *renderer,
+     VulkanCommandBuffer *vulkanCommandBuffer,
+@@ -5274,6 +5304,18 @@ static bool VULKAN_INTERNAL_BindGraphicsDescriptorSets(
+         commandBuffer->needVertexBufferBind = false;
+     }
+ 
++    // Altered by Babylon: a uniform buffer may be missing
++    if (!VULKAN_INTERNAL_HasUniformBuffers(
++            renderer,
++            commandBuffer->vertexUniformBuffers,
++            commandBuffer->currentGraphicsPipeline->resourceLayout->vertexUniformBufferCount) ||
++        !VULKAN_INTERNAL_HasUniformBuffers(
++            renderer,
++            commandBuffer->fragmentUniformBuffers,
++            commandBuffer->currentGraphicsPipeline->resourceLayout->fragmentUniformBufferCount)) {
++        return false;
++    }
++
+     resourceLayout = commandBuffer->currentGraphicsPipeline->resourceLayout;
+ 
+     if (!VULKAN_INTERNAL_FetchGraphicsDescriptorSets(renderer, commandBuffer, resourceLayout)) {
+@@ -7065,6 +7107,11 @@ static VulkanUniformBuffer *VULKAN_INTERNAL_CreateUniformBuffer(
+ {
+     VulkanUniformBuffer *uniformBuffer = SDL_calloc(1, sizeof(VulkanUniformBuffer));
+ 
++    // Altered by Babylon: returns NULL when the buffer can't be created
++    if (uniformBuffer == NULL) {
++        return NULL;
++    }
++
+     uniformBuffer->buffer = VULKAN_INTERNAL_CreateBuffer(
+         renderer,
+         (VkDeviceSize)size,
+@@ -7073,6 +7120,11 @@ static VulkanUniformBuffer *VULKAN_INTERNAL_CreateUniformBuffer(
+         false,
+         NULL);
+ 
++    if (uniformBuffer->buffer == NULL) {
++        SDL_free(uniformBuffer);
++        return NULL;
++    }
++
+     uniformBuffer->drawOffset = 0;
+     uniformBuffer->writeOffset = 0;
+     uniformBuffer->buffer->uniformBufferForDefrag = uniformBuffer;
+@@ -7812,6 +7864,7 @@ static void VULKAN_BindFragmentStorageBuffers(
+     }
+ }
+ 
++// Altered by Babylon: returns NULL when a new buffer is needed and can't be created
+ static VulkanUniformBuffer *VULKAN_INTERNAL_AcquireUniformBufferFromPool(
+     VulkanCommandBuffer *commandBuffer)
+ {
+@@ -7831,6 +7884,10 @@ static VulkanUniformBuffer *VULKAN_INTERNAL_AcquireUniformBufferFromPool(
+ 
+     SDL_UnlockMutex(renderer->acquireUniformBufferLock);
+ 
++    if (uniformBuffer == NULL) {
++        return NULL;
++    }
++
+     VULKAN_INTERNAL_TrackUniformBuffer(commandBuffer, uniformBuffer);
+ 
+     return uniformBuffer;
+@@ -7891,13 +7948,15 @@ static void VULKAN_INTERNAL_PushUniformData(
+         return;
+     }
+ 
++    // Altered by Babylon: the slot stays empty, and the next push or bind tries again
++    if (uniformBuffer == NULL) {
++        return;
++    }
++
+     // If there is no more room, acquire a new uniform buffer
+     if (uniformBuffer->writeOffset + blockSize + MAX_UBO_SECTION_SIZE >= uniformBuffer->buffer->size) {
+         uniformBuffer = VULKAN_INTERNAL_AcquireUniformBufferFromPool(commandBuffer);
+ 
+-        uniformBuffer->drawOffset = 0;
+-        uniformBuffer->writeOffset = 0;
+-
+         if (uniformBufferStage == VULKAN_UNIFORM_BUFFER_STAGE_VERTEX) {
+             commandBuffer->vertexUniformBuffers[slotIndex] = uniformBuffer;
+             commandBuffer->needNewVertexUniformDescriptorSet = true;
+@@ -7911,6 +7970,12 @@ static void VULKAN_INTERNAL_PushUniformData(
+             SDL_LogError(SDL_LOG_CATEGORY_GPU, "Unrecognized shader stage!");
+             return;
+         }
++
++        // Altered by Babylon: the slot is empty now, not the full buffer, which could show old data.
++        // The flag set above stays until a draw has written the descriptor set for the next buffer.
++        if (uniformBuffer == NULL) {
++            return;
++        }
+     }
+ 
+     uniformBuffer->drawOffset = uniformBuffer->writeOffset;
+@@ -8544,7 +8609,8 @@ static void VULKAN_PushComputeUniformData(
+         length);
+ }
+ 
+-static void VULKAN_INTERNAL_BindComputeDescriptorSets(
++// Altered by Babylon: returns false when the dispatch has to be skipped
++static bool VULKAN_INTERNAL_BindComputeDescriptorSets(
+     VulkanRenderer *renderer,
+     VulkanCommandBuffer *commandBuffer)
+ {
+@@ -8571,11 +8637,15 @@ static void VULKAN_INTERNAL_BindComputeDescriptorSets(
+         !commandBuffer->needNewComputeUniformDescriptorSet &&
+         !commandBuffer->needNewComputeUniformOffsets
+     ) {
+-        return;
++        return true;
+     }
+ 
+     resourceLayout = commandBuffer->currentComputePipeline->resourceLayout;
+ 
++    if (!VULKAN_INTERNAL_HasUniformBuffers(renderer, commandBuffer->computeUniformBuffers, resourceLayout->numUniformBuffers)) {
++        return false;
++    }
++
+     if (commandBuffer->needNewComputeReadOnlyDescriptorSet) {
+         descriptorSetLayout = resourceLayout->descriptorSetLayouts[0];
+ 
+@@ -8776,6 +8846,8 @@ static void VULKAN_INTERNAL_BindComputeDescriptorSets(
+         dynamicOffsets);
+ 
+     commandBuffer->needNewComputeUniformOffsets = false;
++
++    return true;
+ }
+ 
+ static void VULKAN_DispatchCompute(
+@@ -8787,7 +8859,9 @@ static void VULKAN_DispatchCompute(
+     VulkanCommandBuffer *vulkanCommandBuffer = (VulkanCommandBuffer *)commandBuffer;
+     VulkanRenderer *renderer = vulkanCommandBuffer->renderer;
+ 
+-    VULKAN_INTERNAL_BindComputeDescriptorSets(renderer, vulkanCommandBuffer);
++    if (!VULKAN_INTERNAL_BindComputeDescriptorSets(renderer, vulkanCommandBuffer)) {
++        return; // Altered by Babylon
++    }
+ 
+     renderer->vkCmdDispatch(
+         vulkanCommandBuffer->commandBuffer,
+@@ -8805,7 +8879,9 @@ static void VULKAN_DispatchComputeIndirect(
+     VulkanRenderer *renderer = vulkanCommandBuffer->renderer;
+     VulkanBuffer *vulkanBuffer = ((VulkanBufferContainer *)buffer)->activeBuffer;
+ 
+-    VULKAN_INTERNAL_BindComputeDescriptorSets(renderer, vulkanCommandBuffer);
++    if (!VULKAN_INTERNAL_BindComputeDescriptorSets(renderer, vulkanCommandBuffer)) {
++        return; // Altered by Babylon
++    }
+ 
+     renderer->vkCmdDispatchIndirect(
+         vulkanCommandBuffer->commandBuffer,
+@@ -13036,6 +13112,11 @@ static SDL_GPUDevice *VULKAN_CreateDevice(bool debugMode, bool preferLowPower, S
+         renderer->uniformBufferPool[i] = VULKAN_INTERNAL_CreateUniformBuffer(
+             renderer,
+             UNIFORM_BUFFER_SIZE);
++
++        // Altered by Babylon: the pool only holds buffers that exist
++        if (renderer->uniformBufferPool[i] == NULL) {
++            renderer->uniformBufferPoolCount = i;
++        }
+     }
+ 
+     renderer->descriptorSetCachePoolCapacity = 8;

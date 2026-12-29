@@ -1,3 +1,7 @@
+## Unreleased
+  - Fixed: a possible crash on Vulkan is now handled: the graphics card can't provide a buffer for shader values. No
+    reported crash is confirmed to come from it.
+
 ## Jones3D EX 0.10.1
   - Added: every run now writes a log file, `JonesLog.txt` in the user folder, so a crash or a frozen picture can be
     looked into afterwards; the run before it stays as `JonesLog-previous.txt`. It holds the game version, the system,

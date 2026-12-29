@@ -37,10 +37,16 @@ source as SDL's zlib license asks. The configure step applies them to the fetche
 | `0001-vulkan-skip-draws-without-descriptor-sets.patch` | When the driver couldn't allocate a descriptor set, SDL bound a null one and the driver crashed. The draw is skipped, the next one tries again, and the Vulkan error is logged |
 | `0002-d3d12-switch-descriptor-heaps-before-a-draw.patch` | A command buffer that needs more than one descriptor heap (2048 samplers) could write past the heap's end, and draws after the switch read bindings from the old heap. The heaps are switched before a draw, and everything is bound again |
 | `0003-d3d12-skip-draws-without-uniform-buffers.patch` | When a uniform buffer couldn't be created or mapped (device lost, out of memory), pushing uniform data, drawing and dispatching went through a null pointer. Draws and dispatches that need the buffer are skipped until there is one again, because D3D12 allows a device reset when a shader reads an unset or null root descriptor |
+| `0004-vulkan-skip-draws-without-uniform-buffers.patch` | The same missing check in the Vulkan backend: without a new uniform buffer, pushing uniform data, binding a pipeline and creating the device went through a null pointer. Draws and dispatches that need the buffer are skipped until there is one again |
 
-All three bugs are still in SDL 3.4.22. Recheck the patches on every SDL3 update: drop the ones that are fixed
-upstream, redo the others. `babylon.render` covers the first on Linux and the second on a D3D12 device. The third
-has no permanent test, because the failure can't be caused through Babylon's interface.
+All four bugs are still in SDL 3.4.22. Recheck the patches on every SDL3 update: drop the ones that are fixed
+upstream, redo the others. `babylon.render` covers the first and the fourth on Linux, with a Vulkan driver that fails
+when told to, and the second on a D3D12 device. `babylon.render.loss` covers the fourth on a lost device. The third
+has no permanent test, because the failure can't be caused through Babylon's interface; neither have the skipped
+dispatches, because Babylon has no compute passes.
+
+Patches 1 and 4 change the same file. The configure step recognizes an applied patch by its own lines and the
+context around them, so a later patch must not touch those of an earlier one.
 
 ## Consequences
 
