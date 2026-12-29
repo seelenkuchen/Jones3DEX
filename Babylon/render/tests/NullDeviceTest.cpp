@@ -135,6 +135,9 @@ TEST_CASE("The Null device records pipeline creations and a submitted frame exac
     CaptureSink sink;
     const std::unique_ptr<NullDevice> device = createNullDevice();
     CHECK(device->info().backend == "null");
+    CHECK(device->info().adapterName == "none");
+    CHECK(device->info().driverName == "null");
+    CHECK(device->info().driverVersion == "0");
     CHECK_FALSE(device->info().hasSwapchain);
 
     const TextureHandle depth = device->createTexture(TextureDesc{ 64, 64, 1,

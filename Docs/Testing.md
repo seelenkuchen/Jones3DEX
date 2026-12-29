@@ -265,8 +265,10 @@ startup and a stable module-level CTest entry.
 | `stdTests` | `std` | `std/General` services and the Null backends; not on Windows (POSIX file utilities) | Available |
 | `stdTestsBabylon` | `std.OnBabylon` | The same suites through the Babylon file adapter; Babylon column only | Available |
 | `stdBabylonTests` | `std.Babylon` | The std adapter onto Babylon: time, files, control devices, events, cvars; Babylon column only | Available |
+| `stdRunLogTests` | `std.RunLog` | The log file of every run: size limit, rotation, repeats, private paths, threads; Babylon column only | Available |
 | `wkernelTests` | `wkernel` | The Babylon wkernel event loop and window callbacks; Babylon column only | Available |
 | `jonesCaptureTests` | `Jones3D.Capture` | Render capture command line and console command | Available |
+| `jonesRunLogTests` | `Jones3D.RunLog` | Which game messages go into the log file, and that the game log still gets all of them | Available |
 | `jones3dTests` | `Jones3D.Main` | `JonesMain` video mode lookup | Available |
 | `soundTests` | `sound` | Deterministic lip-sync generation and lookup, AudioLib codec and header vectors | Available |
 | `smushTests` | `smush` | INSANE movie player: core, bitmap, codec, sound, stream areas and original-engine assembly vectors | Available |

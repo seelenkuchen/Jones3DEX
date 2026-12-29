@@ -7,7 +7,8 @@ babylon_add_module(platform
     SOURCES src/Window.cpp src/NullPlatform.cpp src/Keys.cpp
         backends/sdl/SdlPlatform.cpp backends/sdl/SdlWindow.cpp
         backends/sdl/SdlDialogs.cpp backends/sdl/SdlEventTranslation.cpp
-        backends/sdl/SdlSteamInput.cpp
+        backends/sdl/SdlSteamInput.cpp backends/sdl/SdlLogCapture.cpp
+        backends/sdl/SdlSystemInfo.cpp
     DEPS log
     LIBS ${BABYLON_SDL3_TARGET})
 babylon_add_module_tests(platform
@@ -15,7 +16,8 @@ babylon_add_module_tests(platform
     SOURCES tests/PlatformContractTest.cpp tests/NullPlatformTest.cpp
         tests/KeysTest.cpp backends/sdl/tests/SdlEventTranslationTest.cpp
         backends/sdl/tests/SdlSteamInputTest.cpp
-        backends/sdl/tests/SdlWindowAccessTest.cpp)
+        backends/sdl/tests/SdlWindowAccessTest.cpp
+        backends/sdl/tests/SdlLogCaptureTest.cpp tests/SystemInfoTest.cpp)
 if (TARGET babylon_platform_tests)
     # SDL's offscreen video driver needs no display, so the tests run in CI and over SSH.
     # On macOS the offscreen driver cannot create a window ("Could not initialize OpenGL /

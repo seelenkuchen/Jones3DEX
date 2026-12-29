@@ -494,3 +494,50 @@ set_tests_properties(Jones3D.QuickSave PROPERTIES
     LABELS "unit;Jones3D"
     TIMEOUT 60
 )
+
+# Added: what the game writes to the run log (JonesRunLog.c, JonesRunLogFilter.c). The run log and the
+# config are replaced by recording functions, so the test writes no file.
+add_executable(jonesRunLogTests
+    JonesRunLogTestRunner.c
+    JonesRunLogTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesRunLog.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesRunLogFilter.c"
+)
+
+target_include_directories(jonesRunLogTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../JonesRunLog.c" PROPERTY COMPILE_DEFINITIONS
+    stdRunLog_Write=JonesRunLogTest_Write
+    stdRunLog_WriteDisplay=JonesRunLogTest_WriteDisplay
+    stdConfig_GetObjectText=JonesRunLogTest_GetObjectText
+)
+
+if (APPLE OR MSVC)
+    target_link_libraries(jonesRunLogTests PRIVATE
+        ${JONES3D_CAPTURE_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesRunLogTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_CAPTURE_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+
+set_target_properties(jonesRunLogTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesRunLogTestRunner.c
+    JonesRunLogTest.c
+)
+
+add_test(NAME Jones3D.RunLog COMMAND jonesRunLogTests)
+set_tests_properties(Jones3D.RunLog PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)

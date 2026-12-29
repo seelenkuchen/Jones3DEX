@@ -7,6 +7,7 @@
 #include <Jones3D/Main/JonesData.h>
 
 #include <std/General/std.h>
+#include <std/General/stdRunLog.h>
 #include <std/General/stdUserDir.h>
 #include <std/General/stdUtil.h>
 
@@ -520,6 +521,7 @@ bool JonesDataLocate_Resolve(const JonesDataLocateEnv* pEnv, JonesDataLocateResu
     }
 
     fprintf(stderr, "Game data: not found.\n");
+    stdRunLog_Write(STDRUNLOG_ERROR, "Game data: not found."); // Added
     return false;
 }
 

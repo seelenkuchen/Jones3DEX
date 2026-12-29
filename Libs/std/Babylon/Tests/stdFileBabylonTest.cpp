@@ -186,6 +186,11 @@ namespace
             return m_aCurrentPath;
         }
 
+        std::string homePath() override
+        {
+            return m_fs.homePath();
+        }
+
         std::string userPath(std::string_view aOrganization, std::string_view aApplication,
             babylon::files::CreateMode aCreate) override
         {

@@ -31,6 +31,8 @@ if (J3D_PLATFORM_BABYLON)
     list(FILTER SOURCES EXCLUDE REGEX "/Null/std3DNull\\.c$")
     # Added: stdDisplay presents on the same device and owns the frame (M6.7).
     list(FILTER SOURCES EXCLUDE REGEX "/Null/stdDisplayNull\\.c$")
+    # Added: the run log writes its file in this column only.
+    list(FILTER SOURCES EXCLUDE REGEX "/Null/stdRunLogNull\\.c$")
     list(APPEND SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/stdBabylon.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/stdBabylonCvars.cpp"
@@ -38,6 +40,12 @@ if (J3D_PLATFORM_BABYLON)
         "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/stdBabylonMouseCapture.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/stdBabylonLogSink.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/stdBabylonTour.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/stdRunLogBabylon.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/stdRunLogFile.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/stdRunLogInfo.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/stdRunLogRedact.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/stdRunLogRepeats.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/stdRunLogWriter.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/stdPlatformTimeBabylon.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/stdBabylonPath.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/Babylon/stdFileBabylon.cpp"

@@ -21,6 +21,7 @@
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_gpu.h>
 #include <SDL3/SDL_init.h>
+#include <SDL3/SDL_properties.h>
 #include <SDL3/SDL_video.h>
 
 #include <algorithm>
@@ -677,6 +678,30 @@ namespace
         return result;
     }
 
+    // Fills in the names of the card and its driver. Vulkan reports the
+    // driver's own version text separately from the encoded number, which
+    // only some vendors make readable; both are kept when they differ.
+    void describeAdapter(SDL_GPUDevice* device, DeviceInfo& info)
+    {
+        const SDL_PropertiesID properties = SDL_GetGPUDeviceProperties(device);
+        const auto text = [properties](const char* name)
+        {
+            return std::string(SDL_GetStringProperty(properties, name, ""));
+        };
+        info.adapterName = text(SDL_PROP_GPU_DEVICE_NAME_STRING);
+        info.driverName = text(SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING);
+        info.driverVersion = text(SDL_PROP_GPU_DEVICE_DRIVER_INFO_STRING);
+        const std::string number = text(SDL_PROP_GPU_DEVICE_DRIVER_VERSION_STRING);
+        if ( info.driverVersion.empty() )
+        {
+            info.driverVersion = number;
+        }
+        else if ( !number.empty() && info.driverVersion.find(number) == std::string::npos )
+        {
+            info.driverVersion += " (" + number + ")";
+        }
+    }
+
 }
 
     std::unique_ptr<Device> createSdlGpuDevice(platform::Window* window)
@@ -716,6 +741,7 @@ namespace
         info.hasSwapchain = sdlWindow != nullptr;
         info.swapchainFormat = TextureFormat::Bgra8;
         info.limits = DeviceLimits{ kMaxTextureDimension, kMaxTextureLayers, kMaxBufferSize };
+        describeAdapter(device, info);
         if ( sdlWindow != nullptr )
         {
             if ( !SDL_ClaimWindowForGPUDevice(device, sdlWindow) )

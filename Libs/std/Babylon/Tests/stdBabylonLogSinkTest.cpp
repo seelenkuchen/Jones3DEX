@@ -15,6 +15,7 @@
 #include <j3dcore/Tests/j3dTest.h>
 
 #include <std/Babylon/stdBabylon.h>
+#include <std/Babylon/stdBabylonLogSink.h>
 #include <std/General/std.h>
 #include <std/types.h>
 
@@ -50,6 +51,7 @@ namespace
     char aWarningLog[16384];
     char aErrorLog[16384];
     char aDebugLog[16384];
+    bool bWarningWasForwarded = false; // stdBabylon_IsForwardingLog() during the last warning
 
     void Append(char* pDst, size_t dstSize, const char* pFormat, va_list args)
     {
@@ -84,6 +86,7 @@ namespace
         va_start(args, pFormat);
         Append(aWarningLog, sizeof(aWarningLog), pFormat, args);
         va_end(args);
+        bWarningWasForwarded = stdBabylon_IsForwardingLog();
         return 0;
     }
 
@@ -286,6 +289,26 @@ TEST(stdBabylonLogSink, DetachDropsBufferedRecords)
     TEST_ASSERT_EQUAL_STRING("", aWarningLog);
 }
 
+TEST(stdBabylonLogSink, ForwardingIsOnlyReportedForBabylonRecords)
+{
+    stdBabylon_AttachLogSink();
+    TEST_ASSERT_FALSE(stdBabylon_IsForwardingLog());
+
+    babylon::log::warning("from Babylon");
+    TEST_ASSERT_TRUE(bWarningWasForwarded);
+    TEST_ASSERT_FALSE(stdBabylon_IsForwardingLog());
+
+    STDLOG_WARNING("from the game\n");
+    TEST_ASSERT_FALSE(bWarningWasForwarded);
+
+    // Buffered records are the same when they are written later.
+    std_g_pHS = nullptr;
+    babylon::log::warning("early");
+    std_g_pHS = J3DTest_GetHostServices();
+    stdBabylon_FlushLogSink();
+    TEST_ASSERT_TRUE(bWarningWasForwarded);
+}
+
 TEST_GROUP_RUNNER(stdBabylonLogSink)
 {
     RUN_TEST_CASE(stdBabylonLogSink, WarningReachesTheWarningLogWithOneNewline);
@@ -298,4 +321,5 @@ TEST_GROUP_RUNNER(stdBabylonLogSink)
     RUN_TEST_CASE(stdBabylonLogSink, OverflowWritesOneDroppedLineAfterTheBufferedRecords);
     RUN_TEST_CASE(stdBabylonLogSink, FlushBeforeTheGameLogIsReadyKeepsTheRecordsBuffered);
     RUN_TEST_CASE(stdBabylonLogSink, DetachDropsBufferedRecords);
+    RUN_TEST_CASE(stdBabylonLogSink, ForwardingIsOnlyReportedForBabylonRecords);
 }

@@ -20,8 +20,9 @@ namespace babylon::files
     // the host, for tests and headless runs. Files and directories live
     // under the root '/'; relative paths resolve against '/'. Paths behave
     // as the interface describes, including validation, the byte-order sort
-    // of listings and the one warning per failure. basePath() is "/base/"
-    // and userPath(organization, application, createMode) is
+    // of listings and the one warning per failure. basePath() is "/base/",
+    // homePath() is "/user/", which exists once something is in it, and
+    // userPath(organization, application, createMode) is
     // "/user/<organization>/<application>/", or "/user/<application>/" for an
     // empty organization. CreateMode::Create makes the directory from the
     // moment it is asked for; CreateMode::NoCreate returns the path and leaves
@@ -47,6 +48,7 @@ namespace babylon::files
         std::optional<std::vector<std::string>> listNames(std::string_view path) override;
         std::string basePath() override;
         std::string currentPath() override;
+        std::string homePath() override;
         std::string userPath(std::string_view organization, std::string_view application,
             CreateMode create) override;
 

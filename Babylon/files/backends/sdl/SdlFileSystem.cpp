@@ -501,6 +501,22 @@ namespace
             return result;
         }
 
+        std::string homePath() override
+        {
+            const char* const directory = SDL_GetUserFolder(SDL_FOLDER_HOME);
+            if ( directory == nullptr )
+            {
+                log::warning("files: finding the home directory failed: {}", SDL_GetError());
+                return {};
+            }
+            std::string result = fromNativePath(directory);
+            if ( !result.ends_with('/') )
+            {
+                result += '/';
+            }
+            return result;
+        }
+
         std::string userPath(std::string_view organization,
             std::string_view application, CreateMode create) override
         {

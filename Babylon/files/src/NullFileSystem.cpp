@@ -460,6 +460,11 @@ namespace
         return "/";   // the tree's root is where relative paths resolve
     }
 
+    std::string NullFileSystem::homePath()
+    {
+        return "/user/";
+    }
+
     std::string NullFileSystem::userPath(std::string_view organization,
         std::string_view application, CreateMode create)
     {

@@ -3,6 +3,7 @@
 #include <Jones3D/Main/JonesGamesaveStep.h>
 #include <Jones3D/Main/JonesMainSys.h>
 #include <Jones3D/Main/JonesQuickSave.h> // Added: the F5/F8 quick save and load keys
+#include <Jones3D/Main/JonesRunLog.h> // Added: what goes into the log file of every run
 
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Display/JonesConsole.h>
@@ -64,6 +65,7 @@
 #include <std/General/stdPlatform.h>
 #include <std/General/stdUserDir.h>
 #include <std/General/stdPlatformSys.h>
+#include <std/General/stdRunLog.h> // Added
 #include <std/General/stdUtil.h>
 #include <std/General/std3D.h>
 #include <std/General/stdConsole.h>
@@ -115,7 +117,6 @@ static StdDisplayEnvironment* JonesMain_pDisplayEnv        = NULL; // Added: Ini
 static StdDisplayEnvironment* JonesMain_pStartupDisplayEnv = NULL; // Added: Init. to NULL
 
 static tCircularBuffer JonesMain_circBuf;
-static FILE* JonesMain_pLogFile   = NULL; // Added: Init. to NULL
 
 static bool JonesMain_bGamePaused      = false; // Added: Init to false
 static bool JonesMain_bAssertTriggered = false; // Added: Init to false
@@ -168,7 +169,6 @@ int J3DAPI JonesMain_LogWarning(const char* pFormat, ...);
 int J3DAPI JonesMain_LogStatus(const char* pFormat, ...);
 int J3DAPI JonesMain_LogDebug(const char* pFormat, ...);
 int J3DAPI JonesMain_NoLog(const char* pFormat, ...); // Added
-int J3DAPI JonesMain_FilePrintf(const char* pFormat, ...);
 
 J3DNORETURN void J3DAPI JonesMain_Assert(const char* pErrorText, const char* pSrcFile, int line);
 
@@ -201,7 +201,6 @@ void JonesMain_ResetGlobals(void)
     JonesMain_bVideoModeError   = false;
     JonesMain_pDisplayEnv       = NULL;
     JonesMain_pStartupDisplayEnv = NULL;
-    JonesMain_pLogFile          = NULL;
     JonesMain_bGamePaused       = false;
     JonesMain_bAssertTriggered  = false;
     JonesMain_bAppActivated     = false;
@@ -266,6 +265,7 @@ int J3DAPI JonesMain_Startup(const char* lpCmdLine)
 
     // Initialize Host services
     stdPlatform_InitServices(&JonesMain_hs);
+    JonesRunLog_Install(&JonesMain_hs, /*bDetailed=*/false, JONES_LOGLEVEL_NORMAL); // Added
 
     stdStartup(&JonesMain_hs);
 #ifdef J3D_PLATFORM_BABYLON
@@ -552,17 +552,7 @@ int J3DAPI JonesMain_Startup(const char* lpCmdLine)
 
         case JONES_OUTPUTMODE_LOGFILE:
         {
-            // Added: the log is user output and lives in the user directory like Jones.cfg.
-            char aLogPath[STDUSERDIR_MAXPATH] = { 0 };
-            if ( stdUserDir_MakePath(aLogPath, sizeof(aLogPath), "JonesLog.txt") )
-            {
-                fopen_s(&JonesMain_pLogFile, aLogPath, "w+"); // TODO: Add check for case when fopen fails
-            }
-            else
-            {
-                fprintf(stderr, "WARNING: Jones3D: the user directory path is too long for JonesLog.txt!\n");
-            }
-
+            // Altered: the run log (stdRunLog.h) writes JonesLog.txt in every mode; this one gives it more detail.
             switch ( JonesMain_state.logLevel )
             {
                 case JONES_LOGLEVEL_ERROR:
@@ -605,6 +595,10 @@ int J3DAPI JonesMain_Startup(const char* lpCmdLine)
             };
         } break;
     };
+
+    // Added: the functions set above need the run log in front of them again.
+    JonesRunLog_Install(&JonesMain_hs, JonesMain_state.outputMode == JONES_OUTPUTMODE_LOGFILE, JonesMain_state.logLevel);
+    JonesRunLog_WriteSettings();
 
     // Set assert handler
     JonesMain_hs.pAssert = JonesMain_Assert;
@@ -696,6 +690,8 @@ int J3DAPI JonesMain_Startup(const char* lpCmdLine)
             return 1;
         }
     }
+
+    JonesRunLog_WriteDisplay(); // Added
 
     if ( JonesControl_Startup() )
     {
@@ -1189,14 +1185,6 @@ void JonesMain_Shutdown(void)
         stdConsole_Shutdown();
     }
 
-    else if ( JonesMain_state.outputMode == JONES_OUTPUTMODE_LOGFILE )
-    {
-        if ( JonesMain_pLogFile )
-        { // Fixed: Add null check
-            fclose(JonesMain_pLogFile);
-        }
-    }
-
     sithSound_Shutdown();
     sithSound_ShutdownSound();
 
@@ -1406,6 +1394,7 @@ int JonesMain_ProcessGame(void)
         if ( !JonesDisplay_Restart(&JonesMain_state.displaySettings) )
         {
             // Success
+            JonesRunLog_WriteDisplay(); // Added
             JonesMain_bRefreshDisplayDevice = false;
             return wkernel_PeekProcessEvents();
         }
@@ -1414,6 +1403,7 @@ int JonesMain_ProcessGame(void)
         if ( !JonesDisplay_Restart(&JonesMain_state.displaySettings) )
         {
             // Success with default video mode
+            JonesRunLog_WriteDisplay(); // Added
             JonesMain_bVideoModeError       = true;
             JonesMain_bRefreshDisplayDevice = false;
             return wkernel_PeekProcessEvents();
@@ -2185,25 +2175,8 @@ int J3DAPI JonesMain_Log(int textColor, const char* ptext)
     {
         stdConsole_WriteConsole(ptext, textColor);
     }
-    else if ( JonesMain_state.outputMode == JONES_OUTPUTMODE_LOGFILE )
-    {
-        JonesMain_FilePrintf(ptext);
-    }
 
     return strlen(ptext);
-}
-
-int JonesMain_FilePrintf(const char* pFormat, ...)
-{
-    // TODO: Check if file is open? Tho, the startup should take care of that
-    va_list args;
-    va_start(args, pFormat);
-    vsnprintf_s(std_g_genBuffer, STD_ARRAYLEN(std_g_genBuffer), STD_ARRAYLEN(std_g_genBuffer) - 1, pFormat, args);
-    va_end(args); // Fixed: Add missing call to va_end
-
-    fprintf(JonesMain_pLogFile, "%s", std_g_genBuffer); // Fixed: the text isn't a format string
-    fflush(JonesMain_pLogFile);
-    return STD_ARRAYLEN(std_g_genBuffer);
 }
 
 int JonesMain_LogError(const char* pFormat, ...)
@@ -2855,6 +2828,8 @@ void J3DAPI JonesMain_LogErrorToFile(const char* pErrorText)
         stdUtil_StringCopy(pErrorStr, 128, pErrorText);
         pErrorText = pErrorStr;
     }
+
+    stdRunLog_Write(STDRUNLOG_ERROR, pErrorText); // Added
 
     char aFilePath[STDUSERDIR_MAXPATH] = { 0 };
     const char* pFilename = jonesString_GetString("JONES_STR_ERRORFILE");

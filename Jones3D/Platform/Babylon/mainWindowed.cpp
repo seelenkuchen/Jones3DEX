@@ -33,6 +33,8 @@
 #include <std/Babylon/stdBabylonEvents.h>
 #include <std/Babylon/stdBabylonCvars.h>
 #include <std/Babylon/stdBabylonTour.h>
+#include <std/Babylon/stdRunLogBabylon.h>
+#include <std/General/stdRunLog.h>
 
 #include <std/General/stdUserDir.h>
 
@@ -316,6 +318,10 @@ int main(int argc, char** argv)
         return 1;
     }
 
+    // Added: the log file of this run (stdRunLog.h). It collects from here on, before anything that
+    // can fail, and outlives everything below, so it ends with the last message.
+    StdRunLogSession runLog(*pFileSystem);
+
     // Added: the Babylon log's warnings and device information go to the game log from here on.
     // The log's host services are only installed by stdStartup inside the run, so earlier records
     // are dropped by the sink rather than crashed on. One attach covers every run of the loop.
@@ -325,6 +331,7 @@ int main(int argc, char** argv)
     if ( !pPlatform )
     {
         fprintf(stderr, "ERROR: Jones3D: could not create the SDL platform!\n");
+        runLog.Open(userDirPath); // Added: the file then tells why
         stdBabylon_DetachLogSink();
         return 1;
     }
@@ -357,6 +364,7 @@ int main(int argc, char** argv)
         if ( !bHasGameData )
         {
             fprintf(stderr, "Game data: not found, opening the setup window.\n");
+            stdRunLog_Write(STDRUNLOG_STATUS, "Game data: not found, opening the setup window."); // Added
 
             std::string setupUserDir;
             std::string setupDataDir;
@@ -371,6 +379,10 @@ int main(int argc, char** argv)
             runUserDir = setupUserDir;
         }
     }
+
+    // Added: only now is the user directory certain. The setup window may pick another one, and a
+    // cancelled setup leaves no folder behind.
+    runLog.Open(runUserDir);
 
     for ( ;; )
     {
@@ -419,6 +431,8 @@ int main(int argc, char** argv)
             // Added: the render device draws to the window, so it is made after the window and,
             // declared later, destroyed before it. Without a GPU the game still runs, on the Null
             // device.
+            // Added: a graphics driver can crash in here, so the run log says that it starts.
+            stdRunLog_Write(STDRUNLOG_STATUS, "Opening the graphics device");
             std::unique_ptr<babylon::render::Device> pRenderDevice = babylon::render::createSdlGpuDevice(pWindow.get());
             if ( !pRenderDevice )
             {
@@ -428,6 +442,8 @@ int main(int argc, char** argv)
                 pRenderDevice   = babylon::render::createNullDevice(nullDesc);
             }
 
+            stdRunLog_WriteDevice(pRenderDevice->info()); // Added
+
             // Added: the game plays on miniaudio (ADR-0010). createMiniaudioDevice() always returns
             // a device, so it is a trial open() that tells whether miniaudio can start; when it
             // cannot, the run falls back to a Null device and plays silently. The sound driver
@@ -436,6 +452,7 @@ int main(int argc, char** argv)
             if ( !pAudioDevice || !pAudioDevice->open() )
             {
                 fprintf(stderr, "WARNING: Jones3D: miniaudio could not start, sound is silent!\n");
+                stdRunLog_Write(STDRUNLOG_WARNING, "miniaudio could not start, sound is silent"); // Added
                 pAudioDevice = babylon::audio::createNullDevice();
             }
 
@@ -466,6 +483,7 @@ int main(int argc, char** argv)
         JonesBabylon_ClearSetupRequested();
 
         fprintf(stderr, "Game data: running the setup again.\n");
+        stdRunLog_Write(STDRUNLOG_STATUS, "Game data: running the setup again."); // Added
 
         std::string setupUserDir;
         std::string setupDataDir;
