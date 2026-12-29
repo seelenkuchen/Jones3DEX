@@ -6,6 +6,8 @@
     crash. `log.mode` 2 now adds more detail to the same file.
   - Fixed: two graphics errors that could crash the game are now handled: a Vulkan driver that runs out of descriptor
     sets, and a Direct3D 12 frame with very many texture changes. No reported crash is confirmed to come from them.
+  - Fixed: another possible crash on Direct3D 12 is now handled: the graphics card can't provide a buffer for shader
+    values. No reported crash is confirmed to come from it.
   - Fixed: large dark squares piled up behind the raft instead of its wake (#49). The packages now contain the
     wake's two files, and without them the original ripples are drawn.
   - Changed: when the graphics card stops responding, the game now says so in a message, names the log file and closes,
