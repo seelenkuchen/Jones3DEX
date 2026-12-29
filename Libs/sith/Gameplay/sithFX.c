@@ -25,6 +25,8 @@
 
 #include <stdlib.h>
 
+#define SITHFX_WAKERIPPLESPRITE "wake_ripple.spr" // Added
+
 // Added: Standalone builds have no retail executable to hold these. *_ResetGlobals sets the starting values.
 int sithFX_g_lastChalkMarkNum;
 SithThing* sithFX_g_aChalkMarks[10];
@@ -157,6 +159,11 @@ void sithFX_ResetGlobals(void)
     STD_COPYMEM(&sithFX_g_numChalkMarks, &sithFX_g_numChalkMarks_tmp, sizeof(sithFX_g_numChalkMarks));
 
     STD_ZEROMEM(&sithFX_g_aChalkMarks, sizeof(sithFX_g_aChalkMarks));
+
+    // Fixed: The wake sprite belongs to the static world, which every game run frees and loads again.
+    //        The game can run twice in one process (Options > Run setup again), so forget the old sprite.
+    sithFX_bWakeRippleLoaded = false;
+    sithFX_pWakeRippleSprite = NULL;
 }
 
 void sithFX_Reset(void)
@@ -680,8 +687,15 @@ void J3DAPI sithFX_CreateRaftWakeFX(SithThing* pThing)
         // Try replace sprite with wake ripple sprite
         if ( !sithFX_bWakeRippleLoaded )
         {
-            sithFX_pWakeRippleSprite = sithSprite_Load(sithWorld_g_pStaticWorld, "wake_ripple.spr");
+            sithFX_pWakeRippleSprite = sithSprite_Load(sithWorld_g_pStaticWorld, SITHFX_WAKERIPPLESPRITE);
             sithFX_bWakeRippleLoaded = true;
+
+            // Fixed: sithSprite_Load returns default.spr when the file is missing. Keep the original
+            //        ripple sprite then, instead of drawing the default sprite's dark squares.
+            if ( sithFX_pWakeRippleSprite && !streqi(sithFX_pWakeRippleSprite->aName, SITHFX_WAKERIPPLESPRITE) )
+            {
+                sithFX_pWakeRippleSprite = NULL;
+            }
         }
 
         float size = pThing->collide.movesize;

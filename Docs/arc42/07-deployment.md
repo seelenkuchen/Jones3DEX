@@ -68,6 +68,13 @@ files in `licenses/innoextract/`. The SMAA anti-aliasing shaders and precomputed
 their licence is under `licenses/smaa/` in both packages. The FidelityFX CAS sharpening shader is
 MIT-licensed too; its licence and provenance are under `licenses/cas/`.
 
+`Data/resource/` holds the two files of the raft's wake (`misc/spr/wake_ripple.spr` and
+`mat/gen_4sfx_wake_ripple.mat`). They come from OpenJones3D and are in no original archive. The folder is laid
+out like the game's `Resource` folder and is searched last (`JonesFile_SetBundledPath`), so a file in the
+player's own game data wins. Only files that no original archive has belong there; the rest of the repository's
+`Resources/` is not packaged. The `Jones3D.PackageFiles` test and the release workflow check that both files
+are in the packages.
+
 `cmake --install --component game` produces the tree both start from. The headless runner is a tools
 component and is not packaged. On Linux the same CPack setup can also make a
 `Jones3D_EX-<version>-linux-x86_64.tar.gz` for local checks; it is not a release artifact. No package

@@ -1,3 +1,7 @@
+## Unreleased
+  - Fixed: large dark squares piled up behind the raft instead of its wake (#49). The packages now contain the
+    wake's two files, and without them the original ripples are drawn.
+
 ## Jones3D EX 0.10.0
   - Changed: with the Modern keyboard style Indy runs by default and Left Shift is a slow walk:
     A and D step sideways and S walks backwards.

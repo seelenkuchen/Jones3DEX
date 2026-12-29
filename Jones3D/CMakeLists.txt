@@ -416,10 +416,26 @@ if (JONES3D_BUILD_TESTS)
             FAIL_REGULAR_EXPRESSION "could not create the SDL platform"
             TIMEOUT 60
         )
+
+        # Added: every package is made from the installed game component, so this checks that the
+        # shipped game files (Data/resource, #49) are in it.
+        add_test(NAME Jones3D.PackageFiles
+            COMMAND ${CMAKE_COMMAND}
+                "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+                "-DCONFIG=$<CONFIG>"
+                "-DSOURCE_DATA_DIR=${CMAKE_SOURCE_DIR}/Data"
+                "-DSTAGING_DIR=${CMAKE_CURRENT_BINARY_DIR}/package-files-check"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/Tests/CheckPackageFiles.cmake"
+        )
+        set_tests_properties(Jones3D.PackageFiles PROPERTIES
+            LABELS "unit;Jones3D"
+            TIMEOUT 120
+        )
     endif()
 endif()
 
-# Added: the committed UI assets (fonts, prompt PNGs, licenses) sit next to
+# Added: the committed UI assets (fonts, prompt PNGs, licenses) and, in Data/resource,
+# the game files no original archive has (#49) sit next to
 # the Babylon-column executables and the same tree installs next to them
 # (ADR-0031). The game finds it below FileSystem::basePath(), so a checkout
 # run needs no configuration path.
