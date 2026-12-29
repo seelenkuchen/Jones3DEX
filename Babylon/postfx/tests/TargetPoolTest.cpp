@@ -235,4 +235,19 @@ namespace
         pool.endFrame();
         CHECK(pool.textureCount() == 1);
     }
+
+    TEST_CASE("The target pool is silent on a lost device")
+    {
+        babylon::log::CaptureSink sink;
+        NullDevice device;
+        TargetPool pool(device);
+        device.loseAt(DriverCall::CreateTexture);
+
+        // Only the device's own line about the loss is logged.
+        CHECK(pool.acquire(16, 16, TextureFormat::Rgba8).isNull());
+        REQUIRE(device.isLost());
+        const std::size_t numRecords = sink.records().size();
+        CHECK(pool.acquire(16, 16, TextureFormat::Rgba8).isNull());
+        CHECK(sink.records().size() == numRecords);
+    }
 }

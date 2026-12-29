@@ -25,6 +25,10 @@ namespace babylon::postfx
     render::TextureHandle TargetPool::acquire(std::uint32_t width, std::uint32_t height,
         render::TextureFormat format)
     {
+        if ( m_device.isLost() )
+        {
+            return {};   // the device has logged why
+        }
         if ( width == 0 || height == 0 )
         {
             log::warning("postfx: target pool: bad target size {}x{}", width, height);

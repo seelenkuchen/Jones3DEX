@@ -44,7 +44,8 @@ namespace babylon::postfx
         TargetPool& operator=(const TargetPool&) = delete;
 
         // A null handle, with one warning, for a zero size, a depth format, a format the device
-        // can't sample and render, or a failed createTexture().
+        // can't sample and render, or a failed createTexture(). A lost device gets no
+        // warning.
         [[nodiscard]] render::TextureHandle acquire(std::uint32_t width, std::uint32_t height,
             render::TextureFormat format);
         void endFrame();
