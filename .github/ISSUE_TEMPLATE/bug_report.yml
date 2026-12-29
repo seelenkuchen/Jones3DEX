@@ -69,3 +69,18 @@ body:
         3. Up to 20 of the `frame-….bmp` pictures that show the problem. The highest numbers are the newest.
 
         The zip file will be public. It contains your savegame and pictures of the game. You can also attach a normal screenshot or a video instead.
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log files
+      description: |
+        Please attach both log files, especially after a crash or a frozen picture:
+
+        1. `JonesLog.txt` (the last run)
+        2. `JonesLog-previous.txt` (the run before it)
+
+        - Windows: `%APPDATA%\Jones3DEX`
+        - Linux: `~/.local/share/Jones3DEX`
+
+        Save them before you start the game again, because only the last two runs are kept. Your user name and home folder are left out, but the names of your saves can show. The files will be public.
