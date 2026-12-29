@@ -1,0 +1,189 @@
+Skip a D3D12 draw when its uniform buffer can't be created
+
+SDL's D3D12 backend didn't check whether it got a uniform buffer. When the
+device was lost or out of memory, pushing uniform data wrote through a null
+pointer, and a draw or dispatch read one. Now the slot stays empty, and draws
+and dispatches that need it are skipped until a buffer is there again. A
+buffer that couldn't be mapped goes back to its pool, and one that couldn't be
+created no longer leaks a little memory.
+
+For SDL 3.4.18 (still wrong in 3.4.22). An altered version of SDL source
+code, under SDL's zlib license; the changes are marked "Altered by Babylon".
+
+diff --git a/src/gpu/d3d12/SDL_gpu_d3d12.c b/src/gpu/d3d12/SDL_gpu_d3d12.c
+index 3bfbcdeb9902..1c1bfe19628b 100644
+--- a/src/gpu/d3d12/SDL_gpu_d3d12.c
++++ b/src/gpu/d3d12/SDL_gpu_d3d12.c
+@@ -4606,6 +4606,8 @@ static void D3D12_INTERNAL_TrackUniformBuffer(
+         uniformBuffer->buffer);
+ }
+ 
++static void D3D12_INTERNAL_ReturnUniformBufferToPool(D3D12Renderer *renderer, D3D12UniformBuffer *uniformBuffer); // Altered by Babylon
++
+ static D3D12UniformBuffer *D3D12_INTERNAL_AcquireUniformBufferFromPool(
+     D3D12CommandBuffer *commandBuffer)
+ {
+@@ -4631,6 +4633,7 @@ static D3D12UniformBuffer *D3D12_INTERNAL_AcquireUniformBufferFromPool(
+             D3D12_BUFFER_TYPE_UNIFORM,
+             NULL);
+         if (!uniformBuffer->buffer) {
++            SDL_free(uniformBuffer); // Altered by Babylon: it leaked
+             SDL_UnlockMutex(renderer->acquireUniformBufferLock);
+             return NULL;
+         }
+@@ -4646,6 +4649,13 @@ static D3D12UniformBuffer *D3D12_INTERNAL_AcquireUniformBufferFromPool(
+         0,
+         NULL,
+         (void **)&uniformBuffer->buffer->mapPointer);
++    // Altered by Babylon: the command buffer doesn't track it yet, so it was lost
++    if (FAILED(res)) {
++        uniformBuffer->buffer->mapPointer = NULL;
++        SDL_LockMutex(renderer->acquireUniformBufferLock);
++        D3D12_INTERNAL_ReturnUniformBufferToPool(renderer, uniformBuffer);
++        SDL_UnlockMutex(renderer->acquireUniformBufferLock);
++    }
+     CHECK_D3D12_ERROR_AND_RETURN("Failed to map buffer pool!", NULL);
+ 
+     D3D12_INTERNAL_TrackUniformBuffer(commandBuffer, uniformBuffer);
+@@ -4701,6 +4711,11 @@ static void D3D12_INTERNAL_PushUniformData(
+         return;
+     }
+ 
++    // Altered by Babylon: without a buffer the slot stays empty, and draws that need it are skipped
++    if (uniformBuffer == NULL) {
++        return;
++    }
++
+     blockSize =
+         D3D12_INTERNAL_Align(
+             length,
+@@ -4714,11 +4729,9 @@ static void D3D12_INTERNAL_PushUniformData(
+             NULL);
+         uniformBuffer->buffer->mapPointer = NULL;
+ 
++        // Altered by Babylon: this can fail, then the slot becomes empty. The offsets are already 0.
+         uniformBuffer = D3D12_INTERNAL_AcquireUniformBufferFromPool(commandBuffer);
+ 
+-        uniformBuffer->drawOffset = 0;
+-        uniformBuffer->writeOffset = 0;
+-
+         if (shaderStage == SDL_GPU_SHADERSTAGE_VERTEX) {
+             commandBuffer->vertexUniformBuffers[slotIndex] = uniformBuffer;
+         } else if (shaderStage == SDL_GPU_SHADERSTAGE_FRAGMENT) {
+@@ -4728,6 +4741,11 @@ static void D3D12_INTERNAL_PushUniformData(
+         } else {
+             SDL_LogError(SDL_LOG_CATEGORY_GPU, "Unrecognized shader stage!");
+         }
++
++        // Altered by Babylon
++        if (uniformBuffer == NULL) {
++            return;
++        }
+     }
+ 
+     uniformBuffer->drawOffset = uniformBuffer->writeOffset;
+@@ -5313,6 +5331,30 @@ static void D3D12_INTERNAL_BindGraphicsResources(
+     }
+ }
+ 
++// Altered by Babylon: false when a uniform buffer the shader reads couldn't be created. The draw or
++// dispatch has to be skipped then: reading an unset or null root descriptor can reset the device.
++static bool D3D12_INTERNAL_HasUniformBuffers(
++    D3D12UniformBuffer **uniformBuffers,
++    Uint32 count)
++{
++    for (Uint32 i = 0; i < count; i += 1) {
++        if (uniformBuffers[i] == NULL) {
++            return false;
++        }
++    }
++    return true;
++}
++
++// Altered by Babylon
++static bool D3D12_INTERNAL_HasGraphicsUniformBuffers(
++    D3D12CommandBuffer *commandBuffer)
++{
++    D3D12GraphicsPipeline *pipeline = commandBuffer->currentGraphicsPipeline;
++
++    return D3D12_INTERNAL_HasUniformBuffers(commandBuffer->vertexUniformBuffers, pipeline->header.num_vertex_uniform_buffers) &&
++        D3D12_INTERNAL_HasUniformBuffers(commandBuffer->fragmentUniformBuffers, pipeline->header.num_fragment_uniform_buffers);
++}
++
+ static void D3D12_DrawIndexedPrimitives(
+     SDL_GPUCommandBuffer *commandBuffer,
+     Uint32 numIndices,
+@@ -5322,6 +5364,12 @@ static void D3D12_DrawIndexedPrimitives(
+     Uint32 firstInstance)
+ {
+     D3D12CommandBuffer *d3d12CommandBuffer = (D3D12CommandBuffer *)commandBuffer;
++
++    // Altered by Babylon
++    if (!D3D12_INTERNAL_HasGraphicsUniformBuffers(d3d12CommandBuffer)) {
++        return;
++    }
++
+     D3D12_INTERNAL_BindGraphicsResources(d3d12CommandBuffer);
+ 
+     ID3D12GraphicsCommandList_DrawIndexedInstanced(
+@@ -5341,6 +5389,12 @@ static void D3D12_DrawPrimitives(
+     Uint32 firstInstance)
+ {
+     D3D12CommandBuffer *d3d12CommandBuffer = (D3D12CommandBuffer *)commandBuffer;
++
++    // Altered by Babylon
++    if (!D3D12_INTERNAL_HasGraphicsUniformBuffers(d3d12CommandBuffer)) {
++        return;
++    }
++
+     D3D12_INTERNAL_BindGraphicsResources(d3d12CommandBuffer);
+ 
+     ID3D12GraphicsCommandList_DrawInstanced(
+@@ -5360,6 +5414,11 @@ static void D3D12_DrawPrimitivesIndirect(
+     D3D12CommandBuffer *d3d12CommandBuffer = (D3D12CommandBuffer *)commandBuffer;
+     D3D12Buffer *d3d12Buffer = ((D3D12BufferContainer *)buffer)->activeBuffer;
+ 
++    // Altered by Babylon
++    if (!D3D12_INTERNAL_HasGraphicsUniformBuffers(d3d12CommandBuffer)) {
++        return;
++    }
++
+     D3D12_INTERNAL_BindGraphicsResources(d3d12CommandBuffer);
+ 
+     ID3D12GraphicsCommandList_ExecuteIndirect(
+@@ -5383,6 +5442,11 @@ static void D3D12_DrawIndexedPrimitivesIndirect(
+     D3D12CommandBuffer *d3d12CommandBuffer = (D3D12CommandBuffer *)commandBuffer;
+     D3D12Buffer *d3d12Buffer = ((D3D12BufferContainer *)buffer)->activeBuffer;
+ 
++    // Altered by Babylon
++    if (!D3D12_INTERNAL_HasGraphicsUniformBuffers(d3d12CommandBuffer)) {
++        return;
++    }
++
+     D3D12_INTERNAL_BindGraphicsResources(d3d12CommandBuffer);
+ 
+     ID3D12GraphicsCommandList_ExecuteIndirect(
+@@ -5853,6 +5917,11 @@ static void D3D12_DispatchCompute(
+ {
+     D3D12CommandBuffer *d3d12CommandBuffer = (D3D12CommandBuffer *)commandBuffer;
+ 
++    // Altered by Babylon
++    if (!D3D12_INTERNAL_HasUniformBuffers(d3d12CommandBuffer->computeUniformBuffers, d3d12CommandBuffer->currentComputePipeline->header.numUniformBuffers)) {
++        return;
++    }
++
+     D3D12_INTERNAL_BindComputeResources(d3d12CommandBuffer);
+     ID3D12GraphicsCommandList_Dispatch(
+         d3d12CommandBuffer->graphicsCommandList,
+@@ -5869,6 +5938,11 @@ static void D3D12_DispatchComputeIndirect(
+     D3D12CommandBuffer *d3d12CommandBuffer = (D3D12CommandBuffer *)commandBuffer;
+     D3D12Buffer *d3d12Buffer = ((D3D12BufferContainer *)buffer)->activeBuffer;
+ 
++    // Altered by Babylon
++    if (!D3D12_INTERNAL_HasUniformBuffers(d3d12CommandBuffer->computeUniformBuffers, d3d12CommandBuffer->currentComputePipeline->header.numUniformBuffers)) {
++        return;
++    }
++
+     D3D12_INTERNAL_BindComputeResources(d3d12CommandBuffer);
+     ID3D12GraphicsCommandList_ExecuteIndirect(
+         d3d12CommandBuffer->graphicsCommandList,
