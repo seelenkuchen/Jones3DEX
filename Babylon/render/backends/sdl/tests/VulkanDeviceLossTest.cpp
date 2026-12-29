@@ -411,7 +411,9 @@ TEST_CASE("Vulkan: a device lost while presenting ends without a wait")
         lose(test.losesIn);
         for ( int i = 0; i < 100 && !gDriver.lost; ++i )
         {
-            CHECK(fixture.present() == !gDriver.lost);
+            // Present first: the call is what changes the driver's state.
+            const bool presented = fixture.present();
+            CHECK(presented == !gDriver.lost);
         }
         REQUIRE(gDriver.lost);
         fixture.checkOneError();
