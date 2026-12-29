@@ -329,6 +329,23 @@ TEST_CASE("Vulkan: the first call that finds the device lost is the last one to 
             [](Device&, const LossScene& scene) { return !scene.clear(); } },
         { "submit, starting the command buffer", BeginCommandBuffer,
             [](Device&, const LossScene& scene) { return !scene.clear(); } },
+        // More than the uniform buffers that SDL makes with the device hold.
+        { "submit, a uniform buffer", CreateBuffer,
+            [](Device& device, const LossScene& scene)
+            {
+                const std::vector<std::byte> uniforms(kMaxUniformBytes);
+                CommandList list = device.beginFrame();
+                PassDesc pass;
+                pass.colorTargets.push_back(ColorAttachment{ scene.texture(), 0, LoadOp::Clear,
+                    StoreOp::Store, ClearColor{} });
+                REQUIRE(list.beginPass(pass));
+                for ( int i = 0; i < 1000; ++i )
+                {
+                    list.pushUniforms(ShaderStage::Vertex, 0, uniforms);
+                }
+                REQUIRE(list.endPass());
+                return !device.submit(list);
+            } },
         { "createTexture, its image", CreateImage,
             [](Device& device, const LossScene&) { return device.createTexture(kLargeTexture).isNull(); } },
         // Not here: a texture whose vkAllocateMemory fails. SDL 3.4.18 destroys

@@ -4,169 +4,33 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 // The driver runs out of Vulkan descriptor sets: SDL has to skip the draw
-// and go on (the first patch in cmake/sdl-patches). Linux with the fetched, static
-// SDL only: the linker sends SDL's calls of SDL_LoadFunction_REAL to
-// __wrap_SDL_LoadFunction_REAL below (render/CMakeLists.txt), which puts
-// failing versions of three Vulkan functions between SDL and the driver.
+// and go on (the first patch in cmake/sdl-patches).
 
 #include <babylon/render/Buffer.h>
 #include <babylon/render/CommandList.h>
 #include <babylon/render/Device.h>
 #include <babylon/render/Handle.h>
 #include <babylon/render/Sampler.h>
-#include <babylon/render/SdlGpuDevice.h>
 #include <babylon/render/Texture.h>
 
 #include <babylon/log/CaptureSink.h>
 
 #include "../../../tests/ShaderDrawHelpers.h"
-#include "GpuRequirement.h"
-#include "KeepGpuDriverLoaded.h"
+#include "FaultyVulkanDriver.h"
 
 #include <doctest.h>
 
-#include <SDL3/SDL_loadso.h>
-#include <SDL3/SDL_log.h>
-
-#include <array>
 #include <cstdint>
-#include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
-
-extern "C" SDL_FunctionPointer __real_SDL_LoadFunction_REAL(SDL_SharedObject* object, const char* name);
-extern "C" SDL_FunctionPointer __wrap_SDL_LoadFunction_REAL(SDL_SharedObject* object, const char* name);
 
 namespace
 {
     using babylon::log::CaptureSink;
     using namespace babylon::render;
+    using namespace babylon::render::test;
     using namespace babylon::render::test::shaderdraw;
-
-    // The Vulkan functions involved, with every handle and struct as void*:
-    // they are only passed on.
-    static_assert(sizeof(void*) == 8, "Vulkan handles are pointers only on 64-bit systems");
-    using GetProcAddr = SDL_FunctionPointer (*)(void* parent, const char* name);
-    using CreatePool = std::int32_t (*)(void* device, const void* info, const void* allocator, void** pool);
-    using DestroyPool = void (*)(void* device, void* pool, const void* allocator);
-    using AllocateSets = std::int32_t (*)(void* device, const void* info, void** sets);
-
-    constexpr std::int32_t kOutOfDeviceMemory = -2;     // VK_ERROR_OUT_OF_DEVICE_MEMORY
-    constexpr int kForever = 1 << 30;
-
-    // Lets the first `after` calls through and fails the next `failures`.
-    struct Fault
-    {
-        int after = 0;
-        int failures = 0;
-        int calls = 0;
-
-        bool fails()
-        {
-            const int call = calls++;
-            return call >= after && call - after < failures;
-        }
-    };
-
-    struct Driver
-    {
-        GetProcAddr getInstanceProcAddr = nullptr;
-        GetProcAddr getDeviceProcAddr = nullptr;
-        CreatePool createPool = nullptr;
-        DestroyPool destroyPool = nullptr;
-        AllocateSets allocateSets = nullptr;
-
-        Fault poolFault;
-        Fault setFault;
-        int livePools = 0;
-    };
-    Driver gDriver;
-
-    std::int32_t createPool(void* device, const void* info, const void* allocator, void** pool)
-    {
-        if ( gDriver.poolFault.fails() )
-        {
-            return kOutOfDeviceMemory;
-        }
-        const std::int32_t result = gDriver.createPool(device, info, allocator, pool);
-        gDriver.livePools += result == 0 ? 1 : 0;
-        return result;
-    }
-
-    void destroyPool(void* device, void* pool, const void* allocator)
-    {
-        gDriver.livePools -= pool != nullptr ? 1 : 0;
-        gDriver.destroyPool(device, pool, allocator);
-    }
-
-    std::int32_t allocateSets(void* device, const void* info, void** sets)
-    {
-        return gDriver.setFault.fails() ? kOutOfDeviceMemory : gDriver.allocateSets(device, info, sets);
-    }
-
-    // Keeps the driver's function in real and returns the one above for it.
-    template <typename Function>
-    SDL_FunctionPointer replace(SDL_FunctionPointer function, Function& real, Function replacement)
-    {
-        if ( function == nullptr )
-        {
-            return nullptr;
-        }
-        real = reinterpret_cast<Function>(function);
-        return reinterpret_cast<SDL_FunctionPointer>(replacement);
-    }
-
-    SDL_FunctionPointer getDeviceProcAddr(void* device, const char* name)
-    {
-        const SDL_FunctionPointer function = gDriver.getDeviceProcAddr(device, name);
-        if ( std::strcmp(name, "vkCreateDescriptorPool") == 0 )
-        {
-            return replace(function, gDriver.createPool, &createPool);
-        }
-        if ( std::strcmp(name, "vkDestroyDescriptorPool") == 0 )
-        {
-            return replace(function, gDriver.destroyPool, &destroyPool);
-        }
-        if ( std::strcmp(name, "vkAllocateDescriptorSets") == 0 )
-        {
-            return replace(function, gDriver.allocateSets, &allocateSets);
-        }
-        return function;
-    }
-
-    SDL_FunctionPointer getInstanceProcAddr(void* instance, const char* name)
-    {
-        const SDL_FunctionPointer function = gDriver.getInstanceProcAddr(instance, name);
-        return std::strcmp(name, "vkGetDeviceProcAddr") == 0
-            ? replace(function, gDriver.getDeviceProcAddr, &getDeviceProcAddr) : function;
-    }
-
-    // Collects SDL's own log lines while it lives.
-    class SdlLog
-    {
-    public:
-        SdlLog()
-        {
-            SDL_GetLogOutputFunction(&m_previous, &m_previousData);
-            SDL_SetLogOutputFunction([](void* lines, int, SDL_LogPriority, const char* message)
-            {
-                static_cast<std::vector<std::string>*>(lines)->push_back(message);
-            }, &lines);
-        }
-        ~SdlLog()
-        {
-            SDL_SetLogOutputFunction(m_previous, m_previousData);
-        }
-        SdlLog(const SdlLog&) = delete;
-        SdlLog& operator=(const SdlLog&) = delete;
-
-        std::vector<std::string> lines;
-
-    private:
-        SDL_LogOutputFunction m_previous = nullptr;
-        void* m_previousData = nullptr;
-    };
 
     // Draws the target's left half and then its right half in one pass, with
     // everything bound once before the first draw.
@@ -229,32 +93,6 @@ namespace
         BufferHandle m_storage;
         PipelineHandle m_pipeline;
     };
-
-    // A device whose driver calls go through gDriver, reset; null without a
-    // GPU (skipped, or failed with BABYLON_REQUIRE_GPU=1).
-    std::unique_ptr<Device> createFaultyDevice(const CaptureSink& sink)
-    {
-        test::keepGpuDriverLoaded();
-        gDriver = Driver{};
-        std::unique_ptr<Device> device = createSdlGpuDevice(nullptr);
-        if ( device == nullptr )
-        {
-            test::noGpuDevice("no GPU device: " + joined(sink));
-            return nullptr;
-        }
-        // Else SDL found its functions another way and these tests check nothing.
-        REQUIRE(gDriver.createPool != nullptr);
-        REQUIRE(gDriver.destroyPool != nullptr);
-        REQUIRE(gDriver.allocateSets != nullptr);
-        return device;
-    }
-}
-
-extern "C" SDL_FunctionPointer __wrap_SDL_LoadFunction_REAL(SDL_SharedObject* object, const char* name)
-{
-    const SDL_FunctionPointer function = __real_SDL_LoadFunction_REAL(object, name);
-    return std::strcmp(name, "vkGetInstanceProcAddr") == 0
-        ? replace(function, gDriver.getInstanceProcAddr, &getInstanceProcAddr) : function;
 }
 
 TEST_CASE("Vulkan: a draw without a descriptor set is skipped and the next one is drawn")

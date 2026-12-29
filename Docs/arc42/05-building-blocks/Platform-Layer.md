@@ -354,7 +354,6 @@ What SDL GPU 3.4.18 still leaves open, because the first call that meets a hung 
 | SDL call | On a card that hangs |
 |---|---|
 | `SDL_WaitAndAcquireGPUSwapchainTexture`, `SDL_WaitForGPUFences` (readback), `SDL_SetGPUSwapchainParameters`, `SDL_WaitForGPUIdle` | Block until the driver gives the device up. Windows does that after about two seconds by default; a driver that never does blocks the game for good |
-| `SDL_PushGPU*UniformData` and binding a pipeline, on Vulkan | Crashes when the device is lost between the last successful call and this one: SDL uses the uniform buffer it could not create. On Direct3D 12 our [SDL patch 0003](../09-decisions/ADR-0017-babylon-toolchain-and-dependencies.md#sdl3-patches) skips the draws instead |
 | `SDL_CreateGPUTexture` on Vulkan | Destroys the image twice when it gets no memory, also without a loss |
 | `SDL_MapGPUTransferBuffer` of a download buffer on Direct3D 12 | Ignores the driver's error and returns an undefined pointer |
 | `SDL_CreateWindow` after the loss | Can crash, because the lost device still listens to the old window's resize events. The game creates no window after a loss |
