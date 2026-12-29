@@ -14,3 +14,6 @@ Libs/std/General/Tests/tv/stdStrTable/long_lines.tbl whitespace=-blank-at-eol
 
 # Test vectors are byte-exact on every checkout: the parsers' expectations depend on the line ends.
 **/Tests/tv/** -text
+
+# Patches apply byte for byte, and their context lines may end in a space.
+*.patch -text -whitespace

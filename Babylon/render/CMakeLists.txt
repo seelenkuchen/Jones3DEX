@@ -36,15 +36,22 @@ if (TARGET babylon_render_tests)
                 tests/shaders/textured.vert.hlsl tests/shaders/textured.frag.hlsl
                 tests/shaders/twotargets.frag.hlsl tests/shaders/storage.frag.hlsl
                 tests/shaders/shadowcast.vert.hlsl tests/shaders/shadowcast.frag.hlsl
-                tests/shaders/shadowreceive.frag.hlsl)
+                tests/shaders/shadowreceive.frag.hlsl
+                tests/shaders/storage3.frag.hlsl)
         target_sources(babylon_render_tests PRIVATE tests/ShaderDescTest.cpp
             tests/ShaderDrawTest.cpp tests/ShadowDrawTest.cpp
-            tests/UnfilledSlotTest.cpp)
+            tests/UnfilledSlotTest.cpp tests/ManyBindingsTest.cpp)
 
-        # Puts Vulkan functions that report a lost device between the static
-        # SDL and the driver; GNU ld and lld only.
+        # Puts failing Vulkan functions between the static SDL and the driver;
+        # GNU ld and lld only. The two tests replace the same SDL function, so
+        # the one for a lost device is a program of its own.
         get_property(sdl3_source GLOBAL PROPERTY BABYLON_SDL3_SOURCE_DIR)
         if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND sdl3_source)
+            target_sources(babylon_render_tests PRIVATE
+                backends/sdl/tests/VulkanDescriptorFailureTest.cpp)
+            target_link_options(babylon_render_tests PRIVATE
+                "LINKER:--wrap=SDL_LoadFunction_REAL")
+
             add_executable(babylon_render_loss_tests
                 backends/sdl/tests/VulkanDeviceLossTest.cpp)
             target_link_libraries(babylon_render_loss_tests PRIVATE babylon_render

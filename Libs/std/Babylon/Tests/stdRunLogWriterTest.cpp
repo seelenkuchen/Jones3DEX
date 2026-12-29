@@ -2,9 +2,9 @@
 // several threads at once.
 #include <unity_fixture.h>
 
-#include <cstdio>
 #include <filesystem>
 #include <format>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -257,12 +257,16 @@ TEST(stdRunLogWriter, ThreadsNeverMixTheirLines)
     {
         int thread = -1;
         int number = -1;
+        std::string word;
+        std::istringstream text(line.substr(line.find(']') + 1));
         if ( stdRunLogTest_Count(line, "from before the log was open were dropped") == 1 )
         {
-            TEST_ASSERT_EQUAL_INT(1, sscanf(line.c_str(), "[%*f] warning: %zu messages", &numDropped));
+            text >> word >> numDropped; // "warning: 12 messages ..."
+            TEST_ASSERT_FALSE(text.fail());
             continue;
         }
-        TEST_ASSERT_EQUAL_INT(2, sscanf(line.c_str(), "[%*f] info: thread %d line %d", &thread, &number));
+        text >> word >> word >> thread >> word >> number; // "info: thread 1 line 2 end"
+        TEST_ASSERT_FALSE(text.fail());
         TEST_ASSERT_TRUE(line.ends_with(std::format("info: thread {} line {} end", thread, number)));
         TEST_ASSERT_TRUE(thread >= 0 && thread < kNumThreads);
         TEST_ASSERT_TRUE(number > lastLine[static_cast<size_t>(thread)]);
