@@ -192,6 +192,11 @@ int J3DAPI stdDisplay_Open(size_t deviceNum)
     return 1;
 }
 
+bool stdDisplay_IsDeviceLost(void)
+{
+    return stdBabylon_IsRenderDeviceLost();
+}
+
 bool stdDisplay_IsOpen(void)
 {
     return stdDisplay_state.bOpen;
@@ -282,7 +287,8 @@ int stdDisplay_Update(void)
     int result = 0;
     if ( !stdRenderBabylon_PresentFrame() )
     {
-        if ( !stdDisplay_state.bPresentErrorLogged )
+        // A lost device has logged why; the run ends now.
+        if ( !stdDisplay_state.bPresentErrorLogged && !stdBabylon_IsRenderDeviceLost() )
         {
             STDLOG_ERROR("Error when presenting the frame.\n");
             stdDisplay_state.bPresentErrorLogged = true;
@@ -322,8 +328,8 @@ int stdDisplay_Update(void)
 
 void J3DAPI stdDisplay_Refresh(int bReload)
 {
-    // stdDisplayDX9.c reset a lost device here. A render device is never lost, so there is nothing
-    // to reload.
+    // stdDisplayDX9.c reset a lost device here. A lost render device doesn't come back (Device.h), so
+    // there is nothing to reload.
     J3D_UNUSED(bReload);
 }
 

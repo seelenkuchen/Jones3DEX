@@ -143,7 +143,8 @@ can't be written, the game runs without it.
 - **Lines** start with the seconds since the start of the program. A message that keeps coming is written once and
   then counted: `(repeated 57 more times) ...`. The last line is `The game closed without a crash.`; when it is
   missing, the game crashed, was stopped from outside or is still running. A fatal error the game reports itself also
-  ends without it.
+  ends without it. When the graphics card stops responding, the last line is
+  `The game closed because the graphics card stopped responding.`
 - **Size:** at most 2 MB (2,000,000 bytes) per file, so about 4 MB for both. When the file is full, the first 256 KB
   and the newest 800 KB stay, and a line between them says how many lines were dropped. If the first graphics error
   was one of them, it is repeated there. A line longer than about 4000 bytes is cut.

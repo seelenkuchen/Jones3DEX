@@ -137,6 +137,11 @@ void StdRunLogSession::Open(const std::string& userDir)
     }
 }
 
+void stdRunLog_Close(const char* pLastLine)
+{
+    Writer().Close(pLastLine);
+}
+
 extern "C" void J3DAPI stdRunLog_Write(StdRunLogLevel level, const char* pText)
 {
     // A Babylon record on its way through the game log: the sink above already has it.

@@ -114,3 +114,15 @@ honors the whole contract, and contract tests that run against every backend
 - Contract tests cover the new fields on Null and SDL GPU, and a shader-draw test renders a depth-only
   caster into one layer of a D32F array, samples it through a comparison sampler, and shows a second
   pipeline whose depth bias moves the caster behind the reference.
+
+## Amendment (2026-12-29): a lost device
+
+- `Device::isLost()` and `Device::lossReason()` report a graphics card that stopped responding, was reset or was taken
+  away. The first call that finds out logs one error; every later call fails at once, silently and without the driver.
+  The reason is text for logs, so no caller branches on a backend's codes.
+- The check is in the shared, non-virtual entry points, so both backends behave the same. `NullDevice::loseAt()` lets a
+  test choose the call that loses the device.
+- A lost SDL GPU device is given up, not released: SDL's release functions wait for the GPU without a time limit.
+- Creating the device again was left out. Every texture, buffer, pipeline and target of the game would have to be built
+  again, and the same work could hang the card again. The game tells the player and closes
+  ([Platform-Layer.md](../05-building-blocks/Platform-Layer.md#lost-graphics-card)).

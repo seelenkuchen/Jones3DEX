@@ -48,6 +48,18 @@ namespace babylon::render
     // Returns nullptr and logs one warning when no GPU device can be created
     // (no Vulkan, Direct3D 12 or Metal driver), when SDL video can't start,
     // or when the window can't be claimed. The caller owns the device.
+    //
+    // Loss: a call that fails with the driver's code for a lost device
+    // (VK_ERROR_DEVICE_LOST; on Direct3D 12 removed, hung, reset or driver
+    // internal error) loses the device, also while it is being created: then
+    // a lost device is returned rather than nullptr. Destroying a lost device
+    // leaves it, its memory and the window's swapchain to the end of the
+    // process, because SDL can only free them by waiting for the GPU. SDL has
+    // no time limit for its waits: when the graphics card hangs, a call can
+    // still block until the driver gives up on it.
+    // After a device with a window was lost, create no other window in this
+    // process: SDL still sends the resize events of the old one to the lost
+    // device, which crashes when a new window gets the old one's address.
     std::unique_ptr<Device> createSdlGpuDevice(platform::Window* window);
 
 }

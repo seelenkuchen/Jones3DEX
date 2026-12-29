@@ -200,7 +200,8 @@ namespace
         const bool bDrawsBackBuffer = stdRenderBabylon_DrawsBackBuffer(list);
         if ( !stdRenderBabylon_state.pDevice->submit(list) )
         {
-            if ( !stdRenderBabylon_state.bSubmitFrameRefused )
+            // A lost device has logged why; the run ends now.
+            if ( !stdRenderBabylon_state.bSubmitFrameRefused && !stdRenderBabylon_state.pDevice->isLost() )
             {
                 STDLOG_ERROR("stdRenderBabylon_SubmitFrame: the device refused the frame.\n");
                 stdRenderBabylon_state.bSubmitFrameRefused = true;
@@ -330,7 +331,7 @@ bool stdRenderBabylon_RenderPresentToTexture(render::TextureHandle target,
 
     if ( !stdRenderBabylon_state.pDevice->submit(list) )
     {
-        if ( !stdRenderBabylon_state.bCaptureSubmitRefused )
+        if ( !stdRenderBabylon_state.bCaptureSubmitRefused && !stdRenderBabylon_state.pDevice->isLost() )
         {
             STDLOG_ERROR("stdRenderBabylon_RenderPresentToTexture: the device refused the frame.\n");
             stdRenderBabylon_state.bCaptureSubmitRefused = true;

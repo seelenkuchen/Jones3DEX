@@ -377,6 +377,7 @@ if (J3D_PLATFORM_BABYLON)
         "JonesControlInvertTest.cpp"
         "JonesControlDefaultRunTest.cpp"
         "JonesQuickWhipKeyboardTest.cpp"
+        "JonesDeviceLostGameTest.cpp"
     )
 endif()
 
@@ -394,6 +395,7 @@ if (J3D_PLATFORM_BABYLON)
         JONES3D_CONTROL_INVERT_TEST
         JONES3D_CONTROL_DEFAULTRUN_TEST
         JONES3D_QUICKWHIP_KEYBOARD_TEST
+        JONES3D_DEVICE_LOST_TEST
         # Added: keep Unity's malloc/free macros out of C++: inline STL code compiled here would
         # share one COMDAT with production and free CRT memory through unity_free, corrupting the
         # heap in Release.

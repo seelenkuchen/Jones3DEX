@@ -45,6 +45,21 @@ namespace babylon::render
         SetViewport, SetScissor, BindVertexBuffer, BindIndexBuffer, BindTexture, PushUniforms,
         Draw, DrawIndexed, CopyTexture, UpdateBuffer, BindStorageBuffer, FrameSubmitted>;
 
+    // The calls that need a driver, where a Null device can be told to lose
+    // itself (NullDevice::loseAt()).
+    enum class DriverCall
+    {
+        CreateTexture,
+        UploadTexture,
+        ReadTexture,
+        CreateBuffer,
+        UploadBuffer,
+        ReadBuffer,
+        CreateSampler,
+        CreatePipeline,
+        Submit,
+    };
+
     // How a Null device is made.
     struct NullDeviceDesc
     {
@@ -98,7 +113,21 @@ namespace babylon::render
         // every field the caller set, anisotropy included.
         std::optional<SamplerDesc> samplerDesc(SamplerHandle sampler) const;
 
+        // Lets the device be lost, for tests of what its callers do then: in
+        // the next call of that kind which passes the shared checks, or, with
+        // after above 0, once that many more of them have worked. A later
+        // loseAt() replaces an earlier one that hasn't happened yet.
+        void loseAt(DriverCall call, std::uint32_t after = 0);
+
+        // How many calls have reached the device's own code since creation:
+        // those a real device would pass to its driver, destroys included.
+        // Stays the same once the device is lost.
+        std::uint64_t driverCalls() const;
+
     private:
+        // Counts a call of that kind; true when the device is lost in it.
+        bool losesIn(DriverCall call, const char* name);
+
         const TextureDesc* findTexture(TextureHandle texture) const override;
         const BufferDesc* findBuffer(BufferHandle buffer) const override;
         bool hasSampler(SamplerHandle sampler) const override;

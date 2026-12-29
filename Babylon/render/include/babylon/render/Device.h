@@ -113,6 +113,19 @@ namespace babylon::render
     // - A resource may be destroyed right after the submit of a list that
     //   uses it; the backend keeps what the GPU still needs.
     //
+    // A device can be lost while it is in use: the graphics card stopped
+    // responding, was reset or was taken away, and nothing more can be drawn
+    // or read back. Any call that needs the driver can be the one to find
+    // out. It then logs one babylon::log::error line with the reason instead
+    // of its warning and fails, and from there on isLost() is true for good.
+    // A lost device never reaches the driver again and never waits for it:
+    // every call that would need it fails at once and logs nothing, destroys
+    // do nothing, and beginFrame() still returns a list, which submit()
+    // refuses. A failure that leaves the device usable, such as too little
+    // memory or a minimised window, is not a loss. There is no way back: let
+    // the device go. Its destructor is safe, but may leave what it owns to the
+    // end of the process where the driver can't be trusted to free it.
+    //
     // Destroy every handle's resource or let the device go: destroying the
     // device frees all of them. Not thread-safe: call from one thread.
     class Device
@@ -120,11 +133,26 @@ namespace babylon::render
     public:
         virtual ~Device() = default;
 
+        // True once the device was lost, as described above.
+        bool isLost() const
+        {
+            return m_lost;
+        }
+
+        // Which call found the device lost and what the driver said about it,
+        // as in the logged line; for logs and reports, never for branching.
+        // Empty while the device isn't lost.
+        const std::string& lossReason() const
+        {
+            return m_lossReason;
+        }
+
         virtual const DeviceInfo& info() const = 0;
 
         // True when textures of format can be created with every flag in
         // usage. False for a depth format with ColorTarget usage, a color
-        // format with DepthTarget usage, and anything the device lacks.
+        // format with DepthTarget usage, and anything the device lacks. A lost
+        // device supports nothing.
         virtual bool supportsFormat(TextureFormat format, TextureUsage usage) const = 0;
 
         // The present modes this device offers. A device without a swapchain
@@ -139,7 +167,7 @@ namespace babylon::render
         // records mode when presentModeSupport() offers it. A mode it does not
         // offer logs one warning, stores Vsync and returns false; a device
         // without a swapchain accepts Vsync and Immediate and presents nothing
-        // either way.
+        // either way. A lost device returns false and keeps its mode.
         virtual bool setPresentMode(PresentMode mode) = 0;
 
         // Creates a texture; its contents are undefined until uploaded,
@@ -215,9 +243,16 @@ namespace babylon::render
         // updateBuffer of a stale buffer or past its end is dropped the same
         // way. The rest executes in order, and true is returned. The list is
         // consumed either way: false is returned, with one warning from the
-        // backend, when the backend could not submit it (for example a lost
-        // device or no command buffer).
+        // backend, when the backend could not submit it (for example no
+        // command buffer), and without one by a device that was lost before.
+        // When the device is lost during the submit, the rest of the list is
+        // not executed.
         [[nodiscard]] bool submit(CommandList& list);
+
+    protected:
+        // For the backend: call found the device lost, and reason is what the
+        // driver said. Logs the one error line. Only the first call counts.
+        void markLost(const char* call, const std::string& reason);
 
     private:
         // Lookups of live resources: nullptr (false) for null and stale
@@ -227,9 +262,10 @@ namespace babylon::render
         virtual bool hasSampler(SamplerHandle sampler) const = 0;
         virtual const PipelineDesc* findPipeline(PipelineHandle pipeline) const = 0;
 
-        // Called only with arguments that passed the shared checks and with
-        // live handles. A create or upload the backend refuses logs its own
-        // one warning and returns the null handle or false.
+        // Called only with arguments that passed the shared checks, with live
+        // handles and while the device isn't lost. A create or upload the
+        // backend refuses logs its own one warning, or calls markLost(), and
+        // returns the null handle or false.
         virtual TextureHandle doCreateTexture(const TextureDesc& desc) = 0;
         virtual void doDestroyTexture(TextureHandle texture) = 0;
         virtual bool doUploadTexture(TextureHandle texture, const TextureRegion& region,
@@ -259,6 +295,9 @@ namespace babylon::render
         // are consumed either way); true otherwise, including when there is
         // nothing to present (a headless device or a minimised window).
         virtual bool doSubmit(std::vector<Command> commands, bool drawsToSwapchain) = 0;
+
+        bool m_lost = false;
+        std::string m_lossReason;
     };
 
 }

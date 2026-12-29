@@ -8,6 +8,7 @@
 #include <Jones3D/Main/JonesMain.h>
 #include <Jones3D/Main/JonesMainSys.h>
 #include <Jones3D/Platform/Babylon/JonesBabylon.h>
+#include <Jones3D/Platform/Babylon/JonesDeviceLost.h>
 
 #include <babylon/platform/Platform.h>
 
@@ -50,6 +51,13 @@ extern "C" int JonesMainSys_ShowFatalMessage(const char* pText, const char* pTit
     // same in every run.
     fprintf(stderr, "%s: %s%s\n", pTitle ? pTitle : "", pText ? pText : "",
         bIconStop ? " [Fatal]" : "");
+
+    // Added: without the graphics card this error only follows from its loss, so the player gets that
+    // message, and the process ends here: the caller would stop in the debugger break next.
+    if ( JonesDeviceLost_Report() )
+    {
+        JonesDeviceLost_EndProcess();
+    }
 
     // Added: the windowed run also shows the native box, like the error dialogs before rendering
     // works. The headless run has no game window, so it keeps the stderr line only.

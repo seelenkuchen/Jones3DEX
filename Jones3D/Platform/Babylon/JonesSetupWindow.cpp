@@ -1298,6 +1298,13 @@ namespace
                     static_cast<void>(painter.end());
                 }
             }
+
+            if ( pDevice->isLost() )
+            {
+                wizard.RequestCancel(); // only an install that is running
+                result = JonesSetupResult::DeviceLost;
+                bDone = true;
+            }
         };
 
         wizard.SetPump([&frame]() { frame(true); });

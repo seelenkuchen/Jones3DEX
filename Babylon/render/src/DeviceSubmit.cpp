@@ -118,6 +118,15 @@ namespace
 
     bool Device::submit(CommandList& list)
     {
+        if ( m_lost )
+        {
+            if ( list.m_device == this )
+            {
+                list.m_commands.clear();
+                list.m_submitted = true;
+            }
+            return false;
+        }
         if ( list.m_device != this )
         {
             log::warning("render: submit: the command list belongs to another device");

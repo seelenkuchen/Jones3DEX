@@ -195,6 +195,8 @@ set(JONES3D_NULL_MAINSYS_SOURCE
 # executables and the UI tests.
 set(JONES3D_BABYLON_MAINSYS_SOURCE
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesBabylonMainSys.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesDeviceLost.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesDeviceLost.h"
 )
 
 # Added: the weapon wheel's platform input reader. The Null column uses the Null reader (no

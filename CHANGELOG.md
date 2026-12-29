@@ -6,6 +6,9 @@
     crash. `log.mode` 2 now adds more detail to the same file.
   - Fixed: large dark squares piled up behind the raft instead of its wake (#49). The packages now contain the
     wake's two files, and without them the original ripples are drawn.
+  - Changed: when the graphics card stops responding, the game now says so in a message, names the log file and closes,
+    instead of crashing or freezing in most cases. Progress since the last save is lost. This doesn't prevent the
+    graphics card from failing.
 
 ## Jones3D EX 0.10.0
   - Changed: with the Modern keyboard style Indy runs by default and Left Shift is a slow walk:

@@ -7,6 +7,7 @@
 
 #include "SdlGpuConvert.h"
 #include "SdlGpuDeviceImpl.h"
+#include "SdlGpuDeviceLoss.h"
 
 #include <babylon/log/Log.h>
 #include <babylon/platform/SdlPlatform.h>
@@ -94,12 +95,22 @@ namespace babylon::render::sdl
     SdlGpuDevice::~SdlGpuDevice()
     {
         // Wait for the frames still in flight before their resources go.
-        while ( !m_inFlight.empty() )
+        while ( !isLost() && !m_inFlight.empty() )
         {
             SDL_GPUFence* const fence = m_inFlight.front();
-            SDL_WaitForGPUFences(m_device, true, &fence, 1);
-            SDL_ReleaseGPUFence(m_device, fence);
+            if ( !SDL_WaitForGPUFences(m_device, true, &fence, 1) )
+            {
+                reportFailure("~Device", "SDL_WaitForGPUFences failed");
+            }
+            release(fence);
             m_inFlight.pop_front();
+        }
+        // SDL's video subsystem stays up with a lost device: it holds the
+        // driver library, whose threads may still run.
+        if ( isLost() )
+        {
+            abandonDevice(m_device);
+            return;
         }
         m_textures.forEach([this](SdlTexture& t) { SDL_ReleaseGPUTexture(m_device, t.texture); });
         m_buffers.forEach([this](SdlBuffer& b) { SDL_ReleaseGPUBuffer(m_device, b.buffer); });
@@ -123,6 +134,10 @@ namespace babylon::render::sdl
 
     bool SdlGpuDevice::supportsFormat(TextureFormat format, TextureUsage usage) const
     {
+        if ( isLost() )
+        {
+            return false;
+        }
         if ( isDepthFormat(format) ? hasUsage(usage, TextureUsage::ColorTarget)
             : hasUsage(usage, TextureUsage::DepthTarget) )
         {
@@ -152,6 +167,10 @@ namespace babylon::render::sdl
 
     bool SdlGpuDevice::setPresentMode(PresentMode mode)
     {
+        if ( isLost() )
+        {
+            return false;
+        }
         if ( !m_presentModeSupport.supports(mode) )
         {
             log::warning("render: setPresentMode: {} is not supported, using vsync",
@@ -162,8 +181,11 @@ namespace babylon::render::sdl
         }
         if ( !applyPresentMode(mode) )
         {
-            log::warning("render: setPresentMode: {} failed: {}", presentModeName(mode),
-                SDL_GetError());
+            reportFailure("setPresentMode", std::string(presentModeName(mode)) + " failed");
+            if ( isLost() )
+            {
+                return false;
+            }
             static_cast<void>(applyPresentMode(PresentMode::Vsync));
             m_presentMode = PresentMode::Vsync;
             return false;
@@ -228,8 +250,7 @@ namespace babylon::render::sdl
         SDL_GPUTexture* const texture = SDL_CreateGPUTexture(m_device, &create);
         if ( texture == nullptr )
         {
-            log::warning("render: createTexture: SDL_CreateGPUTexture failed: {}",
-                SDL_GetError());
+            reportFailure("createTexture", "SDL_CreateGPUTexture failed");
             return {};
         }
         const std::optional<TextureHandle> handle = m_textures.insert(SdlTexture{ desc, texture });
@@ -302,8 +323,7 @@ namespace babylon::render::sdl
         SDL_GPUBuffer* const buffer = SDL_CreateGPUBuffer(m_device, &create);
         if ( buffer == nullptr )
         {
-            log::warning("render: createBuffer: SDL_CreateGPUBuffer failed: {}",
-                SDL_GetError());
+            reportFailure("createBuffer", "SDL_CreateGPUBuffer failed");
             return {};
         }
         const std::optional<BufferHandle> handle = m_buffers.insert(SdlBuffer{ desc, buffer });
@@ -382,8 +402,7 @@ namespace babylon::render::sdl
         SDL_GPUSampler* const sampler = SDL_CreateGPUSampler(m_device, &create);
         if ( sampler == nullptr )
         {
-            log::warning("render: createSampler: SDL_CreateGPUSampler failed: {}",
-                SDL_GetError());
+            reportFailure("createSampler", "SDL_CreateGPUSampler failed");
             return {};
         }
         const std::optional<SamplerHandle> handle = m_samplers.insert(SdlSampler{ sampler });
@@ -418,8 +437,8 @@ namespace babylon::render::sdl
         SDL_GPUShader* const result = SDL_CreateGPUShader(m_device, &create);
         if ( result == nullptr )
         {
-            log::warning("render: createPipeline: the {} shader was refused: {}",
-                stage == SDL_GPU_SHADERSTAGE_VERTEX ? "vertex" : "fragment", SDL_GetError());
+            reportFailure("createPipeline", stage == SDL_GPU_SHADERSTAGE_VERTEX
+                ? "the vertex shader was refused" : "the fragment shader was refused");
         }
         return result;
     }
@@ -435,7 +454,7 @@ namespace babylon::render::sdl
             createShader(desc.fragmentShader, SDL_GPU_SHADERSTAGE_FRAGMENT);
         if ( fragment == nullptr )
         {
-            SDL_ReleaseGPUShader(m_device, vertex);
+            release(vertex);
             return {};
         }
 
@@ -508,12 +527,11 @@ namespace babylon::render::sdl
 
         SDL_GPUGraphicsPipeline* const pipeline = SDL_CreateGPUGraphicsPipeline(m_device, &create);
         // The pipeline keeps what it needs of the shaders.
-        SDL_ReleaseGPUShader(m_device, vertex);
-        SDL_ReleaseGPUShader(m_device, fragment);
+        release(vertex);
+        release(fragment);
         if ( pipeline == nullptr )
         {
-            log::warning("render: createPipeline: SDL_CreateGPUGraphicsPipeline failed: {}",
-                SDL_GetError());
+            reportFailure("createPipeline", "SDL_CreateGPUGraphicsPipeline failed");
             return {};
         }
         const std::optional<PipelineHandle> handle =
@@ -558,8 +576,7 @@ namespace babylon::render::sdl
         SDL_GPUTransferBuffer* const transfer = SDL_CreateGPUTransferBuffer(m_device, &create);
         if ( transfer == nullptr )
         {
-            log::warning("render: {}: SDL_CreateGPUTransferBuffer failed: {}", call,
-                SDL_GetError());
+            reportFailure(call, "SDL_CreateGPUTransferBuffer failed");
         }
         return transfer;
     }
@@ -575,9 +592,8 @@ namespace babylon::render::sdl
         void* const mapped = SDL_MapGPUTransferBuffer(m_device, transfer, false);
         if ( mapped == nullptr )
         {
-            log::warning("render: {}: SDL_MapGPUTransferBuffer failed: {}", call,
-                SDL_GetError());
-            SDL_ReleaseGPUTransferBuffer(m_device, transfer);
+            reportFailure(call, "SDL_MapGPUTransferBuffer failed");
+            release(transfer);
             return false;
         }
         std::memcpy(mapped, data.data(), data.size());
@@ -586,9 +602,8 @@ namespace babylon::render::sdl
         SDL_GPUCommandBuffer* const commands = SDL_AcquireGPUCommandBuffer(m_device);
         if ( commands == nullptr )
         {
-            log::warning("render: {}: SDL_AcquireGPUCommandBuffer failed: {}", call,
-                SDL_GetError());
-            SDL_ReleaseGPUTransferBuffer(m_device, transfer);
+            reportFailure(call, "SDL_AcquireGPUCommandBuffer failed");
+            release(transfer);
             return false;
         }
         SDL_GPUCopyPass* const pass = SDL_BeginGPUCopyPass(commands);
@@ -597,11 +612,10 @@ namespace babylon::render::sdl
         const bool submitted = SDL_SubmitGPUCommandBuffer(commands);
         if ( !submitted )
         {
-            log::warning("render: {}: SDL_SubmitGPUCommandBuffer failed: {}", call,
-                SDL_GetError());
+            reportFailure(call, "SDL_SubmitGPUCommandBuffer failed");
         }
         // Released once the GPU is done with it.
-        SDL_ReleaseGPUTransferBuffer(m_device, transfer);
+        release(transfer);
         return submitted;
     }
 
@@ -617,9 +631,8 @@ namespace babylon::render::sdl
         SDL_GPUCommandBuffer* const commands = SDL_AcquireGPUCommandBuffer(m_device);
         if ( commands == nullptr )
         {
-            log::warning("render: {}: SDL_AcquireGPUCommandBuffer failed: {}", call,
-                SDL_GetError());
-            SDL_ReleaseGPUTransferBuffer(m_device, transfer);
+            reportFailure(call, "SDL_AcquireGPUCommandBuffer failed");
+            release(transfer);
             return {};
         }
         SDL_GPUCopyPass* const pass = SDL_BeginGPUCopyPass(commands);
@@ -628,32 +641,36 @@ namespace babylon::render::sdl
         SDL_GPUFence* const fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
         if ( fence == nullptr )
         {
-            log::warning("render: {}: submitting the download failed: {}", call,
-                SDL_GetError());
-            SDL_ReleaseGPUTransferBuffer(m_device, transfer);
+            reportFailure(call, "submitting the download failed");
+            release(transfer);
             return {};
         }
-        const bool waited = SDL_WaitForGPUFences(m_device, true, &fence, 1);
-        SDL_ReleaseGPUFence(m_device, fence);
-        if ( !waited )
+        if ( !SDL_WaitForGPUFences(m_device, true, &fence, 1) )
         {
-            log::warning("render: {}: waiting for the download failed: {}", call,
-                SDL_GetError());
-            SDL_ReleaseGPUTransferBuffer(m_device, transfer);
+            reportFailure(call, "waiting for the download failed");
+            release(fence);
+            release(transfer);
+            return {};
+        }
+        release(fence);
+        // Losing the device ends that wait too, on Direct3D 12 without an
+        // error. SDL would then map the buffer to a pointer it never set.
+        if ( const std::optional<std::string> answer = askForDeviceLoss(m_device) )
+        {
+            markLost(call, "waiting for the download ended: " + *answer);
             return {};
         }
         const void* const mapped = SDL_MapGPUTransferBuffer(m_device, transfer, false);
         if ( mapped == nullptr )
         {
-            log::warning("render: {}: SDL_MapGPUTransferBuffer failed: {}", call,
-                SDL_GetError());
-            SDL_ReleaseGPUTransferBuffer(m_device, transfer);
+            reportFailure(call, "SDL_MapGPUTransferBuffer failed");
+            release(transfer);
             return {};
         }
         const auto* const first = static_cast<const std::byte*>(mapped);
         std::vector<std::byte> bytes(first, first + size);
         SDL_UnmapGPUTransferBuffer(m_device, transfer);
-        SDL_ReleaseGPUTransferBuffer(m_device, transfer);
+        release(transfer);
         return bytes;
     }
 
@@ -746,11 +763,11 @@ namespace
         {
             if ( !SDL_ClaimWindowForGPUDevice(device, sdlWindow) )
             {
-                log::warning("render: createSdlGpuDevice: claiming the window failed: {}",
-                    SDL_GetError());
-                SDL_DestroyGPUDevice(device);
-                SDL_QuitSubSystem(SDL_INIT_VIDEO);
-                return nullptr;
+                // Without the window, which isn't this device's. Its
+                // destructor cleans up, or leaves a lost device alone.
+                auto unclaimed = std::make_unique<SdlGpuDevice>(device, nullptr, std::move(info));
+                unclaimed->reportFailure("createSdlGpuDevice", "claiming the window failed");
+                return unclaimed->isLost() ? std::move(unclaimed) : nullptr;
             }
             const SDL_GPUTextureFormat sdlFormat = SDL_GetGPUSwapchainTextureFormat(device, sdlWindow);
             const std::optional<TextureFormat> format = fromSdlSwapchain(sdlFormat);

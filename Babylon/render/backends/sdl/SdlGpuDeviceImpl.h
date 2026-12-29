@@ -27,6 +27,7 @@
 #include <deque>
 #include <functional>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace babylon::render::sdl
@@ -78,7 +79,23 @@ namespace babylon::render::sdl
 
         bool setPresentMode(PresentMode mode) override;
 
+        // After an SDL call failed, with its text still in SDL_GetError():
+        // logs the one warning "call: what: the text", or marks the device
+        // lost when that is the reason (SdlGpuDeviceLoss.h). A caller that
+        // could go on after its warning checks isLost() first.
+        void reportFailure(const char* call, const std::string& what);
+
     private:
+        // For SDL's recording calls, which return nothing: true, with the
+        // device marked lost, when one of them left the text of a lost device
+        // in SDL_GetError(). Cheap enough for every pass and pipeline.
+        bool lostSilently(const char* call);
+
+        // Releases for the paths a loss can take: a lost device isn't called.
+        void release(SDL_GPUTransferBuffer* transfer);
+        void release(SDL_GPUFence* fence);
+        void release(SDL_GPUShader* shader);
+
         bool applyPresentMode(PresentMode mode);
 
         const TextureDesc* findTexture(TextureHandle texture) const override;

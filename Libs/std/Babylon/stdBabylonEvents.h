@@ -38,6 +38,9 @@ const std::vector<babylon::platform::Event>& stdBabylonEvents_LastEvents();
 // True while a quit or game-window close request is recorded and has not been taken. A modal
 // screen loop uses it to close its screen without consuming the request, so the game still sees
 // the WM_QUIT after the screen returns.
+// A lost render device (stdBabylon_IsRenderDeviceLost) counts as such a request, here and in
+// TakeQuitRequest, and stays one after it is taken: every loop that ends when the window closes, in
+// the game, a menu, a cutscene or while loading, then also ends when nothing can be drawn any more.
 bool stdBabylonEvents_PeekQuitRequest();
 
 // True once for each recorded quit or close request (the WM_QUIT the window adapter reports).

@@ -160,6 +160,7 @@ static void runAllTests(void)
     RUN_TEST_GROUP(stdRunLogRepeats);
     RUN_TEST_GROUP(stdRunLogRedact);
     RUN_TEST_GROUP(stdRunLogWriter);
+    RUN_TEST_GROUP(stdRunLogLastLine);
     RUN_TEST_GROUP(stdRunLogBabylon);
 }
 

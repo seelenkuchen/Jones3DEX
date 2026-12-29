@@ -187,9 +187,10 @@ extern "C" int J3DAPI jonesConfig_ShowMessageDialog(tSysWindow hWnd, const char*
     const std::string text  = JonesUiContext_ResolveString(pText);
 
     StdBabylonContext* pContext = stdBabylon_GetContext();
-    if ( !pContext || !pContext->pWindow )
+    if ( !pContext || !pContext->pWindow || stdBabylon_IsRenderDeviceLost() )
     {
-        // Headless: answer the Null stub's cancel value, log the text and never block.
+        // Headless: answer the Null stub's cancel value, log the text and never block. Also without
+        // the graphics card: the run ends with a message of its own (JonesDeviceLost.h).
         fprintf(stderr, "%s: %s\n", title.c_str(), text.c_str());
         return kJonesDialogCancel;
     }
@@ -219,9 +220,10 @@ extern "C" int J3DAPI jonesConfig_ShowDialogInsertCD(tSysWindow hWnd, intptr_t d
     }
 
     StdBabylonContext* pContext = stdBabylon_GetContext();
-    if ( !pContext || !pContext->pWindow )
+    if ( !pContext || !pContext->pWindow || stdBabylon_IsRenderDeviceLost() )
     {
-        // Headless: the Null stub is silent and answers the quit value; nothing blocks.
+        // Headless: the Null stub is silent and answers the quit value; nothing blocks. The same
+        // without the graphics card.
         return kJonesDialogCancel;
     }
 
