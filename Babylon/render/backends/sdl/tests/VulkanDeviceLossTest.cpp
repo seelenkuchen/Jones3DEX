@@ -14,9 +14,12 @@
 // A program of its own, because a lost device is never freed and because only
 // one file of a program can define the wrapper.
 
+#include <babylon/render/Buffer.h>
 #include <babylon/render/CommandList.h>
 #include <babylon/render/Device.h>
+#include <babylon/render/Handle.h>
 #include <babylon/render/Pipeline.h>
+#include <babylon/render/Sampler.h>
 #include <babylon/render/SdlGpuDevice.h>
 #include <babylon/render/Texture.h>
 #include <babylon/shaders/babylon_render_loss_tests.h>
@@ -358,10 +361,39 @@ TEST_CASE("Vulkan: the first call that finds the device lost is the last one to 
         // SDL's text says only that it could not bind memory.
         { "createBuffer, its memory", AllocateMemory,
             [](Device& device, const LossScene&) { return device.createBuffer(kLargeBuffer).isNull(); } },
-        { "uploadTexture, at the queue", QueueSubmit,
+        // Uploads wait for whatever sends them, and that call finds the loss.
+        { "submit, sending an upload", QueueSubmit,
             [&texels](Device& device, const LossScene& scene)
             {
-                return !device.uploadTexture(scene.texture(), 0, texels);
+                REQUIRE(device.uploadTexture(scene.texture(), 0, texels));
+                return !scene.clear();
+            } },
+        { "submit, starting the uploads", BeginCommandBuffer,
+            [&texels](Device& device, const LossScene& scene)
+            {
+                REQUIRE(device.uploadTexture(scene.texture(), 0, texels));
+                return !scene.clear();
+            } },
+        { "readTexture, sending an upload", QueueSubmit,
+            [&texels](Device& device, const LossScene& scene)
+            {
+                REQUIRE(device.uploadTexture(scene.texture(), 0, texels));
+                return device.readTexture(scene.texture(), 0).empty();
+            } },
+        { "uploadBuffer, sending all it can hold", QueueSubmit,
+            [&texels](Device& device, const LossScene& scene)
+            {
+                const std::vector<std::byte> bytes(64u << 20);
+                const BufferHandle buffer = device.createBuffer(kLargeBuffer);
+                REQUIRE(device.uploadTexture(scene.texture(), 0, texels));
+                return !device.uploadBuffer(buffer, 0, bytes);
+            } },
+        // The upload is never sent, and its transfer buffer is left alone.
+        { "createSampler, with an upload pending", CreateSampler,
+            [&texels](Device& device, const LossScene& scene)
+            {
+                REQUIRE(device.uploadTexture(scene.texture(), 0, texels));
+                return device.createSampler(SamplerDesc{}).isNull();
             } },
         { "uploadTexture, its transfer buffer", CreateBuffer,
             [&texels](Device& device, const LossScene& scene)
@@ -516,6 +548,22 @@ TEST_CASE("Vulkan: too little memory is not a lost device")
     CHECK(gDriver.failsIn == kNoFunction);
     CHECK_FALSE(device.isLost());
     fixture.sink.clear();
+
+    // Uploads that can't be sent are lost, but the frame behind them runs.
+    const std::vector<std::byte> texels(64);
+    for ( const Function function : { BeginCommandBuffer, QueueSubmit } )
+    {
+        INFO(kNames[function]);
+        REQUIRE(device.uploadTexture(scene.texture(), 0, texels));
+        CHECK(fixture.sink.records().empty());
+        gDriver.failsIn = function;
+        CHECK(scene.clear());
+        REQUIRE(fixture.sink.records().size() == 1);
+        CHECK(fixture.sink.records()[0].level == Level::Warning);
+        CHECK(fixture.sink.records()[0].message.find("VK_ERROR_OUT_OF_DEVICE_MEMORY") != std::string::npos);
+        CHECK_FALSE(device.isLost());
+        fixture.sink.clear();
+    }
 
     CHECK_FALSE(device.createTexture(kLargeTexture).isNull());
     CHECK(scene.useEverything() == 0);

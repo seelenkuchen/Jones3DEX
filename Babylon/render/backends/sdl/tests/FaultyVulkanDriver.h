@@ -3,8 +3,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// A Vulkan driver that runs out of memory when a test says so, for the tests
-// of the patches in cmake/sdl-patches. Linux with the fetched, static SDL
+// A Vulkan driver that runs out of memory when a test says so and counts what
+// is asked of it, for the tests of the patches in cmake/sdl-patches and of the
+// uploads. Linux with the fetched, static SDL
 // only: the linker sends SDL's calls of SDL_LoadFunction_REAL to
 // FaultyVulkanDriver.cpp (render/CMakeLists.txt), which puts failing versions
 // of some Vulkan functions between SDL and the driver.
@@ -41,7 +42,8 @@ namespace babylon::render::test
         }
     };
 
-    // What fails, with VK_ERROR_OUT_OF_DEVICE_MEMORY, and what is still alive.
+    // What fails, with VK_ERROR_OUT_OF_DEVICE_MEMORY, what is still alive, and
+    // how much was asked for.
     struct DriverState
     {
         Fault poolFault;            // vkCreateDescriptorPool
@@ -49,9 +51,16 @@ namespace babylon::render::test
         Fault memoryFault;          // vkAllocateMemory
         Fault uniformBufferFault;   // vkCreateBuffer for uniform data only ...
         bool failBinding = false;   // ... or the vkBindBufferMemory after it
+        Fault transferBufferFault;  // vkCreateBuffer for transfer buffers only
+        Fault endFault;             // vkEndCommandBuffer, the first step of a submit
 
         int livePools = 0;
         int liveUniformBuffers = 0;
+        int liveTransferBuffers = 0;
+
+        // Made or called so far; a test may set them back.
+        int transferBuffers = 0;
+        int queueSubmits = 0;       // vkQueueSubmit
     };
     extern DriverState gDriver;
 

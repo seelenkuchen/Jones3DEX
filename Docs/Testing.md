@@ -547,10 +547,11 @@ swapchain are not compared.
 
 #### 🧪 Babylon Render Contract Tests
 
-Four files in `Babylon/render/tests/` run the same `Device` contract against the Null device (also one
-without B4G4R4A4 support) and the headless SDL GPU device: `RenderContractTest.cpp` (device, present modes,
-command lists and submit), `TextureContractTest.cpp`, `BufferContractTest.cpp` (buffers and samplers) and
-`PassContractTest.cpp`. `RenderContractHelpers.h` lists the backends. `NullDeviceTest.cpp` covers the Null
+Five files in `Babylon/render/tests/` run the same `Device` contract against the Null device (also one
+without B4G4R4A4 support) and the headless SDL GPU device: `RenderContractTest.cpp` (device, present
+modes, command lists and submit), `TextureContractTest.cpp`, `BufferContractTest.cpp` (buffers and
+samplers), `PassContractTest.cpp` and `UploadContractTest.cpp` (order and lifetime of uploads).
+`RenderContractHelpers.h` lists the backends. `NullDeviceTest.cpp` covers the Null
 backend's record and `SdlGpuDeviceTest.cpp` the SDL GPU device's driver, formats and swapchain; CTest runs
 them as `babylon.render`. The SDL GPU cases need a Vulkan device: on Linux CI that is Mesa's lavapipe from
 the `mesa-vulkan-drivers` package, and `SDL_VIDEO_DRIVER=offscreen` (set by the test properties) lets SDL
@@ -577,6 +578,8 @@ texts count as a lost device. `VulkanDeviceLossTest.cpp` is a program of its own
 its versions of some Vulkan functions between SDL and the driver, they answer `VK_ERROR_DEVICE_LOST`, and the test counts
 the driver calls and waits that follow (none). It is built on 64-bit Linux with the fetched SDL only and skips like the
 other SDL GPU cases. Direct3D 12 has no such test; there only the error texts are checked.
+`VulkanUploadBatchTest.cpp`, part of `babylon.render` on the same systems, counts the queue submits and transfer buffers
+that loading many textures takes, and lets sending the uploads fail.
 
 `Babylon/uirender/tests/RenderPainterTest.cpp` covers the `uirender` module (ADR-0033). Against the Null
 device it checks that quads sharing a texture and clip become one `Draw`, that the clip stack sets the

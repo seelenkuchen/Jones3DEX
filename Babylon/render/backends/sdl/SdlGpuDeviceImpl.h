@@ -10,6 +10,7 @@
 #pragma once
 
 #include "../../src/HandlePool.h"
+#include "SdlGpuUploadBatch.h"
 
 #include <babylon/render/Buffer.h>
 #include <babylon/render/CommandList.h>
@@ -85,16 +86,20 @@ namespace babylon::render::sdl
         // could go on after its warning checks isLost() first.
         void reportFailure(const char* call, const std::string& what);
 
-    private:
-        // For SDL's recording calls, which return nothing: true, with the
-        // device marked lost, when one of them left the text of a lost device
-        // in SDL_GetError(). Cheap enough for every pass and pipeline.
-        bool lostSilently(const char* call);
+        // A transfer buffer of size bytes, or nullptr after one warning.
+        SDL_GPUTransferBuffer* createTransferBuffer(const char* call, std::size_t size,
+            SDL_GPUTransferBufferUsage usage);
 
         // Releases for the paths a loss can take: a lost device isn't called.
         void release(SDL_GPUTransferBuffer* transfer);
         void release(SDL_GPUFence* fence);
         void release(SDL_GPUShader* shader);
+
+    private:
+        // For SDL's recording calls, which return nothing: true, with the
+        // device marked lost, when one of them left the text of a lost device
+        // in SDL_GetError(). Cheap enough for every pass and pipeline.
+        bool lostSilently(const char* call);
 
         bool applyPresentMode(PresentMode mode);
 
@@ -146,17 +151,9 @@ namespace babylon::render::sdl
 
         using CopyRecorder = std::function<void(SDL_GPUCopyPass*, SDL_GPUTransferBuffer*)>;
 
-        // A transfer buffer of size bytes, or nullptr after one warning.
-        SDL_GPUTransferBuffer* createTransferBuffer(const char* call, std::size_t size,
-            SDL_GPUTransferBufferUsage usage);
-
-        // Copies data into a transfer buffer and submits one copy pass that
-        // record fills from it. Ordered with submits by the GPU queue.
-        bool upload(const char* call, std::span<const std::byte> data, const CopyRecorder& record);
-
-        // Submits one copy pass that record fills into a transfer buffer of
-        // size bytes, waits for it and returns the bytes; empty after one
-        // warning on failure.
+        // Sends the pending uploads, then submits one copy pass that record
+        // fills into a transfer buffer of size bytes, waits for it and returns
+        // the bytes; empty after one warning on failure.
         std::vector<std::byte> download(const char* call, std::size_t size,
             const CopyRecorder& record);
 
@@ -165,6 +162,7 @@ namespace babylon::render::sdl
         DeviceInfo m_info;
         PresentModeSupport m_presentModeSupport;
         PresentMode m_presentMode = PresentMode::Vsync;
+        SdlGpuUploadBatch m_uploads;
         HandlePool<TextureTag, SdlTexture> m_textures;
         HandlePool<BufferTag, SdlBuffer> m_buffers;
         HandlePool<SamplerTag, SdlSampler> m_samplers;

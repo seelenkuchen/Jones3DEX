@@ -107,11 +107,20 @@ namespace babylon::render
     // - A stale handle (its resource was destroyed) is detected: the call
     //   logs one warning and does nothing. Destroying the null handle is a
     //   silent no-op.
-    // - Uploads take effect in submit order: a list submitted after an
-    //   upload sees the new contents, one submitted before it the old ones.
-    //   CommandList::updateBuffer() takes effect at its place in its list.
-    // - A resource may be destroyed right after the submit of a list that
-    //   uses it; the backend keeps what the GPU still needs.
+    // - Uploads take effect in call order: a later upload to the same place
+    //   wins, a list submitted after an upload sees the new contents, one
+    //   submitted before it the old ones, and a read sees every upload made
+    //   before it. CommandList::updateBuffer() takes effect at its place in
+    //   its list.
+    // - An upload copies its data at once, but the device may collect uploads
+    //   and send them to the GPU together, at the latest with the next submit
+    //   or read. True means that the upload was accepted. When sending fails
+    //   later, the call that sends them logs the one warning and all uploads
+    //   collected so far are lost: those places keep their old or undefined
+    //   contents. submit() then still executes its list, a read returns
+    //   nothing, and an upload returns false. The device stays usable.
+    // - A resource may be destroyed right after an upload to it or the submit
+    //   of a list that uses it; the backend keeps what the GPU still needs.
     //
     // A device can be lost while it is in use: the graphics card stopped
     // responding, was reset or was taken away, and nothing more can be drawn
@@ -188,10 +197,10 @@ namespace babylon::render
             std::span<const std::byte> data);
 
         // The contents of one mip level of a single-layer texture as
-        // uploadTexture() takes them, after every submitted list has finished
-        // (it waits for the GPU; for tests and screenshots, not per frame).
-        // Empty and one warning for a stale handle, a layered texture, a depth
-        // format or a mip out of range.
+        // uploadTexture() takes them, after every upload and submitted list
+        // has finished (it waits for the GPU; for tests and screenshots, not
+        // per frame). Empty and one warning for a stale handle, a layered
+        // texture, a depth format or a mip out of range.
         [[nodiscard]] std::vector<std::byte> readTexture(TextureHandle texture, std::uint32_t mip);
 
         // Creates a buffer; its contents are undefined until uploaded.
@@ -203,8 +212,8 @@ namespace babylon::render
         [[nodiscard]] bool uploadBuffer(BufferHandle buffer, std::uint32_t offset,
             std::span<const std::byte> data);
 
-        // size bytes at offset, after every submitted list has finished.
-        // Empty and one warning for size 0 or a range past the end.
+        // size bytes at offset, after every upload and submitted list has
+        // finished. Empty and one warning for size 0 or a range past the end.
         [[nodiscard]] std::vector<std::byte> readBuffer(BufferHandle buffer, std::uint32_t offset,
             std::uint32_t size);
 
@@ -293,7 +302,8 @@ namespace babylon::render
         // true when a pass targets the swapchain. Returns false after logging
         // one warning when the backend could not submit the commands (they
         // are consumed either way); true otherwise, including when there is
-        // nothing to present (a headless device or a minimised window).
+        // nothing to present (a headless device or a minimised window) and
+        // when only earlier uploads could not be sent.
         virtual bool doSubmit(std::vector<Command> commands, bool drawsToSwapchain) = 0;
 
         bool m_lost = false;

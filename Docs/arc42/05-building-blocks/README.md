@@ -134,10 +134,13 @@ without a display `SDL_VIDEO_DRIVER=offscreen` supplies a headless one. B4G4R4A4
 never a color target: Vulkan stores it with the components in other bits and SDL fixes that up only when
 sampling, so uploads, copies and readback keep the layout of `Texture.h`, but clears and draws would write
 the wrong bits. SDL GPU has no limit queries, so the backend reports fixed limits of 8192 texels and 128 MiB
-per buffer. Uploads and readbacks run in their own command buffers, ordered with submits; a readback waits
-for the GPU. Pipelines and draws are tested: `ShaderDrawTest.cpp` draws a triangle, a textured quad and
-depth-tested quads through the compiled shaders and compares the read-back image. The contract tests cover
-device info, texture and buffer creation and contents, clears, copies, buffer updates and the swapchain.
+per buffer. Uploads are collected (`SdlGpuUploadBatch.h`) and sent together in one command buffer: before the
+next submit or readback, or as soon as 16 MiB are staged. A submit for every mip level could run a level into
+the system's limits. An upload that fails only when it is sent logs its warning in the call that sends it. A
+readback runs in its own command buffer and waits for the GPU. Pipelines and draws are tested:
+`ShaderDrawTest.cpp` draws a triangle, a textured quad and depth-tested quads through the compiled shaders and
+compares the read-back image. The contract tests cover device info, texture and buffer creation and contents,
+the order of uploads, clears, copies, buffer updates and the swapchain.
 
 **Lost device.** When the graphics card stops responding, is reset or is taken away, the call that finds out logs one
 error with the driver's reason, and `Device::isLost()` stays true. After that the shared entry points fail at once,
