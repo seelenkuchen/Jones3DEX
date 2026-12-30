@@ -86,6 +86,10 @@ namespace babylon::input
         // the individual events.
         double mouseTravelX() const;
         double mouseTravelY() const;
+        // Sum of all horizontal wheel motion since the state was created,
+        // never cleared by beginFrame() or focus loss. X is positive to the
+        // right, like the individual events.
+        double wheelTravelX() const;
         // Sum of all vertical wheel motion since the state was created, never
         // cleared by beginFrame() or focus loss. Y is positive away from the
         // user, like the individual events.
@@ -164,6 +168,7 @@ namespace babylon::input
         float m_mouseDeltaY = 0.0f;
         double m_mouseTravelX = 0.0;
         double m_mouseTravelY = 0.0;
+        double m_wheelTravelX = 0.0;
         double m_wheelTravelY = 0.0;
         float m_wheelX = 0.0f;
         float m_wheelY = 0.0f;
