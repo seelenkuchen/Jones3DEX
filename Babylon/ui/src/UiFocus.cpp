@@ -386,19 +386,19 @@ namespace
         }
     }
 
-    void Ui::State::adjustSlider(detail::ScreenState& state, std::size_t index, int direction)
+    bool Ui::State::adjustSlider(detail::ScreenState& state, std::size_t index, int direction)
     {
         Slider* slider = detail::get<Slider>(state.screen.widgets[index]);
         if ( slider == nullptr )
         {
-            return;
+            return false;
         }
         double stored = 0.0;
         std::int64_t storedInt = 0;
         bool isInt = false;
         if ( !computeSliderChange(state, index, direction, stored, storedInt, isInt) )
         {
-            return;
+            return false;
         }
 
         bool applied = true;
@@ -418,21 +418,22 @@ namespace
             }
             events.emplace_back(ValueChanged{ state.id, index, stored });
         }
+        return applied;
     }
 
-    void Ui::State::adjustChoice(detail::ScreenState& state, std::size_t index, int direction)
+    bool Ui::State::adjustChoice(detail::ScreenState& state, std::size_t index, int direction)
     {
         Choice* choice = detail::get<Choice>(state.screen.widgets[index]);
         if ( choice == nullptr || choice->options.empty() )
         {
-            return;
+            return false;
         }
         const std::size_t current = currentChoiceIndex(*choice, state, index);
         const long next = std::clamp(static_cast<long>(current) + direction, 0L,
             static_cast<long>(choice->options.size()) - 1);
         if ( next == static_cast<long>(current) )
         {
-            return;
+            return false;
         }
 
         bool applied = true;
@@ -455,6 +456,7 @@ namespace
             events.emplace_back(ValueChanged{ state.id, index,
                 static_cast<std::int64_t>(next) });
         }
+        return applied;
     }
 
     void Ui::State::adjustHorizontal(detail::ScreenState& state, int direction)

@@ -454,9 +454,9 @@ struct Ui::State
     // like any other widget, so a pad without Tab reaches the widgets above and below it.
     void navigateVertical(detail::ScreenState& state, int direction);
 
-    void adjustSlider(detail::ScreenState& state, std::size_t index, int direction);
+    bool adjustSlider(detail::ScreenState& state, std::size_t index, int direction);
 
-    void adjustChoice(detail::ScreenState& state, std::size_t index, int direction);
+    bool adjustChoice(detail::ScreenState& state, std::size_t index, int direction);
 
     void adjustHorizontal(detail::ScreenState& state, int direction);
 

@@ -100,6 +100,11 @@ void Ui::update(double seconds)
     m_state->advancePointerRepeat(seconds);
 }
 
+void Ui::cancelPointerRepeat()
+{
+    m_state->cancelPointerRepeat();
+}
+
 ScreenId Ui::push(Screen screen)
 {
     if ( !m_state->validateScreen(screen) )

@@ -152,6 +152,11 @@ namespace babylon::ui
         // system's repeat flag instead.
         void update(double seconds);
 
+        // Stops a held slider sign or choice arrow from repeating. Pushing or replacing a screen
+        // already stops it; a game calls this when an action opens a message box or another
+        // blocking dialog outside the screen stack.
+        void cancelPointerRepeat();
+
         // Puts a copy of screen on top of the stack and returns its id. The
         // copy owns the widgets, so the argument may be destroyed at once.
         // Every bound widget is validated: a non-empty cvar name must name a

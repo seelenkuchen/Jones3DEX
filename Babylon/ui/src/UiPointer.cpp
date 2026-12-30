@@ -215,15 +215,19 @@ namespace babylon::ui
             }
             if ( hit.control != 0 )
             {
+                bool bChanged = false;
                 if ( detail::get<Slider>(widget) != nullptr )
                 {
-                    adjustSlider(*state, hit.widget, hit.control);
+                    bChanged = adjustSlider(*state, hit.widget, hit.control);
                 }
                 else
                 {
-                    adjustChoice(*state, hit.widget, hit.control);
+                    bChanged = adjustChoice(*state, hit.widget, hit.control);
                 }
-                startPointerRepeat(*state, hit.widget, hit.control);
+                if ( bChanged )
+                {
+                    startPointerRepeat(*state, hit.widget, hit.control);
+                }
             }
             return;
         }
