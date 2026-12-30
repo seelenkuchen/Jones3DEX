@@ -42,9 +42,9 @@ namespace
 
 extern "C" void JonesWeaponWheelInput_Reset(void)
 {
-    g_hasMouseTravel    = false;
-    g_hasWheelTravel    = false;
-    g_wheelRemainder    = 0.0;
+    g_hasMouseTravel = false;
+    g_hasWheelTravel = false;
+    g_wheelRemainder = 0.0;
 }
 
 extern "C" void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut)
@@ -61,10 +61,10 @@ extern "C" void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut)
     pOut->bSetButtonHeld = false;
     pOut->pageSteps      = 0;
     pOut->stickX         = 0.0f;
-    pOut->stickY      = 0.0f;
-    pOut->mouseDeltaX = 0.0;
-    pOut->mouseDeltaY = 0.0;
-    pOut->bFocused    = JonesMain_IsAppActive();
+    pOut->stickY         = 0.0f;
+    pOut->mouseDeltaX    = 0.0;
+    pOut->mouseDeltaY    = 0.0;
+    pOut->bFocused       = JonesMain_IsAppActive();
 
     stdBabylonEvents_Pump();
     const babylon::input::InputState& rInput = stdBabylonEvents_InputState();

@@ -90,3 +90,23 @@ builds and old saves must be unchanged.
   pressed again.
 - A use from the page reaches the simulation as one request on the next tick, so it cannot
   repeat.
+
+## Amendment (2026-12-30): the keyboard Health key and mouse reach the page (owner, issue #63)
+
+The healing page, the choice and the poison kit rule are no longer pad-only. They also work through
+the wheel's Health key part (the setting on, the Modern keyboard style and the fixed tick): holding
+the Health key for 200 ms opens the wheel on the healing page, a short tap heals at release, the
+mouse wheel switches between the pages with a 150 ms lock, the mouse points the places, releasing
+the Health key on the page uses the marked item, and the right mouse button sets or clears the marked
+item (also after Q opened the wheel on the weapons and the mouse wheel switched to the page).
+Releasing Q on the healing page uses the marked item by the same release rule.
+
+The set item carries the Health key's icon on a keyboard-opened wheel and the pad health icon on a
+pad-opened one; a keyboard-opened wheel whose `HEALTH` action is unbound on the keyboard shows no
+badge, and Automatic shows none either way. The keyboard hint lines show the right and middle mouse
+buttons instead of the pad health and lighter buttons. The opener is latched through the closing
+fade so the badge and hint icons do not swap during it.
+
+Decision 5 is superseded: the choice and the healing page count while either the wheel's pad part or
+its Health key part is active. The pad part, its bindings and its pick rules are unchanged, and
+Retail and QOL-off builds still keep the choice and the page inactive.

@@ -49,6 +49,13 @@ SithWeaponId J3DAPI sithQuickSelect_GetPreviousWeapon(SithThing* pThing);
 // NULL and non-player things. Changes no state.
 SithWeaponId J3DAPI sithQuickSelect_GetWeaponInHand(const SithThing* pThing);
 
+// Added: the weapon a tap of the draw/holster key draws, for the weapon wheel's Q badge: the
+// wheel weapon in hand if one is in hand, otherwise the machete while Indy is under water and
+// else the last player weapon the key selects. SITHWEAPON_NO_WEAPON for NULL and non-player
+// things, and the last weapon may be NO_WEAPON or not one of the wheel's places. Changes no
+// state.
+SithWeaponId J3DAPI sithQuickSelect_GetDrawWeapon(const SithThing* pThing);
+
 // Added: true when the lighter is the effective weapon in hand. Changes no state.
 bool J3DAPI sithQuickSelect_IsLighterInHand(const SithThing* pThing);
 

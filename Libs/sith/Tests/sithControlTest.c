@@ -574,7 +574,6 @@ TEST(sithControl, KeyboardKeyBindingQuerySeesOnlyKeyboardBindings)
     TEST_ASSERT_FALSE(sithControl_IsKeyboardKeyBound((size_t)-1));
 }
 
-
 static void sithControlTest_SetDeviceInput(int device, size_t joyButton, int bDown)
 {
     if ( device == SITHCONTROL_DEVICE_KEYBOARD )

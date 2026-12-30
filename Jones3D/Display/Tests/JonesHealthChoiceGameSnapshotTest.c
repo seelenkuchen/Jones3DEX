@@ -167,6 +167,11 @@ SithWeaponId J3DAPI sithWeapon_QueryWeaponSelect(const SithThing* pThing, int bN
     return SITHWEAPON_NO_WEAPON;
 }
 
+SithWeaponId sithWeapon_GetLastWeapon(void)
+{
+    return SITHWEAPON_NO_WEAPON;
+}
+
 static void JonesHealthChoiceGameTest_Step(void)
 {
     JonesHealthChoiceGame_UpdateFrame();

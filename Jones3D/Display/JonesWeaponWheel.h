@@ -36,6 +36,9 @@ typedef struct sJonesWeaponWheelPlace
 // wheel notches since the previous read (sign kept; fractions stay for the next read). bOtherPage
 // is set while the wheel shows another page (the healing page): the weapon places are not
 // pointed at and a normal release returns OTHERPAGE.
+// bUnopenedReleaseIsTap lets a tracked press released before the wheel opened return TOGGLE
+// even at 200 ms or more, the Health key's tap at a low frame rate; false keeps the 200 ms
+// limit. The game layer sets it only while the Health key owns the press.
 typedef struct sJonesWeaponWheelInput
 {
     uint32_t              msecNow; // real time, milliseconds
@@ -43,6 +46,7 @@ typedef struct sJonesWeaponWheelInput
     bool                  bKeyHeld;
     bool                  bHealthKeyHeld;
     bool                  bSetButtonHeld;
+    bool                  bUnopenedReleaseIsTap;
     int                   pageSteps;
     float                 stickX;
     float                 stickY;
@@ -97,8 +101,11 @@ void JonesWeaponWheel_Reset(void);
 // set the weapon places are not pointed at and a normal release returns OTHERPAGE; when it
 // clears while open pointing starts again as at opening. A time jump (clock going backwards or
 // a frame long enough that a closed press is released at 200 ms or more) never opens and picks
-// in the same frame. Refusals close with NONE. A NULL pInput changes nothing and returns NONE;
-// pOutput may be NULL.
+// in the same frame; with bUnopenedReleaseIsTap set, a normal release of a tracked press before
+// the wheel opened returns TOGGLE however long the press lasted, while a press that began
+// outside bAllowed/bFocused, a clock going backwards, a refusal, a release with the wheel open
+// and a release on another page still never tap. Refusals close with NONE. A NULL pInput changes
+// nothing and returns NONE; pOutput may be NULL.
 JonesWeaponWheelResult JonesWeaponWheel_Update(const JonesWeaponWheelInput* pInput,
     JonesWeaponWheelOutput* pOutput);
 

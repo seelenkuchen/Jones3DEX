@@ -10,6 +10,7 @@
 
 #include <sith/Devices/sithControl.h>
 
+#include <std/Babylon/stdBabylon.h>
 #include <std/Babylon/stdBabylonEvents.h>
 #include <std/General/stdKeys.h>
 #include <std/General/stdPlatform.h>
@@ -22,6 +23,25 @@
 namespace
 {
     babylon::input::InputState g_input;
+
+    struct TimeContext
+    {
+        babylon::time::NullClock clock;
+        babylon::time::NullClock virtualClock;
+        StdBabylonContext context{};
+
+        TimeContext()
+        {
+            context.pClock        = &clock;
+            context.pVirtualClock = &virtualClock;
+            stdBabylon_SetContext(&context);
+        }
+
+        ~TimeContext()
+        {
+            stdBabylon_SetContext(nullptr);
+        }
+    };
 }
 
 std::size_t stdBabylonEvents_Pump()
@@ -38,11 +58,6 @@ bool JonesPadControl_IsHeld(const babylon::input::InputState&, babylon::platform
     std::size_t, SithControlFunction)
 {
     return false;
-}
-
-tStdTime stdPlatform_GetTimeMsec(void)
-{
-    return 5000u;
 }
 
 bool JonesMain_IsAppActive(void)
@@ -65,6 +80,7 @@ namespace
 
 TEST_CASE("wheel input reports mouse travel once across ticks and drops it on reset")
 {
+    TimeContext timeContext;
     g_input = babylon::input::InputState{};
     JonesWeaponWheelInput_Reset();
 
@@ -128,6 +144,7 @@ TEST_CASE("wheel input reports mouse travel once across ticks and drops it on re
 
 TEST_CASE("wheel input reads a rebound Health key, the right button and whole wheel notches")
 {
+    TimeContext timeContext;
     g_input = babylon::input::InputState{};
     JonesWeaponWheelInput_Reset();
 

@@ -80,6 +80,7 @@ static JonesWeaponWheelSnapshot JonesWeaponWheelGame_snapshot;
 #ifdef J3D_TEST
 static int JonesWeaponWheelGame_activeForTest = -1;
 static int JonesWeaponWheelGame_openedByPadForTest = -1;
+static int JonesWeaponWheelGame_keyboardActiveForTest = -1; // Added: test surface for the Q badge
 #endif
 
 static bool JonesWeaponWheelGame_IsStickBelowCloseThreshold(const JonesWeaponWheelInput* pInput)
@@ -252,6 +253,24 @@ bool JonesWeaponWheelGame_IsHealthKeyActive(void)
     return JonesWeaponWheelGame_IsHealthKeyActiveInternal();
 }
 
+// Added: the Q keyboard part is available (setting on, Modern keyboard style, fixed tick on,
+// no action bound to Q).
+bool JonesWeaponWheelGame_IsKeyboardActive(void)
+{
+#ifdef J3D_TEST
+    if ( JonesWeaponWheelGame_keyboardActiveForTest >= 0 )
+    {
+        return JonesWeaponWheelGame_keyboardActiveForTest != 0;
+    }
+    if ( JonesWeaponWheelGame_activeForTest >= 0 )
+    {
+        return JonesWeaponWheelGame_activeForTest != 0;
+    }
+#endif
+
+    return JonesWeaponWheelGame_IsKeyboardActiveInternal();
+}
+
 // Added: the D-pad slots, their display, hint and icons follow the pad part only.
 bool JonesWeaponWheelGame_IsPadActive(void)
 {
@@ -276,6 +295,12 @@ void JonesWeaponWheelGame_SetActiveForTest(bool bUse, bool bActive)
 void JonesWeaponWheelGame_SetOpenedByPadForTest(bool bUse, bool bOpened)
 {
     JonesWeaponWheelGame_openedByPadForTest = bUse ? (bOpened ? 1 : 0) : -1;
+}
+
+// Added: test surface for the Q badge's part state.
+void JonesWeaponWheelGame_SetKeyboardActiveForTest(bool bUse, bool bActive)
+{
+    JonesWeaponWheelGame_keyboardActiveForTest = bUse ? (bActive ? 1 : 0) : -1;
 }
 #endif
 
@@ -379,6 +404,9 @@ static void JonesWeaponWheelGame_RefreshSnapshot(const JonesWeaponWheelState* pS
     memset(&snapshot, 0, sizeof(snapshot));
     snapshot.bValid = true;
     snapshot.pointedPlace = pState ? pState->pointedPlace : -1;
+    snapshot.drawWeapon = pThing
+        ? sithQuickSelect_GetDrawWeapon(pThing)
+        : SITHWEAPON_NO_WEAPON; // Added: the Q badge's weapon
 
     const SithPlayer* pPlayer = pThing ? pThing->thingInfo.actorInfo.pPlayer : NULL;
     const bool bElectricWhip = pThing
@@ -588,6 +616,8 @@ void JonesWeaponWheelGame_UpdateFrame(void)
         input.bButtonHeld = ownerFlags.bHeld;
     }
     input.bOtherPage = page.bOtherPage;
+    // Added: a Health key tap is never lost when a slow frame spans the whole press.
+    input.bUnopenedReleaseIsTap = owner == JONESWEAPONWHEELDEVICE_HEALTHKEY;
 
     SithThing* pLivePlayer  = JonesWeaponWheelAllowed_LivePlayer();
     SithThing* pPlayerThing = JonesWeaponWheelGame_PlayerThing();

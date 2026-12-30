@@ -304,12 +304,22 @@ not poisoned are dimmed and cannot be used. Pointing at a place and releasing th
 that item on the next tick; a release with nothing marked uses nothing. Pointing at a carried item
 and pressing down sets it as the item the closed wheel's down button uses, and pressing down on the
 item already set returns to Automatic; after a set, a release uses nothing until the mark moves to
-another item. The set item shows the health button's icon. Left and right assign no weapon slot
-while the page is shown. With the wheel closed, down uses the chosen item while Indy carries it and
-can use it, and the automatic order otherwise; a chosen poison kit does nothing while he is not
-poisoned. The pad health and lighter bindings stay muted while a pad-opened wheel is open and until
-each button is released once, also across a cutscene or focus loss. The keyboard health key and a
-keyboard-opened wheel are unchanged.
+another item. The set item shows the health button's icon on a pad-opened wheel. Left and right
+assign no weapon slot while the page is shown. With the wheel closed, down uses the chosen item
+while Indy carries it and can use it, and the automatic order otherwise; a chosen poison kit does
+nothing while he is not poisoned. The pad health and lighter bindings stay muted while a pad-opened
+wheel is open and until each button is released once, also across a cutscene or focus loss.
+
+A keyboard-opened wheel has the same healing page and choice. Holding the Health key (H by default)
+for 200 ms opens the wheel on the healing page, also while climbing and while weapons cannot be
+used; a shorter tap heals at release as before. The mouse wheel switches between the weapons and
+the healing page with a 150 ms lock, the mouse points the places, releasing the Health key on the
+page uses the marked item, and the right mouse button sets or clears it (also after Q opened the
+wheel and the mouse wheel switched to the page). The keyboard health binding is muted while its part
+is active and until it is released once. A keyboard-opened wheel shows the right mouse button on the
+set line and the middle mouse button on the page line; its set item shows the Health key's icon, or
+no badge when the keyboard `HEALTH` binding is unbound. Its opener stays latched through the closing
+fade, so the icons do not swap if another input is used meanwhile.
 
 The Modern style pauses like the original: while the inventory or a pause menu holds the game
 paused, the Modern layer neither turns Indy nor produces movement keys. In the inventory, the
@@ -370,16 +380,19 @@ and the pad layout of the Classic default.
 | Space | Jump |
 | Left Ctrl / left mouse button | Activate and fire |
 | Left Alt (hold) + direction | Quick-step: a tap steps once; held past 0.4 s it keeps stepping, one whole step after the other |
-| F / right mouse button | Target lock |
+| F / right mouse button | Target lock (the right button sets the marked healing item while a keyboard-opened wheel is on the healing page) |
 | C | Crawl |
 | R | Draw or holster the weapon |
-| Q (when unbound) | Draw or holster the weapon; hold for the weapon wheel |
+| Q (when unbound) | Draw or holster the weapon; hold 200 ms for the weapon wheel on the weapons |
 | E (when unbound) | Quick whip |
-| L / H | Lighter / best health item |
+| L | Toggle the lighter |
+| H | Tap heals with the chosen item; hold 200 ms opens the weapon wheel on the healing page |
 | Tab or I | Inventory |
 | 1-0, P, G | Weapons, satchel, grenade |
 | M | Map |
 | V / middle mouse button | Snap the camera behind Indy |
+| Mouse wheel | While a keyboard-opened wheel is open, switch between the weapons and the healing page |
+| Right mouse button | Sets or clears the marked healing item while a keyboard-opened wheel is on the healing page (otherwise target lock with F) |
 | Left stick | Omnidirectional movement relative to the camera |
 | Right stick | Free camera |
 | A (South) | Jump |

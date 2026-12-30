@@ -587,7 +587,8 @@ JonesHealthPageSetIconForTest JonesHealthPageWidget_SetIconForTest(
         return out;
     }
     out.itemId = sithHealthChoice_aItems[out.place];
-    out.bHasIcon = JonesWeaponWheelHealthHint_GetHealthIcon() != 0;
+    out.icon = JonesWeaponWheelHealthHint_GetHealthIcon();
+    out.bHasIcon = out.icon != 0;
 
     const int pointedPlace = JonesHealthPageWidget_MarkedPlace(pSnapshot);
     SegmentDescription segment;

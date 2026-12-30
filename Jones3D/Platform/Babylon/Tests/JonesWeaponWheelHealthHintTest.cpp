@@ -1,6 +1,6 @@
 // Added: the weapon wheel's two hint lines on the weapon and healing pages: both languages,
-// bound and unbound buttons, the marked-item rules, keyboard-opened wheels, fitting below the
-// ring at the four checked sizes, and drawing without loading icons.
+// bound and unbound buttons, the marked-item rules, closed wheels, fitting below the ring at
+// the four checked sizes, and drawing without loading icons.
 #include "JonesUiSettingsTestSupport.h"
 
 #include <Jones3D/Display/JonesHealthChoiceGame.h>
@@ -362,7 +362,7 @@ TEST_CASE("the healing page hint follows the mark, set item and bindings")
     CHECK_FALSE(layout.aLines[1].bShown);
 }
 
-TEST_CASE("a keyboard-opened or closed wheel shows no healing hint")
+TEST_CASE("a closed or inactive wheel shows no healing hint")
 {
     HintTest test;
     test.BindHealthAndLighter();
@@ -370,13 +370,16 @@ TEST_CASE("a keyboard-opened or closed wheel shows no healing hint")
     test.SetHealingPage(true, 1, true, 0);
     IconLoad load;
 
-    JonesWeaponWheelGame_SetOpenedByPadForTest(true, false);
+    test.CloseWheel();
     test.Prepare(&load);
     JonesWeaponWheelHealthHintLayoutForTest layout = test.Describe();
     CHECK_FALSE(layout.aLines[0].bShown);
     CHECK_FALSE(layout.aLines[1].bShown);
 
-    JonesWeaponWheelGame_SetOpenedByPadForTest(true, true);
+    // A keyboard-opened wheel closed likewise shows neither line.
+    test.OpenWheel();
+    JonesWeaponWheelGame_SetOpenedByPadForTest(true, false);
+    test.Prepare(&load);
     test.CloseWheel();
     test.Prepare(&load);
     layout = test.Describe();
@@ -384,6 +387,7 @@ TEST_CASE("a keyboard-opened or closed wheel shows no healing hint")
     CHECK_FALSE(layout.aLines[1].bShown);
 
     test.OpenWheel();
+    JonesWeaponWheelGame_SetOpenedByPadForTest(true, true);
     JonesWeaponWheelGame_SetActiveForTest(true, false);
     test.Prepare(&load);
     layout = test.Describe();

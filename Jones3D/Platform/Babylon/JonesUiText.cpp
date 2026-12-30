@@ -182,10 +182,10 @@ namespace
         { "Graphics card problem", "Problem mit der Grafikkarte" },
         { "Healing items", "Heilmittel" },
         { "Hi-poly models", "Detaillierte Objekte" },
-        { "Hold the draw button, or Q with Modern keyboard controls, to pick a weapon. "
-            "D-pad left or right assigns it.",
-            "Waffentaste halten, oder Q bei moderner Tastatursteuerung, um eine Waffe zu "
-            "w\xC3\xA4hlen. Steuerkreuz links oder rechts weist sie zu." },
+        { "Hold draw, or Q for weapons and the Health key for healing items with Modern "
+            "keyboard controls. D-pad assigns.",
+            "Halte die Waffentaste, oder Q f\xC3\xBCr Waffen und die Gesundheitstaste "
+            "f\xC3\xBCr Heilmittel bei moderner Tastatursteuerung. Steuerkreuz weist zu." },
         { "How bright light looks. Filmic is softer, Clamp is the original. Takes effect after "
             "a restart.",
             "Wie helles Licht aussieht. Filmisch ist weicher, Clamp ist das Original. "

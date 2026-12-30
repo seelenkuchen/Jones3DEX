@@ -69,6 +69,10 @@ bool JonesWeaponWheelGame_IsActive(void);
 // and the fixed tick is on. It does not need Q to be unbound. The healing item choice follows it.
 bool JonesWeaponWheelGame_IsHealthKeyActive(void);
 
+// Added: true when the Q keyboard part applies: the setting is on, the keyboard style is Modern,
+// the fixed tick is on and no action is bound to Q. The weapon page's Q badge follows it.
+bool JonesWeaponWheelGame_IsKeyboardActive(void);
+
 // Added: true when only the pad part is available: the wheel setting is on, the gamepad style
 // is Modern, the fixed tick is on and a gamepad is connected. The D-pad slots, the D-pad
 // display, the slot hint and the assigned-place icons follow this part, not the keyboard.
@@ -97,6 +101,7 @@ typedef struct sJonesWeaponWheelSnapshot
 {
     bool                          bValid;
     int                           pointedPlace;
+    SithWeaponId                  drawWeapon; // Added: the weapon a tap of the draw key draws
     JonesWeaponWheelPlaceSnapshot aPlaces[JONESWEAPONWHEEL_NUMPLACES];
 } JonesWeaponWheelSnapshot;
 
@@ -108,6 +113,9 @@ void JonesWeaponWheelGame_SetActiveForTest(bool bUse, bool bActive);
 
 // Test surface: forces IsOpenedByPad to a value (or back to the normal state with bUse=false).
 void JonesWeaponWheelGame_SetOpenedByPadForTest(bool bUse, bool bOpened);
+
+// Test surface: forces IsKeyboardActive to a value (or back to the normal state with bUse=false).
+void JonesWeaponWheelGame_SetKeyboardActiveForTest(bool bUse, bool bActive);
 #endif
 
 J3D_EXTERN_C_END

@@ -63,6 +63,7 @@ struct JonesHealthPageSegmentForTest
 struct JonesHealthPageSetIconForTest
 {
     bool bHasIcon = false;
+    babylon::ui::ImageId icon = 0;
     int place = -1;
     int itemId = 0;
     babylon::ui::Rect rect;

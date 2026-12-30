@@ -1,12 +1,14 @@
 // Added: the small internal helpers shared by the weapon wheel's hint lines: the line geometry,
-// the bound pad button's icon lookup and the backdrop, text and icon drawing with the wheel's
-// fade. Both hint files include this instead of copying them.
+// the pad or keyboard/mouse button icon lookup, the opener latched through the closing fade and
+// the backdrop, text and icon drawing with the wheel's fade. Both hint files include this
+// instead of copying them.
 #ifndef JONES3D_PLATFORM_BABYLON_JONESWEAPONWHEELHINT_H
 #define JONES3D_PLATFORM_BABYLON_JONESWEAPONWHEELHINT_H
 #ifndef __cplusplus
 #error "JonesWeaponWheelHint.h is C++ only: it names babylon::ui and control types."
 #endif
 
+#include <Jones3D/Display/JonesWeaponWheelGame.h>
 #include <Jones3D/Platform/Babylon/JonesControlSchemes.h>
 #include <Jones3D/Platform/Babylon/JonesHudPadIcons.h>
 #include <Jones3D/Platform/Babylon/JonesHudWidget.h>
@@ -19,6 +21,7 @@
 #include <babylon/ui/Types.h>
 #include <babylon/uirender/RenderPainter.h>
 
+#include <cstddef>
 #include <string>
 
 namespace JonesWeaponWheelHint
@@ -69,22 +72,59 @@ namespace JonesWeaponWheelHint
     }
 
     inline void ResolveBinding(Binding& binding, JonesControlActions action,
-        const JonesControlsScheme* pScheme, const char* pSet)
+        const JonesControlsScheme* pScheme, JonesUiButtonLayoutDevice device, const char* pSet)
     {
         binding.bBound = false;
         binding.path.clear();
 
         std::size_t controlId = 0;
         if ( !pScheme
-            || !JonesUiButtonLayout_GetDeviceBinding(*pScheme, action,
-                JonesUiButtonLayoutDevice::Controller, controlId) )
+            || !JonesUiButtonLayout_GetDeviceBinding(*pScheme, action, device, controlId) )
         {
             return;
         }
 
         binding.bBound = true;
-        binding.path = JonesUiButtonLayout_GetPromptIconPath(controlId,
-            JonesUiButtonLayoutDevice::Controller, pSet);
+        binding.path = JonesUiButtonLayout_GetPromptIconPath(controlId, device, pSet);
+    }
+
+    // Added: resolves a fixed control (Q or a mouse button) on one device.
+    inline void ResolveControl(Binding& binding, std::size_t controlId,
+        JonesUiButtonLayoutDevice device, const char* pSet)
+    {
+        binding.bBound = true;
+        binding.path = JonesUiButtonLayout_GetPromptIconPath(controlId, device, pSet);
+    }
+
+    // Added: the opener of the last open wheel, kept while it fades out, so switching the
+    // opener then does not swap the icons during the fade.
+    inline bool g_bOpenerLatched = false;
+    inline bool g_bLatchedOpenedByPad = false;
+
+    inline void LatchOpener(void)
+    {
+        const JonesWeaponWheelState* pState = JonesWeaponWheelGame_GetState();
+        if ( pState && pState->bOpen )
+        {
+            g_bOpenerLatched = true;
+            g_bLatchedOpenedByPad = JonesWeaponWheelGame_IsOpenedByPad();
+        }
+    }
+
+    inline void ResetOpener(void)
+    {
+        g_bOpenerLatched = false;
+        g_bLatchedOpenedByPad = false;
+    }
+
+    inline bool OpenedByPad(void)
+    {
+        return g_bOpenerLatched && g_bLatchedOpenedByPad;
+    }
+
+    inline bool OpenedByKeyboardKey(void)
+    {
+        return g_bOpenerLatched && !g_bLatchedOpenedByPad;
     }
 
     inline void LoadIcon(JonesHudWidgetFrame& frame, Binding& binding)

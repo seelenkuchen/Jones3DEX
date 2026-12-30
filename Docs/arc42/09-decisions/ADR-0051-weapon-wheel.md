@@ -75,3 +75,29 @@ locked Off in Retail and QOL-off builds).
   what makes the hold distinguishable.
 - The pad slots, their display, the hint line and the assigned-place icons belong to the pad part only;
   with only the keyboard part active they behave as if the wheel were off.
+
+## Amendment (2026-12-30): the Health key and the mouse in the wheel (owner, issue #63)
+
+The Modern keyboard style gets a second opener and mouse actions beside Q and the pointer. The
+Health key (any keyboard key bound to `HEALTH`, H by default) held for 200 ms opens the wheel on the
+healing page, also while climbing and while weapons cannot be used; a shorter tap heals at release,
+as before. The Health key part needs the wheel setting on, the Modern keyboard style and the fixed
+tick, and does not need Q to be unbound. Q still opens the weapon page.
+
+While a keyboard-opened wheel is open, one mouse wheel notch switches between the weapon and healing
+pages with a 150 ms lock and centres the virtual pointer; the right mouse button sets or clears the
+marked healing item on the healing page. The mouse `TARGETLOCK` binding stays muted while the wheel
+is open and until the button is released once. Three openers now own a press (the pad draw button,
+Q and the Health key); the opener that begins first owns the wheel until released.
+
+On a keyboard-opened wheel the hint lines use mouse icons (the right button for setting, the middle
+button for the page) and the pad's "Assign using" line and assigned-slot icons stay hidden. When Q's
+part is active a Q icon marks the place of the weapon a tap of Q draws: the wheel weapon in hand,
+otherwise the machete under water, otherwise the last player weapon the draw key would select. On the
+healing page the set item carries the Health key's icon on a keyboard-opened wheel and the pad health
+icon on a pad-opened one. The opener is latched through the closing fade, so a switch of the live
+opener does not swap the icons during it.
+
+The pad part, the draw-button behavior, the Retail profile and QOL-off builds are unchanged. The
+consequence that binding an action to Q leaves no keyboard wheel is narrowed: Q then opens nothing,
+while the Health key still opens the healing page.

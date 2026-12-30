@@ -11,6 +11,8 @@
 
 #include <sith/Gameplay/sithWeaponSlots.h>
 
+#include <std/General/stdKeys.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -24,10 +26,13 @@ namespace
 
     JonesWeaponWheelHint::Binding g_leftBinding;
     JonesWeaponWheelHint::Binding g_rightBinding;
+    JonesWeaponWheelHint::Binding g_qBinding;
 
     bool JonesWeaponWheelSlotsHint_ShouldShow(void)
     {
-        if ( !JonesWeaponWheelGame_IsPadActive() || JonesHealthPageWidget_IsShown() )
+        if ( !JonesWeaponWheelHint::OpenedByPad()
+            || !JonesWeaponWheelGame_IsPadActive()
+            || JonesHealthPageWidget_IsShown() )
         {
             return false;
         }
@@ -167,21 +172,65 @@ namespace
         int place = 0;
         SithWeaponSlot slot = SITHWEAPONSLOT_LEFT;
         SithWeaponId weaponId = SITHWEAPON_NO_WEAPON;
+        bool bQBadge = false;
         babylon::ui::ImageId icon = 0;
         babylon::ui::Rect rect;
     };
 
+    int JonesWeaponWheelSlotsHint_DrawWeaponPlace(SithWeaponId weapon)
+    {
+        if ( weapon == SITHWEAPON_NO_WEAPON )
+        {
+            return -1;
+        }
+        for ( int place = 0; place < JONESWEAPONWHEEL_NUMPLACES; ++place )
+        {
+            if ( JonesWeaponWheelGame_GetPlaceWeapon(place) == weapon )
+            {
+                return place;
+            }
+        }
+        return -1;
+    }
+
     std::size_t JonesWeaponWheelSlotsHint_BuildAssignedIcons(const Geometry& geometry,
         float scale, AssignedIcon* pOut, std::size_t maxIcons)
     {
-        if ( !pOut || maxIcons == 0u || !JonesWeaponWheelGame_IsPadActive()
-            || JonesHealthPageWidget_IsShown() )
+        if ( !pOut || maxIcons == 0u || JonesHealthPageWidget_IsShown() )
         {
             return 0u;
         }
 
         const JonesWeaponWheelSnapshot* pSnapshot = JonesWeaponWheelGame_GetSnapshot();
         if ( !pSnapshot || !pSnapshot->bValid )
+        {
+            return 0u;
+        }
+
+        if ( JonesWeaponWheelHint::OpenedByKeyboardKey() )
+        {
+            if ( !JonesWeaponWheelGame_IsKeyboardActive() )
+            {
+                return 0u;
+            }
+
+            const int place = JonesWeaponWheelSlotsHint_DrawWeaponPlace(pSnapshot->drawWeapon);
+            if ( place < 0 || !pSnapshot->aPlaces[place].bFound )
+            {
+                return 0u;
+            }
+
+            AssignedIcon& out = pOut[0];
+            out.place = place;
+            out.slot = SITHWEAPONSLOT_NUM;
+            out.weaponId = pSnapshot->drawWeapon;
+            out.bQBadge = true;
+            out.icon = g_qBinding.icon;
+            out.rect = JonesWeaponWheelSlotsHint_AssignedIconRect(geometry, place, scale);
+            return 1u;
+        }
+
+        if ( !JonesWeaponWheelHint::OpenedByPad() || !JonesWeaponWheelGame_IsPadActive() )
         {
             return 0u;
         }
@@ -219,6 +268,7 @@ namespace
             out.place = place;
             out.slot = slot;
             out.weaponId = weapon;
+            out.bQBadge = false;
             out.icon = icon;
             out.rect = JonesWeaponWheelSlotsHint_AssignedIconRect(geometry, place, scale);
         }
@@ -228,13 +278,25 @@ namespace
 
 void JonesWeaponWheelSlotsHint_Prepare(JonesHudWidgetFrame& frame)
 {
+    JonesWeaponWheelHint::LatchOpener();
     const JonesControlsScheme* pScheme = JonesWeaponWheelHint::ActiveScheme();
     const char* pSet = JonesWeaponWheelHint::PromptSet();
 
+    if ( JonesWeaponWheelHint::OpenedByKeyboardKey() )
+    {
+        g_leftBinding = JonesWeaponWheelHint::Binding{};
+        g_rightBinding = JonesWeaponWheelHint::Binding{};
+        JonesWeaponWheelHint::ResolveControl(g_qBinding, STDKEY_Q,
+            JonesUiButtonLayoutDevice::KeyboardMouse, pSet);
+        JonesWeaponWheelHint::LoadIcon(frame, g_qBinding);
+        return;
+    }
+
+    g_qBinding = JonesWeaponWheelHint::Binding{};
     JonesWeaponWheelHint::ResolveBinding(g_leftBinding,
-        JONESCONTROL_ACTION_PREVWEAPON, pScheme, pSet);
+        JONESCONTROL_ACTION_PREVWEAPON, pScheme, JonesUiButtonLayoutDevice::Controller, pSet);
     JonesWeaponWheelHint::ResolveBinding(g_rightBinding,
-        JONESCONTROL_ACTION_NEXTWEAPON, pScheme, pSet);
+        JONESCONTROL_ACTION_NEXTWEAPON, pScheme, JonesUiButtonLayoutDevice::Controller, pSet);
     JonesWeaponWheelHint::LoadIcon(frame, g_leftBinding);
     JonesWeaponWheelHint::LoadIcon(frame, g_rightBinding);
 }
@@ -292,6 +354,8 @@ void JonesWeaponWheelSlotsHint_Reset(void)
 {
     g_leftBinding = JonesWeaponWheelHint::Binding{};
     g_rightBinding = JonesWeaponWheelHint::Binding{};
+    g_qBinding = JonesWeaponWheelHint::Binding{};
+    JonesWeaponWheelHint::ResetOpener();
 }
 
 #ifdef J3D_TEST
@@ -343,6 +407,7 @@ std::size_t JonesWeaponWheelSlotsHint_DescribeAssignedForTest(float canvasWidth,
         pOut[i].place = aIcons[i].place;
         pOut[i].slot = (int)aIcons[i].slot;
         pOut[i].weaponId = (int)aIcons[i].weaponId;
+        pOut[i].bQBadge = aIcons[i].bQBadge;
         pOut[i].bHasIcon = aIcons[i].icon != 0;
         pOut[i].rect = aIcons[i].rect;
     }

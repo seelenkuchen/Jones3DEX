@@ -37,6 +37,8 @@ add_executable(Jones3DUiPainterTests
     JonesPadControlTest.cpp
     JonesWeaponWheelSlotsHintTest.cpp
     JonesWeaponWheelHealthHintTest.cpp
+    JonesWeaponWheelKeyboardBadgeTest.cpp
+    JonesWeaponWheelKeyboardHintsTest.cpp
     JonesWeaponWheelWidgetTest.cpp
     JonesHealthPageWidgetTest.cpp
     JonesHealthPageSetIconTest.cpp

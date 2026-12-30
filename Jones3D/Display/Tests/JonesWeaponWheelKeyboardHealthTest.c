@@ -118,6 +118,45 @@ TEST(JonesWeaponWheelKeyboardHealth, TapAt199QueuesHealthAndOpenAt200ShowsHealin
     TEST_ASSERT_FALSE(JonesWeaponWheelGame_IsOpenedByPad());
 }
 
+TEST(JonesWeaponWheelKeyboardHealth, SlowReleaseWithoutOpenCountsAsHealthTapAndQDoesNot)
+{
+    // The Health key is held in one frame and released 300 ms later in the next: the wheel never
+    // opened, so the release is the tap and queues exactly one HEALTH press.
+    HealthTest_Setup();
+    JonesWeaponWheelKeyboardTest_msecNow = 1000u;
+    JonesWeaponWheelKeyboardTest_bHealthKeyHeld = true;
+    HealthTest_Step();
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_GetState()->bOpen);
+    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelKeyboardTest_numQueued);
+
+    JonesWeaponWheelKeyboardTest_msecNow = 1300u;
+    JonesWeaponWheelKeyboardTest_bHealthKeyHeld = false;
+    HealthTest_Step();
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_GetState()->bOpen);
+    TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
+    TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponWheelKeyboardTest_numQueued);
+    TEST_ASSERT_EQUAL_INT(SITHCONTROL_HEALTH,
+        (int)JonesWeaponWheelKeyboardTest_aQueued[0]);
+    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_TakeUseRequest());
+
+    JonesWeaponWheelKeyboardTest_msecNow = 1310u;
+    HealthTest_Step();
+    TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponWheelKeyboardTest_numQueued);
+
+    // Q held and released the same way queues nothing and does not open.
+    HealthTest_Setup();
+    JonesWeaponWheelKeyboardTest_msecNow = 1000u;
+    JonesWeaponWheelKeyboardTest_bQHeld = true;
+    HealthTest_Step();
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_GetState()->bOpen);
+    JonesWeaponWheelKeyboardTest_msecNow = 1300u;
+    JonesWeaponWheelKeyboardTest_bQHeld = false;
+    HealthTest_Step();
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_GetState()->bOpen);
+    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelKeyboardTest_numQueued);
+    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_TakeUseRequest());
+}
+
 TEST(JonesWeaponWheelKeyboardHealth, ReleaseOnHealingPageUsesTheMarkedItemOnce)
 {
     HealthTest_Setup();
@@ -413,6 +452,76 @@ TEST(JonesWeaponWheelKeyboardHealth, WeaponPickAfterSwitchingFromTheHealthKeyPag
     TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_TakeUseRequest());
 }
 
+TEST(JonesWeaponWheelKeyboardHealth, HealthKeyWheelRequestsSlowMotionAndHoldsLook)
+{
+    HealthTest_Setup();
+    HealthTest_OpenWithHealth(1200u);
+    TEST_ASSERT_TRUE(JonesWeaponWheelKeyboardTest_bLookHeld);
+    TEST_ASSERT_EQUAL_INT(1, (int)JonesWeaponWheelKeyboardTest_numTimeScaleCalls);
+
+    JonesWeaponWheelKeyboardTest_msecNow = 1210u;
+    HealthTest_Step();
+    TEST_ASSERT_TRUE(JonesWeaponWheelGame_GetState()->bOpen);
+    TEST_ASSERT_TRUE(JonesWeaponWheelKeyboardTest_bLookHeld);
+    TEST_ASSERT_EQUAL_INT(2, (int)JonesWeaponWheelKeyboardTest_numTimeScaleCalls);
+
+    HealthTest_ReleaseHealth(1220u);
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_GetState()->bOpen);
+    TEST_ASSERT_TRUE(JonesWeaponWheelKeyboardTest_bLookHeld);
+    JonesWeaponWheelKeyboardTest_msecNow = 1319u;
+    HealthTest_Step();
+    TEST_ASSERT_TRUE(JonesWeaponWheelKeyboardTest_bLookHeld);
+    JonesWeaponWheelKeyboardTest_msecNow = 1320u;
+    HealthTest_Step();
+    TEST_ASSERT_FALSE(JonesWeaponWheelKeyboardTest_bLookHeld);
+}
+
+TEST(JonesWeaponWheelKeyboardHealth, FocusLossAndDeathCloseWithoutUsingAnItem)
+{
+    const SithThingFlag aDeathFlags[] = { SITH_TF_DYING, SITH_TF_DESTROYED };
+    for ( size_t i = 0; i < sizeof(aDeathFlags) / sizeof(aDeathFlags[0]); ++i )
+    {
+        HealthTest_Setup();
+        HealthTest_OpenWithHealth(1200u);
+        HealthTest_PointAtHealingPlace(1); // 49 small health pack
+        JonesWeaponWheelKeyboardTest_msecNow = 1210u;
+        HealthTest_Step();
+        TEST_ASSERT_TRUE(JonesHealthChoiceGame_GetSnapshot()->bHasPointed);
+
+        JonesWeaponWheelKeyboardTest_playerThing.flags |= aDeathFlags[i];
+        JonesWeaponWheelKeyboardTest_msecNow = 1220u;
+        HealthTest_Step();
+        TEST_ASSERT_FALSE(JonesWeaponWheelGame_GetState()->bOpen);
+        TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
+        TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_TakeUseRequest());
+        TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelKeyboardTest_numQueued);
+
+        HealthTest_ReleaseHealth(1230u);
+        TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_TakeUseRequest());
+        TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelKeyboardTest_numQueued);
+    }
+
+    HealthTest_Setup();
+    HealthTest_OpenWithHealth(1200u);
+    HealthTest_PointAtHealingPlace(1);
+    JonesWeaponWheelKeyboardTest_msecNow = 1210u;
+    HealthTest_Step();
+    TEST_ASSERT_TRUE(JonesHealthChoiceGame_GetSnapshot()->bHasPointed);
+
+    JonesWeaponWheelKeyboardTest_bFocused = false;
+    JonesWeaponWheelKeyboardTest_msecNow  = 1220u;
+    HealthTest_Step();
+    TEST_ASSERT_FALSE(JonesWeaponWheelGame_GetState()->bOpen);
+    TEST_ASSERT_FALSE(JonesHealthChoiceGame_IsPageShown());
+    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_TakeUseRequest());
+    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelKeyboardTest_numQueued);
+
+    JonesWeaponWheelKeyboardTest_bFocused = true;
+    HealthTest_ReleaseHealth(1230u);
+    TEST_ASSERT_EQUAL_INT(0, sithHealthChoice_TakeUseRequest());
+    TEST_ASSERT_EQUAL_INT(0, (int)JonesWeaponWheelKeyboardTest_numQueued);
+}
+
 TEST(JonesWeaponWheelKeyboardHealth, QBoundToAnotherKeyLeavesTheHealthKeyWorking)
 {
     HealthTest_Setup();
@@ -501,6 +610,8 @@ TEST_GROUP_RUNNER(JonesWeaponWheelKeyboardHealth)
     RUN_TEST_CASE(JonesWeaponWheelKeyboardHealth,
         TapAt199QueuesHealthAndOpenAt200ShowsHealingPage);
     RUN_TEST_CASE(JonesWeaponWheelKeyboardHealth,
+        SlowReleaseWithoutOpenCountsAsHealthTapAndQDoesNot);
+    RUN_TEST_CASE(JonesWeaponWheelKeyboardHealth,
         ReleaseOnHealingPageUsesTheMarkedItemOnce);
     RUN_TEST_CASE(JonesWeaponWheelKeyboardHealth, PoisonKitWorksOnlyWhilePoisoned);
     RUN_TEST_CASE(JonesWeaponWheelKeyboardHealth,
@@ -515,6 +626,10 @@ TEST_GROUP_RUNNER(JonesWeaponWheelKeyboardHealth)
         PageSwitchBothWaysLocksAndCentresThePointer);
     RUN_TEST_CASE(JonesWeaponWheelKeyboardHealth,
         WeaponPickAfterSwitchingFromTheHealthKeyPage);
+    RUN_TEST_CASE(JonesWeaponWheelKeyboardHealth,
+        HealthKeyWheelRequestsSlowMotionAndHoldsLook);
+    RUN_TEST_CASE(JonesWeaponWheelKeyboardHealth,
+        FocusLossAndDeathCloseWithoutUsingAnItem);
     RUN_TEST_CASE(JonesWeaponWheelKeyboardHealth,
         QBoundToAnotherKeyLeavesTheHealthKeyWorking);
     RUN_TEST_CASE(JonesWeaponWheelKeyboardHealth,
