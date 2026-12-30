@@ -1,3 +1,10 @@
+## Jones3D EX (unreleased)
+  - Added: the menus work with the mouse. Moving the pointer over a row highlights it, clicking chooses it,
+    and the plus and minus signs on quantities and the arrows on choices can be clicked and held. With the
+    Modern keyboard style W, A, S and D also move through the menus like the arrow keys, while the save
+    name and scheme name fields still type those letters. The setup window follows the mouse too.
+  - Fixed: quantities in the store were shown as "0.00"; they now show whole numbers.
+
 ## Jones3D EX 0.10.3
   - Fixed: levels with many textures no longer overload the graphics driver while they load, which could crash the game
     on Linux with NVIDIA graphics cards (#60). The reported crash is not yet confirmed to be fixed.

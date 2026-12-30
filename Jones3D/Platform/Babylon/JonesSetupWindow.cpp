@@ -829,9 +829,10 @@ namespace
 
         babylon::cvars::Registry cvars;
         Ui ui(painter, cvars);
-        // Same navigation as the game's menus: the default map. A click focuses a row and a
-        // second click accepts it, exactly like JonesUiModal's screens.
-        const NavigationMap navigation;
+        // Same navigation as the game's menus except no WASD: hover focus, and a click focuses
+        // a row so one click can accept it, exactly like JonesUiModal's screens.
+        NavigationMap navigation;
+        navigation.hoverFocuses = true; // Added: the setup window follows the mouse too
         static_cast<void>(ui.setNavigation(navigation));
 
         const Skin skin = JonesSetupWindow_CreateSkin(titleId, rowId, &painter);
