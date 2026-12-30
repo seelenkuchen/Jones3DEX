@@ -91,6 +91,7 @@ void sithPlayerActions_ResetGlobals(void)
     STD_ZEROMEM(&sithPlayerActions_g_pChalkWriteSurf, sizeof(sithPlayerActions_g_pChalkWriteSurf));
     STD_ZEROMEM(&sithPlayerActions_g_chalkWritePos, sizeof(sithPlayerActions_g_chalkWritePos));
     STD_ZEROMEM(&sithPlayerActions_g_pChalkWriteSector, sizeof(sithPlayerActions_g_pChalkWriteSector));
+    STD_ZEROMEM(&sithPlayerActions_msecCurActivateTime, sizeof(sithPlayerActions_msecCurActivateTime));
 
     sithPlayerActions_ResetTimedStep();
     sithClimbAlign_Reset(); // Added: no climb alignment survives into another level
