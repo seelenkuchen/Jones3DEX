@@ -1,6 +1,8 @@
 // Added: the new inventory row's header, hint line, option row and text tests.
 #include "JonesItemRowWidgetTestSupport.h"
 
+#include <string>
+
 using namespace ItemRowWidgetTest;
 
 namespace
@@ -256,9 +258,9 @@ TEST_CASE("every new inventory text has a German entry")
         CHECK_MESSAGE(german != pKey, pKey);
         CHECK(!german.empty());
     }
-    CHECK(JonesUiText_Get("New inventory") == "Neues Inventar");
-    CHECK(JonesUiText_Get("No items") == "Keine Gegenst\xC3\xA4nde");
-    CHECK(JonesUiText_Get("Close") == "Schlie\xC3\x9F" "en");
-    CHECK(JonesUiText_Get("Treasure") == "Schatz");
+    CHECK(std::string(JonesUiText_Get("New inventory")) == "Neues Inventar");
+    CHECK(std::string(JonesUiText_Get("No items")) == "Keine Gegenst\xC3\xA4nde");
+    CHECK(std::string(JonesUiText_Get("Close")) == "Schlie\xC3\x9F" "en");
+    CHECK(std::string(JonesUiText_Get("Treasure")) == "Schatz");
     JonesUiText_SetLanguage(JonesUiLanguage::English);
 }
