@@ -105,6 +105,9 @@ static SithSector* sithRender_aVisibleSectors[SITHRENDER_MAX_VISIBLE_SECTORS];
 
 // PVS vars
 static bool sithRender_bPVSCull = true;
+// Added: the paused game's half fade. The new inventory row switches it off while it draws
+// its own tint over the scene. Presentation only; never saved or read by simulation.
+static bool sithRender_bPauseFadeEnabled = true;
 static size_t sithRender_curPVSIndex;
 static size_t sithRender_lastPVSIndex;
 static uint8_t* sithRender_aAdjoinTable;
@@ -209,6 +212,7 @@ static void sithRender_FreeSmoothNormals(void); // Added
 static void sithRender_UploadStaticShadowCasters(void); // Added: M11.3
 static void sithRender_ApplySmoothNormals(rdCacheProcEntry* pPoly, const SithWorld* pWorld, const SithSurface* pSurf, const rdMatrix34* pView); // Added
 static int sithRender_SurfaceFaceToPlane(rdCacheProcEntry* pPoly, const SithSector* pSector, const SithSurface* pSurf, bool bLit); // Added
+static void sithRender_ApplyPauseFade(void); // Added
 
 void sithRender_ResetGlobals(void)
 {
@@ -225,6 +229,7 @@ void sithRender_ResetGlobals(void)
 
     // Added: renderer settings changed during play start at their declared defaults again.
     sithRender_bPVSCull = true;
+    sithRender_bPauseFadeEnabled = true;
     sithRender_culledSectorTraversalMode = SITHRENDER_CULLEDSECTOR_TRAVERSALMODE_DEFAULT;
     sithRender_maxThingCollectDistance = SITHRENDER_MAXTHINGCOLLECTDISTANCE_DEFAULT;
     sithRender_maxLightCollectDistance = SITHRENDER_MAXLIGHTCOLLECTDISTANCE_DEFAULT;
@@ -399,10 +404,7 @@ void sithRender_RenderScene(void)
         pWorld->state &= ~SITH_WORLD_STATE_UPDATE_FOG;
     }
 
-    if ( sithTime_IsPaused() )
-    {
-        stdEffect_SetFadeFactor(1, 0.5f);
-    }
+    sithRender_ApplyPauseFade();
 
     sithRender_Draw();
     stdEffect_SetFadeFactor(0, 1.0f);
@@ -418,6 +420,27 @@ void J3DAPI sithRender_EnablePVSCull(bool bEnable)
 void sithRender_TogglePVSCull(void)
 {
     sithRender_bPVSCull = !sithRender_bPVSCull;
+}
+
+// Added: lets the new inventory row draw its own tint over an undarkened paused scene. The
+// default true keeps the original paused-game fade for every other menu and the original inventory.
+void J3DAPI sithRender_SetPauseFadeEnabled(bool bEnabled)
+{
+    sithRender_bPauseFadeEnabled = bEnabled;
+}
+
+bool sithRender_IsPauseFadeEnabled(void)
+{
+    return sithRender_bPauseFadeEnabled;
+}
+
+// Added: applies the original paused-game fade unless the row has switched it off.
+static void sithRender_ApplyPauseFade(void)
+{
+    if ( sithTime_IsPaused() && sithRender_bPauseFadeEnabled )
+    {
+        stdEffect_SetFadeFactor(1, 0.5f);
+    }
 }
 
 // Added: resets the per-frame collection counters and camera state. Shared by the default-FOV
@@ -2235,6 +2258,11 @@ void sithRender_FreeSmoothNormalsForTest(void)
 void sithRender_ApplySmoothNormalsForTest(rdCacheProcEntry* pPoly, const SithWorld* pWorld, const SithSurface* pSurf, const rdMatrix34* pView)
 {
     sithRender_ApplySmoothNormals(pPoly, pWorld, pSurf, pView);
+}
+
+void sithRender_ApplyPauseFadeForTest(void)
+{
+    sithRender_ApplyPauseFade();
 }
 #endif
 
