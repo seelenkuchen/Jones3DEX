@@ -3,6 +3,13 @@
 #include <stdio.h>
 
 void TEST_sithInteraction_GROUP_RUNNER(void);
+void TEST_sithInteractionReset_GROUP_RUNNER(void);
+
+static void sithInteractionTest_AllGroups(void)
+{
+    TEST_sithInteraction_GROUP_RUNNER();
+    TEST_sithInteractionReset_GROUP_RUNNER();
+}
 
 // Added: the entry name is overridable so the Babylon column's test main can call this runner
 // after it has installed the platform context (J3D_TEST_RUNNER_ENTRY=j3dTestRunner_Main); plain
@@ -14,5 +21,5 @@ void TEST_sithInteraction_GROUP_RUNNER(void);
 int J3D_TEST_RUNNER_ENTRY(int argc, const char* argv[])
 {
     setvbuf(stdout, NULL, _IONBF, 0);
-    return UnityMain(argc, argv, TEST_sithInteraction_GROUP_RUNNER);
+    return UnityMain(argc, argv, sithInteractionTest_AllGroups);
 }

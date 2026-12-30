@@ -194,6 +194,7 @@ void sithPlayerControls_Reset(void)
     sithPlayerControls_pTargetThing           = NULL;
     sithModernControls_ResetLock(); // Added
     sithPlayerActions_CancelTimedStep(); // Added: a level change drops a running step
+    sithPlayerActions_msecCurActivateTime = 0; // Fixed: a load, restart or level change can put game time before the last Use press and block Use
     sithModernHeldStep_Reset(); // Added: a level change clears the held-step state
 
     sithPlayerControls_curOrbCamDir           = (rdVector3){ 0.0f, -1.0f, 0.0f };
