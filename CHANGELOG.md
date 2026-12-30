@@ -1,6 +1,9 @@
-## Jones3D EX (unreleased)
+## Jones3D EX 0.10.4
   - Fixed: Indy could no longer use switches, buttons and doors for a while after loading a save,
     restarting or entering a new level (#70).
+  - Known issue: the ship level (Pudovkin) and the Aetherium level can crash on Linux systems without a working
+    graphics driver, where the software driver (lavapipe) is used. Real graphics cards are not expected to be
+    affected.
 
 ## Jones3D EX 0.10.3
   - Fixed: levels with many textures no longer overload the graphics driver while they load, which could crash the game
