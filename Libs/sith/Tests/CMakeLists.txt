@@ -308,6 +308,7 @@ endif()
 add_executable(sithInteractionTests
     sithInteractionTestRunner.c
     sithInteractionTest.c
+    sithInteractionResetTest.c
     ../Engine/sithCollision.c
     ../Gameplay/sithPlayerActions.c
     ../Gameplay/sithPlayerControls.c
@@ -342,6 +343,7 @@ set_target_properties(sithInteractionTests PROPERTIES
 source_group("Tests" FILES
     sithInteractionTestRunner.c
     sithInteractionTest.c
+    sithInteractionResetTest.c
 )
 
 add_test(NAME sith.Interaction COMMAND sithInteractionTests)

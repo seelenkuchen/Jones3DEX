@@ -1,3 +1,7 @@
+## Jones3D EX (unreleased)
+  - Fixed: Indy could no longer use switches, buttons and doors for a while after loading a save,
+    restarting or entering a new level (#70).
+
 ## Jones3D EX 0.10.3
   - Fixed: levels with many textures no longer overload the graphics driver while they load, which could crash the game
     on Linux with NVIDIA graphics cards (#60). The reported crash is not yet confirmed to be fixed.
