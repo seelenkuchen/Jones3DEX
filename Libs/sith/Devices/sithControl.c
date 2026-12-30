@@ -48,11 +48,11 @@ static SithControlKeyOverride aKeyOverrides[SITHCONTROL_MAXFUNCTIONS];
 static bool aKeySuppressed[SITHCONTROL_MAXFUNCTIONS];
 // Added: functions that must read released once before they act again, set when a pause ends.
 static bool aKeyAwaitRelease[SITHCONTROL_MAXFUNCTIONS];
-// Added: joystick controls skipped for a function while the weapon wheel owns the pad button.
-static bool aKeyGamepadMuted[SITHCONTROL_MAXFUNCTIONS];
-// Added: functions whose joystick press counts were suppressed during the current read, so a
+// Added: controls of one device skipped for a function while another feature owns the device.
+static bool aKeyDeviceMuted[SITHCONTROL_MAXFUNCTIONS][SITHCONTROL_DEVICE_COUNT];
+// Added: functions whose device press counts were suppressed during the current read, so a
 // mute lifted before the next read does not let an old press fire.
-static bool aKeyJoystickPressConsumed[SITHCONTROL_MAXFUNCTIONS];
+static bool aKeyDevicePressConsumed[SITHCONTROL_MAXFUNCTIONS][SITHCONTROL_DEVICE_COUNT];
 // Added: one press queued for the next control read of a simulation tick.
 static bool sithControl_bQueuedPressPending;
 static bool sithControl_bQueuedPressActive;
@@ -150,8 +150,8 @@ void sithControl_ResetGlobals(void)
     memset(aKeyOverrides, 0, sizeof(aKeyOverrides));
     memset(aKeySuppressed, 0, sizeof(aKeySuppressed));
     memset(aKeyAwaitRelease, 0, sizeof(aKeyAwaitRelease));
-    memset(aKeyGamepadMuted, 0, sizeof(aKeyGamepadMuted)); // Added
-    memset(aKeyJoystickPressConsumed, 0, sizeof(aKeyJoystickPressConsumed)); // Added
+    memset(aKeyDeviceMuted, 0, sizeof(aKeyDeviceMuted)); // Added
+    memset(aKeyDevicePressConsumed, 0, sizeof(aKeyDevicePressConsumed)); // Added
     sithControl_DropQueuedPress(); // Added
 
     // Added: startup/open flags, callbacks, function flags and idle time must not carry over.
@@ -536,6 +536,44 @@ static bool sithControl_IsJoystickBinding(const SithControlBinding* pBinding)
     return false;
 }
 
+// Added: the device a binding belongs to, or SITHCONTROL_DEVICE_COUNT when unknown. Keyboard
+// keys, mouse buttons and mouse axes, and joystick controls each map to their device.
+static SithControlDevice sithControl_BindingDevice(const SithControlBinding* pBinding)
+{
+    if ( !pBinding )
+    {
+        return SITHCONTROL_DEVICE_COUNT;
+    }
+
+    if ( (pBinding->flags & SITHCONTROLBIND_AXISCONTROL) != 0 )
+    {
+        if ( STDCONTROL_ISJOYSTICKAXIS(pBinding->controlId) )
+        {
+            return SITHCONTROL_DEVICE_GAMEPAD;
+        }
+        if ( STDCONTROL_ISMOUSEAXIS(pBinding->controlId) )
+        {
+            return SITHCONTROL_DEVICE_MOUSE;
+        }
+        return SITHCONTROL_DEVICE_COUNT;
+    }
+
+    if ( STDCONTROL_ISJOYSTICKCID(pBinding->controlId) )
+    {
+        return SITHCONTROL_DEVICE_GAMEPAD;
+    }
+    if ( STDCONTROL_ISMOUSEBUTTON(pBinding->controlId) )
+    {
+        return SITHCONTROL_DEVICE_MOUSE;
+    }
+    if ( STDCONTROL_ISKEYBOARDBUTTON(pBinding->controlId) )
+    {
+        return SITHCONTROL_DEVICE_KEYBOARD;
+    }
+
+    return SITHCONTROL_DEVICE_COUNT;
+}
+
 // Added: matches a joystick binding to a queried button, POV or axis control.
 static bool sithControl_JoystickControlMatches(size_t controlId, size_t queryId)
 {
@@ -571,15 +609,23 @@ bool J3DAPI sithControl_IsKeyPressQueued(SithControlFunction keyId)
     return sithControl_bQueuedPressActive && sithControl_activePressKey == keyId;
 }
 
-// Added: mutes or restores the joystick bindings of one function.
-void J3DAPI sithControl_SetGamepadKeyMuted(SithControlFunction keyId, bool bMuted)
+// Added: mutes or restores the bindings of one device for one function.
+void J3DAPI sithControl_SetDeviceKeyMuted(SithControlFunction keyId,
+    SithControlDevice device, bool bMuted)
 {
-    if ( (size_t)keyId >= SITHCONTROL_MAXFUNCTIONS )
+    if ( (size_t)keyId >= SITHCONTROL_MAXFUNCTIONS
+        || (size_t)device >= SITHCONTROL_DEVICE_COUNT )
     {
         return;
     }
 
-    aKeyGamepadMuted[keyId] = bMuted;
+    aKeyDeviceMuted[keyId][device] = bMuted;
+}
+
+// Added: mutes or restores the joystick bindings of one function.
+void J3DAPI sithControl_SetGamepadKeyMuted(SithControlFunction keyId, bool bMuted)
+{
+    sithControl_SetDeviceKeyMuted(keyId, SITHCONTROL_DEVICE_GAMEPAD, bMuted);
 }
 
 // Added: answers whether a joystick control is bound to the function.
@@ -603,6 +649,29 @@ bool J3DAPI sithControl_IsJoystickControlBound(SithControlFunction keyId, size_t
     return false;
 }
 
+// Added: true when keyId has a keyboard binding for controlId.
+bool J3DAPI sithControl_IsKeyboardControlBound(SithControlFunction keyId, size_t controlId)
+{
+    if ( (size_t)keyId >= SITHCONTROL_MAXFUNCTIONS
+        || !STDCONTROL_ISKEYBOARDBUTTON(controlId) )
+    {
+        return false;
+    }
+
+    for ( size_t i = 0; i < aControlBindings[keyId].numBindings; ++i )
+    {
+        const SithControlBinding* pBinding = &aControlBindings[keyId].aBindings[i];
+        if ( (pBinding->flags & SITHCONTROLBIND_KEYCONTROL) != 0
+            && (pBinding->flags & SITHCONTROLBIND_AXISCONTROL) == 0
+            && pBinding->controlId == controlId )
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // Added: true when any action has a keyboard binding for controlId.
 bool J3DAPI sithControl_IsKeyboardKeyBound(size_t controlId)
 {
@@ -613,15 +682,9 @@ bool J3DAPI sithControl_IsKeyboardKeyBound(size_t controlId)
 
     for ( size_t funcId = 0; funcId < SITHCONTROL_MAXFUNCTIONS; ++funcId )
     {
-        for ( size_t i = 0; i < aControlBindings[funcId].numBindings; ++i )
+        if ( sithControl_IsKeyboardControlBound((SithControlFunction)funcId, controlId) )
         {
-            const SithControlBinding* pBinding = &aControlBindings[funcId].aBindings[i];
-            if ( (pBinding->flags & SITHCONTROLBIND_KEYCONTROL) != 0
-                && (pBinding->flags & SITHCONTROLBIND_AXISCONTROL) == 0
-                && pBinding->controlId == controlId )
-            {
-                return true;
-            }
+            return true;
         }
     }
 
@@ -937,19 +1000,21 @@ int J3DAPI sithControl_GetKey(SithControlFunction keyId, int* pState)
     int value = 0;
     for ( size_t i = 0; i < aControlBindings[keyId].numBindings; ++i )
     {
-        // Added: a muted joystick binding is skipped before any read, so its press count never
+        // Added: a muted device's binding is skipped before any read, so its press count never
         // reaches the caller and cannot fire when the mute is later turned off.
-        const bool bJoystickBinding =
-            sithControl_IsJoystickBinding(&aControlBindings[keyId].aBindings[i]);
-        if ( aKeyGamepadMuted[keyId] && bJoystickBinding )
+        const SithControlDevice device =
+            sithControl_BindingDevice(&aControlBindings[keyId].aBindings[i]);
+        if ( device < SITHCONTROL_DEVICE_COUNT && aKeyDeviceMuted[keyId][device] )
         {
-            aKeyJoystickPressConsumed[keyId] = true;
+            aKeyDevicePressConsumed[keyId][device] = true;
             continue;
         }
 
-        // Added: a joystick binding muted earlier in this read keeps its held value but adds no
-        // press count, even if the mute was lifted before another reader asked.
-        int* pBindingState = (bJoystickBinding && aKeyJoystickPressConsumed[keyId]) ? NULL : pState;
+        // Added: a binding muted earlier in this read keeps its held value but adds no press
+        // count, even if the mute was lifted before another reader asked.
+        int* pBindingState = (device < SITHCONTROL_DEVICE_COUNT
+                && aKeyDevicePressConsumed[keyId][device])
+            ? NULL : pState;
 
         size_t keyNum = aControlBindings[keyId].aBindings[i].controlId;
         if ( (sithControl_g_controlOptions & 0x20) == 0 || STDCONTROL_ISKEYBOARDBUTTON(keyNum) || STDCONTROL_ISMOUSEBUTTON(keyNum) ) // Fixed: STDCONTROL_ISMOUSEBUTTON macro checks also upper mouse axis bound aid
@@ -996,7 +1061,7 @@ void sithControl_ReadControls(void)
     sithControl_bQueuedPressActive = sithControl_bQueuedPressPending;
     sithControl_activePressKey     = sithControl_queuedPressKey;
     sithControl_bQueuedPressPending = false;
-    memset(aKeyJoystickPressConsumed, 0, sizeof(aKeyJoystickPressConsumed));
+    memset(aKeyDevicePressConsumed, 0, sizeof(aKeyDevicePressConsumed));
 }
 
 void sithControl_FinishRead(void)
@@ -1100,8 +1165,8 @@ void sithControl_RebindMouse(void)
 void sithControl_Reset(void)
 {
     memset(aControlBindings, 0, sizeof(aControlBindings));
-    memset(aKeyGamepadMuted, 0, sizeof(aKeyGamepadMuted)); // Added
-    memset(aKeyJoystickPressConsumed, 0, sizeof(aKeyJoystickPressConsumed)); // Added
+    memset(aKeyDeviceMuted, 0, sizeof(aKeyDeviceMuted)); // Added
+    memset(aKeyDevicePressConsumed, 0, sizeof(aKeyDevicePressConsumed)); // Added
     sithControl_ClearKeyOverrides(); // Added: a binding reset drops the virtual keys too.
     sithControl_DropQueuedPress(); // Added
     stdControl_Reset();

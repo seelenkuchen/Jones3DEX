@@ -574,6 +574,130 @@ TEST(sithControl, KeyboardKeyBindingQuerySeesOnlyKeyboardBindings)
     TEST_ASSERT_FALSE(sithControl_IsKeyboardKeyBound((size_t)-1));
 }
 
+
+static void sithControlTest_SetDeviceInput(int device, size_t joyButton, int bDown)
+{
+    if ( device == SITHCONTROL_DEVICE_KEYBOARD )
+    {
+        TEST_ASSERT_TRUE(stdControl_QueueKeyEvent(STDKEY_SPACE, bDown));
+    }
+    else if ( device == SITHCONTROL_DEVICE_MOUSE )
+    {
+        TEST_ASSERT_TRUE(stdControl_QueueKeyEvent(STDCONTROL_KID_MOUSE_LBUTTON, bDown));
+    }
+
+    sithControl_ReadControls();
+    if ( device == SITHCONTROL_DEVICE_GAMEPAD )
+    {
+        stdControl_UpdateKeyState((int)joyButton, bDown, 0u);
+    }
+}
+
+TEST(sithControl, DeviceMutesSkipOnlyTheirOwnDevice)
+{
+    const size_t joyButton = STDCONTROL_JOYSTICK_GETBUTTON(0, 3);
+    TEST_ASSERT_EQUAL_INT(1, stdControl_EnableMouse(1));
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, STDKEY_SPACE, (SithControlBindFlag)0);
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, STDCONTROL_KID_MOUSE_LBUTTON,
+        (SithControlBindFlag)0);
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, joyButton, (SithControlBindFlag)0);
+
+    for ( int mutedDevice = 0; mutedDevice < 3; ++mutedDevice )
+    {
+        for ( int device = 0; device < 3; ++device )
+        {
+            sithControl_SetDeviceKeyMuted(SITHCONTROL_WEAPONTOGGLE,
+                (SithControlDevice)device, device == mutedDevice);
+        }
+
+        for ( int device = 0; device < 3; ++device )
+        {
+            int pressed = 7;
+            sithControlTest_SetDeviceInput(device, joyButton, 1);
+            const int expected = device == mutedDevice ? 0 : 1;
+            TEST_ASSERT_EQUAL_INT(expected,
+                sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, &pressed));
+            TEST_ASSERT_EQUAL_INT(expected, pressed);
+            sithControlTest_SetDeviceInput(device, joyButton, 0);
+            TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, NULL));
+        }
+    }
+
+    // A muted press earlier in the read adds no press count after the mute is lifted.
+    sithControl_SetDeviceKeyMuted(SITHCONTROL_WEAPONTOGGLE, SITHCONTROL_DEVICE_KEYBOARD, true);
+    sithControl_SetDeviceKeyMuted(SITHCONTROL_WEAPONTOGGLE, SITHCONTROL_DEVICE_MOUSE, false);
+    sithControl_SetDeviceKeyMuted(SITHCONTROL_WEAPONTOGGLE, SITHCONTROL_DEVICE_GAMEPAD, false);
+    TEST_ASSERT_TRUE(stdControl_QueueKeyEvent(STDKEY_SPACE, 1));
+    sithControl_ReadControls();
+    int pressed = 7;
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, &pressed));
+    TEST_ASSERT_EQUAL_INT(0, pressed);
+    sithControl_SetDeviceKeyMuted(SITHCONTROL_WEAPONTOGGLE, SITHCONTROL_DEVICE_KEYBOARD, false);
+    pressed = 7;
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, &pressed));
+    TEST_ASSERT_EQUAL_INT(0, pressed);
+    sithControlTest_SetDeviceInput(SITHCONTROL_DEVICE_KEYBOARD, joyButton, 0);
+    stdControl_EnableMouse(0);
+}
+
+TEST(sithControl, QueuedPressPassesThroughADeviceMuteAndResetClearsEveryMute)
+{
+    const size_t joyButton = STDCONTROL_JOYSTICK_GETBUTTON(0, 3);
+    TEST_ASSERT_EQUAL_INT(1, stdControl_EnableMouse(1));
+    const size_t inputKeys[3] = { joyButton, STDKEY_SPACE, STDCONTROL_KID_MOUSE_LBUTTON };
+
+    for ( int device = 0; device < 3; ++device )
+    {
+        sithControl_SetDeviceKeyMuted(SITHCONTROL_WEAPONTOGGLE,
+            (SithControlDevice)device, true);
+    }
+    sithControl_QueueKeyPress(SITHCONTROL_WEAPONTOGGLE);
+    sithControl_ReadControls();
+    int pressed = 0;
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, &pressed));
+    TEST_ASSERT_EQUAL_INT(1, pressed);
+    sithControl_FinishRead();
+
+    // Reset clears the mutes of every device.
+    sithControl_Reset();
+    TEST_ASSERT_EQUAL_INT(1, stdControl_EnableMouse(1));
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, inputKeys[0], (SithControlBindFlag)0);
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, inputKeys[1], (SithControlBindFlag)0);
+    sithControl_BindControl(SITHCONTROL_WEAPONTOGGLE, inputKeys[2], (SithControlBindFlag)0);
+    for ( int device = 0; device < 3; ++device )
+    {
+        sithControlTest_SetDeviceInput(device, joyButton, 1);
+        TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, NULL));
+        sithControlTest_SetDeviceInput(device, joyButton, 0);
+        TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_WEAPONTOGGLE, NULL));
+    }
+    stdControl_EnableMouse(0);
+}
+
+TEST(sithControl, MouseMuteLeavesTheFPromptAlone)
+{
+    TEST_ASSERT_EQUAL_INT(1, stdControl_EnableMouse(1));
+    sithControl_BindControl(SITHCONTROL_TARGETLOCK, STDKEY_F, (SithControlBindFlag)0);
+    sithControl_BindControl(SITHCONTROL_TARGETLOCK, STDCONTROL_KID_MOUSE_RBUTTON,
+        (SithControlBindFlag)0);
+    sithControl_SetDeviceKeyMuted(SITHCONTROL_TARGETLOCK, SITHCONTROL_DEVICE_MOUSE, true);
+
+    TEST_ASSERT_TRUE(stdControl_QueueKeyEvent(STDCONTROL_KID_MOUSE_RBUTTON, 1));
+    sithControl_ReadControls();
+    TEST_ASSERT_EQUAL_INT(0, sithControl_GetKey(SITHCONTROL_TARGETLOCK, NULL));
+    TEST_ASSERT_TRUE(stdControl_QueueKeyEvent(STDCONTROL_KID_MOUSE_RBUTTON, 0));
+    sithControl_ReadControls();
+
+    TEST_ASSERT_TRUE(stdControl_QueueKeyEvent(STDKEY_F, 1));
+    sithControl_ReadControls();
+    int pressed = 0;
+    TEST_ASSERT_EQUAL_INT(1, sithControl_GetKey(SITHCONTROL_TARGETLOCK, &pressed));
+    TEST_ASSERT_EQUAL_INT(1, pressed);
+    TEST_ASSERT_TRUE(stdControl_QueueKeyEvent(STDKEY_F, 0));
+    sithControl_ReadControls();
+    stdControl_EnableMouse(0);
+}
+
 TEST_GROUP_RUNNER(sithControl)
 {
     RUN_TEST_CASE(sithControl, OverrideReportsPressEdgesAndAxes);
@@ -593,4 +717,7 @@ TEST_GROUP_RUNNER(sithControl)
     RUN_TEST_CASE(sithControl, ResetTurnsTheMuteBackOff);
     RUN_TEST_CASE(sithControl, JoystickControlBindingQuerySeesButtonsAndAxesOnly);
     RUN_TEST_CASE(sithControl, KeyboardKeyBindingQuerySeesOnlyKeyboardBindings);
+    RUN_TEST_CASE(sithControl, DeviceMutesSkipOnlyTheirOwnDevice);
+    RUN_TEST_CASE(sithControl, QueuedPressPassesThroughADeviceMuteAndResetClearsEveryMute);
+    RUN_TEST_CASE(sithControl, MouseMuteLeavesTheFPromptAlone);
 }
