@@ -406,7 +406,25 @@ if (J3D_PLATFORM_BABYLON)
     # the .ico by relative path, so packaging/windows goes on the resource include path: CMake
     # passes it as -I to windres and /I to rc.exe, which both resolve data files that way.
     if (WIN32)
-        target_sources(Jones3D PRIVATE "${CMAKE_SOURCE_DIR}/packaging/windows/jones3d-ex.rc")
+        # Added: the VERSIONINFO resource (packaging/windows/jones3d-ex-version.rc.in) so Explorer's
+        # Details tab and security tools show the game's name, version and licence. It is
+        # configured from the root project version (OpenJones3D_VERSION_*, since the project()
+        # above resets PROJECT_VERSION_*) into the build tree and embedded only in Jones3D,
+        # never in Jones3D-headless or the tests.
+        if (JONES3D_VERSION_PRERELEASE)
+            set(JONES3D_VERSION_FILEFLAGS "VS_FF_PRERELEASE")
+        else()
+            set(JONES3D_VERSION_FILEFLAGS "0x0L")
+        endif()
+        configure_file(
+            "${CMAKE_SOURCE_DIR}/packaging/windows/jones3d-ex-version.rc.in"
+            "${CMAKE_CURRENT_BINARY_DIR}/jones3d-ex-version.rc"
+            @ONLY
+        )
+        target_sources(Jones3D PRIVATE
+            "${CMAKE_SOURCE_DIR}/packaging/windows/jones3d-ex.rc"
+            "${CMAKE_CURRENT_BINARY_DIR}/jones3d-ex-version.rc"
+        )
         target_include_directories(Jones3D PRIVATE "${CMAKE_SOURCE_DIR}/packaging/windows")
     endif()
 endif()
@@ -433,6 +451,26 @@ if (JONES3D_BUILD_TESTS)
             LABELS "unit;Jones3D"
             PASS_REGULAR_EXPRESSION "${JONES3D_VERSION_REGEX}"
         )
+
+        if (WIN32)
+            # Added: checks the VERSIONINFO resource embedded in Jones3D.exe against the root
+            # project version and the expected fixed strings.
+            add_executable(Jones3DVersionInfoTest
+                "${CMAKE_SOURCE_DIR}/packaging/windows/Tests/VersionInfoTest.c"
+            )
+            target_link_libraries(Jones3DVersionInfoTest PRIVATE version)
+            add_test(NAME Jones3D.WindowsVersionInfo
+                COMMAND Jones3DVersionInfoTest
+                    "$<TARGET_FILE:Jones3D>"
+                    "${JONES3D_VERSION_TEXT}"
+                    "${OpenJones3D_VERSION_MAJOR}"
+                    "${OpenJones3D_VERSION_MINOR}"
+                    "${OpenJones3D_VERSION_PATCH}"
+            )
+            set_tests_properties(Jones3D.WindowsVersionInfo PROPERTIES
+                LABELS "unit;Jones3D"
+            )
+        endif()
 
         # Added: the windowed data tools must not need SDL video. This runs --hash-data over an
         # empty folder with no DISPLAY/WAYLAND_DISPLAY and expects the tool's exit 1 and message,

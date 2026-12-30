@@ -13,6 +13,7 @@
     Modern keyboard style W, A, S and D also move through the menus like the arrow keys, while the save
     name and scheme name fields still type those letters. The setup window follows the mouse too.
   - Fixed: quantities in the store were shown as "0.00"; they now show whole numbers.
+  - Added: on Windows, Jones3D.exe now shows its name, version and licence under Properties > Details.
 
 ## Jones3D EX 0.10.4
   - Fixed: Indy could no longer use switches, buttons and doors for a while after loading a save,

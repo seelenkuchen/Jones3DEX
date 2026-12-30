@@ -1,0 +1,33 @@
+// Windows VERSIONINFO resource for Jones3D.exe, shown by Explorer under Properties > Details
+// and read by installers and security tools. CMake fills this template from the root
+// project(... VERSION ...) with configure_file(... @ONLY); edit the template, not the generated file.
+#include <winver.h>
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION @OpenJones3D_VERSION_MAJOR@,@OpenJones3D_VERSION_MINOR@,@OpenJones3D_VERSION_PATCH@,0
+ PRODUCTVERSION @OpenJones3D_VERSION_MAJOR@,@OpenJones3D_VERSION_MINOR@,@OpenJones3D_VERSION_PATCH@,0
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+ FILEFLAGS @JONES3D_VERSION_FILEFLAGS@
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Jones3D EX project"
+            VALUE "FileDescription", "@JONES3D_PRODUCT_NAME@"
+            VALUE "FileVersion", "@JONES3D_VERSION_TEXT@"
+            VALUE "InternalName", "Jones3D"
+            VALUE "LegalCopyright", "Copyright (C) OpenJones3D contributors. Licensed under the GNU AGPL v3."
+            VALUE "OriginalFilename", "Jones3D.exe"
+            VALUE "ProductName", "@JONES3D_PRODUCT_NAME@"
+            VALUE "ProductVersion", "@JONES3D_VERSION_TEXT@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
