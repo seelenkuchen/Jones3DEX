@@ -116,7 +116,9 @@ namespace babylon::ui
 
         // Replaces the copied navigation map. Returns false and changes
         // nothing, with one log warning, when axisThreshold is outside 0..1.
-        // May be called at any time.
+        // May be called at any time. NavigationMap::hoverFocuses controls
+        // whether mouse movement moves focus; NavigationMap's alt direction
+        // keys act like the main direction keys outside a TextEntry.
         [[nodiscard]] bool setNavigation(const NavigationMap& map);
 
         // The current map. The reference is valid until the next
@@ -137,14 +139,23 @@ namespace babylon::ui
         Size canvasSize() const;
 
         // Advances the UI's own clock by one frame's elapsed seconds, used
-        // only for gamepad stick repeat because platform events carry no
+        // only for gamepad stick repeat and for holding the left mouse button
+        // on a slider sign or choice arrow because platform events carry no
         // timestamps. Call once per frame before handleEvent() or after it;
         // a non-positive or non-finite value changes nothing. Holding a
         // stick beyond axisThreshold fires once immediately, then again
         // after a fixed initial delay and at a fixed rate until it returns
-        // below the threshold. Keyboard repeats come from the operating
+        // below the threshold. A held sign or arrow repeats the same way and
+        // stops on release, when the pointer leaves it, when another screen
+        // is on top, when the row becomes disabled or changes kind, and on
+        // window focus loss. Keyboard repeats come from the operating
         // system's repeat flag instead.
         void update(double seconds);
+
+        // Stops a held slider sign or choice arrow from repeating. Pushing or replacing a screen
+        // already stops it; a game calls this when an action opens a message box or another
+        // blocking dialog outside the screen stack.
+        void cancelPointerRepeat();
 
         // Puts a copy of screen on top of the stack and returns its id. The
         // copy owns the widgets, so the argument may be destroyed at once.
@@ -199,7 +210,16 @@ namespace babylon::ui
         std::size_t screenCount() const;
 
         // Feeds one platform event to the top screen. TextInput inserts
-        // committed text into a focused TextEntry. Events of other kinds
+        // committed text into a focused TextEntry. Pointer input focuses and
+        // activates rows; a click on a TextEntry only focuses it, puts the
+        // cursor at the end and never submits it. With
+        // NavigationMap::hoverFocuses, real pointer movement focuses the
+        // focusable widget under the pointer; a still mouse never takes focus
+        // and hover does nothing during a binding capture. When rows do not
+        // fit, a wheel notch over the panel scrolls the row area by two rows,
+        // clamped to its ends, with fractional wheel values accumulating; a
+        // long list under the pointer still scrolls as before. A window
+        // losing focus stops a held arrow or sign. Events of other kinds
         // (quit, window resize, gamepad connect) are ignored; call
         // setViewport() for WindowResized. Never fails. Call once for every
         // event the platform queue returned, in queue order, before draw().

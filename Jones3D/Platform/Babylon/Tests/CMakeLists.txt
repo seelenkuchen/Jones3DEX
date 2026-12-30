@@ -6,6 +6,7 @@ set(JONES3D_UI_TEST_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../..")
 add_executable(Jones3DUiPainterTests
     JonesUiRenderTest.cpp
     JonesUiModalTest.cpp
+    JonesUiNavigationTest.cpp
     JonesDeviceLostTest.cpp
     JonesUiPromptsTest.cpp
     JonesUiSaveLoadTest.cpp
@@ -22,6 +23,7 @@ add_executable(Jones3DUiPainterTests
     JonesUiBrightnessTest.cpp
     JonesUiPauseMenuTest.cpp
     JonesUiStoreTest.cpp
+    JonesUiStoreNavigationTest.cpp
     JonesUiControlsTest.cpp
     JonesUiControlsSchemeTest.cpp
     JonesUiControlsSchemeListTest.cpp
@@ -50,6 +52,7 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiModalMessage.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWindowMode.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiContext.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiNavigation.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiText.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiSaveLoad.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiMainMenu.cpp"

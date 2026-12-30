@@ -19,7 +19,10 @@ namespace babylon::ui
     // Up/down/left/right repeat while held, using the operating system's
     // key repeat for keys and a fixed initial delay for gamepad axes. Shift
     // held with focusNext focuses the previous widget; otherwise focusNext
-    // focuses the next one.
+    // focuses the next one. The alt direction keys act exactly like the
+    // main ones, including repeat, except while a TextEntry has focus:
+    // there they do nothing so the letters can be typed. Key::Unknown
+    // disables an alt direction key.
     struct NavigationMap
     {
         // Keyboard navigation.
@@ -63,6 +66,24 @@ namespace babylon::ui
         // pointer either way. Keyboard and gamepad acceptance are not
         // affected.
         bool clickAccepts = true;
+
+        // When true, a mouse movement that really changes the pointer position
+        // moves focus to the focusable widget under the pointer. A still mouse
+        // never takes focus from the keyboard or gamepad. Hovering changes no
+        // list selection, no text and no scroll position, and does nothing
+        // during a binding capture; moving to no row keeps the focus. Because
+        // a hovered row is already focused, one click then accepts it.
+        bool hoverFocuses = false;
+
+        // A second set of direction keys, for example WASD beside the arrow
+        // keys. Key::Unknown leaves one unset. They behave exactly like the
+        // main direction keys, including key repeat, except while a TextEntry
+        // has focus: there they do nothing so the letters can be typed.
+        // Binding capture still captures them as keys.
+        platform::Key altUp = platform::Key::Unknown;
+        platform::Key altDown = platform::Key::Unknown;
+        platform::Key altLeft = platform::Key::Unknown;
+        platform::Key altRight = platform::Key::Unknown;
     };
 
 }

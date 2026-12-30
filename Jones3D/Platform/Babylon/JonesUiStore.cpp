@@ -108,6 +108,7 @@ namespace
             slider.step    = 1.0;
             slider.enabled = cart.available[item];
             slider.value   = (double)cart.quantities[item];
+            slider.wholeNumbers = true; // Added: quantities are whole numbers
             static_cast<void>(ui.setWidget(screenId, layout.items[item], std::move(slider)));
         }
 
@@ -142,6 +143,7 @@ namespace
             slider.step    = 1.0;
             slider.enabled = cart.available[item];
             slider.value   = (double)cart.quantities[item];
+            slider.wholeNumbers = true; // Added: quantities are whole numbers
             screen.widgets.emplace_back(std::move(slider));
         }
 
@@ -263,6 +265,8 @@ namespace
                 || result == JonesUiStoreAddResult::InsufficientBalance )
             {
                 JonesUiStore_ShowAddMessage(result);
+                // Added: a message box opened by a click must not leave the plus button repeating.
+                ui.cancelPointerRepeat();
             }
         }
         else if ( delta < 0 )
@@ -555,5 +559,15 @@ void JonesUiStore_AppendScreensForTest(std::vector<babylon::ui::Screen>& screens
     JonesUiStoreLayout layout;
     screens.push_back(JonesUiStore_BuildScreen(cart, layout));
     screens.push_back(JonesUiStore_BuildPurchaseScreen(cart));
+}
+
+void JonesUiStore_AppendRunScreenForTest(int balance, const int* apItemsState,
+    std::vector<babylon::ui::Screen>& screens)
+{
+    JonesUiStoreCart cart;
+    JonesUiStoreCart_Init(cart, balance, apItemsState);
+
+    JonesUiStoreLayout layout;
+    screens.push_back(JonesUiStore_BuildScreen(cart, layout));
 }
 #endif

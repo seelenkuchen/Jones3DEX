@@ -112,6 +112,12 @@ int JonesUiStore_RunStoreScreen(babylon::ui::Ui& ui, babylon::ui::Painter* pPain
 #ifdef J3D_TEST
 // Test support: appends every screen this module builds, for the action-id audit.
 void JonesUiStore_AppendScreensForTest(std::vector<babylon::ui::Screen>& screens);
+
+// Test support: appends the store screen for a starting balance and item-state array, so a
+// scripted click test can find the row controls of the same layout the runner builds.
+// Added: store pointer test helper.
+void JonesUiStore_AppendRunScreenForTest(int balance, const int* apItemsState,
+    std::vector<babylon::ui::Screen>& screens);
 #endif
 
 #endif // JONES3D_PLATFORM_BABYLON_JONESUISTORE_H

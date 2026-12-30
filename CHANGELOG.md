@@ -2,6 +2,11 @@
   - Added: with Modern keyboard controls the healing items are now on the weapon wheel too. Hold the Health key
     (H by default) to open them, a tap still heals; the mouse wheel switches between weapons and healing items, a
     right click sets the item for quick healing (#63).
+  - Added: the menus work with the mouse. Moving the pointer over a row highlights it, clicking chooses it,
+    and the plus and minus signs on quantities and the arrows on choices can be clicked and held. With the
+    Modern keyboard style W, A, S and D also move through the menus like the arrow keys, while the save
+    name and scheme name fields still type those letters. The setup window follows the mouse too.
+  - Fixed: quantities in the store were shown as "0.00"; they now show whole numbers.
 
 ## Jones3D EX 0.10.3
   - Fixed: levels with many textures no longer overload the graphics driver while they load, which could crash the game

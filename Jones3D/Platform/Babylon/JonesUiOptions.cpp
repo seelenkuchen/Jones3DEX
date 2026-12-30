@@ -18,6 +18,7 @@
 #include <Jones3D/Platform/Babylon/JonesUiControls.h>
 #include <Jones3D/Platform/Babylon/JonesUiDisplaySettings.h>
 #include <Jones3D/Platform/Babylon/JonesUiGameplaySettings.h>
+#include <Jones3D/Platform/Babylon/JonesUiNavigation.h>
 #include <Jones3D/Platform/Babylon/JonesUiSkin.h>
 #include <Jones3D/Platform/Babylon/JonesUiSoundSettings.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
@@ -421,6 +422,10 @@ int JonesUiOptions_RunOptionsScreen(babylon::ui::Ui& ui, babylon::ui::Painter* p
     std::size_t active = kJonesOptionsGameplayTab;
     int result = kJonesOptionsCancel;
 
+    // Added: start Options on the game's map for the style its Controls model shows.
+    static_cast<void>(JonesUiNavigation_ApplyStyle(ui,
+        data.bEnhancedProfile && controlsModel.bKeyboardModern));
+
     // Reads the active tab's row values while its screen is open. Called on every value change
     // and before a tab or the whole screen closes, so Back applies the same values OK does.
     const auto readActiveTab = [&](babylon::ui::Ui& uiRef, babylon::ui::ScreenId screenId)
@@ -451,6 +456,14 @@ int JonesUiOptions_RunOptionsScreen(babylon::ui::Ui& ui, babylon::ui::Painter* p
     const JonesUiModalEventHandler handler = [&](babylon::ui::Ui& uiRef,
         babylon::ui::ScreenId screenId, const babylon::ui::UiEvent& event) -> bool
     {
+        // Added: keep the menu navigation in step with the Controls model while Options stays
+        // open; JonesUiControls_Apply writes the real style only when the screen is accepted.
+        const auto applyNavigation = [&]()
+        {
+            static_cast<void>(JonesUiNavigation_ApplyStyle(uiRef,
+                data.bEnhancedProfile && controlsModel.bKeyboardModern));
+        };
+
         // Added: keep the active tab's model current, so Back (which closes the screen without an
         // action event) still applies the values the player just changed.
         if ( const babylon::ui::ValueChanged* pChanged =
@@ -459,6 +472,10 @@ int JonesUiOptions_RunOptionsScreen(babylon::ui::Ui& ui, babylon::ui::Painter* p
             if ( pChanged->screen == screenId )
             {
                 readActiveTab(uiRef, screenId);
+                if ( active == kJonesOptionsControlsTab )
+                {
+                    applyNavigation();
+                }
             }
             return false;
         }
@@ -469,6 +486,10 @@ int JonesUiOptions_RunOptionsScreen(babylon::ui::Ui& ui, babylon::ui::Painter* p
             // Keep the leaving tab's row values in its model; they are rebuilt when the player
             // returns, and applied only when the whole Options screen is accepted.
             readActiveTab(uiRef, screenId);
+            if ( active == kJonesOptionsControlsTab )
+            {
+                applyNavigation();
+            }
 
             const std::size_t next = std::min(pTab->tab, kJonesOptionsNumTabs - 1);
             static_cast<void>(uiRef.pop(
@@ -509,6 +530,7 @@ int JonesUiOptions_RunOptionsScreen(babylon::ui::Ui& ui, babylon::ui::Painter* p
                 && JonesUiControls_HandleAction(uiRef, screenId, pAction->action, pPainter,
                     controlsModel, controlsLayout) )
             {
+                applyNavigation();
                 return true;
             }
 
@@ -520,6 +542,10 @@ int JonesUiOptions_RunOptionsScreen(babylon::ui::Ui& ui, babylon::ui::Painter* p
             // Read the accepting tab before the modal loop pops it. The other tabs were read
             // when the player left them.
             readActiveTab(uiRef, screenId);
+            if ( active == kJonesOptionsControlsTab )
+            {
+                applyNavigation();
+            }
 
             // The default action handling pops the screen with the action id (1).
             return false;
@@ -569,6 +595,15 @@ int JonesUiOptions_RunOptionsScreen(babylon::ui::Ui& ui, babylon::ui::Painter* p
     if ( result != kJonesOptionsOk )
     {
         JonesUiControls_FreeModel(controlsModel);
+        // Added: restore the game's map; a cancelled Options applies no style change.
+        if ( data.bEnhancedProfile )
+        {
+            static_cast<void>(JonesUiNavigation_Apply(ui));
+        }
+        else
+        {
+            static_cast<void>(JonesUiNavigation_ApplyStyle(ui, false));
+        }
         return kJonesOptionsCancel;
     }
 
@@ -602,6 +637,15 @@ int JonesUiOptions_RunOptionsScreen(babylon::ui::Ui& ui, babylon::ui::Painter* p
     }
 
     JonesUiControls_FreeModel(controlsModel);
+    // Added: sync the menu navigation with the applied keyboard style.
+    if ( data.bEnhancedProfile )
+    {
+        static_cast<void>(JonesUiNavigation_Apply(ui));
+    }
+    else
+    {
+        static_cast<void>(JonesUiNavigation_ApplyStyle(ui, false));
+    }
     return kJonesOptionsOk;
 }
 

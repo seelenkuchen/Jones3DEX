@@ -85,7 +85,7 @@ namespace
 
     std::string Ui::State::sliderText(const Slider& slider, double value) const
     {
-        if ( !slider.cvar.empty() && cvars.getInt(slider.cvar).has_value() )
+        if ( sliderUsesWholeNumbers(slider) )
         {
             return std::format("{}", static_cast<long long>(std::llround(value)));
         }
@@ -174,8 +174,25 @@ namespace
         if ( const Slider* slider = detail::get<Slider>(widget) )
         {
             drawRowText(skin.textFont, slider->text, textRect, skin.rowAlign, color);
-            drawRowText(skin.textFont, sliderText(*slider, currentSlider(state, index)),
-                textRect, TextAlign::Right, color);
+            const detail::RowControls controls = rowControls(state, row, rect);
+            if ( controls.present )
+            {
+                // The minus and plus sit around a value column that keeps
+                // its width while the value changes. A sign at its end of
+                // the range is drawn disabled.
+                const Color arrowColor = focused ? skin.textFocused : color;
+                const Color leftColor = disabled || sliderAtEnd(state, index, -1)
+                    ? skin.textDisabled : arrowColor;
+                const Color rightColor = disabled || sliderAtEnd(state, index, 1)
+                    ? skin.textDisabled : arrowColor;
+                drawRowText(skin.textFont, detail::kSliderMinus, controls.left,
+                    TextAlign::Left, leftColor);
+                drawRowText(skin.textFont, sliderText(*slider,
+                    currentSlider(state, index)), controls.value,
+                    TextAlign::Left, color);
+                drawRowText(skin.textFont, detail::kSliderPlus, controls.right,
+                    TextAlign::Left, rightColor);
+            }
             return;
         }
         if ( const Choice* choice = detail::get<Choice>(widget) )
@@ -187,26 +204,18 @@ namespace
                 // The value sits on the right with a left and a right arrow
                 // around it. The arrows are in the focused color while the
                 // row has focus, so the row still reads as adjustable.
-                constexpr std::string_view kLeftArrow  = "\xE2\x97\x80"; // U+25C0
-                constexpr std::string_view kRightArrow = "\xE2\x96\xB6"; // U+25B6
-                const std::string& option = choice->options[selected];
-                const float valueWidth = textWidth(option);
-                const float arrowWidth = std::max(textWidth(kLeftArrow), textWidth(kRightArrow));
-                const float groupWidth = arrowWidth + detail::kColumnGap + valueWidth + detail::kColumnGap
-                    + arrowWidth;
-                const float startX = textRect.x + std::max(0.0f, textRect.width - groupWidth);
-                const float arrowY = rect.y;
-                const Color arrowColor = focused ? skin.textFocused : color;
-                drawRowText(skin.textFont, kLeftArrow,
-                    Rect{ startX, arrowY, arrowWidth, rect.height },
-                    TextAlign::Left, arrowColor);
-                drawRowText(skin.textFont, option,
-                    Rect{ startX + arrowWidth + detail::kColumnGap, arrowY, valueWidth, rect.height },
-                    TextAlign::Left, color);
-                drawRowText(skin.textFont, kRightArrow,
-                    Rect{ startX + arrowWidth + detail::kColumnGap + valueWidth + detail::kColumnGap,
-                        arrowY, arrowWidth, rect.height },
-                    TextAlign::Left, arrowColor);
+                const detail::RowControls controls = rowControls(state, row, rect);
+                if ( controls.present )
+                {
+                    const std::string& option = choice->options[selected];
+                    const Color arrowColor = focused ? skin.textFocused : color;
+                    drawRowText(skin.textFont, detail::kChoiceLeft, controls.left,
+                        TextAlign::Left, arrowColor);
+                    drawRowText(skin.textFont, option, controls.value,
+                        TextAlign::Left, color);
+                    drawRowText(skin.textFont, detail::kChoiceRight, controls.right,
+                        TextAlign::Left, arrowColor);
+                }
             }
             return;
         }

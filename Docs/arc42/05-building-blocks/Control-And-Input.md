@@ -550,3 +550,8 @@ gamepad button through the removed Win32 controls dialog, so a loaded scheme can
 binding today; Tab and gamepad Back (button 6) then stand in as a fallback while a scheme is active
 (`jonesConfig_HasActiveControlScheme`). The headless run and the Null column have no scheme and keep
 their old bindings. The Controls screen makes the menu binds editable again.
+
+Inside the menus the mouse works in both profiles, and with the Modern keyboard style W/S/A/D act as
+a second set of direction keys beside the arrows, except while a text field has focus; binding capture
+still captures them. Menu navigation and its rules are in
+[In-Game-Menus.md](In-Game-Menus.md#mouse-and-navigation-keys).
