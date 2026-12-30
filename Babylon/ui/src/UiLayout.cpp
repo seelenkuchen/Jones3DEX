@@ -206,9 +206,13 @@ namespace
         }
         if ( const Slider* slider = detail::get<Slider>(widget) )
         {
-            return textWidth(slider->text) + detail::kColumnGap
-                + std::max(textWidth(sliderText(*slider, slider->min)),
-                    textWidth(sliderText(*slider, slider->max)));
+            const float valueWidth = std::max(textWidth(sliderText(*slider, slider->min)),
+                textWidth(sliderText(*slider, slider->max)));
+            const float glyphWidth = std::max(textWidth(detail::kSliderMinus),
+                textWidth(detail::kSliderPlus));
+            const float buttonWidth = std::max(skin.rowHeight, glyphWidth);
+            return textWidth(slider->text) + detail::kColumnGap + buttonWidth
+                + detail::kColumnGap + valueWidth + detail::kColumnGap + buttonWidth;
         }
         if ( const Choice* choice = detail::get<Choice>(widget) )
         {
@@ -217,7 +221,11 @@ namespace
             {
                 options = std::max(options, textWidth(option));
             }
-            return textWidth(choice->text) + detail::kColumnGap + options;
+            const float glyphWidth = std::max(textWidth(detail::kChoiceLeft),
+                textWidth(detail::kChoiceRight));
+            const float buttonWidth = std::max(skin.rowHeight, glyphWidth);
+            return textWidth(choice->text) + detail::kColumnGap + buttonWidth
+                + detail::kColumnGap + options + detail::kColumnGap + buttonWidth;
         }
         if ( const List* list = detail::get<List>(widget) )
         {
@@ -241,6 +249,60 @@ namespace
             return textWidth(entry->text) + detail::kColumnGap + textWidth(entry->defaultText);
         }
         return 0.0f;
+    }
+
+    detail::RowControls Ui::State::rowControls(const detail::ScreenState& state,
+        const detail::LayoutRow& row, const Rect& rect) const
+    {
+        detail::RowControls controls;
+        const std::size_t index = row.widget;
+        if ( index >= state.screen.widgets.size() )
+        {
+            return controls;
+        }
+        const Widget& widget = state.screen.widgets[index];
+        const Slider* slider = detail::get<Slider>(widget);
+        const Choice* choice = detail::get<Choice>(widget);
+        if ( slider == nullptr && choice == nullptr )
+        {
+            return controls;
+        }
+
+        Rect textRect = rect;
+        textRect.x += row.textInset;
+        textRect.width = std::max(0.0f, textRect.width - row.textInset);
+
+        float valueWidth = 0.0f;
+        float glyphWidth = 0.0f;
+        if ( slider != nullptr )
+        {
+            valueWidth = std::max(textWidth(sliderText(*slider, slider->min)),
+                textWidth(sliderText(*slider, slider->max)));
+            glyphWidth = std::max(textWidth(detail::kSliderMinus),
+                textWidth(detail::kSliderPlus));
+        }
+        else
+        {
+            const std::size_t selected = currentChoiceIndex(*choice, state, index);
+            if ( selected < choice->options.size() )
+            {
+                valueWidth = textWidth(choice->options[selected]);
+            }
+            glyphWidth = std::max(textWidth(detail::kChoiceLeft),
+                textWidth(detail::kChoiceRight));
+        }
+
+        const float buttonWidth = std::max(skin.rowHeight, glyphWidth);
+        const float groupWidth = buttonWidth + detail::kColumnGap + valueWidth
+            + detail::kColumnGap + buttonWidth;
+        const float startX = textRect.x + std::max(0.0f, textRect.width - groupWidth);
+        controls.present = true;
+        controls.left = Rect{ startX, rect.y, buttonWidth, rect.height };
+        controls.value = Rect{ startX + buttonWidth + detail::kColumnGap, rect.y,
+            valueWidth, rect.height };
+        controls.right = Rect{ controls.value.x + valueWidth + detail::kColumnGap,
+            rect.y, buttonWidth, rect.height };
+        return controls;
     }
 
     float Ui::State::widgetHeight(const Widget& widget) const

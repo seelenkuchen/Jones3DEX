@@ -97,6 +97,7 @@ void Ui::update(double seconds)
     }
     m_state->advanceAxis(m_state->horizontalAxis, true, seconds);
     m_state->advanceAxis(m_state->verticalAxis, false, seconds);
+    m_state->advancePointerRepeat(seconds);
 }
 
 ScreenId Ui::push(Screen screen)
@@ -123,6 +124,7 @@ ScreenId Ui::push(Screen screen)
     }
     m_state->initLocal(state);
     m_state->resetFocus(state);
+    m_state->cancelPointerRepeat();
     m_state->screens.push_back(std::move(state));
     m_state->syncTextInput();
     return m_state->screens.back().id;
@@ -156,6 +158,12 @@ bool Ui::setWidget(ScreenId screenId, std::size_t index, Widget widget)
     }
 
     old = std::move(widget);
+    if ( m_state->pointerRepeat.active && m_state->pointerRepeat.screen == state->id
+        && m_state->pointerRepeat.widget == index
+        && (!sameKind || m_state->isWidgetDisabled(*state, index)) )
+    {
+        m_state->cancelPointerRepeat();
+    }
     if ( sameKind && oldUnbound && newUnbound )
     {
         if ( List* list = detail::get<List>(old) )
@@ -244,6 +252,7 @@ bool Ui::pop(ResultCode result)
         return false;
     }
     const ScreenId id = state->id;
+    m_state->cancelPointerRepeat();
     m_state->screens.pop_back();
     m_state->events.emplace_back(ScreenClosed{ id, result });
     m_state->syncTextInput();

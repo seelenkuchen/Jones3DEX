@@ -22,8 +22,6 @@ namespace
     // rule, independent of NavigationMap::axisThreshold: capture accepts every gamepad axis, not
     // only the two the navigation map uses.
     constexpr float kCaptureAxisThreshold = 0.5f;
-    constexpr double kAxisInitialDelay = 0.35;
-    constexpr double kAxisRepeatRate = 0.10;
 }
 
     void Ui::State::handleKey(const platform::KeyChanged& key)
@@ -61,6 +59,21 @@ namespace
             {
                 setBinding(*state, Binding{ BindingKind::Key, key.key });
             }
+            return;
+        }
+
+        const bool altDirection = (navigation.altUp != platform::Key::Unknown
+                && key.key == navigation.altUp)
+            || (navigation.altDown != platform::Key::Unknown
+                && key.key == navigation.altDown)
+            || (navigation.altLeft != platform::Key::Unknown
+                && key.key == navigation.altLeft)
+            || (navigation.altRight != platform::Key::Unknown
+                && key.key == navigation.altRight);
+        const bool textEntryFocused = state->focus < state->screen.widgets.size()
+            && detail::get<TextEntry>(state->screen.widgets[state->focus]) != nullptr;
+        if ( textEntryFocused && altDirection )
+        {
             return;
         }
 
@@ -147,183 +160,29 @@ namespace
             }
         }
 
-        if ( key.key == navigation.up )
+        if ( key.key == navigation.up
+            || (navigation.altUp != platform::Key::Unknown
+                && key.key == navigation.altUp) )
         {
             navigateVertical(*state, -1);
         }
-        else if ( key.key == navigation.down )
+        else if ( key.key == navigation.down
+            || (navigation.altDown != platform::Key::Unknown
+                && key.key == navigation.altDown) )
         {
             navigateVertical(*state, 1);
         }
-        else if ( key.key == navigation.left )
+        else if ( key.key == navigation.left
+            || (navigation.altLeft != platform::Key::Unknown
+                && key.key == navigation.altLeft) )
         {
             adjustHorizontal(*state, -1);
         }
-        else if ( key.key == navigation.right )
+        else if ( key.key == navigation.right
+            || (navigation.altRight != platform::Key::Unknown
+                && key.key == navigation.altRight) )
         {
             adjustHorizontal(*state, 1);
-        }
-    }
-
-    detail::Hit Ui::State::hitTest(const detail::ScreenState& state, Point point) const
-    {
-        const detail::Layout layout = computeLayout(state);
-        const float scroll = effectiveScroll(state, layout);
-        if ( !layout.rowsClip.contains(point) )
-        {
-            return {};
-        }
-        for ( auto it = layout.rows.rbegin(); it != layout.rows.rend(); ++it )
-        {
-            const detail::LayoutRow& row = *it;
-            if ( !rowVisible(layout, row, scroll) )
-            {
-                continue;
-            }
-            const Rect rect{ row.rect.x, row.rect.y - scroll, row.rect.width, row.rect.height };
-            if ( const List* list = detail::get<List>(state.screen.widgets[row.widget]) )
-            {
-                for ( std::size_t i = 0; i < list->items.size(); ++i )
-                {
-                    Rect itemRect = listItemRect(state, row, i);
-                    itemRect.y -= scroll;
-                    if ( itemRect.contains(point) )
-                    {
-                        return detail::Hit{ row.widget, i };
-                    }
-                }
-                const Rect heading = listHeadingRect(state, row);
-                if ( heading.width > 0.0f && Rect{ heading.x, heading.y - scroll,
-                    heading.width, heading.height }.contains(point) )
-                {
-                    return detail::Hit{ row.widget, kNoWidget };
-                }
-                continue;
-            }
-            if ( rect.contains(point) )
-            {
-                return detail::Hit{ row.widget, kNoWidget };
-            }
-        }
-        return {};
-    }
-
-    void Ui::State::handleMouseButton(const platform::MouseButtonChanged& button)
-    {
-        const std::size_t index = static_cast<std::size_t>(button.button);
-        if ( index >= mouseButtons.size() )
-        {
-            return;
-        }
-        const bool wasDown = mouseButtons[index];
-        mouseButtons[index] = button.down;
-
-        detail::ScreenState* state = top();
-        if ( state == nullptr )
-        {
-            return;
-        }
-        if ( button.down && state->capturing )
-        {
-            if ( !wasDown )
-            {
-                setBinding(*state, Binding{ BindingKind::MouseButton, platform::Key::Unknown,
-                    button.button });
-            }
-            return;
-        }
-        if ( button.button != platform::MouseButton::Left || !button.down || wasDown )
-        {
-            return;
-        }
-        if ( viewportHeight <= 0 )
-        {
-            return;
-        }
-
-        const Point point = canvasPoint(mouseX, mouseY);
-        if ( !state->screen.tabs.empty() )
-        {
-            const detail::Layout layout = computeLayout(*state);
-            for ( const detail::LayoutTab& tab : layout.tabs )
-            {
-                if ( tab.rect.contains(point) )
-                {
-                    selectTab(*state, tab.index);
-                    return;
-                }
-            }
-        }
-        const detail::Hit hit = hitTest(*state, point);
-        if ( hit.widget == kNoWidget )
-        {
-            return;
-        }
-        if ( List* list = detail::get<List>(state->screen.widgets[hit.widget]) )
-        {
-            const std::size_t oldFocus = state->focus;
-            setFocus(*state, hit.widget);
-            if ( hit.item != kNoWidget && hit.item < list->items.size() )
-            {
-                const std::size_t old = list->selected;
-                list->selected = hit.item;
-                ensureListVisible(*state, hit.widget);
-                if ( old != list->selected )
-                {
-                    events.emplace_back(SelectionChanged{ state->id, hit.widget,
-                        list->selected, list->items[list->selected].id });
-                    if ( skin.focusSound != 0 )
-                    {
-                        events.emplace_back(SoundCue{ skin.focusSound });
-                    }
-                }
-            }
-            else if ( oldFocus == hit.widget && navigation.clickAccepts )
-            {
-                acceptFocused(*state);
-            }
-            return;
-        }
-        if ( !isFocusable(*state, hit.widget) )
-        {
-            return;
-        }
-        if ( state->focus != hit.widget )
-        {
-            setFocus(*state, hit.widget);
-        }
-        else if ( navigation.clickAccepts )
-        {
-            acceptFocused(*state);
-        }
-    }
-
-    void Ui::State::handleMouseWheel(const platform::MouseWheelMoved& wheel)
-    {
-        detail::ScreenState* state = top();
-        if ( state == nullptr || viewportHeight <= 0 )
-        {
-            return;
-        }
-        const detail::Hit hit = hitTest(*state, canvasPoint(mouseX, mouseY));
-        if ( hit.widget == kNoWidget )
-        {
-            return;
-        }
-        List* list = detail::get<List>(state->screen.widgets[hit.widget]);
-        if ( list == nullptr || list->items.size() <= detail::kListVisibleRows )
-        {
-            return;
-        }
-        const std::size_t maxOffset = list->items.size() - detail::kListVisibleRows;
-        std::size_t& offset = state->listOffsets[hit.widget];
-        if ( wheel.dy > 0.0f )
-        {
-            offset = offset > 0 ? offset - 1 : 0;
-        }
-        else if ( wheel.dy < 0.0f )
-        {
-            offset = std::min(offset + 1, maxOffset);
         }
     }
 
@@ -520,16 +379,16 @@ namespace
         axis.held += seconds;
         if ( !axis.repeating )
         {
-            if ( axis.held >= kAxisInitialDelay )
+            if ( axis.held >= detail::kAxisInitialDelay )
             {
                 axis.repeating = true;
                 axis.held = 0.0;
                 fireAxis(horizontal, axis.direction);
             }
         }
-        else if ( axis.held >= kAxisRepeatRate )
+        else if ( axis.held >= detail::kAxisRepeatRate )
         {
-            axis.held -= kAxisRepeatRate;
+            axis.held -= detail::kAxisRepeatRate;
             fireAxis(horizontal, axis.direction);
         }
     }
@@ -563,6 +422,17 @@ namespace
                 {
                     mouseButtons[index] = value.down;
                 }
+                if ( value.button == platform::MouseButton::Left && !value.down )
+                {
+                    cancelPointerRepeat();
+                }
+            }
+            else if constexpr ( std::is_same_v<T, platform::WindowFocusChanged> )
+            {
+                if ( !value.focused )
+                {
+                    cancelPointerRepeat();
+                }
             }
             else if constexpr ( std::is_same_v<T, platform::GamepadButtonChanged> )
             {
@@ -593,8 +463,7 @@ namespace
             }
             else if constexpr ( std::is_same_v<T, platform::MouseMoved> )
             {
-                mouseX = value.x;
-                mouseY = value.y;
+                handleMouseMoved(value);
             }
             else if constexpr ( std::is_same_v<T, platform::MouseButtonChanged> )
             {
@@ -603,6 +472,10 @@ namespace
             else if constexpr ( std::is_same_v<T, platform::MouseWheelMoved> )
             {
                 handleMouseWheel(value);
+            }
+            else if constexpr ( std::is_same_v<T, platform::WindowFocusChanged> )
+            {
+                handleWindowFocus(value);
             }
             else if constexpr ( std::is_same_v<T, platform::TextInput> )
             {

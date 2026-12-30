@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -40,6 +41,12 @@ namespace detail
     inline constexpr float kCanvasHeight = 480.0f;
     inline constexpr float kColumnGap = 8.0f;
     inline constexpr std::size_t kListVisibleRows = 5;
+    inline constexpr double kAxisInitialDelay = 0.35;
+    inline constexpr double kAxisRepeatRate = 0.10;
+    inline constexpr std::string_view kSliderMinus = "\xE2\x88\x92"; // U+2212
+    inline constexpr std::string_view kSliderPlus = "+";
+    inline constexpr std::string_view kChoiceLeft = "\xE2\x97\x80"; // U+25C0
+    inline constexpr std::string_view kChoiceRight = "\xE2\x96\xB6"; // U+25B6
 
     template <class T>
     inline const T* get(const Widget& widget)
@@ -94,7 +101,12 @@ namespace detail
         }
         if ( const Slider* slider = get<Slider>(widget) )
         {
-            return std::max(slider->min, std::min(slider->value, slider->max));
+            double value = std::max(slider->min, std::min(slider->value, slider->max));
+            if ( slider->cvar.empty() && slider->wholeNumbers )
+            {
+                value = std::round(value);
+            }
+            return value;
         }
         if ( const Choice* choice = get<Choice>(widget) )
         {
@@ -202,6 +214,29 @@ namespace detail
     {
         std::size_t widget = kNoWidget;
         std::size_t item = kNoWidget;
+        int control = 0; // -1 left sign/arrow, 1 right sign/arrow, 0 none
+    };
+
+    // The shared geometry of a Slider's minus/plus buttons or a Choice's
+    // arrows and value column. left and right are the full clickable areas;
+    // value is the column between them. present is false for other widgets.
+    struct RowControls
+    {
+        bool present = false;
+        Rect left;
+        Rect value;
+        Rect right;
+    };
+
+    struct PointerRepeat
+    {
+        bool active = false;
+        ScreenId screen = kInvalidScreen;
+        std::size_t widget = kNoWidget;
+        std::size_t kind = 0;
+        int direction = 0;
+        double held = 0.0;
+        bool repeating = false;
     };
 
     struct ScreenState
@@ -256,6 +291,8 @@ struct Ui::State
 
     detail::AxisState horizontalAxis;
     detail::AxisState verticalAxis;
+    detail::PointerRepeat pointerRepeat;
+    double wheelAccumulator = 0.0;
 
     // The last capture direction of every gamepad axis, so an axis already past the capture
     // threshold when capture starts is ignored until it returns to rest.
@@ -322,6 +359,24 @@ struct Ui::State
 
     std::string sliderText(const Slider& slider, double value) const;
 
+    // The effective range of a slider: its own range intersected with the
+    // bound cvar's range when there is one. Returns low > high when empty.
+    void sliderRange(const Slider& slider, double& low, double& high) const;
+
+    // True when the slider already sits at the low (direction < 0) or high
+    // (direction > 0) end and a step there would change nothing.
+    bool sliderAtEnd(const detail::ScreenState& state, std::size_t index, int direction) const;
+
+    // Computes the value one step in direction would store. Returns false when
+    // the slider is at its end or cannot change; isInt selects the cvar write
+    // type (int cvar or an unbound whole-numbers slider).
+    bool computeSliderChange(const detail::ScreenState& state, std::size_t index,
+        int direction, double& stored, std::int64_t& storedInt, bool& isInt) const;
+
+    // The shared geometry of a slider or choice row's button controls.
+    detail::RowControls rowControls(const detail::ScreenState& state,
+        const detail::LayoutRow& row, const Rect& rect) const;
+
     float widgetWidth(const Screen& screen, std::size_t index) const;
 
     float widgetHeight(const Widget& widget) const;
@@ -379,12 +434,14 @@ struct Ui::State
 
     bool sliderIsInt(const Slider& slider) const;
 
+    bool sliderUsesWholeNumbers(const Slider& slider) const;
+
     double currentSlider(const detail::ScreenState& state, std::size_t index) const;
 
     std::size_t currentChoiceIndex(const Choice& choice, const detail::ScreenState& state,
         std::size_t index) const;
 
-    void setFocus(detail::ScreenState& state, std::size_t index);
+    void setFocus(detail::ScreenState& state, std::size_t index, bool scrollIntoView = true);
 
     void resetFocus(detail::ScreenState& state);
 
@@ -422,9 +479,23 @@ struct Ui::State
 
     detail::Hit hitTest(const detail::ScreenState& state, Point point) const;
 
+    void handleMouseMoved(const platform::MouseMoved& moved);
+
     void handleMouseButton(const platform::MouseButtonChanged& button);
 
     void handleMouseWheel(const platform::MouseWheelMoved& wheel);
+
+    void handleWindowFocus(const platform::WindowFocusChanged& focus);
+
+    // Holding the left mouse button on a sign or arrow repeats the change.
+    void startPointerRepeat(const detail::ScreenState& state, std::size_t widget,
+        int direction);
+
+    void cancelPointerRepeat();
+
+    void advancePointerRepeat(double seconds);
+
+    bool pointerRepeatStillValid(const detail::ScreenState& state) const;
 
     void handleGamepadButton(const platform::GamepadButtonChanged& button);
 
