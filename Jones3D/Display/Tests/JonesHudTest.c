@@ -14,6 +14,7 @@
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerControls.h>
+#include <sith/Engine/sithRender.h>
 #include <sith/Gameplay/sithOverlayMap.h>
 #include <sith/World/sithVoice.h>
 #include <sith/World/sithWeapon.h>
@@ -973,6 +974,7 @@ TEST_SETUP(JonesHud)
     JonesHudTest_bAllowResetStatisticsGameTime = 0;
     JonesHudTest_bAllowPauseGame = 0;
     JonesHudTest_bAllowReticlePause = 0;
+    sithRender_SetPauseFadeEnabled(true);
     JonesHudTest_BackBufferWidth = 640u;
     JonesHudTest_BackBufferHeight = 480u;
     JonesHudTest_pPlayerThing = &JonesHudTest_playerThing;
@@ -1206,33 +1208,128 @@ TEST(JonesHud, OpeningMenuSelectsTheRootColumnOnceItHasSlidIn)
     JonesHud_bSelectRootOnOpen    = false;
 }
 
-// Added: choosing the weapon Indy already holds puts it away in Enhanced builds; the lighter and a
-// different weapon are selected as before.
-TEST(JonesHud, ChoosingTheDrawnWeaponPutsItAway)
+// Added: the shared hand-in-hand rule covers every hand-held menu item and is locked off in QOL-off
+// builds.
+TEST(JonesHud, MenuItemInHandRuleCoversHandHeldItems)
 {
-    JonesHudMenuItem item;
-    memset(&item, 0, sizeof(item));
-    JonesHudTest_pPlayerThing = &JonesHudTest_playerThing;
+    JonesHudTest_playerThing.type = SITH_THING_PLAYER;
     JonesHudTest_playerThing.thingInfo.actorInfo.pPlayer = &JonesHudTest_player;
-    JonesHud_pCurSelectedMenuItem = &item;
 
-    JonesHudTest_player.curWeaponID = SITHWEAPON_PISTOL;
-    item.inventoryID = SITHWEAPON_PISTOL;
-    TEST_ASSERT_EQUAL(J3D_QOL_VALUE(true, false), JonesHud_IsDrawnWeaponSelected());
-
-    item.inventoryID = SITHWEAPON_WHIP;
-    TEST_ASSERT_FALSE(JonesHud_IsDrawnWeaponSelected());
-
-    JonesHudTest_player.curWeaponID = SITHWEAPON_ZIPPO;
-    item.inventoryID = SITHWEAPON_ZIPPO;
-    TEST_ASSERT_FALSE(JonesHud_IsDrawnWeaponSelected());
+    static const int aMenuIds[] = {
+        JONESHUD_MENU_INVITEM_ZIPPO,
+        JONESHUD_MENU_INVITEM_WEAP_MIRROR,
+        JONESHUD_MENU_INVITEM_IMP1,
+        JONESHUD_MENU_INVITEM_IMP2,
+        JONESHUD_MENU_INVITEM_IMP3,
+        JONESHUD_MENU_INVITEM_IMP4,
+        JONESHUD_MENU_INVITEM_IMP5,
+    };
+    static const int aInventoryIds[] = {
+        SITHWEAPON_ZIPPO,
+        SITHWEAPON_MIRROR,
+        SITHWEAPON_IMP1,
+        SITHWEAPON_IMP2,
+        SITHWEAPON_IMP3,
+        SITHWEAPON_IMP4,
+        SITHWEAPON_IMP5,
+    };
+    for ( size_t i = 0; i < STD_ARRAYLEN(aMenuIds); ++i )
+    {
+        JonesHudTest_player.curWeaponID = aInventoryIds[i];
+#ifdef J3D_QOL_IMPROVEMENTS
+        TEST_ASSERT_TRUE(JonesHud_IsWeaponMenuItem(aMenuIds[i]));
+        TEST_ASSERT_TRUE(JonesHud_IsMenuItemInHand(&JonesHudTest_playerThing,
+            aMenuIds[i], aInventoryIds[i]));
+        TEST_ASSERT_FALSE(JonesHud_IsMenuItemInHand(&JonesHudTest_playerThing,
+            JONESHUD_MENU_INVITEM_CHALK, aInventoryIds[i]));
+        TEST_ASSERT_FALSE(JonesHud_IsMenuItemInHand(&JonesHudTest_playerThing,
+            JONESHUD_MENU_INVITEM_ZIPPO, SITHWEAPON_PISTOL));
+#else
+        TEST_ASSERT_FALSE(JonesHud_IsMenuItemInHand(&JonesHudTest_playerThing,
+            aMenuIds[i], aInventoryIds[i]));
+#endif
+    }
 
     JonesHudTest_player.curWeaponID = SITHWEAPON_NO_WEAPON;
-    item.inventoryID = SITHWEAPON_NO_WEAPON;
-    TEST_ASSERT_FALSE(JonesHud_IsDrawnWeaponSelected());
+    TEST_ASSERT_FALSE(JonesHud_IsMenuItemInHand(&JonesHudTest_playerThing,
+        JONESHUD_MENU_INVITEM_ZIPPO, SITHWEAPON_NO_WEAPON));
+    TEST_ASSERT_FALSE(JonesHud_IsMenuItemInHand(NULL, JONESHUD_MENU_INVITEM_ZIPPO,
+        SITHWEAPON_ZIPPO));
+    TEST_ASSERT_FALSE(JonesHud_IsWeaponMenuItem(JONESHUD_MENU_INVITEM_CHALK));
+}
 
-    JonesHud_pCurSelectedMenuItem = NULL;
-    JonesHudTest_pPlayerThing = NULL;
+// Added: choosing a hand-held item Indy already holds puts it away for every hand-held menu item
+// in Enhanced builds; an item in hand that is not chosen, or nothing in hand, still selects it.
+TEST(JonesHud, ChoosingAHandHeldItemInHandPutsItAway)
+{
+    JonesHudTest_playerThing.type = SITH_THING_PLAYER;
+    JonesHudTest_playerThing.thingInfo.actorInfo.pPlayer = &JonesHudTest_player;
+
+    static const int aMenuIds[] = {
+        JONESHUD_MENU_INVITEM_ZIPPO,
+        JONESHUD_MENU_INVITEM_WEAP_MIRROR,
+        JONESHUD_MENU_INVITEM_IMP1,
+        JONESHUD_MENU_INVITEM_IMP2,
+        JONESHUD_MENU_INVITEM_IMP3,
+        JONESHUD_MENU_INVITEM_IMP4,
+        JONESHUD_MENU_INVITEM_IMP5,
+    };
+    static const int aInventoryIds[] = {
+        SITHWEAPON_ZIPPO,
+        SITHWEAPON_MIRROR,
+        SITHWEAPON_IMP1,
+        SITHWEAPON_IMP2,
+        SITHWEAPON_IMP3,
+        SITHWEAPON_IMP4,
+        SITHWEAPON_IMP5,
+    };
+    for ( size_t i = 0; i < STD_ARRAYLEN(aMenuIds); ++i )
+    {
+        JonesHudTest_player.curWeaponID = aInventoryIds[i];
+        JonesHudTest_numCalls           = 0;
+        JonesHudTest_numDeselectCalls   = 0;
+        JonesHudTest_selectedWeaponId   = -1;
+        JonesHud_UseInventoryItem(aMenuIds[i], aInventoryIds[i]);
+#ifdef J3D_QOL_IMPROVEMENTS
+        TEST_ASSERT_EQUAL_INT(1, JonesHudTest_numDeselectCalls);
+        TEST_ASSERT_EQUAL_INT(-1, JonesHudTest_selectedWeaponId);
+#else
+        TEST_ASSERT_EQUAL_INT(0, JonesHudTest_numDeselectCalls);
+        TEST_ASSERT_EQUAL_INT(aInventoryIds[i], JonesHudTest_selectedWeaponId);
+#endif
+    }
+
+    // Another item in hand selects the chosen one instead of putting it away.
+    JonesHudTest_player.curWeaponID = SITHWEAPON_PISTOL;
+    JonesHudTest_numCalls           = 0;
+    JonesHudTest_numDeselectCalls   = 0;
+    JonesHudTest_selectedWeaponId   = -1;
+    JonesHud_UseInventoryItem(JONESHUD_MENU_INVITEM_ZIPPO, SITHWEAPON_ZIPPO);
+    TEST_ASSERT_EQUAL_INT(0, JonesHudTest_numDeselectCalls);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_ZIPPO, JonesHudTest_selectedWeaponId);
+
+    // Nothing in hand selects the chosen item too.
+    JonesHudTest_player.curWeaponID = SITHWEAPON_NO_WEAPON;
+    JonesHudTest_numCalls           = 0;
+    JonesHudTest_numDeselectCalls   = 0;
+    JonesHudTest_selectedWeaponId   = -1;
+    JonesHud_UseInventoryItem(JONESHUD_MENU_INVITEM_WEAP_MIRROR, SITHWEAPON_MIRROR);
+    TEST_ASSERT_EQUAL_INT(0, JonesHudTest_numDeselectCalls);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_MIRROR, JonesHudTest_selectedWeaponId);
+
+    // While a weapon mounts the wait stays first, also for the lighter.
+    JonesHudTest_player.curWeaponID = SITHWEAPON_ZIPPO;
+    JonesHudTest_bWeaponMounting    = 1;
+    JonesHudTest_numCalls           = 0;
+    JonesHudTest_numDeselectCalls   = 0;
+    JonesHudTest_selectedWeaponId   = -1;
+    JonesHud_selectedWeaponID       = -1;
+    JonesHud_UseInventoryItem(JONESHUD_MENU_INVITEM_ZIPPO, SITHWEAPON_ZIPPO);
+    TEST_ASSERT_EQUAL_INT(0, JonesHudTest_numDeselectCalls);
+    TEST_ASSERT_EQUAL_INT(-1, JonesHudTest_selectedWeaponId);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_ZIPPO, JonesHud_selectedWeaponID);
+    JonesHudTest_bWeaponMounting = 0;
+    JonesHud_selectedWeaponID    = -1;
 }
 
 // Fixed: with the Enhanced 50 Hz fixed tick the HUD runs inside the BeginDraw/EndDraw bracket of
@@ -1779,6 +1876,8 @@ TEST(JonesHud, BlockedItemPlaysTheShortMenuSound)
 // state is touched.
 TEST(JonesHud, OriginalInventoryRunsWhenTheRowDoesNotApply)
 {
+    // The original inventory must leave the engine's pause fade alone.
+    sithRender_SetPauseFadeEnabled(false);
     JonesHudTest_bAllowPauseGame = 1;
     JonesHudTest_bAllowReticlePause = 1;
     JonesHud_bMenuEnabled = 1;
@@ -1792,6 +1891,7 @@ TEST(JonesHud, OriginalInventoryRunsWhenTheRowDoesNotApply)
     JonesHud_OpenInventoryMenu();
 
     TEST_ASSERT_EQUAL_INT(0, JonesHudTest_numRowOpen);
+    TEST_ASSERT_FALSE(sithRender_IsPauseFadeEnabled());
     TEST_ASSERT_FALSE(JonesHudTest_bRowActive);
     TEST_ASSERT_FALSE(JonesHud_bRowInventory);
     TEST_ASSERT_NOT_NULL(JonesHud_pMenuItemLinkedList);
@@ -1802,6 +1902,7 @@ TEST(JonesHud, OriginalInventoryRunsWhenTheRowDoesNotApply)
     JonesHud_UpdateItem(JonesHud_pMenuItemLinkedList);
     JonesHud_MenuClose();
     JonesHudTest_FinishClose();
+    sithRender_SetPauseFadeEnabled(true);
 }
 
 // Added: a level reset (new level or load) while the row is open drops the row session and the
@@ -1869,7 +1970,8 @@ TEST_GROUP_RUNNER(JonesHud)
     RUN_TEST_CASE(JonesHud, GetKeyIgnoresTheDpadAndLeftStickInTheClassicStyle);
     RUN_TEST_CASE(JonesHud, ModernMenuSelectReadsTheAButton);
     RUN_TEST_CASE(JonesHud, OpeningMenuSelectsTheRootColumnOnceItHasSlidIn);
-    RUN_TEST_CASE(JonesHud, ChoosingTheDrawnWeaponPutsItAway);
+    RUN_TEST_CASE(JonesHud, MenuItemInHandRuleCoversHandHeldItems);
+    RUN_TEST_CASE(JonesHud, ChoosingAHandHeldItemInHandPutsItAway);
     RUN_TEST_CASE(JonesHud, ActivatingAnInventoryItemEndsTheDrawPoseFirst);
     RUN_TEST_CASE(JonesHud, ChoosingAWeaponFromTheMenuEndsTheDrawPoseFirst);
     RUN_TEST_CASE(JonesHud, SaveAndQuitEndsTheDrawPoseBeforeSaving);

@@ -83,6 +83,39 @@ int JonesHud_IsMenuEnabled(void);
 // close the save restore, stop the menu theme, resume the game and reticle and restore the map.
 void JonesHud_FinishInventoryClose(void);
 
+// Added: the hand-held menu items (the weapons, the lighter, the mirror and the Infernal Machine
+// parts) shared by the original menu and the new row.
+static inline bool JonesHud_IsWeaponMenuItem(int menuId)
+{
+    return menuId <= JONESHUD_MENU_WEAP_BAZOOKA
+        || menuId == JONESHUD_MENU_INVITEM_WEAP_MIRROR
+        || menuId == JONESHUD_MENU_INVITEM_ZIPPO
+        || (menuId >= JONESHUD_MENU_INVITEM_IMP1 && menuId <= JONESHUD_MENU_INVITEM_IMP5);
+}
+
+// Added: true when this menu item is one Indy holds in hand and this inventory id is the weapon
+// id in his hand, not empty. Enhanced builds only; QOL-off builds select it again. Shared by the
+// menu action and the new row's in-hand flag and hint.
+static inline bool JonesHud_IsMenuItemInHand(const SithThing* pThing, int menuId,
+    int inventoryID)
+{
+#ifdef J3D_QOL_IMPROVEMENTS
+    if ( !pThing || !pThing->thingInfo.actorInfo.pPlayer
+        || !JonesHud_IsWeaponMenuItem(menuId) )
+    {
+        return false;
+    }
+
+    const int curWeaponID = pThing->thingInfo.actorInfo.pPlayer->curWeaponID;
+    return curWeaponID != SITHWEAPON_NO_WEAPON && inventoryID == curWeaponID;
+#else
+    J3D_UNUSED(pThing);
+    J3D_UNUSED(menuId);
+    J3D_UNUSED(inventoryID);
+    return false;
+#endif
+}
+
 // Added: uses one inventory item for the original menu and the new row, with the fixed-tick draw
 // guards, weapon mounting wait, raft repair sound and Indy's refusal voice.
 void JonesHud_UseInventoryItem(int menuId, int inventoryID);

@@ -3900,49 +3900,6 @@ int JonesHud_ShowExitGame(void)
     return dlgResult;
 }
 
-// Added: true when inventoryID is the real weapon (not the lighter, mirror or an idol) Indy is
-// holding now. Enhanced builds only; the original selects it again.
-static bool JonesHud_IsDrawnWeaponInventory(int inventoryID)
-{
-#ifdef J3D_QOL_IMPROVEMENTS
-    if ( !sithPlayer_g_pLocalPlayerThing
-        || !sithPlayer_g_pLocalPlayerThing->thingInfo.actorInfo.pPlayer )
-    {
-        return false;
-    }
-
-    const int curWeaponID = (int)sithPlayer_g_pLocalPlayerThing->thingInfo.actorInfo.pPlayer->curWeaponID;
-    return curWeaponID > SITHWEAPON_NO_WEAPON
-        && curWeaponID < SITHWEAPON_ZIPPO
-        && inventoryID == curWeaponID;
-#else
-    J3D_UNUSED(inventoryID);
-    return false;
-#endif
-}
-
-static bool JonesHud_IsDrawnWeaponSelected(void)
-{
-#ifdef J3D_QOL_IMPROVEMENTS
-    if ( !JonesHud_pCurSelectedMenuItem )
-    {
-        return false;
-    }
-    return JonesHud_IsDrawnWeaponInventory(JonesHud_pCurSelectedMenuItem->inventoryID);
-#else
-    return false;
-#endif
-}
-
-// Added: the weapon menu item test shared by the original menu and the new row.
-static bool JonesHud_IsWeaponMenuItem(int menuId)
-{
-    return menuId <= JONESHUD_MENU_WEAP_BAZOOKA
-        || menuId == JONESHUD_MENU_INVITEM_WEAP_MIRROR
-        || menuId == JONESHUD_MENU_INVITEM_ZIPPO
-        || (menuId >= JONESHUD_MENU_INVITEM_IMP1 && menuId <= JONESHUD_MENU_INVITEM_IMP5);
-}
-
 // Added: the short menu sound for a blocked item in the new row; the row stays open.
 void JonesHud_PlayBlockedItemSound(void)
 {
@@ -3973,10 +3930,11 @@ void JonesHud_UseInventoryItem(int menuId, int inventoryID)
         {
             JonesHud_selectedWeaponID = inventoryID;
         }
-        else if ( JonesHud_IsDrawnWeaponInventory(inventoryID) )
+        else if ( JonesHud_IsMenuItemInHand(sithPlayer_g_pLocalPlayerThing, menuId,
+            inventoryID) )
         {
-            // Added: choosing the weapon Indy already holds puts it away, as the weapon toggle
-            // control does.
+            // Added: choosing any hand-held item Indy already holds puts it away, in Enhanced
+            // builds, as the weapon toggle control does.
             sithWeapon_DeselectWeapon(sithPlayer_g_pLocalPlayerThing);
             JonesHud_selectedWeaponID = -1;
         }
