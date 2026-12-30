@@ -155,7 +155,9 @@ TEST(JonesWeaponWheelKeyboardTap, TapQueuesNothingWhenQBoundOrClassicKeyboard)
 {
     JonesWeaponWheelKeyboardTest_SetupActive();
     JonesWeaponWheelKeyboardTest_bQBound = true;
-    TEST_ASSERT_FALSE(JonesWeaponWheelGame_IsActive());
+    // Q's part is off, but the Health key part does not need Q unbound.
+    TEST_ASSERT_TRUE(JonesWeaponWheelGame_IsHealthKeyActive());
+    TEST_ASSERT_TRUE(JonesWeaponWheelGame_IsActive());
 
     JonesWeaponWheelKeyboardTest_msecNow = 1000u;
     JonesWeaponWheelKeyboardTest_bQHeld  = true;

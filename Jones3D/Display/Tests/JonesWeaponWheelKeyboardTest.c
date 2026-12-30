@@ -121,7 +121,9 @@ TEST(JonesWeaponWheelKeyboard, QBoundToAnActionLeavesTheWheelOff)
     JonesWeaponWheelKeyboardTest_SetupActive();
     JonesWeaponWheelKeyboardTest_bQBound = true;
 
-    TEST_ASSERT_FALSE(JonesWeaponWheelGame_IsActive());
+    // The Health key part is still active even though Q's part needs Q unbound.
+    TEST_ASSERT_TRUE(JonesWeaponWheelGame_IsHealthKeyActive());
+    TEST_ASSERT_TRUE(JonesWeaponWheelGame_IsActive());
     JonesWeaponWheelKeyboardTest_msecNow = 1000u;
     JonesWeaponWheelKeyboardTest_bQHeld  = true;
     JonesWeaponWheelKeyboardTest_Step();

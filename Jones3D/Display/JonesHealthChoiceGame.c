@@ -1,9 +1,9 @@
 // Added: the healing item choice's game connection; see JonesHealthChoiceGame.h. One rendered
-// frame sets the choice active with the assigned slots, mutes the pad's health and lighter
-// bindings while a pad-opened wheel is open (both pages), drives the pure healing page and
-// queues its one-shot use request. Once muted, each binding stays muted until its button reads
-// released once, also in refused states; only reset and inactive frames unmute a held button.
-// Safe with no player, during level changes, cutscenes, death and focus loss.
+// frame sets the choice active with the assigned slots or the Health key part, mutes the pad's
+// health and lighter bindings while a pad-opened wheel is open (both pages), drives the pure
+// healing page and queues its one-shot use request. Once muted, each binding stays muted until
+// its button reads released once, also in refused states; only reset and inactive frames unmute
+// a held button. Safe with no player, during level changes, cutscenes, death and focus loss.
 #include "JonesHealthChoiceGame.h"
 
 #include <Jones3D/Display/JonesHealthPage.h>
@@ -27,6 +27,9 @@ static JonesHealthPage JonesHealthChoiceGame_page;
 static float JonesHealthChoiceGame_stickX;
 static float JonesHealthChoiceGame_stickY;
 static bool JonesHealthChoiceGame_bReleasedOnPage;
+static bool JonesHealthChoiceGame_bShowPage;
+static bool JonesHealthChoiceGame_bBackPage;
+static bool JonesHealthChoiceGame_bSetPressed;
 static JonesHealthChoiceSnapshot JonesHealthChoiceGame_snapshot;
 
 static void JonesHealthChoiceGame_UnmuteHealth(void)
@@ -52,6 +55,9 @@ static void JonesHealthChoiceGame_ClearOffer(void)
     JonesHealthChoiceGame_stickX        = 0.0f;
     JonesHealthChoiceGame_stickY        = 0.0f;
     JonesHealthChoiceGame_bReleasedOnPage = false;
+    JonesHealthChoiceGame_bShowPage     = false;
+    JonesHealthChoiceGame_bBackPage     = false;
+    JonesHealthChoiceGame_bSetPressed   = false;
 }
 
 void JonesHealthChoiceGame_Reset(void)
@@ -73,6 +79,13 @@ void JonesHealthChoiceGame_OfferWheelFrame(float stickX, float stickY, bool bRel
     JonesHealthChoiceGame_stickX          = stickX;
     JonesHealthChoiceGame_stickY          = stickY;
     JonesHealthChoiceGame_bReleasedOnPage = bReleasedOnPage;
+}
+
+void JonesHealthChoiceGame_OfferPage(bool bShow, bool bBack, bool bSet)
+{
+    JonesHealthChoiceGame_bShowPage   = bShow;
+    JonesHealthChoiceGame_bBackPage   = bBack;
+    JonesHealthChoiceGame_bSetPressed = bSet;
 }
 
 bool JonesHealthChoiceGame_IsPageShown(void)
@@ -114,7 +127,8 @@ static void JonesHealthChoiceGame_RefreshSnapshot(SithThing* pThing)
 void JonesHealthChoiceGame_UpdateFrame(void)
 {
 #ifdef J3D_QOL_IMPROVEMENTS
-    const bool bActive = JonesWeaponSlotsGame_IsActive();
+    const bool bActive = JonesWeaponSlotsGame_IsActive()
+        || JonesWeaponWheelGame_IsHealthKeyActive();
 #else
     const bool bActive = false; // Added: the choice is locked off without the QOL improvements
 #endif
@@ -133,6 +147,9 @@ void JonesHealthChoiceGame_UpdateFrame(void)
     const float stickX = JonesHealthChoiceGame_stickX;
     const float stickY = JonesHealthChoiceGame_stickY;
     const bool bReleasedOnPage = JonesHealthChoiceGame_bReleasedOnPage;
+    const bool bShowPage       = JonesHealthChoiceGame_bShowPage;
+    const bool bBackPage       = JonesHealthChoiceGame_bBackPage;
+    const bool bSetPressed     = JonesHealthChoiceGame_bSetPressed;
     JonesHealthChoiceGame_ClearOffer();
 
     SithThing* pPlayerThing = JonesWeaponWheelAllowed_LivePlayer();
@@ -142,6 +159,7 @@ void JonesHealthChoiceGame_UpdateFrame(void)
     const JonesWeaponWheelState* pWheel = JonesWeaponWheelGame_GetState();
     const bool bWheelOpen = pWheel && pWheel->bOpen;
     const bool bPadOpened = bWheelOpen && JonesWeaponWheelGame_IsOpenedByPad();
+    const bool bKeyOpened = bWheelOpen && !JonesWeaponWheelGame_IsOpenedByPad();
 
     const bool bHealthEdge  = input.bHealthHeld
         && !JonesHealthChoiceGame_bWasHeld;
@@ -186,8 +204,9 @@ void JonesHealthChoiceGame_UpdateFrame(void)
         }
 
         // The release frame closes the weapon wheel, so the offered release keeps the page open
-        // for its one action.
+        // for its one action. A keyboard-opened wheel also keeps a shown page open.
         const bool bPageWheelOpen = bPadOpened
+            || (bKeyOpened && (bShowPage || JonesHealthChoiceGame_page.bShown))
             || (bReleasedOnPage && JonesHealthChoiceGame_page.bShown);
         JonesHealthPageInput pageInput;
         memset(&pageInput, 0, sizeof(pageInput));
@@ -195,8 +214,11 @@ void JonesHealthChoiceGame_UpdateFrame(void)
         pageInput.bReleasedOnPage  = bReleasedOnPage;
         pageInput.stickX           = stickX;
         pageInput.stickY           = stickY;
-        pageInput.bHealthPressed   = bHealthEdge;
-        pageInput.bLighterPressed  = bLighterEdge;
+        pageInput.bHealthPressed   = bPadOpened && bHealthEdge;
+        pageInput.bLighterPressed  = bPadOpened && bLighterEdge;
+        pageInput.bShowPressed     = bShowPage;
+        pageInput.bSetPressed      = bSetPressed;
+        pageInput.bBackPressed     = bBackPage;
         pageInput.setItem          = sithHealthChoice_Get();
         for ( int i = 0; i < JONESHEALTHPAGE_NUMPLACES; ++i )
         {

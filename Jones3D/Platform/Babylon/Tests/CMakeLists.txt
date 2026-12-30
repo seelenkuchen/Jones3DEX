@@ -88,6 +88,7 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudShapes.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudWheelShapes.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesPadControl.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesKeyboardControl.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelLayout.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCanvas.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthPageWidget.cpp"
@@ -112,6 +113,8 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelCount.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelOwner.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelPointer.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHealthKeyMute.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelMouse.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Play/jonesInventory.c"
     # Added: the release table the menu language detection reads through JonesMain_GetDataRelease;
     # the test stubs that getter, so only this table module is compiled in.
@@ -293,6 +296,7 @@ set_tests_properties(Jones3D.GogInstaller PROPERTIES
 add_executable(JonesWeaponWheelInputTests
     JonesWeaponWheelInputTest.cpp
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelInput.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesKeyboardControl.cpp"
 )
 target_include_directories(JonesWeaponWheelInputTests PRIVATE
     "${JONES3D_UI_TEST_ROOT}"

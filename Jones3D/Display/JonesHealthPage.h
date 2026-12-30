@@ -19,11 +19,13 @@ typedef struct sJonesHealthPagePlaceInput
     bool bUsable;
 } JonesHealthPagePlaceInput;
 
-// Added: everything one rendered frame tells the healing page. bWheelOpen is true only for a
-// pad-opened weapon wheel that is open and allowed. bReleasedOnPage is true on the frame the
-// draw button is released while the page is shown. bHealthPressed and bLighterPressed are the
-// press edges of the pad's health and lighter buttons. setItem is the currently set healing item
-// id, or 0 for automatic.
+// Added: everything one rendered frame tells the healing page. bWheelOpen is true only for an
+// open weapon wheel that is allowed. bReleasedOnPage is true on the frame the wheel is released
+// while the page is shown. bHealthPressed and bLighterPressed are the pad's two edges: health
+// shows the page on the weapon page and sets while shown, lighter goes back. bShowPressed shows
+// the page without setting (the Health-key wheel opening or switching to the page), bSetPressed
+// sets the marked item (the right mouse button) and bBackPressed goes back to the weapon page.
+// setItem is the currently set healing item id, or 0 for automatic.
 typedef struct sJonesHealthPageInput
 {
     bool                       bWheelOpen;
@@ -32,6 +34,9 @@ typedef struct sJonesHealthPageInput
     float                      stickY;
     bool                       bHealthPressed;
     bool                       bLighterPressed;
+    bool                       bShowPressed;
+    bool                       bSetPressed;
+    bool                       bBackPressed;
     JonesHealthPagePlaceInput  aPlaces[JONESHEALTHPAGE_NUMPLACES];
     int                        setItem;
 } JonesHealthPageInput;
@@ -62,12 +67,13 @@ int JonesHealthPage_GetItem(int place);
 // Added: returns to closed on the weapon page with nothing marked.
 void JonesHealthPage_Reset(JonesHealthPage* pPage);
 
-// Added: advances one rendered frame. On the weapon page a health press edge shows the page with
-// nothing marked; while shown a health press edge sets the marked carried item (or toggles the
-// already set item back to 0), a lighter press edge returns to the weapon page, pointing with
+// Added: advances one rendered frame. On the weapon page a show edge (the pad's health edge or
+// bShowPressed) shows the page with nothing marked; while shown a set edge (the pad's health
+// edge or bSetPressed) sets the marked carried item (or toggles the already set item back to 0),
+// a back edge (the pad's lighter edge or bBackPressed) returns to the weapon page, pointing with
 // the shared rule marks one of five places, and a release on the page uses the marked place when
-// it was pointed at on this visit, is usable and nothing was set since the mark moved. Health
-// wins over lighter in the same frame; the press that opens the page does not also set. The
+// it was pointed at on this visit, is usable and nothing was set since the mark moved. Setting
+// wins over going back in the same frame; the press that opens the page does not also set. The
 // wheel closing or being refused closes the page without an action. A NULL page changes nothing;
 // pOutput may be NULL.
 JonesHealthPageResult JonesHealthPage_Update(JonesHealthPage* pPage,

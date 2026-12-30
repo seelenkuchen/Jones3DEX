@@ -218,6 +218,9 @@ set(JONES3D_BABYLON_WEAPONSLOTSINPUT_SOURCE
 set(JONES3D_BABYLON_PADCONTROL_SOURCE
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesPadControl.cpp"
 )
+set(JONES3D_BABYLON_KEYBOARDCONTROL_SOURCE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesKeyboardControl.cpp"
+)
 
 # Added: the Babylon column swaps the Null main() for the Platform/Babylon composition root.
 set(JONES3D_HEADLESS_SOURCES ${JONES3D_NULL_SOURCES})
@@ -246,6 +249,7 @@ if (J3D_PLATFORM_BABYLON)
         "${JONES3D_BABYLON_WEAPONWHEELINPUT_SOURCE}"
         "${JONES3D_BABYLON_WEAPONSLOTSINPUT_SOURCE}"
         "${JONES3D_BABYLON_PADCONTROL_SOURCE}"
+        "${JONES3D_BABYLON_KEYBOARDCONTROL_SOURCE}"
     )
 endif()
 
@@ -331,7 +335,8 @@ if (J3D_PLATFORM_BABYLON)
     list(APPEND JONES3D_WINDOWED_SOURCES
         "${JONES3D_BABYLON_WEAPONWHEELINPUT_SOURCE}"
         "${JONES3D_BABYLON_WEAPONSLOTSINPUT_SOURCE}"
-        "${JONES3D_BABYLON_PADCONTROL_SOURCE}")
+        "${JONES3D_BABYLON_PADCONTROL_SOURCE}"
+        "${JONES3D_BABYLON_KEYBOARDCONTROL_SOURCE}")
 
     # Added: on Windows this is a console-subsystem program with the plain main() of
     # mainWindowed.cpp: SDL3 needs no SDL_main on desktop Windows, so MinGW and MSVC link it

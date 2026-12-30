@@ -46,6 +46,14 @@ bool J3DAPI sithControl_IsModernKeyboardStyle(void)
     return false;
 }
 
+void J3DAPI sithControl_SetDeviceKeyMuted(SithControlFunction keyId,
+    SithControlDevice device, bool bMuted)
+{
+    (void)keyId;
+    (void)device;
+    (void)bMuted;
+}
+
 bool J3DAPI sithControl_IsKeyboardKeyBound(size_t controlId)
 {
     (void)controlId;

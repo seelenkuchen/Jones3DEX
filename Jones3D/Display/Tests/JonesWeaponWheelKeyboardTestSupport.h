@@ -25,6 +25,9 @@ extern SithThing JonesWeaponWheelKeyboardTest_playerThing;
 extern uint32_t JonesWeaponWheelKeyboardTest_msecNow;
 extern bool     JonesWeaponWheelKeyboardTest_bPadHeld;
 extern bool     JonesWeaponWheelKeyboardTest_bQHeld;
+extern bool     JonesWeaponWheelKeyboardTest_bHealthKeyHeld;
+extern bool     JonesWeaponWheelKeyboardTest_bSetButtonHeld;
+extern int      JonesWeaponWheelKeyboardTest_pageSteps;
 extern float    JonesWeaponWheelKeyboardTest_stickX;
 extern float    JonesWeaponWheelKeyboardTest_stickY;
 extern double   JonesWeaponWheelKeyboardTest_mouseDeltaX;
@@ -46,12 +49,15 @@ extern int  JonesWeaponWheelKeyboardTest_bUnableToUseWeapon;
 extern bool         JonesWeaponWheelKeyboardTest_bOwned[128];
 extern bool         JonesWeaponWheelKeyboardTest_bAvailable[128];
 extern float        JonesWeaponWheelKeyboardTest_amounts[128];
+extern bool         JonesWeaponWheelKeyboardTest_bHealthCarried[128];
+extern bool         JonesWeaponWheelKeyboardTest_bHealthUsable[128];
 extern SithWeaponId JonesWeaponWheelKeyboardTest_weaponInHand;
 
 extern SithControlFunction JonesWeaponWheelKeyboardTest_aQueued[32];
 extern size_t              JonesWeaponWheelKeyboardTest_numQueued;
 
 extern bool   JonesWeaponWheelKeyboardTest_aMuted[SITHCONTROL_MAXFUNCTIONS];
+extern bool   JonesWeaponWheelKeyboardTest_aDeviceMuted[SITHCONTROL_DEVICE_COUNT][SITHCONTROL_MAXFUNCTIONS];
 extern bool   JonesWeaponWheelKeyboardTest_bLookHeld;
 extern size_t JonesWeaponWheelKeyboardTest_numHoldLookTrueCalls;
 extern size_t JonesWeaponWheelKeyboardTest_numTimeScaleCalls;
@@ -65,6 +71,7 @@ extern bool JonesWeaponWheelKeyboardTest_bConfigSlowMotion;
 void JonesWeaponWheelKeyboardTest_ClearRecording(void);
 bool JonesWeaponWheelKeyboardTest_AnyAxisHeld(void);
 void JonesWeaponWheelKeyboardTest_Step(void);
+void JonesWeaponWheelKeyboardTest_StepAll(void);
 #ifdef J3D_QOL_IMPROVEMENTS
 void JonesWeaponWheelKeyboardTest_SetPadPoint(int place);
 #endif

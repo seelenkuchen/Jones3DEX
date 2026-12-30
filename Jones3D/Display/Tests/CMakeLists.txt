@@ -191,6 +191,8 @@ add_executable(jonesWeaponWheelGameTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelOwner.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelPointer.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthKeyMute.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelMouse.c"
 )
 target_include_directories(jonesWeaponWheelGameTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
 target_compile_definitions(jonesWeaponWheelGameTests PRIVATE J3D_TEST)
@@ -287,6 +289,8 @@ add_executable(jonesWeaponWheelMovementHoldTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelOwner.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelPointer.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthKeyMute.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelMouse.c"
 )
 target_include_directories(jonesWeaponWheelMovementHoldTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
 target_compile_definitions(jonesWeaponWheelMovementHoldTests PRIVATE J3D_TEST)
@@ -554,6 +558,8 @@ add_executable(jonesWeaponWheelKeyboardTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelOwner.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelPointer.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthKeyMute.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelMouse.c"
 )
 target_include_directories(jonesWeaponWheelKeyboardTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
 target_compile_definitions(jonesWeaponWheelKeyboardTests PRIVATE J3D_TEST)
@@ -608,6 +614,8 @@ add_executable(jonesWeaponWheelKeyboardTapTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelOwner.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelPointer.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthKeyMute.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelMouse.c"
 )
 target_include_directories(jonesWeaponWheelKeyboardTapTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
 target_compile_definitions(jonesWeaponWheelKeyboardTapTests PRIVATE J3D_TEST)
@@ -645,6 +653,120 @@ set_tests_properties(Jones3D.WeaponWheelKeyboardTap PROPERTIES
     LABELS "unit;Jones3D"
     TIMEOUT 60
 )
+
+# Added: the Health key weapon wheel: tap and hold boundaries, healing page use, ownership,
+# mutes, page switching and option/style off cases, with the shared keyboard test support.
+add_executable(jonesWeaponWheelKeyboardHealthTests
+    JonesWeaponWheelKeyboardHealthTest.c
+    JonesWeaponWheelKeyboardTestSupport.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelAllowed.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponPendingKey.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponSlotsGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthChoiceGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthPage.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWheelPointing.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelOwner.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelPointer.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthKeyMute.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelMouse.c"
+)
+target_include_directories(jonesWeaponWheelKeyboardHealthTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesWeaponWheelKeyboardHealthTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_WEAPONWHEELKEYBOARDTAP_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesWeaponWheelKeyboardHealthTests PRIVATE
+        ${JONES3D_WEAPONWHEELKEYBOARDTAP_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesWeaponWheelKeyboardHealthTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_WEAPONWHEELKEYBOARDTAP_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesWeaponWheelKeyboardHealthTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesWeaponWheelKeyboardHealthTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesWeaponWheelKeyboardHealthTest.c
+    JonesWeaponWheelKeyboardTestSupport.c
+)
+
+add_test(NAME Jones3D.WeaponWheelKeyboardHealth COMMAND jonesWeaponWheelKeyboardHealthTests)
+set_tests_properties(Jones3D.WeaponWheelKeyboardHealth PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+
+# Added: the mouse page switch, right-button set/clear and target-lock mute beside the keyboard
+# weapon wheel, the pad wheel unaffected and every reset mute, with the shared keyboard support.
+add_executable(jonesWeaponWheelKeyboardMouseTests
+    JonesWeaponWheelKeyboardMouseTest.c
+    JonesWeaponWheelKeyboardTestSupport.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelAllowed.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponPendingKey.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponSlotsGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthChoiceGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthPage.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheel.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWheelPointing.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCount.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelOwner.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelPointer.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthKeyMute.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelMouse.c"
+)
+target_include_directories(jonesWeaponWheelKeyboardMouseTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesWeaponWheelKeyboardMouseTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_WEAPONWHEELKEYBOARDTAP_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesWeaponWheelKeyboardMouseTests PRIVATE
+        ${JONES3D_WEAPONWHEELKEYBOARDTAP_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesWeaponWheelKeyboardMouseTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_WEAPONWHEELKEYBOARDTAP_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesWeaponWheelKeyboardMouseTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesWeaponWheelKeyboardMouseTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesWeaponWheelKeyboardMouseTest.c
+    JonesWeaponWheelKeyboardTestSupport.c
+)
+
+add_test(NAME Jones3D.WeaponWheelKeyboardMouse COMMAND jonesWeaponWheelKeyboardMouseTests)
+set_tests_properties(Jones3D.WeaponWheelKeyboardMouse PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
 
 # Added: the shared wheel pointing rule, pure and tested for both place rings, every border's
 # hold, awaiting sticks and NaN as the centre.

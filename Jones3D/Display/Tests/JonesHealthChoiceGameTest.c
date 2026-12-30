@@ -71,6 +71,11 @@ const JonesWeaponWheelState* JonesWeaponWheelGame_GetState(void)
     return &JonesHealthChoiceGameTest_wheelState;
 }
 
+bool JonesWeaponWheelGame_IsHealthKeyActive(void)
+{
+    return false;
+}
+
 bool JonesWeaponWheelGame_IsOpenedByPad(void)
 {
     return JonesHealthChoiceGameTest_bOpenedByPad;

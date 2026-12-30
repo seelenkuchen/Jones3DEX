@@ -29,36 +29,45 @@ void JonesWeaponWheelGame_SetSlowMotionEnabled(bool bEnabled);
 
 // Added: runs one rendered frame. Called by JonesMain_ProcessGame once per rendered frame
 // before JonesFixedTick_BeginFrame. The pad part is active when the wheel setting is on, the
-// gamepad style is Modern, the fixed tick is on and a gamepad is connected; the keyboard part
+// gamepad style is Modern, the fixed tick is on and a gamepad is connected; the Q keyboard part
 // when the setting is on, the keyboard style is Modern, the fixed tick is on and no action is
-// bound to Q. Inactive frames leave the pad's draw/holster key unmuted and the movement axes
-// released and clear any pending action. The device that begins a press owns the wheel until it
-// is released; the other device is ignored meanwhile and only the owner points it (the pad's
-// left stick or the keyboard's mouse pointer). A pad-opened wheel holds the left stick's X and
-// Y axes of every joystick slot at zero while open and asks the fixed tick for a 0.25 time scale
-// when the slow-motion setting is on; the right stick stays free for the camera. When a pad
-// wheel closes normally with the stick still pushed (length at least 0.3), the movement hold
-// stays on until the stick has been below 0.3 once or 400 ms of real time have passed, whichever
-// comes first; that post-close hold never requests slow motion. A keyboard-opened wheel holds
-// the camera look inputs while open and for 100 ms of real time after a normal close, and a
-// short tap of Q draws or holsters like the pad. A reset, focus loss, menu, cutscene, a
-// disallowed state or the feature becoming inactive releases both holds at once.
+// bound to Q; the Health key part when the setting is on, the keyboard style is Modern and the
+// fixed tick is on. Inactive frames leave the pad's draw/holster key and the Health key
+// unmuted and the movement axes released and clear any pending action. The opener that begins
+// a press owns the wheel until its key is released; the other openers are ignored meanwhile and
+// only the owner points it (the pad's left stick or the keyboard's mouse pointer). The Health
+// key opens on the healing page after 200 ms; a tap queues HEALTH, a release on the healing
+// page uses the marked item and a release after switching to the weapon page picks the weapon.
+// A pad-opened wheel holds the left stick's X and Y axes of every joystick slot at zero while
+// open and asks the fixed tick for a 0.25 time scale when the slow-motion setting is on; the
+// right stick stays free for the camera. When a pad wheel closes normally with the stick still
+// pushed (length at least 0.3), the movement hold stays on until the stick has been below 0.3
+// once or 400 ms of real time have passed, whichever comes first; that post-close hold never
+// requests slow motion. A keyboard-opened wheel holds the camera look inputs while open and for
+// 100 ms of real time after a normal close, and a short tap of Q draws or holsters like the pad.
+// A reset, focus loss, menu, cutscene, a disallowed state or the feature becoming inactive
+// releases both holds at once.
 void JonesWeaponWheelGame_UpdateFrame(void);
 
-// Added: returns to the start: closes the wheel, drops a pending pick or tap, clears the mute,
-// the movement hold, the look hold and any post-close holds, resets the virtual pointer and the
-// input reader's unread mouse movement, resets the assigned slots' press state and waits for the
-// button to be released once. Called where the D-pad display is reset and at shutdown.
+// Added: returns to the start: closes the wheel, drops a pending pick or tap, clears every
+// device mute, the movement hold, the look hold and any post-close holds, resets the virtual
+// pointer and the input reader's unread mouse and wheel travel, resets the assigned slots' and
+// healing page's press state and waits for the buttons to be released once. Called where the
+// D-pad display is reset and at shutdown.
 void JonesWeaponWheelGame_Reset(void);
 
 // Added: the state machine state for the drawing slice.
 const JonesWeaponWheelState* JonesWeaponWheelGame_GetState(void);
 
-// Added: true when either part of the wheel is available for this player: the pad part (setting
-// on, Modern gamepad style, fixed tick on, a connected gamepad) or the keyboard part (setting
-// on, Modern keyboard style, fixed tick on, no action bound to Q). The drawing widget asks this
-// to make its images ahead.
+// Added: true when any part of the wheel is available for this player: the pad part (setting
+// on, Modern gamepad style, fixed tick on, a connected gamepad), the Q keyboard part (setting
+// on, Modern keyboard style, fixed tick on, no action bound to Q) or the Health key part. The
+// drawing widget asks this to make its images ahead.
 bool JonesWeaponWheelGame_IsActive(void);
+
+// Added: true when the Health key part applies: the setting is on, the keyboard style is Modern
+// and the fixed tick is on. It does not need Q to be unbound. The healing item choice follows it.
+bool JonesWeaponWheelGame_IsHealthKeyActive(void);
 
 // Added: true when only the pad part is available: the wheel setting is on, the gamepad style
 // is Modern, the fixed tick is on and a gamepad is connected. The D-pad slots, the D-pad
