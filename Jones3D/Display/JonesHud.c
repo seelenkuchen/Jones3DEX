@@ -5,6 +5,8 @@
 #include "JonesHudPrompt.h"
 #include "JonesHudIcons.h" // Added
 #include "JonesItemRowGame.h" // Added: forgets the last used inventory item on level and save resets
+#include "JonesItemRowMenu.h" // Added: the new inventory row's open, use and close session
+#include "JonesNewInventory.h" // Added: gameplay.newInventory and the opening decision
 #include <Jones3D/Display/JonesHudSys.h>
 
 
@@ -99,6 +101,8 @@ static size_t JonesHud_msecGameOverWaitDeltaTime = 0;
 // Inventory menu vars
 //
 static int JonesHud_bShowMenu;
+static bool JonesHud_bRowInventory = false; // Added: the open inventory is the new item row
+static bool JonesHud_bMenuOpenFromGamepad = false; // Added: the device of the opening press
 static int JonesHud_bMenuEnabled;
 static int JonesHud_bMapOpen;
 static bool JonesHud_bMenuMusicEnabled       = true; // Added
@@ -307,6 +311,7 @@ static void JonesHud_UpdateMenuMusic(void);
 static void JonesHud_StopMenuMusic(void);
 void JonesHud_MenuOpen(void);
 void JonesHud_MenuClose(void);
+static void JonesHud_OpenInventoryMenu(void); // Added
 
 void J3DAPI JonesHud_StartItemTranslation(JonesHudMenuItem* pItem, uint32_t msecDuration, float moveRate, int bMoveUp);
 int J3DAPI JonesHud_HasTimeElapsed(unsigned int msecDuration, unsigned int msecDeltaTime, unsigned int msecTime);
@@ -413,6 +418,7 @@ void JonesHud_Shutdown(void)
     JonesHud_ResetInteractionPromptLog(); // Added
     JonesWeaponWheelGame_Reset(); // Added: forget the weapon wheel state at shutdown
     JonesItemRowGame_Reset(); // Added: forget the last used inventory item at shutdown
+    JonesItemRowMenu_Reset(); // Added: drop the new inventory row session at shutdown
     // Fixed: Release menu-owned audio during HUD teardown.
     JonesHud_StopMenuMusic();
 
@@ -549,6 +555,7 @@ int JonesHud_Open(void)
     JonesHud_LoadInteractionPromptsConfig(); // Added: ui.hud.interactionPrompts
     JonesHudDpad_LoadConfig(); // Added: ui.hud.dpadDisplay
     JonesWeaponWheelGame_LoadConfig(); // Added: gameplay.weaponWheel and its slow motion
+    JonesNewInventory_LoadConfig(); // Added: gameplay.newInventory
 
     // Menu item config
     JonesHud_menuItemScale = stdConfig_GetFloat(JONESHUD_CFG_MENU_ITEM_SCALE, JonesHud_menuItemScale);
@@ -964,6 +971,7 @@ void JonesHud_Close(void)
     JonesHudDpad_Reset(); // Added: forget the D-pad display's level state
     JonesWeaponWheelGame_Reset(); // Added: forget the weapon wheel state with the HUD
     JonesItemRowGame_Reset(); // Added: forget the last used inventory item with the HUD
+    JonesItemRowMenu_Reset(); // Added: drop the new inventory row session with the HUD
     // Fixed: Release menu-owned audio during HUD teardown.
     JonesHud_StopMenuMusic();
 
@@ -1034,8 +1042,11 @@ void JonesHud_Close(void)
     }
 }
 
-void JonesHud_ToggleMenu(void)
+void JonesHud_ToggleMenuFromDevice(bool bFromGamepad)
 {
+    // Added: remember which device opened the inventory for the new row's style decision.
+    JonesHud_bMenuOpenFromGamepad = bFromGamepad;
+
     if ( sithPlayer_g_pLocalPlayerThing
         && ((sithPlayer_g_pLocalPlayerThing->flags & SITH_TF_DYING) != 0
             || (sithPlayer_g_pLocalPlayerThing->flags & SITH_TF_DESTROYED) != 0) )
@@ -1052,6 +1063,13 @@ void JonesHud_ToggleMenu(void)
     {
         if ( (JonesHud_hudState & 0x01) != 0 ) // If menu already opened then close it
         {
+            // Added: the new row fades out and keeps the opened state until its close end.
+            if ( JonesHud_bRowInventory )
+            {
+                JonesItemRowMenu_RequestClose();
+                return;
+            }
+
             if ( (JonesHud_hudState & 0x04) == 0 && (JonesHud_hudState & 0x08) == 0 && (JonesHud_hudState & 0x01) != 0 )
             {
                 jonesCog_g_bMenuVisible = 0;
@@ -1077,6 +1095,11 @@ void JonesHud_ToggleMenu(void)
             // Note, menu is opened on the next render tick
         }
     }
+}
+
+void JonesHud_ToggleMenu(void)
+{
+    JonesHud_ToggleMenuFromDevice(false);
 }
 
 void J3DAPI JonesHud_EnableMenu(int bEnable)
@@ -1458,23 +1481,25 @@ void JonesHud_Process(void) // maybe this function should be called something el
                         JonesHud_hCurSndChannel = SOUND_INVALIDHANDLE;
                     }
 
-                    // Process & render inventory menu items
-                    // This is the main logic
-                    JonesHud_ProcessInventoryMenu();
+                    if ( JonesHud_bRowInventory ) // Added: the new inventory row
+                    {
+                        JonesItemRowMenu_UpdateFrame();
+                        if ( JonesItemRowMenu_IsActive() )
+                        {
+                            JonesHudIcons_RequestRow(); // Added: make the carried row items' pictures
+                        }
+                    }
+                    else
+                    {
+                        // Process & render inventory menu items
+                        // This is the main logic
+                        JonesHud_ProcessInventoryMenu();
+                    }
                 }
                 else if ( jonesCog_g_bMenuVisible )
                 {
                     // Opening inventory menu here
-                    if ( sithOverlayMap_IsMapVisible() )
-                    {
-                        JonesHud_bMapOpen = 1;
-                        sithOverlayMap_ToggleMap();
-                    }
-
-                    stdControl_ResetMousePos();
-                    JonesMain_PauseGame();
-                    JonesReticle_Pause();
-                    JonesHud_MenuOpen();
+                    JonesHud_OpenInventoryMenu();
                 }
                 else if ( JonesHud_bShowMenu )
                 {
@@ -1536,6 +1561,8 @@ void J3DAPI JonesHud_Update(const SithWorld* pWorld)
         JonesHudDpad_Reset(); // Added: first snapshot after a level or save starts shows the D-pad once
         JonesWeaponWheelGame_Reset(); // Added: a level or save starts with the wheel closed
         JonesItemRowGame_Reset(); // Added: a new game, level load or save load forgets the last used item
+        JonesItemRowMenu_Reset(); // Added: a level or save ends any open new inventory row
+        JonesHud_bRowInventory = false; // Added: the original inventory is not mid-open after a load
         JonesHud_msecMenuItemMoveCurDuration = JonesHud_msecMenuItemMoveDuration;
         JonesHud_hudState                 = 0;
         JonesHud_bHealthIndFadeSet        = 0;
@@ -1722,9 +1749,94 @@ static void JonesHud_StopMenuMusic(void)
     }
 }
 
+// Added: the shared inventory open steps up to and including the pause and the menu open.
+static void JonesHud_OpenInventoryMenu(void)
+{
+    if ( sithOverlayMap_IsMapVisible() )
+    {
+        JonesHud_bMapOpen = 1;
+        sithOverlayMap_ToggleMap();
+    }
+
+    stdControl_ResetMousePos();
+    JonesMain_PauseGame();
+    JonesReticle_Pause();
+    JonesHud_MenuOpen();
+}
+
+// Added: the close end shared by the original inventory and the new row. The order is the
+// original's close end.
+void JonesHud_FinishInventoryClose(void)
+{
+    JonesHud_hudState       = 0;
+    jonesCog_g_bMenuVisible = 0;
+    JonesHud_pCloseMenuItem = NULL;
+    JonesHud_bRowInventory  = false;
+
+    sithGamesave_CloseRestore();
+    // Fixed: Stop the menu-owned fade before resuming the paused sound clock.
+    JonesHud_StopMenuMusic();
+    JonesMain_ResumeGame();
+    JonesReticle_Resume();
+
+    if ( !sithPlayerControls_g_bCutsceneMode && JonesHud_bMapOpen )
+    {
+        JonesHud_bMapOpen = 0;
+        sithOverlayMap_ToggleMap();
+    }
+}
+
 void JonesHud_MenuOpen(void)
 {
-    if ( sithPlayer_g_pLocalPlayerThing && (!JonesHud_pMenuItemLinkedList || (JonesHud_hudState & 0x01) == 0) )
+    if ( !sithPlayer_g_pLocalPlayerThing )
+    {
+        return;
+    }
+
+    // Added: decide once on opening whether the new inventory row replaces the original menu.
+    const bool bUseRow = JonesNewInventory_ShouldUse(
+        JonesNewInventory_IsEnabled(),
+        JonesWeaponWheelGame_IsEnabled(),
+        JonesFixedTick_IsEnabled(),
+        JonesHud_bMenuOpenFromGamepad
+            ? JONESNEWINVENTORY_DEVICE_GAMEPAD : JONESNEWINVENTORY_DEVICE_KEYBOARD,
+        sithControl_IsModernKeyboardStyle(),
+        sithControl_IsModernGamepadStyle());
+
+    if ( bUseRow )
+    {
+        if ( (JonesHud_hudState & 0x01) != 0 || JonesItemRowMenu_IsActive() )
+        {
+            return;
+        }
+
+        JonesHud_bRowInventory = true;
+        JonesHud_selectedWeaponMenuItemID = 0;
+        JonesHud_StopMenuMusic();
+        JonesHud_selectedTreasuresMenuItemID = JONESHUD_MENU_TREASURE_CHEST;
+        JonesHud_selectedItemsMenuItemID     = JONESHUD_MENU_INVITEM_ZIPPO;
+        JonesHud_selectedSystemMenuItemID    = JONESHUD_MENU_IQ;
+        JonesHud_pCurSelectedMenuItem        = NULL;
+        JonesHud_pMenuItemLinkedList         = NULL;
+        JonesHud_bSelectRootOnOpen           = false;
+
+        JonesHud_hudState = 0;
+        JonesHud_UpdateMenuMusic();
+
+        if ( JonesHud_aSoundFxHandles[3] )  // inv_expand.wav
+        {
+            JonesHud_hCurSndChannel = sithSoundMixer_PlaySound(JonesHud_aSoundFxHandles[3], 1.0f, 0.0f, SOUNDPLAY_PLAYONCE);
+        }
+
+        JonesHud_hudState |= 0x01; // mark menu opened
+        JonesItemRowMenu_Open();
+        JonesHudIcons_RequestRow(); // Added: request the row items' pictures on the opening frame
+        return;
+    }
+
+    JonesHud_bRowInventory = false;
+
+    if ( !JonesHud_pMenuItemLinkedList || (JonesHud_hudState & 0x01) == 0 )
     {
         JonesHud_selectedWeaponMenuItemID = 0;
         for ( size_t i = 0; i <= SITHWEAPON_GRENADE; ++i )
@@ -3262,21 +3374,7 @@ void J3DAPI JonesHud_UpdateItem(JonesHudMenuItem* pItem)
                             || pItem->id == JonesHud_rootMenuItemId )
                         {
                             // Closing inventory menu here and resuming the game
-                            JonesHud_hudState       = 0;
-                            jonesCog_g_bMenuVisible = 0;
-                            JonesHud_pCloseMenuItem = NULL;
-
-                            sithGamesave_CloseRestore();
-                            // Fixed: Stop the menu-owned fade before resuming the paused sound clock.
-                            JonesHud_StopMenuMusic();
-                            JonesMain_ResumeGame();
-                            JonesReticle_Resume();
-
-                            if ( !sithPlayerControls_g_bCutsceneMode && JonesHud_bMapOpen )
-                            {
-                                JonesHud_bMapOpen = 0;
-                                sithOverlayMap_ToggleMap();
-                            }
+                            JonesHud_FinishInventoryClose();
                         }
                         else
                         {
@@ -3802,12 +3900,12 @@ int JonesHud_ShowExitGame(void)
     return dlgResult;
 }
 
-// Added: true when the selected menu item is the real weapon (not the lighter, mirror or an idol)
-// Indy is holding now. Enhanced builds only; the original selects it again.
-static bool JonesHud_IsDrawnWeaponSelected(void)
+// Added: true when inventoryID is the real weapon (not the lighter, mirror or an idol) Indy is
+// holding now. Enhanced builds only; the original selects it again.
+static bool JonesHud_IsDrawnWeaponInventory(int inventoryID)
 {
 #ifdef J3D_QOL_IMPROVEMENTS
-    if ( !JonesHud_pCurSelectedMenuItem || !sithPlayer_g_pLocalPlayerThing
+    if ( !sithPlayer_g_pLocalPlayerThing
         || !sithPlayer_g_pLocalPlayerThing->thingInfo.actorInfo.pPlayer )
     {
         return false;
@@ -3816,15 +3914,49 @@ static bool JonesHud_IsDrawnWeaponSelected(void)
     const int curWeaponID = (int)sithPlayer_g_pLocalPlayerThing->thingInfo.actorInfo.pPlayer->curWeaponID;
     return curWeaponID > SITHWEAPON_NO_WEAPON
         && curWeaponID < SITHWEAPON_ZIPPO
-        && JonesHud_pCurSelectedMenuItem->inventoryID == curWeaponID;
+        && inventoryID == curWeaponID;
+#else
+    J3D_UNUSED(inventoryID);
+    return false;
+#endif
+}
+
+static bool JonesHud_IsDrawnWeaponSelected(void)
+{
+#ifdef J3D_QOL_IMPROVEMENTS
+    if ( !JonesHud_pCurSelectedMenuItem )
+    {
+        return false;
+    }
+    return JonesHud_IsDrawnWeaponInventory(JonesHud_pCurSelectedMenuItem->inventoryID);
 #else
     return false;
 #endif
 }
 
-void JonesHud_MenuActivateItem(void)
+// Added: the weapon menu item test shared by the original menu and the new row.
+static bool JonesHud_IsWeaponMenuItem(int menuId)
 {
-    if ( !JonesHud_pCurSelectedMenuItem || !sithPlayer_g_pLocalPlayerThing )
+    return menuId <= JONESHUD_MENU_WEAP_BAZOOKA
+        || menuId == JONESHUD_MENU_INVITEM_WEAP_MIRROR
+        || menuId == JONESHUD_MENU_INVITEM_ZIPPO
+        || (menuId >= JONESHUD_MENU_INVITEM_IMP1 && menuId <= JONESHUD_MENU_INVITEM_IMP5);
+}
+
+// Added: the short menu sound for a blocked item in the new row; the row stays open.
+void JonesHud_PlayBlockedItemSound(void)
+{
+    if ( JonesHud_aSoundFxHandles[2] ) // inv_move.wav
+    {
+        JonesHud_hCurSndChannel = sithSoundMixer_PlaySound(JonesHud_aSoundFxHandles[2], 1.0f, 0.0f, SOUNDPLAY_PLAYONCE);
+    }
+}
+
+// Added: uses one inventory item for the original menu and the new row. The fixed-tick draw
+// guards, weapon mounting wait, raft repair sound and Indy's refusal voice live here once.
+void JonesHud_UseInventoryItem(int menuId, int inventoryID)
+{
+    if ( !sithPlayer_g_pLocalPlayerThing )
     {
         return;
     }
@@ -3834,6 +3966,86 @@ void JonesHud_MenuActivateItem(void)
     // snapshot over it. End the drawn pose first; the snapshot re-capture after the change below
     // keeps the paused menu frames from restoring it again.
     JonesFixedTick_EndDraw();
+
+    if ( JonesHud_IsWeaponMenuItem(menuId) )
+    {
+        if ( sithWeapon_IsMountingWeapon(sithPlayer_g_pLocalPlayerThing) )
+        {
+            JonesHud_selectedWeaponID = inventoryID;
+        }
+        else if ( JonesHud_IsDrawnWeaponInventory(inventoryID) )
+        {
+            // Added: choosing the weapon Indy already holds puts it away, as the weapon toggle
+            // control does.
+            sithWeapon_DeselectWeapon(sithPlayer_g_pLocalPlayerThing);
+            JonesHud_selectedWeaponID = -1;
+        }
+        else
+        {
+            sithWeapon_SelectWeapon(sithPlayer_g_pLocalPlayerThing, (SithWeaponId)inventoryID);
+            JonesHud_selectedWeaponID = -1;
+        }
+    }
+    else
+    {
+        sithInventory_SetCurrentItem(sithPlayer_g_pLocalPlayerThing, inventoryID);
+
+        if ( menuId >= JONESHUD_MENU_HEALTH_SMALL
+            && menuId <= JONESHUD_MENU_HEALTH_POISONKIT
+            && sithPlayer_g_pLocalPlayerThing->thingInfo.actorInfo.health < (double)sithPlayer_g_pLocalPlayerThing->thingInfo.actorInfo.maxHealth )
+        {
+            // Sends cog msg user0 to health items and poison kit
+            jonesInventory_UseItem(sithPlayer_g_pLocalPlayerThing, inventoryID);
+        }
+
+        else if ( jonesInventory_ActivateItem(sithPlayer_g_pLocalPlayerThing, inventoryID)
+            || !sithPlayer_g_pLocalPlayerThing->pInSector
+            || (sithPlayer_g_pLocalPlayerThing->pInSector->flags & SITH_SECTOR_UNDERWATER) != 0 ) // This last 2 sector & underwater checks should be moved to else scope
+        {
+            if ( menuId == JONESHUD_MENU_INVITEM_PATCHKIT )
+            {
+                if ( sithWorld_g_pCurrentWorld )
+                {
+                    tSoundHandle hSndInfo = sithSound_Load(sithWorld_g_pCurrentWorld, "riv_raft_repair.wav"); // inflate sound fx
+                    if ( hSndInfo )
+                    {
+                        JonesHud_hCurSndChannel = sithSoundMixer_PlaySound(hSndInfo, 1.0f, 0.0f, SOUNDPLAY_PLAYONCE);
+                    }
+                }
+            }
+        }
+        else
+        {
+            // Item couldn't be activated, play whoops indy voice
+            int sndIdx = 0;
+            int v23 = 0;
+            do
+            {
+                do
+                {
+                    sndIdx = rand() % 4;
+                    v23 = sndIdx + 7;       // from idx 7 - 11
+                } while ( !JonesHud_aSoundFxHandles[sndIdx + 7] );
+            } while ( sndIdx == JonesHud_curWhoopsSndFxIdx );
+
+            JonesHud_curWhoopsSndFxIdx = sndIdx;
+            sithVoice_PlayThingVoice(sithPlayer_g_pLocalPlayerThing, JonesHud_aSoundFxHandles[v23], 1.0f);
+        }
+    }
+
+    // Fixed: the change above ran outside a tick, and the menu pauses the game, so no AfterTick
+    // re-captures the interpolation snapshots; without this the next drawn BeginDraw/EndDraw
+    // pair blends toward and restores the pre-change state (the raft deploy froze in
+    // RAFT_BOARDING). Not a tick, so the tick count does not move.
+    JonesFixedTick_SyncToSimulation();
+}
+
+void JonesHud_MenuActivateItem(void)
+{
+    if ( !JonesHud_pCurSelectedMenuItem || !sithPlayer_g_pLocalPlayerThing )
+    {
+        return;
+    }
 
     int32_t bItemDisable = 0;
     // Fixed: system menu items have inventoryID -1, which read sithInventory_g_aTypes[-1] and the player's
@@ -3847,7 +4059,7 @@ void JonesHud_MenuActivateItem(void)
 
     if ( bItemDisable )
     {
-    close_menu:
+        JonesFixedTick_EndDraw();
         sithGamesave_CloseRestore();
         JonesHud_MenuClose();
         return;
@@ -3856,84 +4068,14 @@ void JonesHud_MenuActivateItem(void)
     if ( JonesHud_pCurSelectedMenuItem->inventoryID != -1 // i.e.: if system menu is activated. Note the system menus don't have inventory ID (e.g. settings, load/save, exit etc..)
         && JonesHud_pCurSelectedMenuItem->id != JONESHUD_MENU_TREASURE_CHEST )
     {
-        if ( JonesHud_pCurSelectedMenuItem->id <= JONESHUD_MENU_WEAP_BAZOOKA
-            || JonesHud_pCurSelectedMenuItem->id == JONESHUD_MENU_INVITEM_WEAP_MIRROR
-            || JonesHud_pCurSelectedMenuItem->id == JONESHUD_MENU_INVITEM_ZIPPO
-            || JonesHud_pCurSelectedMenuItem->id >= JONESHUD_MENU_INVITEM_IMP1
-            && JonesHud_pCurSelectedMenuItem->id <= JONESHUD_MENU_INVITEM_IMP5 )
-        {
-            if ( sithWeapon_IsMountingWeapon(sithPlayer_g_pLocalPlayerThing) )
-            {
-                JonesHud_selectedWeaponID = JonesHud_pCurSelectedMenuItem->inventoryID;
-            }
-            else if ( JonesHud_IsDrawnWeaponSelected() )
-            {
-                // Added: choosing the weapon Indy already holds puts it away, as the weapon toggle
-                // control does.
-                sithWeapon_DeselectWeapon(sithPlayer_g_pLocalPlayerThing);
-                JonesHud_selectedWeaponID = -1;
-            }
-            else
-            {
-                sithWeapon_SelectWeapon(sithPlayer_g_pLocalPlayerThing, (SithWeaponId)JonesHud_pCurSelectedMenuItem->inventoryID);
-                JonesHud_selectedWeaponID = -1;
-            }
-        }
-        else
-        {
-            sithInventory_SetCurrentItem(sithPlayer_g_pLocalPlayerThing, JonesHud_pCurSelectedMenuItem->inventoryID);
-
-            if ( JonesHud_pCurSelectedMenuItem->id >= JONESHUD_MENU_HEALTH_SMALL
-                && JonesHud_pCurSelectedMenuItem->id <= JONESHUD_MENU_HEALTH_POISONKIT
-                && sithPlayer_g_pLocalPlayerThing->thingInfo.actorInfo.health < (double)sithPlayer_g_pLocalPlayerThing->thingInfo.actorInfo.maxHealth )
-            {
-                // Sends cog msg user0 to health items and poison kit
-                jonesInventory_UseItem(sithPlayer_g_pLocalPlayerThing, JonesHud_pCurSelectedMenuItem->inventoryID);
-            }
-
-            else if ( jonesInventory_ActivateItem(sithPlayer_g_pLocalPlayerThing, JonesHud_pCurSelectedMenuItem->inventoryID)
-                || !sithPlayer_g_pLocalPlayerThing->pInSector
-                || (sithPlayer_g_pLocalPlayerThing->pInSector->flags & SITH_SECTOR_UNDERWATER) != 0 ) // This last 2 sector & underwater checks should be moved to else scope
-            {
-                if ( JonesHud_pCurSelectedMenuItem->id == JONESHUD_MENU_INVITEM_PATCHKIT )
-                {
-                    if ( sithWorld_g_pCurrentWorld )
-                    {
-                        tSoundHandle hSndInfo = sithSound_Load(sithWorld_g_pCurrentWorld, "riv_raft_repair.wav"); // inflate sound fx
-                        if ( hSndInfo )
-                        {
-                            JonesHud_hCurSndChannel = sithSoundMixer_PlaySound(hSndInfo, 1.0f, 0.0f, SOUNDPLAY_PLAYONCE);
-                        }
-                    }
-                }
-            }
-            else
-            {
-                // Item couldn't be activated, play whoops indy voice
-                int sndIdx = 0;
-                int v23 = 0;
-                do
-                {
-                    do
-                    {
-                        sndIdx = rand() % 4;
-                        v23 = sndIdx + 7;       // from idx 7 - 11
-                    } while ( !JonesHud_aSoundFxHandles[sndIdx + 7] );
-                } while ( sndIdx == JonesHud_curWhoopsSndFxIdx );
-
-                JonesHud_curWhoopsSndFxIdx = sndIdx;
-                sithVoice_PlayThingVoice(sithPlayer_g_pLocalPlayerThing, JonesHud_aSoundFxHandles[v23], 1.0f);
-            }
-        }
-
-        // Fixed: the change above ran outside a tick, and the menu pauses the game, so no AfterTick
-        // re-captures the interpolation snapshots; without this the next drawn BeginDraw/EndDraw
-        // pair blends toward and restores the pre-change state (the raft deploy froze in
-        // RAFT_BOARDING). Not a tick, so the tick count does not move.
-        JonesFixedTick_SyncToSimulation();
-
-        goto close_menu;
+        JonesHud_UseInventoryItem(JonesHud_pCurSelectedMenuItem->id,
+            JonesHud_pCurSelectedMenuItem->inventoryID);
+        sithGamesave_CloseRestore();
+        JonesHud_MenuClose();
+        return;
     }
+
+    JonesFixedTick_EndDraw();
 
     // CHandle activation of system menu item
 

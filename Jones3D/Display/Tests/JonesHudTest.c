@@ -1,6 +1,8 @@
 #include <unity_fixture.h>
 
 #include <Jones3D/Display/JonesHud.h>
+#include <Jones3D/Display/JonesNewInventory.h>
+#include <Jones3D/Display/JonesItemRowMenu.h>
 #include <Jones3D/Display/JonesWeaponWheelGame.h>
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Display/JonesReticle.h>
@@ -12,19 +14,29 @@
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerControls.h>
+#include <sith/Gameplay/sithOverlayMap.h>
+#include <sith/World/sithVoice.h>
 #include <sith/World/sithWeapon.h>
+#include <sith/World/sithWorld.h>
 #include <sound/Sound.h>
 #include <sound/Driver.h>
 #include <std/General/stdWin95.h>
 #include <string.h>
 
 // Added: the HUD tests do not build the weapon wheel's game connection.
+static int JonesHudTest_bWeaponWheelEnabled = 0;
+static int JonesHudTest_bFixedTickEnabled = 0;
 void JonesWeaponWheelGame_Reset(void)
 {
 }
 
 void JonesWeaponWheelGame_LoadConfig(void)
 {
+}
+
+bool JonesWeaponWheelGame_IsEnabled(void)
+{
+    return JonesHudTest_bWeaponWheelEnabled != 0;
 }
 
 bool JonesWeaponWheelGame_IsActive(void)
@@ -39,6 +51,86 @@ bool JonesWeaponWheelGame_IsPadActive(void)
 
 void JonesItemRowGame_Reset(void)
 {
+}
+
+// Added: the new inventory row's decision and session stubs for the original inventory tests.
+static int JonesHudTest_bNewInventoryEnabled = 0;
+void JonesNewInventory_LoadConfig(void)
+{
+}
+
+bool JonesNewInventory_IsEnabled(void)
+{
+    return JonesHudTest_bNewInventoryEnabled != 0;
+}
+
+void JonesNewInventory_SetEnabled(bool bEnabled)
+{
+    JonesHudTest_bNewInventoryEnabled = bEnabled ? 1 : 0;
+}
+
+bool JonesNewInventory_ShouldUse(bool bEnabled, bool bWeaponWheelEnabled,
+    bool bFixedTickEnabled, JonesNewInventoryDevice opener,
+    bool bModernKeyboardStyle, bool bModernGamepadStyle)
+{
+    return bEnabled && bWeaponWheelEnabled && bFixedTickEnabled
+        && ((opener == JONESNEWINVENTORY_DEVICE_KEYBOARD && bModernKeyboardStyle)
+            || (opener == JONESNEWINVENTORY_DEVICE_GAMEPAD && bModernGamepadStyle));
+}
+
+static int JonesHudTest_numRowOpen;
+static int JonesHudTest_numRowReset;
+static int JonesHudTest_numRowCloseRequests;
+static int JonesHudTest_bRowActive;
+void JonesItemRowMenu_Reset(void)
+{
+    ++JonesHudTest_numRowReset;
+    JonesHudTest_bRowActive = 0;
+}
+
+void JonesItemRowMenu_Open(void)
+{
+    ++JonesHudTest_numRowOpen;
+    JonesHudTest_bRowActive = 1;
+}
+
+bool JonesItemRowMenu_IsActive(void)
+{
+    return JonesHudTest_bRowActive != 0;
+}
+
+bool JonesItemRowMenu_IsOpen(void)
+{
+    return JonesHudTest_bRowActive != 0;
+}
+
+bool JonesItemRowMenu_IsClosing(void)
+{
+    return false;
+}
+
+void JonesItemRowMenu_RequestClose(void)
+{
+    ++JonesHudTest_numRowCloseRequests;
+}
+
+void JonesItemRowMenu_UpdateFrame(void)
+{
+}
+
+const JonesItemRow* JonesItemRowMenu_GetRow(void)
+{
+    return NULL;
+}
+
+const JonesItemRowHeader* JonesItemRowMenu_GetHeader(void)
+{
+    return NULL;
+}
+
+bool JonesFixedTick_IsEnabled(void)
+{
+    return JonesHudTest_bFixedTickEnabled != 0;
 }
 
 // Exercise the actual channel allocator, pause clock and fades. Only backend
@@ -91,6 +183,14 @@ static int JonesHudTest_activateResult;
 static int JonesHudTest_bWeaponMounting;
 static int JonesHudTest_selectedWeaponId;
 static int JonesHudTest_exitDialogResult;
+static int JonesHudTest_bAllowGameOverDialog;
+static int JonesHudTest_numGameOverDialogs;
+static int JonesHudTest_bAllowCloseWindow;
+static int JonesHudTest_numCloseWindowCalls;
+static int JonesHudTest_bAllowReticleUpdate;
+static int JonesHudTest_bAllowResetStatisticsGameTime;
+static int JonesHudTest_bAllowPauseGame;
+static int JonesHudTest_bAllowReticlePause;
 
 static void JonesHudTest_LogCall(size_t call)
 {
@@ -185,6 +285,10 @@ static bool J3DAPI JonesHudTest_IsModernGamepadStyle(void)
 {
     return JonesHudTest_bModernStyle != 0;
 }
+static bool J3DAPI JonesHudTest_IsModernKeyboardStyle(void)
+{
+    return JonesHudTest_bModernStyle != 0;
+}
 #define stdControl_ReadKey JonesHudTest_ReadKey
 #define stdControl_ReadAxisRaw JonesHudTest_ReadAxisRaw
 #define stdControl_GetNumJoysticks JonesHudTest_GetNumJoysticks
@@ -200,6 +304,7 @@ static int J3DAPI JonesHudTest_GetControlKey(SithControlFunction functionId, int
     return 0;
 }
 #define sithControl_IsModernGamepadStyle JonesHudTest_IsModernGamepadStyle
+#define sithControl_IsModernKeyboardStyle JonesHudTest_IsModernKeyboardStyle
 #define sithControl_GetKey JonesHudTest_GetControlKey
 // Added: menu weapon selection reaches the simulation through sithWeapon; record the calls instead
 // of running the real selection without a world, so the draw-pose ordering can be checked.
@@ -217,6 +322,90 @@ static int J3DAPI JonesHudTest_SelectWeapon(SithThing* pThing, SithWeaponId weap
 }
 #define sithWeapon_IsMountingWeapon JonesHudTest_IsMountingWeapon
 #define sithWeapon_SelectWeapon JonesHudTest_SelectWeapon
+
+// Added: recorded call order of the inventory open and close steps, and controlled map/voice/
+// weapon-deselect state for the new row tests.
+enum
+{
+    JonesHudTest_Order_Thumbnail,
+    JonesHudTest_Order_MapToggle,
+    JonesHudTest_Order_ResetMouse,
+    JonesHudTest_Order_Pause,
+    JonesHudTest_Order_ReticlePause,
+    JonesHudTest_Order_CloseRestore,
+    JonesHudTest_Order_Resume,
+    JonesHudTest_Order_ReticleResume,
+    JonesHudTest_Order_Voice,
+    JonesHudTest_Order_DeselectWeapon,
+};
+static size_t JonesHudTest_aOrderLog[64];
+static size_t JonesHudTest_numOrderCalls;
+static int JonesHudTest_bMapVisible;
+static int JonesHudTest_numVoiceCalls;
+static int JonesHudTest_numDeselectCalls;
+
+static void JonesHudTest_LogOrder(size_t event)
+{
+    TEST_ASSERT_TRUE(JonesHudTest_numOrderCalls < STD_ARRAYLEN(JonesHudTest_aOrderLog));
+    JonesHudTest_aOrderLog[JonesHudTest_numOrderCalls++] = event;
+}
+
+static void J3DAPI JonesHudTest_SetThumbnailImage(tVBuffer* pVBuffer)
+{
+    J3D_UNUSED(pVBuffer);
+    JonesHudTest_LogOrder(JonesHudTest_Order_Thumbnail);
+}
+
+static void JonesHudTest_ResetMousePos(void)
+{
+    JonesHudTest_LogOrder(JonesHudTest_Order_ResetMouse);
+}
+
+static int JonesHudTest_IsMapVisible(void)
+{
+    return JonesHudTest_bMapVisible;
+}
+
+static int JonesHudTest_ToggleMap(void)
+{
+    JonesHudTest_bMapVisible = !JonesHudTest_bMapVisible;
+    JonesHudTest_LogOrder(JonesHudTest_Order_MapToggle);
+    return 1;
+}
+
+static int J3DAPI JonesHudTest_PlayThingVoice(SithThing* pThing, tSoundHandle hSnd, float volume)
+{
+    J3D_UNUSED(pThing);
+    J3D_UNUSED(hSnd);
+    J3D_UNUSED(volume);
+    ++JonesHudTest_numVoiceCalls;
+    JonesHudTest_LogOrder(JonesHudTest_Order_Voice);
+    return 1;
+}
+
+static void J3DAPI JonesHudTest_DeselectWeapon(SithThing* pThing)
+{
+    J3D_UNUSED(pThing);
+    ++JonesHudTest_numDeselectCalls;
+    JonesHudTest_LogOrder(JonesHudTest_Order_DeselectWeapon);
+}
+
+static uint32_t JonesHudTest_BackBufferWidth = 640u;
+static uint32_t JonesHudTest_BackBufferHeight = 480u;
+static void JonesHudTest_GetBackBufferSize(uint32_t* pWidth, uint32_t* pHeight)
+{
+    *pWidth  = JonesHudTest_BackBufferWidth;
+    *pHeight = JonesHudTest_BackBufferHeight;
+}
+
+#define sithGamesave_SetThumbnailImage JonesHudTest_SetThumbnailImage
+#define stdControl_ResetMousePos JonesHudTest_ResetMousePos
+#define sithOverlayMap_IsMapVisible JonesHudTest_IsMapVisible
+#define sithOverlayMap_ToggleMap JonesHudTest_ToggleMap
+#define sithVoice_PlayThingVoice JonesHudTest_PlayThingVoice
+#define sithWeapon_DeselectWeapon JonesHudTest_DeselectWeapon
+#define stdDisplay_GetBackBufferSize JonesHudTest_GetBackBufferSize
+#define stdPlatform_GetTimeMsec JonesHudTest_GetTimeMsec
 #ifndef JONESHUD_TEST_SOURCE
 #define JONESHUD_TEST_SOURCE "../JonesHud.c"
 #endif
@@ -327,6 +516,7 @@ static int J3DAPI JonesHudTest_Log(const char* pFormat, ...)
 
 void JonesMain_ResumeGame(void)
 {
+    JonesHudTest_LogOrder(JonesHudTest_Order_Resume);
     if ( JonesHudTest_bGamePaused )
     {
         // Observe ordering at the application boundary, before Sound_Resume can
@@ -343,6 +533,7 @@ void JonesMain_ResumeGame(void)
 
 static void JonesHudTest_CloseRestore(void)
 {
+    JonesHudTest_LogOrder(JonesHudTest_Order_CloseRestore);
 }
 
 static tSysWindow J3DAPI JonesHudTest_GetWindow(void)
@@ -352,6 +543,7 @@ static tSysWindow J3DAPI JonesHudTest_GetWindow(void)
 
 void JonesReticle_Resume(void)
 {
+    JonesHudTest_LogOrder(JonesHudTest_Order_ReticleResume);
 }
 
 void JonesReticle_Close(void)
@@ -448,7 +640,12 @@ int J3DAPI jonesConfig_ShowGameOverDialog(tSysWindow h, char* p, tSoundHandle s,
     J3D_UNUSED(p);
     J3D_UNUSED(s);
     J3D_UNUSED(c);
-    TEST_FAIL_MESSAGE("Unexpected gameover dialog");
+    if ( !JonesHudTest_bAllowGameOverDialog )
+    {
+        TEST_FAIL_MESSAGE("Unexpected gameover dialog");
+    }
+    ++JonesHudTest_numGameOverDialogs;
+    return 2;
 }
 
 int J3DAPI jonesConfig_ShowStatisticsDialog(tSysWindow h, SithGameStatistics* p)
@@ -500,7 +697,10 @@ void JonesReticle_Open(void)
 void J3DAPI JonesReticle_Update(float deltaTime)
 {
     J3D_UNUSED(deltaTime);
-    TEST_FAIL_MESSAGE("Unexpected reticle update");
+    if ( !JonesHudTest_bAllowReticleUpdate )
+    {
+        TEST_FAIL_MESSAGE("Unexpected reticle update");
+    }
 }
 
 void JonesReticle_Render(void)
@@ -510,7 +710,11 @@ void JonesReticle_Render(void)
 
 void JonesReticle_Pause(void)
 {
-    TEST_FAIL_MESSAGE("Unexpected reticle pause");
+    if ( !JonesHudTest_bAllowReticlePause )
+    {
+        TEST_FAIL_MESSAGE("Unexpected reticle pause");
+    }
+    JonesHudTest_LogOrder(JonesHudTest_Order_ReticlePause);
 }
 
 int JonesMain_HasStarted(void)
@@ -520,7 +724,16 @@ int JonesMain_HasStarted(void)
 
 void JonesMain_PauseGame(void)
 {
-    TEST_FAIL_MESSAGE("Unexpected application pause");
+    if ( !JonesHudTest_bAllowPauseGame )
+    {
+        TEST_FAIL_MESSAGE("Unexpected application pause");
+    }
+    JonesHudTest_LogOrder(JonesHudTest_Order_Pause);
+    if ( !JonesHudTest_bGamePaused )
+    {
+        Sound_Pause();
+        JonesHudTest_bGamePaused = 1;
+    }
 }
 
 int JonesMain_ProcessGamesaveState(void)
@@ -545,7 +758,12 @@ JonesDisplaySettings* JonesMain_GetDisplaySettings(void)
 
 int JonesMain_CloseWindow(void)
 {
-    TEST_FAIL_MESSAGE("Unexpected window close");
+    if ( !JonesHudTest_bAllowCloseWindow )
+    {
+        TEST_FAIL_MESSAGE("Unexpected window close");
+    }
+    ++JonesHudTest_numCloseWindowCalls;
+    return 0;
 }
 
 void JonesMain_RefreshDisplayDevice(void)
@@ -555,6 +773,10 @@ void JonesMain_RefreshDisplayDevice(void)
 
 // Added: JonesHud_Close drops the flat item icons; this test does not build them.
 void JonesHudIcons_Invalidate(void)
+{
+}
+
+void JonesHudIcons_RequestRow(void)
 {
 }
 
@@ -629,7 +851,10 @@ void J3DAPI jonesInventory_UpdateGameTimeStatistics(uint32_t t)
 
 void jonesInventory_ResetStatisticsGameTime(void)
 {
-    TEST_FAIL_MESSAGE("Unexpected statistics reset");
+    if ( !JonesHudTest_bAllowResetStatisticsGameTime )
+    {
+        TEST_FAIL_MESSAGE("Unexpected statistics reset");
+    }
 }
 
 const char* J3DAPI jonesString_GetString(const char* p)
@@ -728,6 +953,28 @@ TEST_SETUP(JonesHud)
     JonesHudTest_exitDialogResult = 0;
     JonesHudTest_selectedWeaponId = -1;
     JonesHud_selectedWeaponID = -1;
+    JonesHudTest_bModernStyle = 0;
+    JonesHudTest_bNewInventoryEnabled = 0;
+    JonesHudTest_bWeaponWheelEnabled = 0;
+    JonesHudTest_bFixedTickEnabled = 0;
+    JonesHudTest_numRowOpen = 0;
+    JonesHudTest_numRowReset = 0;
+    JonesHudTest_numRowCloseRequests = 0;
+    JonesHudTest_bRowActive = 0;
+    JonesHudTest_numOrderCalls = 0;
+    JonesHudTest_bMapVisible = 0;
+    JonesHudTest_numVoiceCalls = 0;
+    JonesHudTest_numDeselectCalls = 0;
+    JonesHudTest_bAllowGameOverDialog = 0;
+    JonesHudTest_numGameOverDialogs = 0;
+    JonesHudTest_bAllowCloseWindow = 0;
+    JonesHudTest_numCloseWindowCalls = 0;
+    JonesHudTest_bAllowReticleUpdate = 0;
+    JonesHudTest_bAllowResetStatisticsGameTime = 0;
+    JonesHudTest_bAllowPauseGame = 0;
+    JonesHudTest_bAllowReticlePause = 0;
+    JonesHudTest_BackBufferWidth = 640u;
+    JonesHudTest_BackBufferHeight = 480u;
     JonesHudTest_pPlayerThing = &JonesHudTest_playerThing;
     JonesHudTest_playerThing.thingInfo.actorInfo.pPlayer = &JonesHudTest_player;
     memset(JonesHud_apMenuItems, 0, sizeof(JonesHud_apMenuItems));
@@ -1314,6 +1561,294 @@ TEST(JonesHud, OverlayIsSuppressedByMenuGameOverAndItemChange)
     TEST_ASSERT_FALSE(JonesHud_IsOverlaySuppressedByMenu());
 }
 
+// Added: the open steps run in the original's order and the row takes the same path up to and
+// including the pause, music and inv_expand.wav. The original inventory is untouched otherwise.
+TEST(JonesHud, OpenOrderMatchesTheOriginalAndRowLeavesTheOriginalUntouched)
+{
+    JonesHudTest_bAllowPauseGame = 1;
+    JonesHudTest_bAllowReticlePause = 1;
+    static const size_t aExpected[] = {
+        JonesHudTest_Order_Thumbnail,
+        JonesHudTest_Order_MapToggle,
+        JonesHudTest_Order_ResetMouse,
+        JonesHudTest_Order_Pause,
+        JonesHudTest_Order_ReticlePause,
+    };
+
+    JonesHud_bMenuEnabled = 1;
+    JonesHudTest_bMapVisible = 1;
+    JonesHudTest_bMenuVisible = 0;
+
+    // Original inventory path.
+    JonesHud_ToggleMenuFromDevice(false);
+    JonesHud_OpenInventoryMenu();
+    TEST_ASSERT_EQUAL_size_t(STD_ARRAYLEN(aExpected), JonesHudTest_numOrderCalls);
+    for ( size_t i = 0; i < STD_ARRAYLEN(aExpected); ++i )
+    {
+        TEST_ASSERT_EQUAL_size_t(aExpected[i], JonesHudTest_aOrderLog[i]);
+    }
+    TEST_ASSERT_TRUE(JonesHud_hudState & 0x01);
+    TEST_ASSERT_EQUAL_INT(0, JonesHudTest_numRowOpen);
+    TEST_ASSERT_FALSE(JonesHudTest_bRowActive);
+    TEST_ASSERT_NOT_NULL(JonesHud_pMenuItemLinkedList);
+    TEST_ASSERT_TRUE(JonesHudTest_bMenuVisible);
+
+    // Close the original menu and prepare the row path.
+    JonesHudTest_msecTime += 101;
+    JonesHud_msecTime = JonesHudTest_msecTime;
+    JonesHud_UpdateItem(JonesHud_pMenuItemLinkedList);
+    JonesHud_MenuClose();
+    JonesHudTest_FinishClose();
+    TEST_ASSERT_EQUAL_INT(0, JonesHud_hudState);
+    TEST_ASSERT_EQUAL_INT(1, JonesHudTest_bMapVisible);
+
+    JonesHudTest_numOrderCalls = 0;
+    JonesHudTest_bNewInventoryEnabled = 1;
+    JonesHudTest_bWeaponWheelEnabled  = 1;
+    JonesHudTest_bFixedTickEnabled    = 1;
+    JonesHudTest_bModernStyle         = 1;
+    JonesHudTest_bMenuVisible         = 0;
+
+    JonesHud_ToggleMenuFromDevice(true);
+    JonesHud_OpenInventoryMenu();
+
+    TEST_ASSERT_EQUAL_size_t(STD_ARRAYLEN(aExpected), JonesHudTest_numOrderCalls);
+    for ( size_t i = 0; i < STD_ARRAYLEN(aExpected); ++i )
+    {
+        TEST_ASSERT_EQUAL_size_t(aExpected[i], JonesHudTest_aOrderLog[i]);
+    }
+    TEST_ASSERT_TRUE(JonesHud_hudState & 0x01);
+    TEST_ASSERT_EQUAL_INT(1, JonesHudTest_numRowOpen);
+    TEST_ASSERT_TRUE(JonesHudTest_bRowActive);
+    TEST_ASSERT_TRUE(JonesHud_bRowInventory);
+    TEST_ASSERT_NULL(JonesHud_pMenuItemLinkedList); // original menu not built
+    TEST_ASSERT_TRUE(JonesHudTest_bMenuVisible);
+    TEST_ASSERT_TRUE(JonesHud_IsOverlaySuppressed());
+    TEST_ASSERT_TRUE(JonesHud_IsOverlaySuppressedByMenu());
+    TEST_ASSERT_EQUAL_UINT(2, JonesHudTest_numCreates); // music once per open, no inv_expand handle
+
+    JonesHud_FinishInventoryClose();
+}
+
+// Added: the close end runs the same steps in the same order for the original menu's close
+// animation and the new row's fade.
+TEST(JonesHud, CloseOrderMatchesTheOriginal)
+{
+    JonesHudTest_bAllowPauseGame = 1;
+    JonesHudTest_bAllowReticlePause = 1;
+    static const size_t aExpected[] = {
+        JonesHudTest_Order_CloseRestore,
+        JonesHudTest_Order_Resume,
+        JonesHudTest_Order_ReticleResume,
+        JonesHudTest_Order_MapToggle,
+    };
+
+    JonesHud_bMenuEnabled = 1;
+    JonesHudTest_bMapVisible = 1;
+    JonesHudTest_bMenuVisible = 0;
+    JonesHud_ToggleMenuFromDevice(false);
+    JonesHud_OpenInventoryMenu();
+    JonesHudTest_msecTime += 101;
+    JonesHud_msecTime = JonesHudTest_msecTime;
+    JonesHud_UpdateItem(JonesHud_pMenuItemLinkedList);
+
+    JonesHudTest_numOrderCalls = 0;
+    JonesHud_MenuClose();
+    JonesHudTest_msecTime += 1000;
+    JonesHud_msecTime = JonesHudTest_msecTime;
+    JonesHud_UpdateItem(JonesHud_pMenuItemLinkedList);
+    TEST_ASSERT_EQUAL_size_t(STD_ARRAYLEN(aExpected), JonesHudTest_numOrderCalls);
+    for ( size_t i = 0; i < STD_ARRAYLEN(aExpected); ++i )
+    {
+        TEST_ASSERT_EQUAL_size_t(aExpected[i], JonesHudTest_aOrderLog[i]);
+    }
+    TEST_ASSERT_EQUAL_INT(0, JonesHud_hudState);
+
+    // The row's finish is the same shared function with the same order.
+    JonesHudTest_numOrderCalls = 0;
+    JonesHud_hudState = 0x01;
+    JonesHudTest_bMenuVisible = 1;
+    JonesHud_bMapOpen = 1;
+    JonesHudTest_bMapVisible = 0;
+    JonesHud_FinishInventoryClose();
+    TEST_ASSERT_EQUAL_size_t(STD_ARRAYLEN(aExpected), JonesHudTest_numOrderCalls);
+    for ( size_t i = 0; i < STD_ARRAYLEN(aExpected); ++i )
+    {
+        TEST_ASSERT_EQUAL_size_t(aExpected[i], JonesHudTest_aOrderLog[i]);
+    }
+}
+
+// Added: the inventory key requests a row close without clearing the opened state during the
+// fade, so Escape cannot open the pause menu in the same press and the wheel/save stay blocked.
+TEST(JonesHud, InventoryKeyRequestsARowCloseAndKeepsTheMenuStateDuringTheFade)
+{
+    JonesHudTest_bAllowPauseGame = 1;
+    JonesHudTest_bAllowReticlePause = 1;
+    JonesHud_bMenuEnabled = 1;
+    JonesHudTest_bNewInventoryEnabled = 1;
+    JonesHudTest_bWeaponWheelEnabled  = 1;
+    JonesHudTest_bFixedTickEnabled    = 1;
+    JonesHudTest_bModernStyle         = 1;
+    JonesHudTest_bMenuVisible         = 0;
+    JonesHud_ToggleMenuFromDevice(false);
+    JonesHud_OpenInventoryMenu();
+    TEST_ASSERT_TRUE(JonesHudTest_bRowActive);
+    TEST_ASSERT_TRUE(JonesHudTest_bMenuVisible);
+
+    JonesHud_ToggleMenuFromDevice(false);
+    TEST_ASSERT_EQUAL_INT(1, JonesHudTest_numRowCloseRequests);
+    TEST_ASSERT_TRUE(JonesHudTest_bMenuVisible);
+    TEST_ASSERT_TRUE(JonesHud_hudState & 0x01);
+    TEST_ASSERT_TRUE(JonesHud_IsOverlaySuppressedByMenu());
+
+    JonesHud_FinishInventoryClose();
+}
+
+// Added: using an inventory item through the shared function keeps the same fixed-tick draw
+// guard order for normal items, refusals and weapons.
+TEST(JonesHud, SharedUseNormalItemEndsTheDrawPoseAndSyncs)
+{
+    JonesHudTest_playerThing.type = SITH_THING_PLAYER;
+    JonesHudTest_bAllowActivate   = 1;
+    JonesHudTest_activateResult   = 1;
+
+    JonesHud_UseInventoryItem(JONESHUD_MENU_INVITEM_CHALK, 42);
+
+    TEST_ASSERT_EQUAL_size_t(3, JonesHudTest_numCalls);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_EndDraw, JonesHudTest_aCallLog[0]);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_ActivateItem, JonesHudTest_aCallLog[1]);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_SyncToSimulation, JonesHudTest_aCallLog[2]);
+}
+
+TEST(JonesHud, SharedUseRefusedItemPlaysIndysVoiceAndStillSyncs)
+{
+    static SithSector sector;
+    memset(&sector, 0, sizeof(sector));
+    JonesHudTest_playerThing.type      = SITH_THING_PLAYER;
+    JonesHudTest_playerThing.pInSector = &sector;
+    JonesHudTest_bAllowActivate        = 1;
+    JonesHudTest_activateResult        = 0;
+    JonesHud_aSoundFxHandles[7]        = 1234u;
+    JonesHud_curWhoopsSndFxIdx         = -1;
+
+    JonesHud_UseInventoryItem(JONESHUD_MENU_INVITEM_CHALK, 42);
+
+    TEST_ASSERT_EQUAL_INT(1, JonesHudTest_numVoiceCalls);
+    TEST_ASSERT_EQUAL_size_t(3, JonesHudTest_numCalls);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_EndDraw, JonesHudTest_aCallLog[0]);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_ActivateItem, JonesHudTest_aCallLog[1]);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_SyncToSimulation, JonesHudTest_aCallLog[2]);
+}
+
+TEST(JonesHud, SharedUseWeaponTypeSelectsAndWaitsWhileMounting)
+{
+    JonesHudTest_playerThing.type = SITH_THING_PLAYER;
+    JonesHudTest_bWeaponMounting  = 1;
+
+    JonesHud_UseInventoryItem(JONESHUD_MENU_WEAP_PISTOL, SITHWEAPON_PISTOL);
+
+    // While a weapon mounts only the pending selection is kept, and the pose still ends and syncs.
+    TEST_ASSERT_EQUAL_size_t(2, JonesHudTest_numCalls);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_EndDraw, JonesHudTest_aCallLog[0]);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_SyncToSimulation, JonesHudTest_aCallLog[1]);
+    TEST_ASSERT_EQUAL_INT(-1, JonesHudTest_selectedWeaponId);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL, JonesHud_selectedWeaponID);
+
+    JonesHudTest_numCalls = 0;
+    JonesHudTest_bWeaponMounting = 0;
+    JonesHudTest_selectedWeaponId = -1;
+    JonesHud_UseInventoryItem(JONESHUD_MENU_WEAP_PISTOL, SITHWEAPON_PISTOL);
+    TEST_ASSERT_EQUAL_size_t(3, JonesHudTest_numCalls);
+    TEST_ASSERT_EQUAL_size_t(JonesHudTest_Call_SelectWeapon, JonesHudTest_aCallLog[1]);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL, JonesHudTest_selectedWeaponId);
+    TEST_ASSERT_EQUAL_INT(-1, JonesHud_selectedWeaponID);
+}
+
+TEST(JonesHud, BlockedItemPlaysTheShortMenuSound)
+{
+    JonesHud_aSoundFxHandles[2] = 1234u;
+    JonesHud_hCurSndChannel = SOUND_INVALIDHANDLE;
+
+    JonesHud_PlayBlockedItemSound();
+
+    TEST_ASSERT_NOT_EQUAL(SOUND_INVALIDHANDLE, JonesHud_hCurSndChannel);
+    TEST_ASSERT_EQUAL_UINT(1, JonesHudTest_numCreates);
+}
+
+// Added: when the decision is off the original inventory opens exactly as before and no row
+// state is touched.
+TEST(JonesHud, OriginalInventoryRunsWhenTheRowDoesNotApply)
+{
+    JonesHudTest_bAllowPauseGame = 1;
+    JonesHudTest_bAllowReticlePause = 1;
+    JonesHud_bMenuEnabled = 1;
+    JonesHudTest_bNewInventoryEnabled = 1;
+    JonesHudTest_bWeaponWheelEnabled  = 0; // missing condition: original path
+    JonesHudTest_bFixedTickEnabled    = 1;
+    JonesHudTest_bModernStyle         = 1;
+    JonesHudTest_bMenuVisible         = 0;
+
+    JonesHud_ToggleMenuFromDevice(false);
+    JonesHud_OpenInventoryMenu();
+
+    TEST_ASSERT_EQUAL_INT(0, JonesHudTest_numRowOpen);
+    TEST_ASSERT_FALSE(JonesHudTest_bRowActive);
+    TEST_ASSERT_FALSE(JonesHud_bRowInventory);
+    TEST_ASSERT_NOT_NULL(JonesHud_pMenuItemLinkedList);
+    TEST_ASSERT_TRUE(JonesHud_hudState & 0x01);
+
+    JonesHudTest_msecTime += 101;
+    JonesHud_msecTime = JonesHudTest_msecTime;
+    JonesHud_UpdateItem(JonesHud_pMenuItemLinkedList);
+    JonesHud_MenuClose();
+    JonesHudTest_FinishClose();
+}
+
+// Added: a level reset (new level or load) while the row is open drops the row session and the
+// opened state; a death with the row open still reaches the game-over path.
+TEST(JonesHud, LevelEndResetsAnOpenRowAndDyingPlayerReachesGameOver)
+{
+    JonesHudTest_bAllowPauseGame = 1;
+    JonesHudTest_bAllowReticlePause = 1;
+    JonesHudTest_bAllowReticleUpdate = 1;
+    JonesHudTest_bAllowResetStatisticsGameTime = 1;
+    JonesHud_bMenuEnabled = 1;
+    JonesHudTest_bNewInventoryEnabled = 1;
+    JonesHudTest_bWeaponWheelEnabled  = 1;
+    JonesHudTest_bFixedTickEnabled    = 1;
+    JonesHudTest_bModernStyle         = 1;
+    JonesHudTest_bMenuVisible         = 0;
+    JonesHud_ToggleMenuFromDevice(false);
+    JonesHud_OpenInventoryMenu();
+    TEST_ASSERT_TRUE(JonesHudTest_bRowActive);
+    TEST_ASSERT_TRUE(JonesHudTest_bMenuVisible);
+
+    JonesHudTest_aItems[JONESHUD_MENU_TREASURE_CHEST].id          = JONESHUD_MENU_TREASURE_CHEST;
+    JonesHudTest_aItems[JONESHUD_MENU_TREASURE_CHEST].inventoryID = 0;
+    JonesHud_apMenuItems[JONESHUD_MENU_TREASURE_CHEST] = &JonesHudTest_aItems[JONESHUD_MENU_TREASURE_CHEST];
+    SithWorld world;
+    memset(&world, 0, sizeof(world));
+    world.state = SITH_WORLD_STATE_INIT_HUD;
+    JonesHud_Update(&world);
+    TEST_ASSERT_EQUAL_INT(1, JonesHudTest_numRowReset);
+    TEST_ASSERT_EQUAL_INT(0, JonesHud_hudState);
+    TEST_ASSERT_FALSE(JonesHudTest_bRowActive);
+    TEST_ASSERT_FALSE(JonesHud_bRowInventory);
+
+    // A row opened again then a dying player still goes to the game-over dialog.
+    JonesHudTest_bMenuVisible = 0;
+    JonesHud_ToggleMenuFromDevice(false);
+    JonesHud_OpenInventoryMenu();
+    TEST_ASSERT_TRUE(JonesHudTest_bRowActive);
+    JonesHudTest_playerThing.flags = SITH_TF_DYING;
+    JonesHudTest_bAllowGameOverDialog = 1;
+    JonesHudTest_bAllowCloseWindow = 1;
+    JonesHud_ToggleMenuFromDevice(false);
+    TEST_ASSERT_EQUAL_INT(1, JonesHudTest_numGameOverDialogs);
+    TEST_ASSERT_EQUAL_INT(1, JonesHudTest_numCloseWindowCalls);
+    TEST_ASSERT_FALSE(JonesHudTest_bMenuVisible);
+}
+
 TEST_GROUP_RUNNER(JonesHud)
 {
     RUN_TEST_CASE(JonesHud, LongDialogCancelThenCloseReleasesThemeBeforeClockResume);
@@ -1344,6 +1879,15 @@ TEST_GROUP_RUNNER(JonesHud)
     RUN_TEST_CASE(JonesHud, UpdateHudLayoutAnchorsInsideSafeAreaAtTwentyOneByNine);
     RUN_TEST_CASE(JonesHud, InteractionPromptMapsDrive);
     RUN_TEST_CASE(JonesHud, OverlayIsSuppressedByMenuGameOverAndItemChange);
+    RUN_TEST_CASE(JonesHud, OpenOrderMatchesTheOriginalAndRowLeavesTheOriginalUntouched);
+    RUN_TEST_CASE(JonesHud, CloseOrderMatchesTheOriginal);
+    RUN_TEST_CASE(JonesHud, InventoryKeyRequestsARowCloseAndKeepsTheMenuStateDuringTheFade);
+    RUN_TEST_CASE(JonesHud, SharedUseNormalItemEndsTheDrawPoseAndSyncs);
+    RUN_TEST_CASE(JonesHud, SharedUseRefusedItemPlaysIndysVoiceAndStillSyncs);
+    RUN_TEST_CASE(JonesHud, SharedUseWeaponTypeSelectsAndWaitsWhileMounting);
+    RUN_TEST_CASE(JonesHud, BlockedItemPlaysTheShortMenuSound);
+    RUN_TEST_CASE(JonesHud, OriginalInventoryRunsWhenTheRowDoesNotApply);
+    RUN_TEST_CASE(JonesHud, LevelEndResetsAnOpenRowAndDyingPlayerReachesGameOver);
 }
 
 static void JonesHudTest_RunAllTests(void)

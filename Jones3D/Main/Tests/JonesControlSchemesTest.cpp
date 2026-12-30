@@ -1300,6 +1300,34 @@ TEST(JonesControlSchemes, TestHudMenuUsesSchemeBinds)
     TEST_ASSERT_EQUAL_INT(1, jonesCog_g_bMenuVisible);
 }
 
+TEST(JonesControlSchemes, TestEscapeDoesNotOpenPauseMenuWhileInventoryOpen)
+{
+    StartControls();
+    JonesHud_ResetGlobals();
+    JonesHud_EnableMenu(1);
+    jonesCog_g_bMenuVisible = 1;
+
+    SithThing player = {};
+    sithPlayer_g_pLocalPlayerThing = &player;
+
+    // Without the open inventory Escape would open the pause menu here.
+    TEST_ASSERT_EQUAL_INT(0, JonesMain_CanOpenPauseMenu());
+
+    TEST_ASSERT_TRUE(stdControl_QueueKeyEvent(STDKEY_ESCAPE, 1));
+    stdControl_ReadControls();
+    JonesMain_ProcessMenu();
+
+    TEST_ASSERT_EQUAL_INT(1, jonesCog_g_bMenuVisible);
+    TEST_ASSERT_EQUAL_INT(0, JonesMain_IsGamePaused());
+
+    TEST_ASSERT_TRUE(stdControl_QueueKeyEvent(STDKEY_ESCAPE, 0));
+    stdControl_ReadControls();
+    JonesMain_ProcessMenu();
+
+    sithPlayer_g_pLocalPlayerThing = nullptr;
+    jonesCog_g_bMenuVisible = 0;
+}
+
 TEST(JonesControlSchemes, TestHudSystemIconsDefaultHidesThem)
 {
     // A config without the key takes the default and writes it back as false.
@@ -1525,6 +1553,7 @@ static void JonesControlSchemes_RunAllTests(void)
     RUN_TEST_CASE(JonesControlSchemes, TestHeadlessStartupDoesNothing);
     RUN_TEST_CASE(JonesControlSchemes, TestHudMenuFallbackWhenSchemeBindsNothing);
     RUN_TEST_CASE(JonesControlSchemes, TestHudMenuUsesSchemeBinds);
+    RUN_TEST_CASE(JonesControlSchemes, TestEscapeDoesNotOpenPauseMenuWhileInventoryOpen);
     RUN_TEST_CASE(JonesControlSchemes, TestHudSystemIconsDefaultHidesThem);
     RUN_TEST_CASE(JonesControlSchemes, TestHudSystemIconsTrueShowsThem);
     RUN_TEST_CASE(JonesControlSchemes, TestChangeBindingUpdatesCounts);

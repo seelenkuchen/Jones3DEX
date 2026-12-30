@@ -317,6 +317,101 @@ set_tests_properties(Jones3D.ItemRowGame PROPERTIES
     TIMEOUT 60
 )
 
+# Added: the new inventory row's opening decision over all input combinations.
+add_executable(jonesNewInventoryTests
+    JonesNewInventoryTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesNewInventory.c"
+)
+target_include_directories(jonesNewInventoryTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesNewInventoryTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_NEWINVENTORY_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesNewInventoryTests PRIVATE
+        ${JONES3D_NEWINVENTORY_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesNewInventoryTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_NEWINVENTORY_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesNewInventoryTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+set_target_properties(jonesNewInventoryTests PROPERTIES FOLDER "Tests/Jones3D")
+source_group("Tests" FILES JonesNewInventoryTest.c)
+add_test(NAME Jones3D.NewInventory COMMAND jonesNewInventoryTests)
+set_tests_properties(Jones3D.NewInventory PROPERTIES LABELS "unit;Jones3D" TIMEOUT 60)
+
+# Added: the new inventory item row's layout and pointer round trip.
+add_executable(jonesItemRowLayoutTests
+    JonesItemRowLayoutTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowLayout.c"
+)
+target_include_directories(jonesItemRowLayoutTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesItemRowLayoutTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_ITEMROWLAYOUT_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesItemRowLayoutTests PRIVATE
+        ${JONES3D_ITEMROWLAYOUT_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesItemRowLayoutTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_ITEMROWLAYOUT_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesItemRowLayoutTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+set_target_properties(jonesItemRowLayoutTests PROPERTIES FOLDER "Tests/Jones3D")
+source_group("Tests" FILES JonesItemRowLayoutTest.c)
+add_test(NAME Jones3D.ItemRowLayout COMMAND jonesItemRowLayoutTests)
+set_tests_properties(Jones3D.ItemRowLayout PROPERTIES LABELS "unit;Jones3D" TIMEOUT 60)
+
+# Added: the new inventory row's session with stubbed input, game fill and HUD actions.
+add_executable(jonesItemRowMenuTests
+    JonesItemRowMenuTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowMenu.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRow.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowLayout.c"
+)
+target_include_directories(jonesItemRowMenuTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesItemRowMenuTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_ITEMROWMENU_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesItemRowMenuTests PRIVATE
+        ${JONES3D_ITEMROWMENU_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesItemRowMenuTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_ITEMROWMENU_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesItemRowMenuTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+set_target_properties(jonesItemRowMenuTests PROPERTIES FOLDER "Tests/Jones3D")
+source_group("Tests" FILES JonesItemRowMenuTest.c)
+add_test(NAME Jones3D.ItemRowMenu COMMAND jonesItemRowMenuTests)
+set_tests_properties(Jones3D.ItemRowMenu PROPERTIES LABELS "unit;Jones3D" TIMEOUT 60)
+
 # Added: the weapon wheel's pure state machine tests. The module needs no game state, so the
 # test compiles it directly and drives every frame and clock boundary.
 add_executable(jonesWeaponWheelTests

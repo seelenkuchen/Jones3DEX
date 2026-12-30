@@ -323,3 +323,29 @@ set_tests_properties(Jones3D.WeaponWheelInput PROPERTIES
     LABELS "unit;Jones3D"
     TIMEOUT 60
 )
+
+# Added: the Babylon new inventory row input reader across scripted InputState events.
+add_executable(JonesItemRowDeviceInputTests
+    JonesItemRowDeviceInputTest.cpp
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowDeviceInput.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesKeyboardControl.cpp"
+)
+target_include_directories(JonesItemRowDeviceInputTests PRIVATE
+    "${JONES3D_UI_TEST_ROOT}"
+)
+target_compile_definitions(JonesItemRowDeviceInputTests PRIVATE J3D_TEST)
+target_link_libraries(JonesItemRowDeviceInputTests PRIVATE
+    Libs
+    babylon::input
+    babylon::platform
+    babylon_doctest_main
+)
+set_target_properties(JonesItemRowDeviceInputTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+    LINKER_LANGUAGE CXX
+)
+add_test(NAME Jones3D.ItemRowDeviceInput COMMAND JonesItemRowDeviceInputTests)
+set_tests_properties(Jones3D.ItemRowDeviceInput PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)

@@ -73,8 +73,22 @@ void JonesHud_Close(void);
 // TODO: Add function that will discard current state i.e. current item change animation, when loading game
 
 void JonesHud_ToggleMenu(void);
+// Added: toggles the inventory with the device that pressed the menu key (true = gamepad), so
+// the new inventory row's keyboard and gamepad Modern styles are decided on the opener.
+void JonesHud_ToggleMenuFromDevice(bool bFromGamepad);
 void J3DAPI JonesHud_EnableMenu(int bEnable);
 int JonesHud_IsMenuEnabled(void);
+
+// Added: the close end shared by the original inventory and the new row: clear the opened state,
+// close the save restore, stop the menu theme, resume the game and reticle and restore the map.
+void JonesHud_FinishInventoryClose(void);
+
+// Added: uses one inventory item for the original menu and the new row, with the fixed-tick draw
+// guards, weapon mounting wait, raft repair sound and Indy's refusal voice.
+void JonesHud_UseInventoryItem(int menuId, int inventoryID);
+
+// Added: plays the short existing menu sound for a blocked new-row item, which leaves the row open.
+void JonesHud_PlayBlockedItemSound(void);
 
 // Added: reads engine.ui.hud.systemIcons, writes the default (false) when the key is absent, and
 // returns whether the HUD menu should show its system items. JonesHud_Open calls it; tests call it
