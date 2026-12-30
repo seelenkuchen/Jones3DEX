@@ -30,13 +30,14 @@ namespace babylon::uirender::detail
 {
     namespace
     {
-        // Common General Punctuation, the euro sign and the trade mark sign,
-        // the symbols licence and other third-party texts use beyond the
-        // Latin-1 range. Candidates only: a font that does not map one of
-        // them keeps showing '?' for it, as it did before they were added.
+        // Common General Punctuation, the euro sign, the trade mark sign and
+        // the minus sign the ui draws, symbols licence and other third-party
+        // texts use beyond the Latin-1 range. Candidates only: a font that
+        // does not map one of them keeps showing '?' for it, as it did before
+        // they were added; the minus sign has its own fallback aliases below.
         constexpr char32_t kPunctuationCodepoints[] = {
             0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E,
-            0x2026, 0x2030, 0x2039, 0x203A, 0x20AC, 0x2122,
+            0x2026, 0x2030, 0x2039, 0x203A, 0x20AC, 0x2122, 0x2212,
         };
 
         std::vector<char32_t> bakedCodepoints()
@@ -104,6 +105,7 @@ namespace babylon::uirender::detail
         const char32_t right = chooseGlyph(font, { 0x25B6, 0x203A, U'>' });
         const char32_t up    = chooseGlyph(font, { 0x25B2, U'^' });
         const char32_t down  = chooseGlyph(font, { 0x25BC, U'v' });
+        const char32_t minus = chooseGlyph(font, { 0x2212, 0x2013, U'-' });
 
         const auto addCodepoint = [&baked](char32_t codepoint)
         {
@@ -117,12 +119,14 @@ namespace babylon::uirender::detail
         addCodepoint(right);
         addCodepoint(up);
         addCodepoint(down);
+        addCodepoint(minus);
 
         baked.aliases = {
             { 0x25C0, left },
             { 0x25B6, right },
             { 0x25B2, up },
             { 0x25BC, down },
+            { 0x2212, minus },
         };
         return baked;
     }

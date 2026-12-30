@@ -36,8 +36,8 @@ namespace babylon::uirender::detail
         const std::vector<font::Glyph>& glyphs, char32_t codepoint);
 
     // Printable ASCII, Latin-1 and U+2022, the punctuation the font maps
-    // and the Choice arrows and scroll markers the ui module draws, or
-    // the best fallback the font can show for each.
+    // and the Choice arrows, scroll markers and minus sign the ui module
+    // draws, or the best fallback the font can show for each.
     BakedGlyphs bakedGlyphs(const font::Font& font);
 
     // A symbol outside the baked set draws '?'. A ui symbol the font does
