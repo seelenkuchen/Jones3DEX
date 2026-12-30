@@ -125,6 +125,13 @@ void J3DAPI JonesHud_InventoryItemChanged(int typeId);
 // Returns menu item by index or NULL if index >= JONESHUD_MAX_MENU_ITEMS
 const JonesHudMenuItem* J3DAPI JonesHud_GetMenuItem(size_t index); // new
 
+// Added: the JONES_STR_ key of a HUD menu item's name, or NULL out of range. Read-only access
+// to the original menu's name table for the new inventory row.
+const char* J3DAPI JonesHud_GetMenuItemNameKey(int menuId);
+
+// Added: the number of treasures found in the current level, shown in the new inventory header.
+int J3DAPI JonesHud_GetNumFoundTreasures(void);
+
 // Added: read-only accessors for the item icon maker. JonesHud_GetMenuItemIcon gives one HUD menu
 // item's icon thing and its default orientation, false when the HUD or item is not open. The HUD
 // camera accessor gives the HUD camera and its world matrix while the HUD is open, false otherwise.

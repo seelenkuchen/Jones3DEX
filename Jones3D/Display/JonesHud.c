@@ -4,6 +4,7 @@
 #include "JonesHudConstants.h"
 #include "JonesHudPrompt.h"
 #include "JonesHudIcons.h" // Added
+#include "JonesItemRowGame.h" // Added: forgets the last used inventory item on level and save resets
 #include <Jones3D/Display/JonesHudSys.h>
 
 
@@ -411,6 +412,7 @@ void JonesHud_Shutdown(void)
     JonesHudPrompt_SetInteraction(JONESHUD_INTERACTIONPROMPT_NONE, JONESCONTROL_ACTION_ACTIVATE); // Added
     JonesHud_ResetInteractionPromptLog(); // Added
     JonesWeaponWheelGame_Reset(); // Added: forget the weapon wheel state at shutdown
+    JonesItemRowGame_Reset(); // Added: forget the last used inventory item at shutdown
     // Fixed: Release menu-owned audio during HUD teardown.
     JonesHud_StopMenuMusic();
 
@@ -961,6 +963,7 @@ void JonesHud_Close(void)
     JonesHud_ResetInteractionPromptLog(); // Added
     JonesHudDpad_Reset(); // Added: forget the D-pad display's level state
     JonesWeaponWheelGame_Reset(); // Added: forget the weapon wheel state with the HUD
+    JonesItemRowGame_Reset(); // Added: forget the last used inventory item with the HUD
     // Fixed: Release menu-owned audio during HUD teardown.
     JonesHud_StopMenuMusic();
 
@@ -1532,6 +1535,7 @@ void J3DAPI JonesHud_Update(const SithWorld* pWorld)
     {
         JonesHudDpad_Reset(); // Added: first snapshot after a level or save starts shows the D-pad once
         JonesWeaponWheelGame_Reset(); // Added: a level or save starts with the wheel closed
+        JonesItemRowGame_Reset(); // Added: a new game, level load or save load forgets the last used item
         JonesHud_msecMenuItemMoveCurDuration = JonesHud_msecMenuItemMoveDuration;
         JonesHud_hudState                 = 0;
         JonesHud_bHealthIndFadeSet        = 0;
@@ -5441,6 +5445,22 @@ const JonesHudMenuItem* J3DAPI JonesHud_GetMenuItem(size_t index)
         return JonesHud_apMenuItems[index];
     }
     return NULL;
+}
+
+// Added: read-only access to the original menu's name keys for the new inventory row.
+const char* J3DAPI JonesHud_GetMenuItemNameKey(int menuId)
+{
+    if ( menuId < 0 || menuId >= (int)STD_ARRAYLEN(JonesHud_apItemNames) )
+    {
+        return NULL;
+    }
+    return JonesHud_apItemNames[menuId];
+}
+
+// Added: read-only access to the found-treasure count for the new inventory header.
+int J3DAPI JonesHud_GetNumFoundTreasures(void)
+{
+    return JonesHud_numFoundTreasures;
 }
 
 // Added: read-only views for the item icon maker.

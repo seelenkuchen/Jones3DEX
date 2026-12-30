@@ -37,6 +37,10 @@ bool JonesWeaponWheelGame_IsPadActive(void)
     return false;
 }
 
+void JonesItemRowGame_Reset(void)
+{
+}
+
 // Exercise the actual channel allocator, pause clock and fades. Only backend
 // buffers and time are synthetic; the regression does not need a sound device.
 typedef struct JonesHudTestBuffer

@@ -89,6 +89,8 @@ add_executable(jonesHudIconsTests
     JonesHudIconsTest.c
     JonesHudIconImageTest.c
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudIconImage.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudIconsLayout.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudIconsRow.c"
     "${CMAKE_SOURCE_DIR}/Libs/std/Tests/stdGeneralTest.c"
 )
 target_include_directories(jonesHudIconsTests PRIVATE
@@ -128,6 +130,189 @@ source_group("Tests" FILES
 
 add_test(NAME Jones3D.HudIcons COMMAND jonesHudIconsTests)
 set_tests_properties(Jones3D.HudIcons PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the icon maker's carried row items, further 6 x 3 passes and menu-id lookup, with the
+# same host stubs as the fixed set test.
+add_executable(jonesHudIconsRowTests
+    JonesHudIconsRowTest.c
+    JonesHudIconImageTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudIconImage.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudIconsLayout.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudIconsRow.c"
+    "${CMAKE_SOURCE_DIR}/Libs/std/Tests/stdGeneralTest.c"
+)
+target_include_directories(jonesHudIconsRowTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../.."
+    "${CMAKE_SOURCE_DIR}/Libs/std/Tests"
+)
+
+get_property(JONES3D_HUD_ICONS_ROW_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesHudIconsRowTests PRIVATE
+        ${JONES3D_HUD_ICONS_ROW_TEST_LIBS}
+        j3dTestSupport
+        unity
+    )
+else()
+    target_link_libraries(jonesHudIconsRowTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_HUD_ICONS_ROW_TEST_LIBS}
+        j3dTestSupport
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesHudIconsRowTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesHudIconsRowTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesHudIconsRowTest.c
+    JonesHudIconImageTest.c
+)
+
+add_test(NAME Jones3D.HudIconsRow COMMAND jonesHudIconsRowTests)
+set_tests_properties(Jones3D.HudIconsRow PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the row icon request gating and failed row pass tests, with the shared row icon stubs.
+add_executable(jonesHudIconsRowRequestTests
+    JonesHudIconsRowRequestTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudIconImage.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudIconsLayout.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudIconsRow.c"
+    "${CMAKE_SOURCE_DIR}/Libs/std/Tests/stdGeneralTest.c"
+)
+target_include_directories(jonesHudIconsRowRequestTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../.."
+    "${CMAKE_SOURCE_DIR}/Libs/std/Tests"
+)
+
+get_property(JONES3D_HUD_ICONS_ROW_REQUEST_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesHudIconsRowRequestTests PRIVATE
+        ${JONES3D_HUD_ICONS_ROW_REQUEST_TEST_LIBS}
+        j3dTestSupport
+        unity
+    )
+else()
+    target_link_libraries(jonesHudIconsRowRequestTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_HUD_ICONS_ROW_REQUEST_TEST_LIBS}
+        j3dTestSupport
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesHudIconsRowRequestTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesHudIconsRowRequestTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesHudIconsRowRequestTest.c
+)
+
+add_test(NAME Jones3D.HudIconsRowRequest COMMAND jonesHudIconsRowRequestTests)
+set_tests_properties(Jones3D.HudIconsRowRequest PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the new inventory's pure item row state, compiled directly without game state.
+add_executable(jonesItemRowTests
+    JonesItemRowTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRow.c"
+)
+target_include_directories(jonesItemRowTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesItemRowTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_ITEMROW_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesItemRowTests PRIVATE
+        ${JONES3D_ITEMROW_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesItemRowTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_ITEMROW_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesItemRowTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesItemRowTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesItemRowTest.c
+)
+
+add_test(NAME Jones3D.ItemRow COMMAND jonesItemRowTests)
+set_tests_properties(Jones3D.ItemRow PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the new inventory item row's game connection, with stubbed HUD menu getters and sith
+# inventory state; the real item row state is compiled beside it.
+add_executable(jonesItemRowGameTests
+    JonesItemRowGameTest.c
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowGame.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRow.c"
+)
+target_include_directories(jonesItemRowGameTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+target_compile_definitions(jonesItemRowGameTests PRIVATE J3D_TEST)
+
+get_property(JONES3D_ITEMROWGAME_TEST_LIBS TARGET Libs PROPERTY INTERFACE_LINK_LIBRARIES)
+if (APPLE OR MSVC)
+    target_link_libraries(jonesItemRowGameTests PRIVATE
+        ${JONES3D_ITEMROWGAME_TEST_LIBS}
+        unity
+    )
+else()
+    target_link_libraries(jonesItemRowGameTests PRIVATE
+        -Wl,--start-group
+        ${JONES3D_ITEMROWGAME_TEST_LIBS}
+        unity
+        -Wl,--end-group
+        m
+    )
+endif()
+if (J3D_PLATFORM_BABYLON)
+    set_target_properties(jonesItemRowGameTests PROPERTIES LINKER_LANGUAGE CXX)
+endif()
+
+set_target_properties(jonesItemRowGameTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+)
+
+source_group("Tests" FILES
+    JonesItemRowGameTest.c
+)
+
+add_test(NAME Jones3D.ItemRowGame COMMAND jonesItemRowGameTests)
+set_tests_properties(Jones3D.ItemRowGame PROPERTIES
     LABELS "unit;Jones3D"
     TIMEOUT 60
 )
