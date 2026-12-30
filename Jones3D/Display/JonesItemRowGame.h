@@ -1,5 +1,5 @@
 // Added: the new inventory item row's game connection. It collects the carried items-column
-// items from the player, fills the row and its header values, and remembers the item used last in
+// items from the player, fills the row and its treasure/money values, and remembers the item used last in
 // this session so the row opens on it while it is carried.
 #ifndef JONES3D_DISPLAY_JONESITEMROWGAME_H
 #define JONES3D_DISPLAY_JONESITEMROWGAME_H
@@ -11,13 +11,11 @@
 J3D_EXTERN_C_START
 
 // Added: the row's header values. money is the treasure chest inventory type's amount;
-// numFoundTreasures is the HUD's found-treasure count; health and maxHealth are the player's.
+// numFoundTreasures is the HUD's found-treasure count.
 typedef struct sJonesItemRowHeader
 {
-    int   money;
-    int   numFoundTreasures;
-    float health;
-    float maxHealth;
+    int money;
+    int numFoundTreasures;
 } JonesItemRowHeader;
 
 // Added: forgets the item used last, for a new game, a level load and a save load. Called from

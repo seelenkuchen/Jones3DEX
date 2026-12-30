@@ -31,14 +31,14 @@ bool JonesHudIconsRow_Sync(JonesHudIconsRowSet* pSet,
         return false;
     }
 
-    JonesHudIconsRowEntry aNew[JONESITEMROW_MAX_ITEMS];
+    JonesHudIconsRowEntry aNew[JONESHUDICONSROW_MAX_ENTRIES];
     memset(aNew, 0, sizeof(aNew));
-    bool aUsed[JONESITEMROW_MAX_ITEMS];
+    bool aUsed[JONESHUDICONSROW_MAX_ENTRIES];
     memset(aUsed, 0, sizeof(aUsed));
     size_t newCount = 0;
     bool bImageRemoved = false;
 
-    for ( size_t i = 0; i < numCarried && aCarried && newCount < JONESITEMROW_MAX_ITEMS; ++i )
+    for ( size_t i = 0; i < numCarried && aCarried && newCount < JONESHUDICONSROW_MAX_ENTRIES; ++i )
     {
         size_t oldIndex = pSet->numEntries;
         for ( size_t j = 0; j < pSet->numEntries; ++j )

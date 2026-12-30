@@ -35,14 +35,14 @@ TEST(JonesHudIconsRowRequest, RowPicturesNeedARequestEachUpdate)
     JonesHudIcons_RequestRow();
     JonesHudIcons_Update();
     TEST_ASSERT_EQUAL_size_t(1u, JonesHudIconsRowTest_numCollect);
-    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 1u, JonesHudIconsRowTest_numDraw);
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 2u, JonesHudIconsRowTest_numDraw);
     TEST_ASSERT_EQUAL_size_t(2u, JonesHudIconsRowTest_numReadHud);
     TEST_ASSERT_TRUE(JonesHudIconsRowTest_ImageValid(JonesHudIcons_Get(47)));
 
     // Without another request the finished picture stays and nothing is collected.
     JonesHudIcons_Update();
     TEST_ASSERT_EQUAL_size_t(1u, JonesHudIconsRowTest_numCollect);
-    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 1u, JonesHudIconsRowTest_numDraw);
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 2u, JonesHudIconsRowTest_numDraw);
     TEST_ASSERT_TRUE(JonesHudIconsRowTest_ImageValid(JonesHudIcons_Get(47)));
 
     // Each requested update collects exactly once.
@@ -51,7 +51,7 @@ TEST(JonesHudIconsRowRequest, RowPicturesNeedARequestEachUpdate)
     JonesHudIcons_RequestRow();
     JonesHudIcons_Update();
     TEST_ASSERT_EQUAL_size_t(3u, JonesHudIconsRowTest_numCollect);
-    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 1u, JonesHudIconsRowTest_numDraw);
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 2u, JonesHudIconsRowTest_numDraw);
     TEST_ASSERT_EQUAL_STRING("", StdGeneralTest_GetDebugOutput());
 }
 

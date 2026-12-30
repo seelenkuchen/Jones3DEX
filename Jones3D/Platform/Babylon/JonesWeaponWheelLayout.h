@@ -88,10 +88,12 @@ namespace JonesWeaponWheelLayout
         const JonesWeaponWheelSnapshot* pSnapshot);
     NameLayout MakeNameLayout(const babylon::ui::Painter& painter, babylon::ui::FontId font,
         const char* pName);
-    // Added: the same one- or two-line layout within another maximum line width; the new
-    // inventory row draws its selected name wider than the wheel's centre disc.
+    // Added: the same one- or two-line layout within another maximum line width and base font
+    // size; the new inventory row draws its selected name smaller and wider than the wheel's
+    // centre disc.
     NameLayout MakeNameLayoutWidth(const babylon::ui::Painter& painter,
-        babylon::ui::FontId font, const char* pName, float maxWidth);
+        babylon::ui::FontId font, const char* pName, float maxWidth,
+        float baseSize = kNameSize);
 
     // The vertical block of the centre text for the given line heights, used to centre it in
     // the disc.

@@ -2,6 +2,7 @@
 // JonesItemRowNameView.h.
 #include <Jones3D/Platform/Babylon/JonesItemRowNameView.h>
 
+#include <Jones3D/Platform/Babylon/JonesUiSkin.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelHint.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelLayout.h>
 
@@ -41,7 +42,8 @@ namespace
         {
             return out;
         }
-        const NameLayout layout = MakeNameLayoutWidth(painter, baseFont, pName, maxWidth);
+        const NameLayout layout = MakeNameLayoutWidth(painter, baseFont, pName, maxWidth,
+            kJonesItemRowNameFontSize);
         if ( layout.numLines <= 0 )
         {
             return out;
@@ -84,6 +86,13 @@ void JonesItemRowNameView_Draw(JonesHudWidgetFrame& frame,
         topY, maxWidth);
     for ( int line = 0; line < block.numLines; ++line )
     {
+        // Added: the menu text shadow keeps the name readable on the bare scene, as the wheel
+        // uses its disc instead.
+        babylon::ui::Rect shadowRect = block.aRects[line];
+        shadowRect.x += kJonesUiTextShadowOffset;
+        shadowRect.y += kJonesUiTextShadowOffset;
+        JonesWeaponWheelHint::DrawText(painter, block.nameFont, block.aLines[line],
+            shadowRect, babylon::ui::TextAlign::Center, kJonesUiTextShadow, fade);
         JonesWeaponWheelHint::DrawText(painter, block.nameFont, block.aLines[line],
             block.aRects[line], babylon::ui::TextAlign::Center, kNameTint, fade);
     }
@@ -102,6 +111,11 @@ void JonesItemRowNameView_Draw(JonesHudWidgetFrame& frame,
     const float y = block.aRects[block.numLines - 1].y
         + block.aRects[block.numLines - 1].height + kNameGap;
     const babylon::ui::Rect rect{ centerX - maxWidth * 0.5f, y, maxWidth, lineHeight };
+    babylon::ui::Rect shadowRect = rect;
+    shadowRect.x += kJonesUiTextShadowOffset;
+    shadowRect.y += kJonesUiTextShadowOffset;
+    JonesWeaponWheelHint::DrawText(painter, countFont, pNoUse, shadowRect,
+        babylon::ui::TextAlign::Center, kJonesUiTextShadow, fade);
     JonesWeaponWheelHint::DrawText(painter, countFont, pNoUse, rect,
         babylon::ui::TextAlign::Center, kCountTint, fade);
 }

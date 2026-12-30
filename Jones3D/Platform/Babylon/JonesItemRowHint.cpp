@@ -3,6 +3,8 @@
 // helpers and draws the loaded icons with the shared backdrop and text drawing.
 #include <Jones3D/Platform/Babylon/JonesItemRowHint.h>
 
+#include <Jones3D/Display/JonesItemRowMenu.h>
+#include <Jones3D/Platform/Babylon/JonesItemRowTreasureView.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelHint.h>
 
@@ -13,12 +15,16 @@
 #include <babylon/input/InputState.h>
 #include <babylon/uirender/RenderPainter.h>
 
+#include <algorithm>
+
 namespace
 {
     using JonesWeaponWheelHint::Binding;
 
-    constexpr float kBottomY = 450.0f;
-    constexpr float kGroupGap = 18.0f;
+    // Added: the wheels' normal hint centre; the lower centre clears the treasure panel.
+    constexpr float kBottomY      = 450.0f;
+    constexpr float kLowerBottomY = 458.0f;
+    constexpr float kGroupGap     = 18.0f;
     constexpr int   kNumParts = 3;
 
     Binding g_moveLeft;
@@ -60,33 +66,49 @@ namespace
         return &g_close;
     }
 
-    const char* PartText(int part)
+    bool SelectedItemInHand(void)
+    {
+        const JonesItemRow* pRow = JonesItemRowMenu_GetRow();
+        return pRow && pRow->selectedIndex >= 0 && pRow->selectedIndex < pRow->numItems
+            && pRow->aItems[pRow->selectedIndex].bInHand;
+    }
+
+    const char* PartText(int part, bool bSelectedInHand)
     {
         switch ( part )
         {
             case 0: return JonesUiText_Get("Move");
-            case 1: return JonesUiText_Get("Use");
+            case 1: return JonesUiText_Get(bSelectedInHand ? "Put away" : "Use");
             default: return JonesUiText_Get("Close");
         }
     }
 
     void BuildLayout(const babylon::ui::Painter& painter, babylon::ui::FontId font,
-        float canvasWidth, bool bPad, LineLayout* pOut)
+        float canvasWidth, bool bPad, const babylon::ui::Rect* pPanelRect, LineLayout* pOut)
     {
         pOut->bShown = true;
         pOut->bPad = bPad;
+        const bool bSelectedInHand = SelectedItemInHand();
 
         float widths[kNumParts] = { 0.0f, 0.0f, 0.0f };
         for ( int part = 0; part < kNumParts; ++part )
         {
             PartLayout& out = pOut->aParts[part];
-            out.text = PartText(part);
+            out.text = PartText(part, bSelectedInHand);
             const float textWidth = painter.measureText(font, out.text).width;
             int numIcons = 0;
             const Binding* pFirst = PartBindings(part, &numIcons);
             out.numIcons = part == 0 ? 2 : 1;
             const Binding* aBindings[2] = { pFirst, part == 0 ? &g_moveRight : nullptr };
             float content = textWidth;
+            if ( part == 1 )
+            {
+                // Added: decide the width and lower position with the longer of Use and Put away,
+                // so changing the selected item never moves the hint line vertically.
+                const float useWidth = painter.measureText(font, PartText(1, false)).width;
+                const float putAwayWidth = painter.measureText(font, PartText(1, true)).width;
+                content = std::max(useWidth, putAwayWidth);
+            }
             for ( int i = 0; i < out.numIcons; ++i )
             {
                 out.aIconPaths[i] = aBindings[i] ? aBindings[i]->path : std::string();
@@ -99,7 +121,19 @@ namespace
         const float contentWidth = widths[0] + widths[1] + widths[2] + kGroupGap * 2.0f;
         const float width = contentWidth + JonesWeaponWheelHint::kPadding * 2.0f;
         const float left = (canvasWidth - width) * 0.5f;
-        const float top = kBottomY - JonesWeaponWheelHint::kLineHeight * 0.5f;
+        float bottomY = kBottomY;
+        if ( pPanelRect )
+        {
+            // Added: only a line whose measured x range meets the panel drops below it; a
+            // narrower aspect ratio is never assumed.
+            const bool bOverlapsX = pPanelRect->x < left + width
+                && left < pPanelRect->x + pPanelRect->width;
+            if ( bOverlapsX )
+            {
+                bottomY = kLowerBottomY;
+            }
+        }
+        const float top = bottomY - JonesWeaponWheelHint::kLineHeight * 0.5f;
         pOut->backdrop = babylon::ui::Rect{ left, top, width,
             JonesWeaponWheelHint::kLineHeight };
 
@@ -111,7 +145,7 @@ namespace
             out.textRect = babylon::ui::Rect{ x, top, textWidth,
                 JonesWeaponWheelHint::kLineHeight };
             x += textWidth;
-            const float iconY = kBottomY - JonesWeaponWheelHint::kIconSize * 0.5f;
+            const float iconY = bottomY - JonesWeaponWheelHint::kIconSize * 0.5f;
             for ( int i = 0; i < out.numIcons; ++i )
             {
                 x += i == 0 ? JonesWeaponWheelHint::kGap : 2.0f;
@@ -168,7 +202,10 @@ void JonesItemRowHint_Prepare(JonesHudWidgetFrame& frame)
 void JonesItemRowHint_Draw(JonesHudWidgetFrame& frame, float fade)
 {
     LineLayout layout;
-    BuildLayout(frame.painter, frame.font, frame.canvasWidth, g_bPad, &layout);
+    const babylon::ui::Rect panelRect = JonesItemRowTreasureView_GetPanelRect(
+        frame.painter, JonesItemRowTreasureView_GetFont(frame),
+        JonesItemRowMenu_GetHeader(), frame.canvasWidth);
+    BuildLayout(frame.painter, frame.font, frame.canvasWidth, g_bPad, &panelRect, &layout);
     if ( !layout.bShown )
     {
         return;
@@ -209,8 +246,10 @@ JonesItemRowHintForTest JonesItemRowHint_DescribeForTest(const babylon::ui::Pain
     babylon::ui::FontId font, float canvasWidth, bool bPad)
 {
     g_bPad = bPad;
+    const babylon::ui::Rect panelRect = JonesItemRowTreasureView_GetPanelRect(
+        painter, font, JonesItemRowMenu_GetHeader(), canvasWidth);
     LineLayout layout;
-    BuildLayout(painter, font, canvasWidth, bPad, &layout);
+    BuildLayout(painter, font, canvasWidth, bPad, &panelRect, &layout);
 
     JonesItemRowHintForTest out;
     out.bShown = layout.bShown;

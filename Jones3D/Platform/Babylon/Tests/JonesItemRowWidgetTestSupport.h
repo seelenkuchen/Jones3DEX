@@ -4,7 +4,6 @@
 #include "JonesUiSettingsTestSupport.h"
 
 #include <Jones3D/Display/JonesHudIcons.h>
-#include <Jones3D/Display/JonesItemRowBackdrop.h>
 #include <Jones3D/Display/JonesItemRowDeviceInput.h>
 #include <Jones3D/Display/JonesItemRowLayout.h>
 #include <Jones3D/Display/JonesItemRowMenu.h>
@@ -12,7 +11,7 @@
 #include <Jones3D/Display/JonesWeaponWheelGame.h>
 #include <Jones3D/Platform/Babylon/JonesHudOverlay.h>
 #include <Jones3D/Platform/Babylon/JonesHudWidget.h>
-#include <Jones3D/Platform/Babylon/JonesItemRowHeaderView.h>
+#include <Jones3D/Platform/Babylon/JonesItemRowTreasureView.h>
 #include <Jones3D/Platform/Babylon/JonesItemRowHint.h>
 #include <Jones3D/Platform/Babylon/JonesItemRowWidget.h>
 #include <Jones3D/Platform/Babylon/JonesUiGameplaySettings.h>
@@ -56,6 +55,7 @@ namespace ItemRowWidgetTest
         const char* pNameKey = "JONES_STR_INV_LIGHTER";
         int count = 0;
         bool bBlocked = false;
+        bool bInHand = false;
     };
 
     extern TestItem g_items[JONESITEMROW_MAX_ITEMS];
@@ -112,12 +112,10 @@ namespace ItemRowWidgetTest
             ResetIconStub();
             JonesUiText_SetLanguage(JonesUiLanguage::English);
             JonesUiTest_SetString(nullptr, nullptr);
-            JonesItemRowBackdrop_SetTestPixelsForTest(nullptr, 0u, 0u);
             ResetItems(0);
             JonesItemRowMenu_Reset();
             JonesItemRowWidget_Reset();
             JonesItemRowWidget_ResetStatsForTest();
-            JonesItemRowBackdrop_ResetCountsForTest();
             g_numUseCalls = 0;
             g_numFinishClose = 0;
             static_cast<void>(testContext.clock.advance(std::chrono::milliseconds(1000)));
@@ -127,8 +125,6 @@ namespace ItemRowWidgetTest
         {
             JonesItemRowMenu_Reset();
             JonesItemRowWidget_Reset();
-            JonesItemRowBackdrop_SetTestPixelsForTest(nullptr, 0u, 0u);
-            JonesItemRowBackdrop_ResetCountsForTest();
             ResetIconStub();
             JonesUiTest_SetString(nullptr, nullptr);
             JonesUiText_SetLanguage(JonesUiLanguage::English);
@@ -145,6 +141,7 @@ namespace ItemRowWidgetTest
             {
                 g_iconStub.ids.insert(100 + g_items[i].menuId);
             }
+            g_iconStub.ids.insert(100 + JONESHUD_MENU_TREASURE_CHEST);
             g_iconStub.generation = 1u;
         }
 
@@ -193,17 +190,5 @@ namespace ItemRowWidgetTest
             REQUIRE_FALSE(JonesItemRowMenu_IsActive());
         }
 
-        void SetTestBackground(void)
-        {
-            static std::uint8_t pixels[4u * 4u * 4u];
-            for ( std::uint32_t i = 0u; i < 16u; ++i )
-            {
-                pixels[i * 4u + 0u] = static_cast<std::uint8_t>(i * 10u);
-                pixels[i * 4u + 1u] = 90u;
-                pixels[i * 4u + 2u] = 180u;
-                pixels[i * 4u + 3u] = 255u;
-            }
-            JonesItemRowBackdrop_SetTestPixelsForTest(pixels, 4u, 4u);
-        }
     };
 }

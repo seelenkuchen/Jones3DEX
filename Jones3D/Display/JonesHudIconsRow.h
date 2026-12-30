@@ -9,6 +9,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+// Added: room for the carried row items and the one always-requested treasure chest picture.
+#define JONESHUDICONSROW_MAX_ENTRIES (JONESITEMROW_MAX_ITEMS + 1)
+
 J3D_EXTERN_C_START
 
 typedef struct sJonesHudIconsRowEntry
@@ -21,7 +24,7 @@ typedef struct sJonesHudIconsRowEntry
 
 typedef struct sJonesHudIconsRowSet
 {
-    JonesHudIconsRowEntry aEntries[JONESITEMROW_MAX_ITEMS];
+    JonesHudIconsRowEntry aEntries[JONESHUDICONSROW_MAX_ENTRIES];
     size_t                numEntries;
 } JonesHudIconsRowSet;
 

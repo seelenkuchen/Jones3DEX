@@ -278,6 +278,7 @@ namespace
         { "Pull", "Ziehen" },
         { "Push", "Schieben" },
         { "Push | Pull", "Schieben | Ziehen" },
+        { "Put away", "Wegstecken" },
         { "QUICK SAVE", "Schnellspeichern" },
         { "Quick whip", "Direkte Peitsche" },
         { "RESUME", "FORTSETZEN" },

@@ -1,10 +1,11 @@
 // Added: the new inventory item row's one-line layout. Every item sits relative to the selected
 // item on one horizontal line; cells beyond the edges are simply outside the canvas. A fractional
 // slide offset moves the row continuously: with r = itemIndex - selectedIndex + slideOffset the
-// cell size grows from 64 to 80 as |r| falls from 1 to 0, and the neighbour distance is 84 at |r| = 1
-// plus 76 for every further cell. The selected cell's big size becomes the normal neighbour size,
-// so offset 1 with the next selection is the same picture as the previous selection at rest.
-// The row input and drawing use the same rectangles.
+// cell size grows from 48 to 60 as |r| falls from 1 to 0, and the neighbour distance is 57 at |r| = 1
+// plus 51 for every further cell. The selected cell's big size becomes the normal neighbour size,
+// so offset 1 with the next selection is the same picture as the previous selection at rest, and
+// every neighbouring pair keeps the 3-unit seam at any slide offset. The row input and drawing
+// use the same rectangles.
 #ifndef JONES3D_DISPLAY_JONESITEMROWLAYOUT_H
 #define JONES3D_DISPLAY_JONESITEMROWLAYOUT_H
 #include <j3dcore/j3d.h>
@@ -13,12 +14,12 @@
 J3D_EXTERN_C_START
 
 // Added: sizes in 480-high canvas units. At rest the selected cell is 1.25 times the normal cell
-// (80) with the same 12-unit gap to its neighbours, the first neighbour centre is 84 away and
-// each further cell adds 76 (cell plus gap). Every cell is centred on y = 240.
+// (60 against 48) with a 3-unit seam to its neighbours, the first neighbour centre is 57 away and
+// each further cell adds 51 (cell plus gap). Every cell is centred on y = 240.
 #define JONESITEMROWLAYOUT_CANVAS_HEIGHT    480.0f
 #define JONESITEMROWLAYOUT_ROW_CENTER_Y     240.0f
-#define JONESITEMROWLAYOUT_CELL_SIZE         64.0f
-#define JONESITEMROWLAYOUT_GAP               12.0f
+#define JONESITEMROWLAYOUT_CELL_SIZE         48.0f
+#define JONESITEMROWLAYOUT_GAP               3.0f
 #define JONESITEMROWLAYOUT_SELECTED_SCALE     1.25f
 #define JONESITEMROWLAYOUT_SELECTED_SIZE     (JONESITEMROWLAYOUT_CELL_SIZE * JONESITEMROWLAYOUT_SELECTED_SCALE)
 #define JONESITEMROWLAYOUT_CELL_STEP         (JONESITEMROWLAYOUT_CELL_SIZE + JONESITEMROWLAYOUT_GAP)

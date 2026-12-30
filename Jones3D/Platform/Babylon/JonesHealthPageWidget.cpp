@@ -435,9 +435,7 @@ void JonesHealthPageWidget_Draw(JonesHudWidgetFrame& frame, const Geometry& geom
 
         if ( cache.fill.id != 0 )
         {
-            babylon::ui::Color tint = segment.bPointed
-                ? kPointedFillTint
-                : babylon::ui::Color{ 0.0f, 0.0f, 0.0f, 1.0f };
+            babylon::ui::Color tint = SegmentFillTint(segment.bPointed);
             tint.a = segment.fillAlpha * fade;
             painter.drawImage(cache.fill.id, rect, tint);
         }

@@ -264,18 +264,23 @@ slow escape-menu screen (`JonesItemRowMenu`, `JonesItemRowWidget`, ADR-0053). Th
 is centred in a bright frame at 1.25 times the normal cell size and the row slides under it over
 120 ms of real time; cells fade at the canvas edges. Counts sit at the lower right of each cell,
 blocked items are dimmed and show the game's `JONES_STR_INV_NOUSE` line below the selected
-name, and the top left shows money and treasures found while the top right shows the health bar
-in the weapon wheel's colours. An empty row shows "No items". The bottom hint line shows the
-last used device's icons for move, use and close.
+name. A small panel in the bottom right, opposite the game's own health gauge, shows the game's
+treasure chest picture, the treasure label with the count and the money in the wheel's palette.
+An empty row shows "No items". The bottom hint line shows the last used device's icons for move,
+use and close. Choosing a hand-held item Indy already holds in hand (a weapon, the lighter, the
+mirror or an Infernal Machine part) puts it away in both the original inventory and the new row
+in Enhanced builds; QOL-off builds select it again. When the selected item is in hand, the row's
+hint says "Put away" instead of "Use".
 
 The row pauses the game like the original inventory, opens with the same pickup wait, thumbnail,
 map hide, pointer release, pause, menu music and close end, and uses the shared item-use
-function. The paused frame is read once at opening, reduced and blurred once on the CPU into a
-small picture and drawn stretched and darkened; if it cannot be read only the darkening is
-drawn. The picture is freed on close and on a render device change. With Classic controls, the
-wheel option off, `gameplay.newInventory` off, Retail or a QOL-off build the original inventory
-runs unchanged. Options > Gameplay has a **New inventory** row below the weapon wheel rows,
-greyed out while the weapon wheel is off or in Retail.
+function. The paused picture stays sharp and gets the weapon wheel's backdrop tint scaled by the
+row's fade. While the row is active it switches off the engine's paused-game half fade so the
+scene is not darkened twice, and the original inventory, pause menu and every other pause keep
+it. With Classic controls, the wheel option off, `gameplay.newInventory` off, Retail or
+a QOL-off build the original inventory runs unchanged. Options > Gameplay has a **New
+inventory** row below the weapon wheel rows, greyed out while the weapon wheel is off or in
+Retail.
 
 ## Easier climbing
 

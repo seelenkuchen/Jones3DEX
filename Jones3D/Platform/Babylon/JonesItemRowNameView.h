@@ -14,6 +14,9 @@
 
 #include <string>
 
+inline constexpr float kJonesItemRowNameFontSize  = 22.0f;
+inline constexpr float kJonesItemRowCountFontSize = 16.0f;
+
 void JonesItemRowNameView_Draw(JonesHudWidgetFrame& frame,
     const JonesWeaponWheelCanvas::CentreTextCache& cache, const char* pName,
     const char* pNoUse, bool bBlocked, float centerX, float topY, float maxWidth, float fade);

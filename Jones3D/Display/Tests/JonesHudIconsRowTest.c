@@ -92,15 +92,19 @@ TEST(JonesHudIconsRow, CarriedRowItemsGetFurtherPassesAndMenuLookup)
     JonesHudIcons_RequestRow();
     JonesHudIcons_Update();
     TEST_ASSERT_EQUAL_size_t(2u, JonesHudIconsRowTest_numReadHud);
-    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 2u, JonesHudIconsRowTest_numDraw);
-    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 2u, JonesHudIconsRowTest_numFetchIcon);
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 3u, JonesHudIconsRowTest_numDraw);
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 3u, JonesHudIconsRowTest_numFetchIcon);
     TEST_ASSERT_EQUAL_UINT32(generation + 2u, JonesHudIcons_GetGeneration());
     TEST_ASSERT_EQUAL_INT(JONESHUD_MENU_INVITEM_CHALK,
         JonesHudIconsRowTest_aFetchedMenus[JONESHUDICONS_NUM]);
     TEST_ASSERT_EQUAL_INT(JONESHUD_MENU_INVITEM_IMP1,
         JonesHudIconsRowTest_aFetchedMenus[JONESHUDICONS_NUM + 1u]);
+    TEST_ASSERT_EQUAL_INT(JONESHUD_MENU_TREASURE_CHEST,
+        JonesHudIconsRowTest_aFetchedMenus[JONESHUDICONS_NUM + 2u]);
     TEST_ASSERT_TRUE(JonesHudIconsRowTest_ImageValid(JonesHudIcons_Get(47)));
     TEST_ASSERT_TRUE(JonesHudIconsRowTest_ImageValid(JonesHudIcons_Get(14)));
+    TEST_ASSERT_TRUE(JonesHudIconsRowTest_ImageValid(
+        JonesHudIcons_GetByMenuId(JONESHUD_MENU_TREASURE_CHEST)));
     TEST_ASSERT_EQUAL_PTR(JonesHudIcons_Get(47),
         JonesHudIcons_GetByMenuId(JONESHUD_MENU_INVITEM_CHALK));
     TEST_ASSERT_EQUAL_PTR(JonesHudIcons_Get(14),
@@ -110,7 +114,7 @@ TEST(JonesHudIconsRow, CarriedRowItemsGetFurtherPassesAndMenuLookup)
     JonesHudIcons_RequestRow();
     JonesHudIcons_Update();
     TEST_ASSERT_EQUAL_size_t(2u, JonesHudIconsRowTest_numReadHud);
-    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 2u, JonesHudIconsRowTest_numDraw);
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 3u, JonesHudIconsRowTest_numDraw);
     TEST_ASSERT_EQUAL_UINT32(generation + 2u, JonesHudIcons_GetGeneration());
     TEST_ASSERT_EQUAL_STRING("", StdGeneralTest_GetDebugOutput());
 }
@@ -141,10 +145,10 @@ TEST(JonesHudIconsRow, MoreThanEighteenRowItemsNeedOnePassPerFrame)
     TEST_ASSERT_NULL(JonesHudIcons_GetByMenuId(JONESHUD_MENU_INVITEM_CHALK + 18));
     TEST_ASSERT_NULL(JonesHudIcons_GetByMenuId(JONESHUD_MENU_INVITEM_CHALK + 24));
 
-    // Second row pass: the remaining 7.
+    // Second row pass: the remaining 7 items and the treasure chest.
     JonesHudIcons_RequestRow();
     JonesHudIcons_Update();
-    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 25u, JonesHudIconsRowTest_numDraw);
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 26u, JonesHudIconsRowTest_numDraw);
     TEST_ASSERT_EQUAL_size_t(3u, JonesHudIconsRowTest_numReadHud);
     TEST_ASSERT_EQUAL_UINT32(generation + 3u, JonesHudIcons_GetGeneration());
     for ( int i = 0; i < 25; ++i )
@@ -154,10 +158,12 @@ TEST(JonesHudIconsRow, MoreThanEighteenRowItemsNeedOnePassPerFrame)
         TEST_ASSERT_TRUE(JonesHudIconsRowTest_ImageValid(
             JonesHudIcons_GetByMenuId(JONESHUD_MENU_INVITEM_CHALK + i)));
     }
+    TEST_ASSERT_TRUE(JonesHudIconsRowTest_ImageValid(
+        JonesHudIcons_GetByMenuId(JONESHUD_MENU_TREASURE_CHEST)));
 
     JonesHudIcons_RequestRow();
     JonesHudIcons_Update();
-    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 25u, JonesHudIconsRowTest_numDraw);
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 26u, JonesHudIconsRowTest_numDraw);
     TEST_ASSERT_EQUAL_size_t(3u, JonesHudIconsRowTest_numReadHud);
     TEST_ASSERT_EQUAL_UINT32(generation + 3u, JonesHudIcons_GetGeneration());
     TEST_ASSERT_EQUAL_STRING("", StdGeneralTest_GetDebugOutput());
@@ -176,7 +182,7 @@ TEST(JonesHudIconsRow, ItemGainedAndLostUpdatesTheSetOnDemand)
     JonesHudIcons_Update();
     TEST_ASSERT_TRUE(JonesHudIconsRowTest_ImageValid(JonesHudIcons_Get(47)));
     TEST_ASSERT_TRUE(JonesHudIconsRowTest_ImageValid(JonesHudIcons_Get(14)));
-    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 2u, JonesHudIconsRowTest_numDraw);
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 3u, JonesHudIconsRowTest_numDraw);
     const size_t drawAfterPass = JonesHudIconsRowTest_numDraw;
     const size_t readAfterPass = JonesHudIconsRowTest_numReadHud;
     const uint32_t generationAfterPass = JonesHudIcons_GetGeneration();
@@ -218,7 +224,7 @@ TEST(JonesHudIconsRow, OneMissingModelLeavesOnlyThatItemOut)
     JonesHudIcons_RequestRow();
     JonesHudIcons_Update();
 
-    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 1u, JonesHudIconsRowTest_numDraw);
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 2u, JonesHudIconsRowTest_numDraw);
     TEST_ASSERT_TRUE(JonesHudIconsRowTest_ImageValid(JonesHudIcons_Get(47)));
     TEST_ASSERT_NULL(JonesHudIcons_Get(14));
     TEST_ASSERT_NULL(JonesHudIcons_GetByMenuId(JONESHUD_MENU_INVITEM_IMP1));
@@ -238,9 +244,9 @@ TEST(JonesHudIconsRow, OneMissingModelLeavesOnlyThatItemOut)
     // The omitted item is not retried while the carried set stays the same.
     JonesHudIcons_RequestRow();
     JonesHudIcons_Update();
-    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 1u, JonesHudIconsRowTest_numDraw);
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 2u, JonesHudIconsRowTest_numDraw);
     TEST_ASSERT_EQUAL_size_t(2u, JonesHudIconsRowTest_numReadHud);
-    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 1u, JonesHudIconsRowTest_numFetchIcon);
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 2u, JonesHudIconsRowTest_numFetchIcon);
 }
 
 TEST(JonesHudIconsRow, InvalidateDuringAPendingPassRestartsFromTheFixedSet)
@@ -314,6 +320,35 @@ TEST(JonesHudIconsRow, SharedInventoryIdsUseTheMenuLookup)
 }
 
 
+TEST(JonesHudIconsRow, ChestPictureIsMadeWithNoCarriedItems)
+{
+    const uint32_t generation = JonesHudIcons_GetGeneration();
+    JonesHudIcons_Request();
+    JonesHudIcons_Update();
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM, JonesHudIconsRowTest_numDraw);
+    TEST_ASSERT_NULL(JonesHudIcons_GetByMenuId(JONESHUD_MENU_TREASURE_CHEST));
+
+    // The row request with no carried items makes only the treasure chest picture.
+    JonesHudIcons_RequestRow();
+    JonesHudIcons_Update();
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 1u, JonesHudIconsRowTest_numDraw);
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 1u, JonesHudIconsRowTest_numFetchIcon);
+    TEST_ASSERT_EQUAL_size_t(2u, JonesHudIconsRowTest_numReadHud);
+    TEST_ASSERT_EQUAL_UINT32(generation + 2u, JonesHudIcons_GetGeneration());
+    TEST_ASSERT_EQUAL_INT(JONESHUD_MENU_TREASURE_CHEST,
+        JonesHudIconsRowTest_aFetchedMenus[JONESHUDICONS_NUM]);
+    TEST_ASSERT_TRUE(JonesHudIconsRowTest_ImageValid(
+        JonesHudIcons_GetByMenuId(JONESHUD_MENU_TREASURE_CHEST)));
+    TEST_ASSERT_NULL(JonesHudIcons_Get(-2));
+
+    // Nothing more to do while the chest picture is finished.
+    JonesHudIcons_RequestRow();
+    JonesHudIcons_Update();
+    TEST_ASSERT_EQUAL_size_t(JONESHUDICONS_NUM + 1u, JonesHudIconsRowTest_numDraw);
+    TEST_ASSERT_EQUAL_size_t(2u, JonesHudIconsRowTest_numReadHud);
+    TEST_ASSERT_EQUAL_UINT32(generation + 2u, JonesHudIcons_GetGeneration());
+}
+
 TEST_GROUP_RUNNER(JonesHudIconsRow)
 {
     RUN_TEST_CASE(JonesHudIconsRow, FixedSetIdsDoNotCollide);
@@ -324,6 +359,7 @@ TEST_GROUP_RUNNER(JonesHudIconsRow)
     RUN_TEST_CASE(JonesHudIconsRow, OneMissingModelLeavesOnlyThatItemOut);
     RUN_TEST_CASE(JonesHudIconsRow, InvalidateDuringAPendingPassRestartsFromTheFixedSet);
     RUN_TEST_CASE(JonesHudIconsRow, SharedInventoryIdsUseTheMenuLookup);
+    RUN_TEST_CASE(JonesHudIconsRow, ChestPictureIsMadeWithNoCarriedItems);
 }
 
 void TEST_JonesHudIconImage_GROUP_RUNNER(void);

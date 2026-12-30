@@ -28,6 +28,8 @@ static bool  JonesItemRowMenuTest_blocked[16];
 static int   JonesItemRowMenuTest_numItems;
 static int   JonesItemRowMenuTest_startSelected;
 
+static bool  JonesItemRowMenuTest_pauseFadeEnabled;
+static int   JonesItemRowMenuTest_numPauseFadeCalls;
 static int   JonesItemRowMenuTest_numUseCalls;
 static int   JonesItemRowMenuTest_lastUseMenu;
 static int   JonesItemRowMenuTest_lastUseInventory;
@@ -78,14 +80,6 @@ void JonesItemRowDeviceInput_SetPointerFree(bool bFree)
     ++JonesItemRowMenuTest_numPointerFreeCalls;
 }
 
-void JonesItemRowBackdrop_CaptureRequest(void)
-{
-}
-
-void JonesItemRowBackdrop_Release(void)
-{
-}
-
 bool J3DAPI sithControl_IsModernKeyboardStyle(void)
 {
     return JonesItemRowMenuTest_bModernKeyboard;
@@ -94,6 +88,12 @@ bool J3DAPI sithControl_IsModernKeyboardStyle(void)
 bool J3DAPI sithControl_IsModernGamepadStyle(void)
 {
     return JonesItemRowMenuTest_bModernGamepad;
+}
+
+void sithRender_SetPauseFadeEnabled(bool bEnabled)
+{
+    JonesItemRowMenuTest_pauseFadeEnabled = bEnabled;
+    ++JonesItemRowMenuTest_numPauseFadeCalls;
 }
 
 void JonesHud_UseInventoryItem(int menuId, int inventoryID)
@@ -130,6 +130,7 @@ void JonesItemRowGame_Fill(JonesItemRow* pRow, JonesItemRowHeader* pHeader)
         pItem->count         = 0;
         pItem->bBlocked      = JonesItemRowMenuTest_blocked[i];
         pItem->bIsWeaponItem = false;
+        pItem->bInHand       = false;
     }
     pRow->selectedIndex = JonesItemRowMenuTest_numItems > 0
         ? JonesItemRowMenuTest_startSelected : -1;
@@ -155,6 +156,7 @@ static void JonesItemRowMenuTest_Prepare(int numItems)
         JonesItemRowMenuTest_menuIds[i] = JONESHUD_MENU_INVITEM_ZIPPO + i;
         JonesItemRowMenuTest_blocked[i] = false;
     }
+    JonesItemRowMenuTest_numPauseFadeCalls   = 0;
     JonesItemRowMenuTest_numUseCalls         = 0;
     JonesItemRowMenuTest_lastUseMenu         = -1;
     JonesItemRowMenuTest_lastUseInventory    = -1;
@@ -220,6 +222,49 @@ TEST(JonesItemRowMenu, OpenFreesThePointerAndCloseFadesThenFinishes)
     TEST_ASSERT_EQUAL_INT(1, JonesItemRowMenuTest_numFinishClose);
     TEST_ASSERT_FALSE(JonesItemRowMenu_IsActive());
     TEST_ASSERT_EQUAL_INT(0, JonesItemRowMenuTest_pointerFree);
+}
+
+TEST(JonesItemRowMenu, PauseFadeIsOffForTheOpenRowAndBackOnWhenItCloses)
+{
+    JonesItemRowMenuTest_Prepare(3);
+    TEST_ASSERT_TRUE(JonesItemRowMenuTest_pauseFadeEnabled);
+
+    JonesItemRowMenu_Open();
+    TEST_ASSERT_FALSE(JonesItemRowMenuTest_pauseFadeEnabled);
+
+    JonesItemRowMenu_RequestClose();
+    JonesItemRowMenuTest_Step(1000u);
+    JonesItemRowMenuTest_Step(1149u);
+    TEST_ASSERT_FALSE(JonesItemRowMenuTest_pauseFadeEnabled);
+    JonesItemRowMenuTest_Step(1150u);
+    TEST_ASSERT_TRUE(JonesItemRowMenuTest_pauseFadeEnabled);
+}
+
+TEST(JonesItemRowMenu, PauseFadeIsRestoredAfterUseEndsTheRow)
+{
+    JonesItemRowMenuTest_Prepare(3);
+    JonesItemRowMenu_Open();
+    TEST_ASSERT_FALSE(JonesItemRowMenuTest_pauseFadeEnabled);
+
+    JonesItemRowMenuTest_input.bKeyUse = true;
+    JonesItemRowMenuTest_Step(1000u);
+    TEST_ASSERT_EQUAL_INT(1, JonesItemRowMenuTest_numUseCalls);
+    TEST_ASSERT_TRUE(JonesItemRowMenu_IsClosing());
+    TEST_ASSERT_FALSE(JonesItemRowMenuTest_pauseFadeEnabled);
+
+    JonesItemRowMenuTest_input.bKeyUse = false;
+    JonesItemRowMenuTest_FinishFade();
+    TEST_ASSERT_TRUE(JonesItemRowMenuTest_pauseFadeEnabled);
+}
+
+TEST(JonesItemRowMenu, ResetRestoresThePauseFade)
+{
+    JonesItemRowMenuTest_Prepare(3);
+    JonesItemRowMenu_Open();
+    TEST_ASSERT_FALSE(JonesItemRowMenuTest_pauseFadeEnabled);
+
+    JonesItemRowMenu_Reset();
+    TEST_ASSERT_TRUE(JonesItemRowMenuTest_pauseFadeEnabled);
 }
 
 TEST(JonesItemRowMenu, EachCloseKeyCloses)
@@ -709,6 +754,9 @@ TEST(JonesItemRowMenu, CloseFadeKeepsRunningWithoutFocus)
 TEST_GROUP_RUNNER(JonesItemRowMenu)
 {
     RUN_TEST_CASE(JonesItemRowMenu, OpenFreesThePointerAndCloseFadesThenFinishes);
+    RUN_TEST_CASE(JonesItemRowMenu, PauseFadeIsOffForTheOpenRowAndBackOnWhenItCloses);
+    RUN_TEST_CASE(JonesItemRowMenu, PauseFadeIsRestoredAfterUseEndsTheRow);
+    RUN_TEST_CASE(JonesItemRowMenu, ResetRestoresThePauseFade);
     RUN_TEST_CASE(JonesItemRowMenu, EachCloseKeyCloses);
     RUN_TEST_CASE(JonesItemRowMenu, BlockedItemPlaysASoundAndKeepsTheRowOpen);
     RUN_TEST_CASE(JonesItemRowMenu, UsedItemIsUsedThenTheRowCloses);

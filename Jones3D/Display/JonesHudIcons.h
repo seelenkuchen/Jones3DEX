@@ -16,7 +16,8 @@ J3D_EXTERN_C_START
 // nothing. The public getter takes the inventory id (not the HUD menu item id); row items with
 // several menu entries sharing one inventory id also have JonesHudIcons_GetByMenuId.
 // JonesHudIcons_RequestRow marks that the inventory row is shown this frame. JonesHudIcons_Update
-// syncs the carried row items and makes at most one further picture pass only when it was called
+// syncs the carried row items and the always-requested treasure chest picture and makes at most
+// one further picture pass only when it was called
 // since the previous update; without it nothing about row items is collected, freed or made and
 // finished row pictures stay until the next sync or an invalidation. The fixed set keeps its own
 // timing and is made once before any row pass. An item without a usable model or with an empty

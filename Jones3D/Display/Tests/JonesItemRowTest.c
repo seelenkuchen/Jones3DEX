@@ -22,6 +22,7 @@ static void JonesItemRowTest_Fill(JonesItemRow* pRow, int count)
         pItem->count        = 0;
         pItem->bBlocked     = false;
         pItem->bIsWeaponItem = false;
+        pItem->bInHand       = false;
     }
     pRow->selectedIndex = count > 0 ? 0 : -1;
 }

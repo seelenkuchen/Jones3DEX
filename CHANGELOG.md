@@ -1,7 +1,10 @@
 ## Jones3D EX (unreleased)
   - Added: a new inventory row (Options > Gameplay, New inventory, #65). With the weapon wheel option and
-    Modern controls, the inventory key opens one fast row of carried items over the blurred paused picture;
+    Modern controls, the inventory key opens a fast row of carried items over the darkened paused game;
     the original inventory stays for Classic controls, with the wheel off and in Retail.
+  - Changed: choosing an item Indy already holds in hand (a weapon, the lighter, the mirror or an Infernal
+    Machine part) now puts it away again in both the original inventory and the new row, in Enhanced builds;
+    QOL-off builds select it again. The new row's hint says "Put away" ("Wegstecken") for that item.
   - Added: with Modern keyboard controls the healing items are now on the weapon wheel too. Hold the Health key
     (H by default) to open them, a tap still heals; the mouse wheel switches between weapons and healing items, a
     right click sets the item for quick healing (#63).

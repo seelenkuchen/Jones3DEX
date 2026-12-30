@@ -127,9 +127,11 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   the Health key uses the set item or the automatic order, and the choice is saved with the game. Off in Retail.
 - **New inventory:** with the weapon wheel option and Modern controls, the inventory key opens one fast row
   of your items instead of the slow original menu. Left/right, the mouse wheel or the pad stick/D-pad chooses
-  an item, Enter or pad A uses it, and the inventory key, Escape or B closes it. The paused picture is blurred
-  behind the row, with money, treasures and health in the corners and a hint line for the last used device.
-  Off in Retail; the original inventory stays for Classic controls and when the wheel is off.
+  an item, Enter or pad A uses it, and the inventory key, Escape or B closes it. The paused picture stays
+  sharp with the wheel's dark tint, a small panel in the bottom right shows the treasure chest picture, the
+  treasure count and your money, and a hint line shows the last used device's buttons; choosing a hand-held
+  item Indy already holds puts it away. Off in Retail; the original inventory stays for Classic controls and
+  when the wheel is off.
 - **D-pad display:** a small cross at the bottom right shows what the D-pad does: lighter up, health item with its count
   down, the two weapon slots left and right, and the weapon in hand in the middle. The icons stay the same while Indy
   climbs, swings or swims and cannot use them. **Options > Gameplay** shows it always at full strength, dims it like

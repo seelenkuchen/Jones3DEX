@@ -9,6 +9,10 @@
 #include <babylon/ui/Painter.h>
 #include <babylon/ui/Skin.h>
 
+// Added: the menu text shadow shared by the skins and the inventory row's name on the scene.
+inline constexpr babylon::ui::Color kJonesUiTextShadow{ 0.0f, 0.0f, 0.0f, 0.85f };
+inline constexpr float kJonesUiTextShadowOffset = 1.5f;
+
 // Added: the Jones skins report no sound cues: the menus are silent like the original game's
 // dialogs (owner, 2026-11-30).
 //

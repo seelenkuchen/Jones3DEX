@@ -414,11 +414,12 @@ static void JonesHudIconsRowTest_ResetStubs(void)
     JonesHudIconsRowTest_camPyr     = JonesHudIconsRowTest_savedCamPyr;
     JonesHudIconsRowTest_pWorld     = &testWorld;
 
-    static const int aBaselineMenus[JONESHUDICONS_NUM] = {
+    static const int aBaselineMenus[JONESHUDICONS_NUM + 1] = {
         0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 40, 21, 22, 23, 24, 25,
+        JONESHUD_MENU_TREASURE_CHEST,
     };
     JonesHudIconsRowTest_numModels = 0;
-    for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
+    for ( size_t i = 0; i < STD_ARRAYLEN(aBaselineMenus); ++i )
     {
         JonesHudIconsRowTest_AddModel(aBaselineMenus[i]);
     }

@@ -75,8 +75,6 @@ static void JonesItemRowGameTest_SetupPlayer(void)
     memset(&JonesItemRowGameTest_thing, 0, sizeof(JonesItemRowGameTest_thing));
     memset(&JonesItemRowGameTest_player, 0, sizeof(JonesItemRowGameTest_player));
     JonesItemRowGameTest_thing.thingInfo.actorInfo.pPlayer = &JonesItemRowGameTest_player;
-    JonesItemRowGameTest_thing.thingInfo.actorInfo.health = 40.0f;
-    JonesItemRowGameTest_thing.thingInfo.actorInfo.maxHealth = 100.0f;
     sithPlayer_g_pLocalPlayerThing = &JonesItemRowGameTest_thing;
 }
 
@@ -191,6 +189,7 @@ TEST(JonesItemRowGame, OrderIsLighterChalkPartsThenMenuIdOrder)
             || (menuId >= JONESHUD_MENU_INVITEM_IMP1 && menuId <= JONESHUD_MENU_INVITEM_IMP5)
             || menuId == JONESHUD_MENU_INVITEM_WEAP_MIRROR;
         TEST_ASSERT_EQUAL_INT(bExpectedWeapon, row.aItems[i].bIsWeaponItem);
+        TEST_ASSERT_FALSE(row.aItems[i].bInHand);
     }
     TEST_ASSERT_EQUAL_INT(0, row.selectedIndex);
 }
@@ -336,21 +335,17 @@ TEST(JonesItemRowGame, CountsFollowTheMenuShowRule)
     TEST_ASSERT_EQUAL_INT(1, pPatchkit->count);
 }
 
-TEST(JonesItemRowGame, HeaderCarriesMoneyTreasuresAndHealth)
+TEST(JonesItemRowGame, HeaderCarriesMoneyAndTreasures)
 {
     JonesItemRowGameTest_SetMenu(JONESHUD_MENU_TREASURE_CHEST, 190);
     JonesItemRowGameTest_SetAmount(190, 123.9f);
     JonesItemRowGameTest_numFoundTreasures = 7;
-    JonesItemRowGameTest_thing.thingInfo.actorInfo.health    = 42.5f;
-    JonesItemRowGameTest_thing.thingInfo.actorInfo.maxHealth = 100.0f;
 
     JonesItemRowHeader header;
     memset(&header, 0x5A, sizeof(header));
     JonesItemRowGame_Fill(NULL, &header);
     TEST_ASSERT_EQUAL_INT(123, header.money);
     TEST_ASSERT_EQUAL_INT(7, header.numFoundTreasures);
-    TEST_ASSERT_EQUAL_FLOAT(42.5f, header.health);
-    TEST_ASSERT_EQUAL_FLOAT(100.0f, header.maxHealth);
 }
 
 TEST(JonesItemRowGame, NoPlayerGivesEmptyRowAndZeroHeader)
@@ -364,7 +359,6 @@ TEST(JonesItemRowGame, NoPlayerGivesEmptyRowAndZeroHeader)
     TEST_ASSERT_EQUAL_INT(0, row.selectedIndex);
 
     JonesItemRowGameTest_numFoundTreasures = 9;
-    JonesItemRowGameTest_thing.thingInfo.actorInfo.health = 80.0f;
     sithPlayer_g_pLocalPlayerThing = NULL;
     memset(&header, 0x5A, sizeof(header));
     JonesItemRowGame_Fill(&row, &header);
@@ -372,8 +366,6 @@ TEST(JonesItemRowGame, NoPlayerGivesEmptyRowAndZeroHeader)
     TEST_ASSERT_EQUAL_INT(-1, row.selectedIndex);
     TEST_ASSERT_EQUAL_INT(0, header.money);
     TEST_ASSERT_EQUAL_INT(0, header.numFoundTreasures);
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, header.health);
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, header.maxHealth);
 
     // A player thing without the player record is equally empty.
     JonesItemRowGameTest_SetupPlayer();
@@ -442,6 +434,65 @@ TEST(JonesItemRowGame, StartSelectionIsTheLastUsedItemWhileItIsThere)
     TEST_ASSERT_EQUAL_INT(2, row.selectedIndex);
 }
 
+TEST(JonesItemRowGame, InHandFlagFollowsTheSharedRule)
+{
+    static const int aMenuIds[] = {
+        JONESHUD_MENU_INVITEM_ZIPPO,
+        JONESHUD_MENU_INVITEM_WEAP_MIRROR,
+        JONESHUD_MENU_INVITEM_IMP1,
+        JONESHUD_MENU_INVITEM_IMP2,
+        JONESHUD_MENU_INVITEM_IMP3,
+        JONESHUD_MENU_INVITEM_IMP4,
+        JONESHUD_MENU_INVITEM_IMP5,
+    };
+    static const int aInventoryIds[] = {
+        SITHWEAPON_ZIPPO,
+        SITHWEAPON_MIRROR,
+        SITHWEAPON_IMP1,
+        SITHWEAPON_IMP2,
+        SITHWEAPON_IMP3,
+        SITHWEAPON_IMP4,
+        SITHWEAPON_IMP5,
+    };
+    for ( size_t i = 0; i < STD_ARRAYLEN(aMenuIds); ++i )
+    {
+        JonesItemRowGameTest_SetMenu(aMenuIds[i], aInventoryIds[i]);
+        JonesItemRowGameTest_SetAmount(aInventoryIds[i], 1.0f);
+    }
+    JonesItemRowGameTest_SetMenu(JONESHUD_MENU_INVITEM_CHALK, 47);
+    JonesItemRowGameTest_SetAmount(47, 1.0f);
+
+    for ( size_t held = 0; held < STD_ARRAYLEN(aMenuIds); ++held )
+    {
+        JonesItemRowGameTest_player.curWeaponID = aInventoryIds[held];
+        JonesItemRow row;
+        JonesItemRowGame_Fill(&row, NULL);
+        for ( size_t i = 0; i < STD_ARRAYLEN(aMenuIds); ++i )
+        {
+            const JonesItemRowItem* pItem = JonesItemRowGameTest_Find(&row, aMenuIds[i]);
+            TEST_ASSERT_NOT_NULL(pItem);
+#ifdef J3D_QOL_IMPROVEMENTS
+            TEST_ASSERT_EQUAL_INT(i == held, pItem->bInHand);
+#else
+            TEST_ASSERT_FALSE(pItem->bInHand);
+#endif
+        }
+        const JonesItemRowItem* pChalk = JonesItemRowGameTest_Find(&row,
+            JONESHUD_MENU_INVITEM_CHALK);
+        TEST_ASSERT_NOT_NULL(pChalk);
+        TEST_ASSERT_FALSE(pChalk->bInHand);
+    }
+
+    // Chalk in hand is not a hand-held item.
+    JonesItemRowGameTest_player.curWeaponID = 47;
+    JonesItemRow row;
+    JonesItemRowGame_Fill(&row, NULL);
+    const JonesItemRowItem* pChalk = JonesItemRowGameTest_Find(&row,
+        JONESHUD_MENU_INVITEM_CHALK);
+    TEST_ASSERT_NOT_NULL(pChalk);
+    TEST_ASSERT_FALSE(pChalk->bInHand);
+}
+
 TEST(JonesItemRowGame, ResetForgetsTheLastUsedItem)
 {
     JonesItemRowGameTest_SetMenu(JONESHUD_MENU_INVITEM_CHALK, 47);
@@ -494,9 +545,10 @@ TEST_GROUP_RUNNER(JonesItemRowGame)
     RUN_TEST_CASE(JonesItemRowGame, UnavailableMenuItemsAreSkipped);
     RUN_TEST_CASE(JonesItemRowGame, BlockedCoversDisabledAndUnavailableBits);
     RUN_TEST_CASE(JonesItemRowGame, CountsFollowTheMenuShowRule);
-    RUN_TEST_CASE(JonesItemRowGame, HeaderCarriesMoneyTreasuresAndHealth);
+    RUN_TEST_CASE(JonesItemRowGame, HeaderCarriesMoneyAndTreasures);
     RUN_TEST_CASE(JonesItemRowGame, NoPlayerGivesEmptyRowAndZeroHeader);
     RUN_TEST_CASE(JonesItemRowGame, StartSelectionIsTheLastUsedItemWhileItIsThere);
+    RUN_TEST_CASE(JonesItemRowGame, InHandFlagFollowsTheSharedRule);
     RUN_TEST_CASE(JonesItemRowGame, ResetForgetsTheLastUsedItem);
 }
 

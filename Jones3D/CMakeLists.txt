@@ -40,10 +40,12 @@ set(JONES3D_BABYLON_UI_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudOverlay.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudOverlay.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesHudWidget.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesItemRowDraw.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesItemRowDraw.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesItemRowWidget.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesItemRowWidget.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesItemRowHeaderView.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesItemRowHeaderView.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesItemRowTreasureView.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesItemRowTreasureView.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesItemRowNameView.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesItemRowNameView.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesItemRowHint.cpp"
@@ -241,13 +243,6 @@ set(JONES3D_NULL_ITEMROWDEVICEINPUT_SOURCE
 set(JONES3D_BABYLON_ITEMROWDEVICEINPUT_SOURCE
     "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesItemRowDeviceInput.cpp"
 )
-# Added: the new inventory row's paused-frame capture, swapped like the row input reader.
-set(JONES3D_NULL_ITEMROWBACKDROP_SOURCE
-    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Null/JonesItemRowBackdrop.c"
-)
-set(JONES3D_BABYLON_ITEMROWBACKDROP_SOURCE
-    "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/JonesItemRowBackdrop.cpp"
-)
 
 # Added: the Babylon column swaps the Null main() for the Platform/Babylon composition root.
 set(JONES3D_HEADLESS_SOURCES ${JONES3D_NULL_SOURCES})
@@ -269,7 +264,6 @@ if (J3D_PLATFORM_BABYLON)
     list(REMOVE_ITEM JONES3D_HEADLESS_SOURCES "${JONES3D_NULL_WEAPONWHEELINPUT_SOURCE}")
     list(REMOVE_ITEM JONES3D_HEADLESS_SOURCES "${JONES3D_NULL_WEAPONSLOTSINPUT_SOURCE}")
     list(REMOVE_ITEM JONES3D_HEADLESS_SOURCES "${JONES3D_NULL_ITEMROWDEVICEINPUT_SOURCE}")
-    list(REMOVE_ITEM JONES3D_HEADLESS_SOURCES "${JONES3D_NULL_ITEMROWBACKDROP_SOURCE}")
     list(APPEND JONES3D_HEADLESS_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Babylon/main.cpp"
         ${JONES3D_BABYLON_UI_SOURCES}
@@ -278,7 +272,6 @@ if (J3D_PLATFORM_BABYLON)
         "${JONES3D_BABYLON_WEAPONWHEELINPUT_SOURCE}"
         "${JONES3D_BABYLON_WEAPONSLOTSINPUT_SOURCE}"
         "${JONES3D_BABYLON_ITEMROWDEVICEINPUT_SOURCE}"
-        "${JONES3D_BABYLON_ITEMROWBACKDROP_SOURCE}"
         "${JONES3D_BABYLON_PADCONTROL_SOURCE}"
         "${JONES3D_BABYLON_KEYBOARDCONTROL_SOURCE}"
     )
@@ -369,7 +362,6 @@ if (J3D_PLATFORM_BABYLON)
         "${JONES3D_BABYLON_WEAPONWHEELINPUT_SOURCE}"
         "${JONES3D_BABYLON_WEAPONSLOTSINPUT_SOURCE}"
         "${JONES3D_BABYLON_ITEMROWDEVICEINPUT_SOURCE}"
-        "${JONES3D_BABYLON_ITEMROWBACKDROP_SOURCE}"
         "${JONES3D_BABYLON_PADCONTROL_SOURCE}"
         "${JONES3D_BABYLON_KEYBOARDCONTROL_SOURCE}")
 

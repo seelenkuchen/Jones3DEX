@@ -80,6 +80,7 @@ extern "C" void JonesItemRowGame_Fill(JonesItemRow* pRow, JonesItemRowHeader* pH
         item.count         = g_items[i].count;
         item.bBlocked      = g_items[i].bBlocked;
         item.bIsWeaponItem = false;
+        item.bInHand       = g_items[i].bInHand;
     }
     pRow->selectedIndex = g_numItems > 0 ? g_startSelected : -1;
 }

@@ -16,7 +16,8 @@ J3D_EXTERN_C_START
 // Added: one item shown in the row. inventoryId is the sith inventory type; pNameKey is the
 // JONES_STR_ key of the original menu; count is the number to draw after the name, 0 for none
 // (same rule as JonesHud_RenderMenuItem); bBlocked covers the temporary disabled bit and an
-// unavailable item; bIsWeaponItem is the weapon test JonesHud_MenuActivateItem uses.
+// unavailable item; bIsWeaponItem is the hand-held menu item test; bInHand is true when the
+// item is the weapon id Indy holds in hand.
 typedef struct sJonesItemRowItem
 {
     int         menuId;
@@ -25,6 +26,7 @@ typedef struct sJonesItemRowItem
     int         count;
     bool        bBlocked;
     bool        bIsWeaponItem;
+    bool        bInHand;
 } JonesItemRowItem;
 
 typedef struct sJonesItemRow

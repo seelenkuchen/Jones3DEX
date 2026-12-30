@@ -5,10 +5,11 @@
 #include <Jones3D/Platform/Babylon/JonesItemRowWidget.h>
 
 #include <Jones3D/Display/JonesHudIcons.h>
-#include <Jones3D/Display/JonesItemRowBackdrop.h>
+#include <Jones3D/Display/JonesHudIconsRow.h>
 #include <Jones3D/Display/JonesItemRowLayout.h>
 #include <Jones3D/Display/JonesItemRowMenu.h>
 #include <Jones3D/Platform/Babylon/JonesHudItemNames.h>
+#include <Jones3D/Platform/Babylon/JonesItemRowDraw.h>
 #include <Jones3D/Platform/Babylon/JonesItemRowHint.h>
 #include <Jones3D/Platform/Babylon/JonesItemRowShapes.h>
 #include <Jones3D/Platform/Babylon/JonesUiContext.h>
@@ -35,14 +36,11 @@ namespace
     using namespace JonesWeaponWheelCanvas;
 
     constexpr float kCanvasHeight       = JONESITEMROWLAYOUT_CANVAS_HEIGHT;
-    constexpr float kIconScale          = 0.62f;
-    constexpr float kNameGapBelowFrame  = 8.0f;
+    constexpr float kIconScale          = 0.76f;
+    constexpr float kNameGapBelowFrame  = 6.0f;
     constexpr float kNameMaxWidth       = 280.0f;
     constexpr float kNameSideMargin     = 16.0f;
-    constexpr float kEdgeFadeWidth      = 80.0f;
-    constexpr float kFrameStroke        = 1.2f;
-    constexpr float kFrameStrokeHot     = 2.4f;
-    constexpr float kNormalFrameAlpha   = 0.85f;
+    constexpr float kEdgeFadeWidth      = 60.0f;
     constexpr int   kImagesPerPrepare   = 2;
 
     struct RowIconSlot
@@ -59,17 +57,12 @@ namespace
         std::uint32_t iconGeneration = 0;
         CachedShape frameNormal;
         CachedShape frameSelected;
-        RowIconSlot icons[JONESITEMROW_MAX_ITEMS];
+        RowIconSlot icons[JONESHUDICONSROW_MAX_ENTRIES];
         CentreTextCache centreText;
     };
 
     RowCache g_cache;
     ImageStats g_stats;
-    babylon::ui::ImageId g_backgroundId = 0;
-    bool g_bBackgroundAttempted = false;
-    bool g_bWasActive = false;
-    std::uint32_t g_backgroundUploads = 0;
-    std::uint32_t g_backgroundReleases = 0;
 
     struct RowGeometry
     {
@@ -209,7 +202,7 @@ namespace
     {
         ReleaseShape(painter, g_cache.frameNormal, g_stats);
         ReleaseShape(painter, g_cache.frameSelected, g_stats);
-        for ( int slot = 0; slot < JONESITEMROW_MAX_ITEMS; ++slot )
+        for ( int slot = 0; slot < JONESHUDICONSROW_MAX_ENTRIES; ++slot )
         {
             for ( int kind = 0; kind < 2; ++kind )
             {
@@ -221,7 +214,7 @@ namespace
 
     void ReleaseIcons(babylon::uirender::RenderPainter& painter)
     {
-        for ( int slot = 0; slot < JONESITEMROW_MAX_ITEMS; ++slot )
+        for ( int slot = 0; slot < JONESHUDICONSROW_MAX_ENTRIES; ++slot )
         {
             for ( int kind = 0; kind < 2; ++kind )
             {
@@ -237,7 +230,7 @@ namespace
         {
             ReleaseAll(painter);
             std::memset(&g_cache, 0, sizeof(g_cache));
-            for ( int slot = 0; slot < JONESITEMROW_MAX_ITEMS; ++slot )
+            for ( int slot = 0; slot < JONESHUDICONSROW_MAX_ENTRIES; ++slot )
             {
                 g_cache.icons[slot].menuId = -1;
             }
@@ -264,7 +257,7 @@ namespace
             return nullptr;
         }
         RowIconSlot* pEmpty = nullptr;
-        for ( int slot = 0; slot < JONESITEMROW_MAX_ITEMS; ++slot )
+        for ( int slot = 0; slot < JONESHUDICONSROW_MAX_ENTRIES; ++slot )
         {
             if ( g_cache.icons[slot].menuId == menuId )
             {
@@ -284,10 +277,20 @@ namespace
         return pEmpty;
     }
 
-    babylon::ui::ImageId CachedIconId(int menuId, bool bSelected)
+    bool IsChestIcon(int menuId)
+    {
+        return menuId == JONESHUD_MENU_TREASURE_CHEST;
+    }
+
+    int IconKind(int menuId, bool bLarge)
+    {
+        return IsChestIcon(menuId) ? 0 : (bLarge ? 1 : 0);
+    }
+
+    babylon::ui::ImageId CachedIconId(int menuId, bool bLarge)
     {
         const RowIconSlot* pSlot = FindIconSlot(menuId, false);
-        return pSlot ? pSlot->icons[bSelected ? 1 : 0].id : 0;
+        return pSlot ? pSlot->icons[IconKind(menuId, bLarge)].id : 0;
     }
 
     void MakeFrameImage(babylon::uirender::RenderPainter& painter, bool bSelected,
@@ -297,75 +300,36 @@ namespace
             : JONESITEMROWLAYOUT_CELL_SIZE;
         const std::uint32_t pixels = PixelSize(canvasSize, pixelScale);
         const float stroke = std::max(1.0f, std::floor(
-            (bSelected ? kFrameStrokeHot : kFrameStroke) * pixelScale + 0.5f));
+            (bSelected ? JonesWeaponWheelCanvas::kOutlineHotWidth
+                : JonesWeaponWheelCanvas::kOutlineWidth) * pixelScale + 0.5f));
         const babylon::image::Image image = JonesItemRowShapes_MakeFrame(pixels, stroke);
         CachedShape& shape = bSelected ? g_cache.frameSelected : g_cache.frameNormal;
         shape.id = AddShape(painter, image, false, g_stats);
     }
 
-    void MakeIconImage(babylon::uirender::RenderPainter& painter, const JonesItemRowItem& item,
-        bool bSelected, float pixelScale)
+    void MakeIconImage(babylon::uirender::RenderPainter& painter, int menuId,
+        bool bLarge, float pixelScale)
     {
-        RowIconSlot* pSlot = FindIconSlot(item.menuId, true);
+        RowIconSlot* pSlot = FindIconSlot(menuId, true);
         if ( !pSlot )
         {
             return;
         }
-        IconCache& icon = pSlot->icons[bSelected ? 1 : 0];
+        IconCache& icon = pSlot->icons[IconKind(menuId, bLarge)];
         if ( icon.id != 0 )
         {
             return;
         }
-        const JonesHudIconImage* pSource = JonesHudIcons_GetByMenuId(item.menuId);
+        const JonesHudIconImage* pSource = JonesHudIcons_GetByMenuId(menuId);
         if ( !pSource )
         {
             return;
         }
-        const float box = (bSelected ? JONESITEMROWLAYOUT_SELECTED_SIZE
-            : JONESITEMROWLAYOUT_CELL_SIZE) * kIconScale;
+        const float box = IsChestIcon(menuId) ? kJonesItemRowTreasureChestSize
+            : (bLarge ? JONESITEMROWLAYOUT_SELECTED_SIZE
+                : JONESITEMROWLAYOUT_CELL_SIZE) * kIconScale;
         const std::uint32_t pixels = PixelSize(box, pixelScale);
         icon.id = AddShadedIcon(painter, pSource, pixels, g_stats);
-    }
-
-    void ReleaseBackground(babylon::uirender::RenderPainter* pPainter)
-    {
-        if ( g_backgroundId != 0 )
-        {
-            if ( pPainter )
-            {
-                pPainter->releaseImage(g_backgroundId);
-            }
-            g_backgroundId = 0;
-            ++g_backgroundReleases;
-        }
-        g_bBackgroundAttempted = false;
-        JonesItemRowBackdrop_Release();
-    }
-
-    void PrepareBackground(babylon::uirender::RenderPainter& painter)
-    {
-        if ( g_bBackgroundAttempted )
-        {
-            return;
-        }
-        g_bBackgroundAttempted = true;
-        std::uint32_t width  = 0u;
-        std::uint32_t height = 0u;
-        const std::uint8_t* pPixels = JonesItemRowBackdrop_GetPixels(&width, &height);
-        if ( !pPixels || width == 0u || height == 0u )
-        {
-            return;
-        }
-        babylon::image::Image image;
-        image.width  = width;
-        image.height = height;
-        image.pixels.assign(pPixels,
-            pPixels + static_cast<std::size_t>(width) * height * 4u);
-        g_backgroundId = painter.addImage(image);
-        if ( g_backgroundId != 0 )
-        {
-            ++g_backgroundUploads;
-        }
     }
 
     bool IsActive(void)
@@ -392,8 +356,9 @@ namespace
         pOut->edgeAlpha = EdgeAlpha(layoutRect, geometry.canvasWidth);
         pOut->iconAlpha = item.bBlocked ? kUnusableIconAlpha : kUsableIconAlpha;
         pOut->bLargeIcon = layoutRect.width > JONESITEMROWLAYOUT_CELL_SIZE + 0.001f;
-        pOut->frameAlpha = kNormalFrameAlpha
-            * (item.bBlocked ? kUnusableIconAlpha : 1.0f);
+        SegmentAlphas(pOut->bSelected, !item.bBlocked, pOut->fillAlpha,
+            pOut->outlineAlpha);
+        pOut->frameAlpha = pOut->outlineAlpha;
         pOut->countText = FormatCount(item.count);
         pOut->name = ResolveItemName(item);
         pOut->iconRect = CellIconRect(rect, geometry.pixelScale);
@@ -421,36 +386,16 @@ bool JonesItemRowWidget_WantsPrepare(void)
         JonesHudIcons_RequestRow();
         return true;
     }
-    if ( g_bWasActive || g_backgroundId != 0 )
-    {
-        return true;
-    }
-    std::uint32_t width = 0u;
-    std::uint32_t height = 0u;
-    return JonesItemRowBackdrop_GetPixels(&width, &height) != nullptr;
+    return false;
 }
 
 void JonesItemRowWidget_Prepare(JonesHudWidgetFrame& frame)
 {
-    const bool bActive = IsActive();
-    const float pixelScale = NormalizeScale(frame.pixelScale);
-    if ( !bActive )
+    if ( !IsActive() )
     {
-        if ( g_bWasActive || g_backgroundId != 0 )
-        {
-            ReleaseBackground(&frame.painter);
-        }
-        g_bWasActive = false;
         return;
     }
-
-    if ( !g_bWasActive )
-    {
-        g_bWasActive = true;
-        g_bBackgroundAttempted = false;
-    }
-    PrepareBackground(frame.painter);
-
+    const float pixelScale = NormalizeScale(frame.pixelScale);
     EnsureCacheKeys(frame.painter, pixelScale);
     const RowGeometry geometry = MakeRowGeometry(frame.canvasWidth, pixelScale);
 
@@ -463,8 +408,9 @@ void JonesItemRowWidget_Prepare(JonesHudWidgetFrame& frame)
     const float nameWidth = std::min(kNameMaxWidth,
         std::max(1.0f, geometry.canvasWidth - kNameSideMargin * 2.0f));
     PrepareCentreFonts(frame, g_cache.centreText,
-        selectedName.empty() ? nullptr : selectedName.c_str(), nameWidth);
-    JonesItemRowHeaderView_Prepare(frame);
+        selectedName.empty() ? nullptr : selectedName.c_str(), nameWidth,
+        kJonesItemRowNameFontSize, kJonesItemRowCountFontSize);
+    JonesItemRowTreasureView_Prepare(frame);
     JonesItemRowHint_Prepare(frame);
 
     int added = 0;
@@ -504,7 +450,7 @@ void JonesItemRowWidget_Prepare(JonesHudWidgetFrame& frame)
                         continue;
                     }
                     const std::size_t before = g_stats.imagesMade;
-                    MakeIconImage(frame.painter, pRow->aItems[i], bLarge, pixelScale);
+                    MakeIconImage(frame.painter, pRow->aItems[i].menuId, bLarge, pixelScale);
                     if ( g_stats.imagesMade != before )
                     {
                         ++added;
@@ -512,6 +458,12 @@ void JonesItemRowWidget_Prepare(JonesHudWidgetFrame& frame)
                 }
             }
         }
+    }
+
+    if ( added < kImagesPerPrepare
+        && CachedIconId(JONESHUD_MENU_TREASURE_CHEST, false) == 0 )
+    {
+        MakeIconImage(frame.painter, JONESHUD_MENU_TREASURE_CHEST, false, pixelScale);
     }
 }
 
@@ -533,20 +485,17 @@ void JonesItemRowWidget_Draw(JonesHudWidgetFrame& frame)
     const JonesItemRow* pRow = JonesItemRowMenu_GetRow();
     const JonesItemRowHeader* pHeader = JonesItemRowMenu_GetHeader();
 
-    // The paused picture once stretched over the canvas, then the darkening layer.
-    if ( g_backgroundId != 0 )
-    {
-        const babylon::ui::Color tint{ 1.0f, 1.0f, 1.0f, fade };
-        painter.drawImage(g_backgroundId,
-            babylon::ui::Rect{ 0.0f, 0.0f, geometry.canvasWidth, kCanvasHeight }, tint);
-    }
-    babylon::ui::Color darken = JonesWeaponWheelHint::kBackdrop;
-    darken.a = g_backgroundId != 0 ? 0.35f * fade : 0.55f * fade;
+    // Added: the paused picture stays sharp; one wheel-tint rectangle fades it like the wheels.
+    babylon::ui::Color darken = JonesWeaponWheelCanvas::kBackdropTint;
+    darken.a *= fade;
     painter.fillRect(babylon::ui::Rect{ 0.0f, 0.0f, geometry.canvasWidth, kCanvasHeight },
         darken);
 
-    // Header: money and treasures on the left, health bar on the right.
-    JonesItemRowHeaderView_Draw(frame, pHeader, geometry.canvasWidth, pixelScale, fade);
+    // Treasure and money panel in the bottom right, opposite the game's health gauge.
+    const babylon::ui::ImageId chestIcon =
+        CachedIconId(JONESHUD_MENU_TREASURE_CHEST, false);
+    JonesItemRowTreasureView_Draw(frame, pHeader, geometry.canvasWidth, pixelScale, fade,
+        chestIcon);
 
     const int numItems = pRow ? pRow->numItems : 0;
     if ( !pRow || numItems <= 0 )
@@ -567,77 +516,47 @@ void JonesItemRowWidget_Draw(JonesHudWidgetFrame& frame)
     const babylon::ui::FontId countFont = g_cache.centreText.countFont != 0
         ? g_cache.centreText.countFont : frame.font;
 
-    // Every item is drawn at its interpolated rectangle with the normal frame; the bright
-    // selected frame stays fixed at the middle on top.
+    // Added: the selected cell is drawn by the shared layer helper, with the fixed gold fill
+    // and frame first, the dark cell fills and frames clipped outside it, then pictures/counts.
+    JonesItemRowDrawCell aCells[JONESITEMROW_MAX_ITEMS];
+    std::size_t numCells = 0u;
     for ( int i = 0; i < numItems; ++i )
     {
         babylon::ui::Rect layoutRect;
         babylon::ui::Rect rect;
-        if ( !CellRects(pRow, i, geometry, &layoutRect, &rect) )
+        if ( !CellRects(pRow, i, geometry, &layoutRect, &rect)
+            || rect.x + rect.width <= 0.0f || rect.x >= geometry.canvasWidth )
         {
             continue;
         }
-        if ( rect.x + rect.width <= 0.0f || rect.x >= geometry.canvasWidth )
-        {
-            continue;
-        }
-
         const JonesItemRowItem& item = pRow->aItems[i];
-        const float edge = EdgeAlpha(layoutRect, geometry.canvasWidth);
-        const float alpha = fade * edge;
+        const float alpha = fade * EdgeAlpha(layoutRect, geometry.canvasWidth);
         if ( !(alpha > 0.0f) )
         {
             continue;
         }
-
-        const float itemDim = item.bBlocked ? kUnusableIconAlpha : 1.0f;
-        babylon::ui::Color fill = JonesWeaponWheelCanvas::kDiscTint;
-        fill.a = JonesWeaponWheelCanvas::kDiscTint.a * alpha * itemDim;
-        painter.fillRect(rect, fill);
-
-        if ( g_cache.frameNormal.id != 0 )
-        {
-            babylon::ui::Color tint = JonesWeaponWheelCanvas::kOutlineTint;
-            tint.a = kNormalFrameAlpha * alpha * itemDim;
-            painter.drawImage(g_cache.frameNormal.id, rect, tint);
-        }
-
         const bool bLarge = layoutRect.width > JONESITEMROWLAYOUT_CELL_SIZE + 0.001f;
-        const babylon::ui::ImageId iconId = CachedIconId(item.menuId, bLarge);
-        if ( iconId != 0 )
-        {
-            const babylon::ui::Rect iconRect = CellIconRect(rect, pixelScale);
-            babylon::ui::Color tint{ 1.0f, 1.0f, 1.0f,
-                (item.bBlocked ? kUnusableIconAlpha : kUsableIconAlpha) * alpha };
-            painter.drawImage(iconId, iconRect, tint);
-        }
-
-        if ( countFont != 0 && item.count > 0 )
-        {
-            const std::string countText = FormatCount(item.count);
-            babylon::ui::Color tint = JonesWeaponWheelCanvas::kCountTint;
-            tint.a *= alpha * (item.bBlocked ? kUnusableIconAlpha : 1.0f);
-            painter.drawText(countFont, countText, CellCountRect(rect),
-                babylon::ui::TextAlign::Right, tint);
-        }
+        JonesItemRowDrawCell& cell = aCells[numCells++];
+        cell.index = i;
+        cell.rect = rect;
+        cell.iconRect = CellIconRect(rect, pixelScale);
+        cell.countRect = CellCountRect(rect);
+        cell.iconId = CachedIconId(item.menuId, bLarge);
+        cell.countText = FormatCount(item.count);
+        cell.bBlocked = item.bBlocked;
+        cell.alpha = alpha;
     }
 
     babylon::ui::Rect selectedRect;
     const bool bHasSelection = SelectionRect(pRow, geometry, &selectedRect);
-    if ( bHasSelection )
-    {
-        const bool bSelectedBlocked = pRow->aItems[selectedIndex].bBlocked;
-        const float selectionDim = bSelectedBlocked ? kUnusableIconAlpha : 1.0f;
-        babylon::ui::Color fill = JonesWeaponWheelCanvas::kPointedFillTint;
-        fill.a = 0.24f * fade * selectionDim;
-        painter.fillRect(selectedRect, fill);
-        if ( g_cache.frameSelected.id != 0 )
-        {
-            babylon::ui::Color tint = JonesWeaponWheelCanvas::kPointedFillTint;
-            tint.a = fade * selectionDim;
-            painter.drawImage(g_cache.frameSelected.id, selectedRect, tint);
-        }
-    }
+    JonesItemRowDrawSelection selection;
+    selection.bShown = bHasSelection;
+    selection.index = selectedIndex;
+    selection.bBlocked = selectedIndex >= 0 && selectedIndex < numItems
+        && pRow->aItems[selectedIndex].bBlocked;
+    selection.rect = selectedRect;
+    JonesItemRowDraw_Cells(painter, aCells, numCells, selection,
+        g_cache.frameNormal.id, g_cache.frameSelected.id, countFont, fade);
 
     // Selected item's name below the fixed frame, with the game's no-use line when blocked.
     if ( selectedIndex >= 0 && selectedIndex < numItems && bHasSelection )
@@ -665,16 +584,12 @@ void JonesItemRowWidget_Reset(void)
 {
     // The host drops the painter with it, so only forget the ids and cache keys here.
     std::memset(&g_cache, 0, sizeof(g_cache));
-    for ( int slot = 0; slot < JONESITEMROW_MAX_ITEMS; ++slot )
+    for ( int slot = 0; slot < JONESHUDICONSROW_MAX_ENTRIES; ++slot )
     {
         g_cache.icons[slot].menuId = -1;
     }
     g_stats.segmentBytes = 0;
-    g_backgroundId = 0;
-    g_bBackgroundAttempted = false;
-    g_bWasActive = false;
-    JonesItemRowBackdrop_Release();
-    JonesItemRowHeaderView_Reset();
+    JonesItemRowTreasureView_Reset();
     JonesItemRowHint_Reset();
 }
 
@@ -748,6 +663,36 @@ bool JonesItemRowWidget_DescribeHighlightForTest(float canvasWidth, float pixelS
     return true;
 }
 
+bool JonesItemRowWidget_DescribeBackdropForTest(float canvasWidth, float pixelScale,
+    babylon::ui::Rect* pRect, babylon::ui::Color* pColor)
+{
+    if ( !IsActive() )
+    {
+        return false;
+    }
+    const RowGeometry geometry = MakeRowGeometry(canvasWidth, pixelScale);
+    const float fade = 1.0f - JonesItemRowMenu_GetCloseProgress();
+    if ( pRect )
+    {
+        *pRect = babylon::ui::Rect{ 0.0f, 0.0f, geometry.canvasWidth, kCanvasHeight };
+    }
+    if ( pColor )
+    {
+        *pColor = JonesWeaponWheelCanvas::kBackdropTint;
+        pColor->a *= fade;
+    }
+    return true;
+}
+
+bool JonesItemRowWidget_DescribeTreasureForTest(const babylon::ui::Painter& painter,
+    babylon::ui::FontId font, float canvasWidth, float pixelScale,
+    JonesItemRowTreasureForTest* pOut)
+{
+    return JonesItemRowTreasureView_DescribeForTest(painter, font,
+        JonesItemRowMenu_GetHeader(), canvasWidth, pixelScale,
+        CachedIconId(JONESHUD_MENU_TREASURE_CHEST, false) != 0, pOut);
+}
+
 JonesItemRowNameForTest JonesItemRowWidget_NameForTest(const babylon::ui::Painter& painter,
     babylon::ui::FontId font, const char* pName, float centerX, float topY, float maxWidth)
 {
@@ -764,27 +709,10 @@ std::size_t JonesItemRowWidget_ImagesReleasedForTest(void)
     return g_stats.imagesReleased;
 }
 
-std::uint32_t JonesItemRowWidget_BackgroundUploadsForTest(void)
-{
-    return g_backgroundUploads;
-}
-
-std::uint32_t JonesItemRowWidget_BackgroundReleasesForTest(void)
-{
-    return g_backgroundReleases;
-}
-
-bool JonesItemRowWidget_HasBackgroundForTest(void)
-{
-    return g_backgroundId != 0;
-}
-
 void JonesItemRowWidget_ResetStatsForTest(void)
 {
     g_stats.imagesMade = 0;
     g_stats.imagesReleased = 0;
     g_stats.segmentBytes = 0;
-    g_backgroundUploads = 0;
-    g_backgroundReleases = 0;
 }
 #endif

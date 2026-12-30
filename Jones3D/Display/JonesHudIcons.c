@@ -487,7 +487,7 @@ void JonesHudIcons_Update(void)
         numCarried = JONESITEMROW_MAX_ITEMS;
     }
 
-    JonesItemRowItem aWanted[JONESITEMROW_MAX_ITEMS];
+    JonesItemRowItem aWanted[JONESHUDICONSROW_MAX_ENTRIES];
     size_t numWanted = 0;
     for ( size_t i = 0; i < numCarried; ++i )
     {
@@ -497,6 +497,17 @@ void JonesHudIcons_Update(void)
             continue;
         }
         aWanted[numWanted++] = aCarried[i];
+    }
+
+    // Added: the treasure chest picture is always requested with the row pictures, even with
+    // no money or treasure; it is not an item of the row.
+    if ( numWanted < JONESHUDICONSROW_MAX_ENTRIES )
+    {
+        JonesItemRowItem chest;
+        memset(&chest, 0, sizeof(chest));
+        chest.menuId      = JONESHUD_MENU_TREASURE_CHEST;
+        chest.inventoryId = -1;
+        aWanted[numWanted++] = chest;
     }
 
     if ( JonesHudIconsRow_Sync(&JonesHudIcons_rowSet, aWanted, numWanted) )

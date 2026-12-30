@@ -15,15 +15,6 @@
 
 static int JonesItemRowGame_lastUsedMenuId = -1;
 
-// Added: the weapon test of JonesHud_MenuActivateItem.
-static bool JonesItemRowGame_IsWeaponMenuItem(int menuId)
-{
-    return menuId <= JONESHUD_MENU_WEAP_BAZOOKA
-        || menuId == JONESHUD_MENU_INVITEM_WEAP_MIRROR
-        || menuId == JONESHUD_MENU_INVITEM_ZIPPO
-        || (menuId >= JONESHUD_MENU_INVITEM_IMP1 && menuId <= JONESHUD_MENU_INVITEM_IMP5);
-}
-
 static void JonesItemRowGame_AppendCarried(JonesItemRowItem* aItems, size_t maxCount,
     size_t* pCount, SithThing* pPlayer, int menuId)
 {
@@ -65,7 +56,8 @@ static void JonesItemRowGame_AppendCarried(JonesItemRowItem* aItems, size_t maxC
     pItem->count        = count;
     pItem->bBlocked     = sithInventory_IsInventoryDisabled(pPlayer, (size_t)inventoryId) != 0
         || sithInventory_IsInventoryAvailable(pPlayer, (size_t)inventoryId) == 0;
-    pItem->bIsWeaponItem = JonesItemRowGame_IsWeaponMenuItem(menuId);
+    pItem->bIsWeaponItem = JonesHud_IsWeaponMenuItem(menuId);
+    pItem->bInHand      = JonesHud_IsMenuItemInHand(pPlayer, menuId, inventoryId);
 }
 
 void JonesItemRowGame_Reset(void)
@@ -169,8 +161,6 @@ void JonesItemRowGame_Fill(JonesItemRow* pRow, JonesItemRowHeader* pHeader)
                 (size_t)pChest->inventoryID);
         }
 
-        pHeader->health    = pPlayer->thingInfo.actorInfo.health;
-        pHeader->maxHealth = pPlayer->thingInfo.actorInfo.maxHealth;
     }
 }
 

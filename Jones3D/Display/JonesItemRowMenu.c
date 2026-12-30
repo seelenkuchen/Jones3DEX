@@ -3,10 +3,10 @@
 
 #include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Display/JonesItemRowDeviceInput.h>
-#include <Jones3D/Display/JonesItemRowBackdrop.h> // Added: paused picture for the row drawing
 #include <Jones3D/Display/JonesItemRowLayout.h>
 
 #include <sith/Devices/sithControl.h>
+#include <sith/Engine/sithRender.h>
 
 #include <std/General/std.h>
 
@@ -173,6 +173,8 @@ static void JonesItemRowMenu_UpdateSlide(uint32_t msecNow)
 
 void JonesItemRowMenu_Reset(void)
 {
+    // Added: the row's own tint no longer covers the scene, so the engine's pause fade returns.
+    sithRender_SetPauseFadeEnabled(true);
     JonesItemRowMenu_state = JONESITEMROWMENU_STATE_NONE;
     JonesItemRowMenu_bCloseStartPending = false;
     JonesItemRowMenu_closeProgress      = 0.0f;
@@ -184,11 +186,12 @@ void JonesItemRowMenu_Reset(void)
     memset(&JonesItemRowMenu_header, 0, sizeof(JonesItemRowMenu_header));
     JonesItemRowMenu_ResetInputState();
     JonesItemRowDeviceInput_Reset();
-    JonesItemRowBackdrop_Release();
 }
 
 void JonesItemRowMenu_Open(void)
 {
+    // Added: the row draws the wheel tint over an undarkened paused scene, never both.
+    sithRender_SetPauseFadeEnabled(false);
     JonesItemRowGame_Fill(&JonesItemRowMenu_row, &JonesItemRowMenu_header);
     JonesItemRowMenu_state = JONESITEMROWMENU_STATE_OPEN;
     JonesItemRowMenu_bCloseStartPending = false;
@@ -200,7 +203,6 @@ void JonesItemRowMenu_Open(void)
     JonesItemRowMenu_ResetInputState();
     JonesItemRowDeviceInput_Reset();
     JonesItemRowDeviceInput_SetPointerFree(true);
-    JonesItemRowBackdrop_CaptureRequest(); // Added: take the paused picture once at opening
 
     // Added: everything held at opening waits for release once. A key or pad direction held from
     // before does not latch the other directions or the other device.
@@ -389,6 +391,8 @@ void JonesItemRowMenu_UpdateFrame(void)
         JonesItemRowMenu_state = JONESITEMROWMENU_STATE_NONE;
         JonesItemRowMenu_closeProgress = 0.0f;
         JonesItemRow_Clear(&JonesItemRowMenu_row);
+        // Added: the fade has ended and the row no longer draws its tint; restore the engine fade.
+        sithRender_SetPauseFadeEnabled(true);
         JonesItemRowDeviceInput_SetPointerFree(false);
         JonesHud_FinishInventoryClose();
         STDLOG_DEBUG("JonesItemRowMenu: closed\n");

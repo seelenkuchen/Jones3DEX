@@ -141,7 +141,7 @@ TEST(JonesItemRowLayout, GapsHitNothingAndFractionalSlideUsesTheDrawnRectangles)
             width, height, centerX, centerY));
     }
 
-    // At rest the selected cell is 80 and its first neighbours are 64, 84 away.
+    // At rest the selected cell is 60 and its first neighbours are 48, 57 away.
     TEST_ASSERT_EQUAL_FLOAT(JONESITEMROWLAYOUT_SELECTED_SIZE, aRest[selected].width);
     TEST_ASSERT_EQUAL_FLOAT(JONESITEMROWLAYOUT_CELL_SIZE, aRest[selected - 1].width);
     TEST_ASSERT_EQUAL_FLOAT(JONESITEMROWLAYOUT_CELL_SIZE, aRest[selected + 1].width);
@@ -184,6 +184,35 @@ TEST(JonesItemRowLayout, SlideOffsetOneWithTheNextSelectionEqualsThePreviousRest
     }
 }
 
+TEST(JonesItemRowLayout, NeighbourSeamIsThreeUnitsAtRestAndWhileSliding)
+{
+    const int count = 5;
+    const int selected = 2;
+    const float width = 640.0f;
+    const float height = JONESITEMROWLAYOUT_CANVAS_HEIGHT;
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, JONESITEMROWLAYOUT_GAP);
+    for ( int step = -8; step <= 8; ++step )
+    {
+        const float slideOffset = (float)step / 8.0f;
+        JonesItemRowRect aPrev;
+        TEST_ASSERT_TRUE(JonesItemRowLayout_GetRect(count, selected, slideOffset, 0,
+            width, height, &aPrev));
+        for ( int i = 1; i < count; ++i )
+        {
+            JonesItemRowRect rect;
+            TEST_ASSERT_TRUE(JonesItemRowLayout_GetRect(count, selected, slideOffset, i,
+                width, height, &rect));
+            // Neighbours never overlap and keep the 3-unit seam at any slide offset.
+            TEST_ASSERT_FLOAT_WITHIN(0.001f, 3.0f, rect.x - (aPrev.x + aPrev.width));
+            TEST_ASSERT_TRUE(rect.width >= JONESITEMROWLAYOUT_CELL_SIZE - 0.001f);
+            TEST_ASSERT_TRUE(rect.width <= JONESITEMROWLAYOUT_SELECTED_SIZE + 0.001f);
+            TEST_ASSERT_EQUAL_FLOAT(aPrev.y + aPrev.height * 0.5f,
+                rect.y + rect.height * 0.5f);
+            aPrev = rect;
+        }
+    }
+}
+
 TEST(JonesItemRowLayout, InvalidInputsAndOutsideCanvasAreRejected)
 {
     JonesItemRowRect rect;
@@ -222,6 +251,7 @@ TEST_GROUP_RUNNER(JonesItemRowLayout)
     RUN_TEST_CASE(JonesItemRowLayout, SelectionFirstMiddleAndLastAtThreeAspectRatios);
     RUN_TEST_CASE(JonesItemRowLayout, GapsHitNothingAndFractionalSlideUsesTheDrawnRectangles);
     RUN_TEST_CASE(JonesItemRowLayout, SlideOffsetOneWithTheNextSelectionEqualsThePreviousRest);
+    RUN_TEST_CASE(JonesItemRowLayout, NeighbourSeamIsThreeUnitsAtRestAndWhileSliding);
     RUN_TEST_CASE(JonesItemRowLayout, InvalidInputsAndOutsideCanvasAreRejected);
 }
 

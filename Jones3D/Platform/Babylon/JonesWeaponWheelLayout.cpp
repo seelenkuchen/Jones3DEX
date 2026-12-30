@@ -231,10 +231,10 @@ namespace JonesWeaponWheelLayout
     }
 
     NameLayout MakeNameLayoutWidth(const babylon::ui::Painter& painter,
-        babylon::ui::FontId font, const char* pName, float maxWidth)
+        babylon::ui::FontId font, const char* pName, float maxWidth, float baseSize)
     {
         NameLayout layout;
-        if ( !pName || pName[0] == '\0' || !(maxWidth > 0.0f) )
+        if ( !pName || pName[0] == '\0' || !(maxWidth > 0.0f) || !(baseSize > 0.0f) )
         {
             return layout;
         }
@@ -245,7 +245,7 @@ namespace JonesWeaponWheelLayout
         {
             layout.numLines = 1;
             layout.aLines[0] = name;
-            layout.pixelHeight = kNameSize;
+            layout.pixelHeight = baseSize;
             return layout;
         }
 
@@ -282,7 +282,7 @@ namespace JonesWeaponWheelLayout
             if ( bestWidth > maxWidth )
             {
                 layout.pixelHeight = std::max(1.0f, std::floor(
-                    kNameSize * maxWidth / bestWidth));
+                    baseSize * maxWidth / bestWidth));
                 layout.bShrunk = true;
             }
             return layout;
@@ -291,8 +291,8 @@ namespace JonesWeaponWheelLayout
         layout.numLines = 1;
         layout.aLines[0] = name;
         layout.pixelHeight = std::max(1.0f, std::floor(
-            kNameSize * maxWidth / fullWidth));
-        layout.bShrunk = layout.pixelHeight < kNameSize;
+            baseSize * maxWidth / fullWidth));
+        layout.bShrunk = layout.pixelHeight < baseSize;
         return layout;
     }
 
