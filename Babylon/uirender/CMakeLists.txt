@@ -15,7 +15,7 @@ babylon_add_shaders(babylon_uirender
 
 babylon_add_module_tests(uirender
     DEPS log ui render font image
-    SOURCES tests/RenderPainterTest.cpp)
+    SOURCES tests/RenderPainterTest.cpp tests/GlyphFallbackTest.cpp)
 
 if (TARGET babylon_uirender_tests)
     # The GPU case starts SDL's video subsystem; the offscreen driver needs
@@ -28,5 +28,6 @@ if (TARGET babylon_uirender_tests)
     # The test reads the committed Jost font from the source tree, not from
     # the build or an installed game.
     target_compile_definitions(babylon_uirender_tests PRIVATE
-        "BABYLON_UIRENDER_TEST_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../../Data/ui/fonts/Jost[wght].ttf\"")
+        "BABYLON_UIRENDER_TEST_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../../Data/ui/fonts/Jost[wght].ttf\""
+        "BABYLON_UIRENDER_TEST_CINZEL_FONT=\"${CMAKE_CURRENT_SOURCE_DIR}/../../Data/ui/fonts/Cinzel[wght].ttf\"")
 endif()

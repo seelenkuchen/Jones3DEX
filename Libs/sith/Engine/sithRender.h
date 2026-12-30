@@ -130,6 +130,10 @@ void sithRender_UpdateSimulationTick(void);
 
 void J3DAPI sithRender_EnablePVSCull(bool bEnable); // New
 void sithRender_TogglePVSCull(void); // Added from debug
+// Added: switches the paused-game half fade off while the new inventory row draws its own tint.
+// Default true, the original behaviour. Presentation only.
+void J3DAPI sithRender_SetPauseFadeEnabled(bool bEnabled);
+bool sithRender_IsPauseFadeEnabled(void);
 
 int sithRender_MakeScreenShot(void);
 
@@ -142,6 +146,8 @@ void sithRender_ResetGlobals(void);
 void sithRender_BuildSmoothNormalsForTest(void);
 void sithRender_FreeSmoothNormalsForTest(void);
 void sithRender_ApplySmoothNormalsForTest(rdCacheProcEntry* pPoly, const SithWorld* pWorld, const SithSurface* pSurf, const rdMatrix34* pView);
+// Added: runs the pause-fade decision of sithRender_RenderScene with the real renderer state.
+void sithRender_ApplyPauseFadeForTest(void);
 #endif
 
 J3D_EXTERN_C_END

@@ -110,18 +110,28 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   and mouse style. Off by default.
 - **Quick save:** F5 saves and F8 loads, as in the original game, and the pause menu has a Quick Save row. A key
   bound to an action stays that action's.
-- **Weapon wheel:** hold Y on a gamepad in the Modern style and point with the left stick, or hold Q in the Modern
-  keyboard style (when Q is unbound) and point with the mouse. Release to pick. The game slows down while the wheel is
-  open, and a tap of Y or Q still draws or holsters. Off in Retail.
+- **Weapon wheel:** hold Y on a gamepad in the Modern style and point with the left stick, or in the Modern keyboard
+  style hold Q (when Q is unbound) for the weapons and hold the Health key (H) for the healing page, and point with
+  the mouse. Release to pick. The mouse wheel switches between the weapons and the healing page, and the right mouse
+  button sets the quick-heal item. The game slows down while the wheel is open, and a tap of Y, Q or the Health key
+  still draws, holsters or heals. Off in Retail.
 - **D-pad weapon slots:** press D-pad left or right while a weapon is marked in the wheel to put it on that button.
   After that, the button draws it directly, and pressing it again puts the weapon away. A weapon sits in one slot at
   a time, and the slots are saved with the game. A slot stays empty while Indy does not have its weapon, and fills
   again when he finds it.
-- **Healing item choice:** while a pad-opened weapon wheel is open, D-pad down shows the healing page with the five healing
-  items and D-pad up returns to the weapons. Point and release Y to use an item, or press D-pad down on it to set the
-  quick-heal item, and again on that item for Automatic. Items Indy does not have and the poison kit while he is not
-  poisoned are dimmed and cannot be used. With the wheel closed D-pad down uses the set item or the automatic order, and
-  the choice is saved with the game. Off in Retail.
+- **Healing item choice:** with the weapon wheel open, D-pad down on a gamepad shows the healing page with the five
+  healing items and D-pad up returns to the weapons; on the keyboard, holding the Health key opens the wheel on that
+  page and the mouse wheel switches pages. Point and release Y, Q or the Health key to use an item, or press D-pad
+  down on it or right-click it to set the quick-heal item, and again on that item for Automatic. Items Indy does not
+  have and the poison kit while he is not poisoned are dimmed and cannot be used. With the wheel closed D-pad down or
+  the Health key uses the set item or the automatic order, and the choice is saved with the game. Off in Retail.
+- **New inventory:** with the weapon wheel option and Modern controls, the inventory key opens one fast row
+  of your items instead of the slow original menu. Left/right, the mouse wheel or the pad stick/D-pad chooses
+  an item, Enter or pad A uses it, and the inventory key, Escape or B closes it. The paused picture stays
+  sharp with the wheel's dark tint, a small panel in the bottom right shows the treasure chest picture, the
+  treasure count and your money, and a hint line shows the last used device's buttons; choosing a hand-held
+  item Indy already holds puts it away. Off in Retail; the original inventory stays for Classic controls and
+  when the wheel is off.
 - **D-pad display:** a small cross at the bottom right shows what the D-pad does: lighter up, health item with its count
   down, the two weapon slots left and right, and the weapon in hand in the middle. The icons stay the same while Indy
   climbs, swings or swims and cannot use them. **Options > Gameplay** shows it always at full strength, dims it like

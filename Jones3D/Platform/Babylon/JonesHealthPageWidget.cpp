@@ -435,9 +435,7 @@ void JonesHealthPageWidget_Draw(JonesHudWidgetFrame& frame, const Geometry& geom
 
         if ( cache.fill.id != 0 )
         {
-            babylon::ui::Color tint = segment.bPointed
-                ? kPointedFillTint
-                : babylon::ui::Color{ 0.0f, 0.0f, 0.0f, 1.0f };
+            babylon::ui::Color tint = SegmentFillTint(segment.bPointed);
             tint.a = segment.fillAlpha * fade;
             painter.drawImage(cache.fill.id, rect, tint);
         }
@@ -587,7 +585,8 @@ JonesHealthPageSetIconForTest JonesHealthPageWidget_SetIconForTest(
         return out;
     }
     out.itemId = sithHealthChoice_aItems[out.place];
-    out.bHasIcon = JonesWeaponWheelHealthHint_GetHealthIcon() != 0;
+    out.icon = JonesWeaponWheelHealthHint_GetHealthIcon();
+    out.bHasIcon = out.icon != 0;
 
     const int pointedPlace = JonesHealthPageWidget_MarkedPlace(pSnapshot);
     SegmentDescription segment;

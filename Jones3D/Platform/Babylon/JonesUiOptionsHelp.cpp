@@ -27,10 +27,13 @@ void JonesUiOptionsHelp_Gameplay(babylon::ui::Screen& screen,
     screen.help[layout.dpadDisplay] =
         JonesUiText_Get("Show what the gamepad's quick buttons do.");
     screen.help[layout.weaponWheel] =
-        JonesUiText_Get("Hold the draw button, or Q with Modern keyboard controls, to "
-            "pick a weapon. D-pad left or right assigns it.");
+        JonesUiText_Get("Hold draw, or Q for weapons and the Health key for healing items "
+            "with Modern keyboard controls. D-pad assigns.");
     screen.help[layout.weaponWheelSlowMotion] =
         JonesUiText_Get("Slow the game down while the weapon wheel is open.");
+    screen.help[layout.newInventory] = JonesUiText_Get(
+        "Show carried items in one fast row instead of the original inventory menu. Needs the "
+        "weapon wheel and Modern controls.");
     screen.help[layout.quickWhip] =
         JonesUiText_Get("Swing the whip without putting your weapon away.");
     screen.help[layout.easierMoves] =

@@ -71,6 +71,11 @@ const JonesWeaponWheelState* JonesWeaponWheelGame_GetState(void)
     return &JonesHealthChoiceGameTest_wheelState;
 }
 
+bool JonesWeaponWheelGame_IsHealthKeyActive(void)
+{
+    return false;
+}
+
 bool JonesWeaponWheelGame_IsOpenedByPad(void)
 {
     return JonesHealthChoiceGameTest_bOpenedByPad;
@@ -159,6 +164,11 @@ SithWeaponId J3DAPI sithWeapon_QueryWeaponSelect(const SithThing* pThing, int bN
 {
     (void)pThing;
     (void)bNext;
+    return SITHWEAPON_NO_WEAPON;
+}
+
+SithWeaponId sithWeapon_GetLastWeapon(void)
+{
     return SITHWEAPON_NO_WEAPON;
 }
 

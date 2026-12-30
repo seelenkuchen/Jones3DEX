@@ -62,9 +62,13 @@ JonesHealthPageResult JonesHealthPage_Update(JonesHealthPage* pPage,
         return JONESHEALTHPAGE_RESULT_NONE;
     }
 
+    const bool bShowPressed = pInput->bHealthPressed || pInput->bShowPressed;
+    const bool bSetPressed  = pInput->bHealthPressed || pInput->bSetPressed;
+    const bool bBackPressed = pInput->bLighterPressed || pInput->bBackPressed;
+
     if ( !pPage->bShown )
     {
-        if ( pInput->bHealthPressed )
+        if ( bShowPressed )
         {
             // Opening the page marks nothing; the opening press does not also set.
             pPage->bShown = true;
@@ -75,9 +79,9 @@ JonesHealthPageResult JonesHealthPage_Update(JonesHealthPage* pPage,
         return JONESHEALTHPAGE_RESULT_NONE;
     }
 
-    if ( pInput->bHealthPressed )
+    if ( bSetPressed )
     {
-        // Health wins over lighter in the same frame.
+        // Setting wins over going back in the same frame.
         const int place = pPage->pointing.pointedPlace;
         const bool bMarked = pPage->pointing.bHasPointed
             && place >= 0 && place < JONESHEALTHPAGE_NUMPLACES;
@@ -103,7 +107,7 @@ JonesHealthPageResult JonesHealthPage_Update(JonesHealthPage* pPage,
         return JONESHEALTHPAGE_RESULT_NONE;
     }
 
-    if ( pInput->bLighterPressed )
+    if ( bBackPressed )
     {
         // Back to the weapon page; the next visit starts fresh.
         JonesHealthPage_Close(pPage);

@@ -8,7 +8,11 @@
 #include <Jones3D/Main/JonesMainSys.h>
 #include <Jones3D/Platform/Babylon/JonesPadControl.h>
 
+#include <sith/Devices/sithControl.h>
+
+#include <std/Babylon/stdBabylon.h>
 #include <std/Babylon/stdBabylonEvents.h>
+#include <std/General/stdKeys.h>
 #include <std/General/stdPlatform.h>
 
 #include <babylon/input/InputState.h>
@@ -19,6 +23,25 @@
 namespace
 {
     babylon::input::InputState g_input;
+
+    struct TimeContext
+    {
+        babylon::time::NullClock clock;
+        babylon::time::NullClock virtualClock;
+        StdBabylonContext context{};
+
+        TimeContext()
+        {
+            context.pClock        = &clock;
+            context.pVirtualClock = &virtualClock;
+            stdBabylon_SetContext(&context);
+        }
+
+        ~TimeContext()
+        {
+            stdBabylon_SetContext(nullptr);
+        }
+    };
 }
 
 std::size_t stdBabylonEvents_Pump()
@@ -37,11 +60,6 @@ bool JonesPadControl_IsHeld(const babylon::input::InputState&, babylon::platform
     return false;
 }
 
-tStdTime stdPlatform_GetTimeMsec(void)
-{
-    return 5000u;
-}
-
 bool JonesMain_IsAppActive(void)
 {
     return true;
@@ -53,10 +71,16 @@ namespace
     {
         g_input.apply(babylon::platform::MouseMoved{ 0u, 0.0f, 0.0f, dx, dy });
     }
+
+    void ApplyWheel(const float dy)
+    {
+        g_input.apply(babylon::platform::MouseWheelMoved{ 0u, 0.0f, dy });
+    }
 }
 
 TEST_CASE("wheel input reports mouse travel once across ticks and drops it on reset")
 {
+    TimeContext timeContext;
     g_input = babylon::input::InputState{};
     JonesWeaponWheelInput_Reset();
 
@@ -116,4 +140,77 @@ TEST_CASE("wheel input reports mouse travel once across ticks and drops it on re
     JonesWeaponWheelInput_Read(&input);
     CHECK(input.mouseDeltaX == -30.0);
     CHECK(input.mouseDeltaY == -25.0);
+}
+
+TEST_CASE("wheel input reads a rebound Health key, the right button and whole wheel notches")
+{
+    TimeContext timeContext;
+    g_input = babylon::input::InputState{};
+    JonesWeaponWheelInput_Reset();
+
+    sithControl_ResetGlobals();
+    sithControl_RegisterKeyFunction(SITHCONTROL_HEALTH);
+    sithControl_BindControl(SITHCONTROL_HEALTH, STDKEY_J, (SithControlBindFlag)0);
+
+    JonesWeaponWheelInput input{};
+    JonesWeaponWheelInput_Read(&input);
+    CHECK_FALSE(input.bHealthKeyHeld);
+
+    // J is now the Health key (not H), and any key bound to HEALTH counts.
+    g_input.apply(babylon::platform::KeyChanged{
+        0u, babylon::platform::Key::J, true, false });
+    JonesWeaponWheelInput_Read(&input);
+    CHECK(input.bHealthKeyHeld);
+    g_input.apply(babylon::platform::KeyChanged{
+        0u, babylon::platform::Key::J, false, false });
+    JonesWeaponWheelInput_Read(&input);
+    CHECK_FALSE(input.bHealthKeyHeld);
+
+    g_input.apply(babylon::platform::KeyChanged{
+        0u, babylon::platform::Key::H, true, false });
+    JonesWeaponWheelInput_Read(&input);
+    CHECK_FALSE(input.bHealthKeyHeld);
+    g_input.apply(babylon::platform::KeyChanged{
+        0u, babylon::platform::Key::H, false, false });
+
+    // The right mouse button is the set button.
+    g_input.apply(babylon::platform::MouseButtonChanged{
+        0u, babylon::platform::MouseButton::Right, true });
+    JonesWeaponWheelInput_Read(&input);
+    CHECK(input.bSetButtonHeld);
+    g_input.apply(babylon::platform::MouseButtonChanged{
+        0u, babylon::platform::MouseButton::Right, false });
+    JonesWeaponWheelInput_Read(&input);
+    CHECK_FALSE(input.bSetButtonHeld);
+
+    // Whole wheel notches are reported once; fractions stay for the next read.
+    JonesWeaponWheelInput_Reset();
+    JonesWeaponWheelInput_Read(&input);
+    CHECK(input.pageSteps == 0);
+    ApplyWheel(0.4f);
+    JonesWeaponWheelInput_Read(&input);
+    CHECK(input.pageSteps == 0);
+    ApplyWheel(0.4f);
+    JonesWeaponWheelInput_Read(&input);
+    CHECK(input.pageSteps == 0);
+    ApplyWheel(0.2f);
+    JonesWeaponWheelInput_Read(&input);
+    CHECK(input.pageSteps == 1);
+    ApplyWheel(-0.5f);
+    JonesWeaponWheelInput_Read(&input);
+    CHECK(input.pageSteps == 0);
+    ApplyWheel(-0.6f);
+    JonesWeaponWheelInput_Read(&input);
+    CHECK(input.pageSteps == -1);
+
+    // A reset drops the unread notch travel.
+    ApplyWheel(2.0f);
+    JonesWeaponWheelInput_Reset();
+    JonesWeaponWheelInput_Read(&input);
+    CHECK(input.pageSteps == 0);
+    ApplyWheel(1.0f);
+    JonesWeaponWheelInput_Read(&input);
+    CHECK(input.pageSteps == 1);
+
+    sithControl_ResetGlobals();
 }

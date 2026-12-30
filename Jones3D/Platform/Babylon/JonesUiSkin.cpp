@@ -45,8 +45,8 @@ namespace
         skin.text        = babylon::ui::Color{ 0.92f, 0.88f, 0.80f, 0.90f };
         skin.textFocused = babylon::ui::Color{ 1.0f, 1.0f, 1.0f, 1.0f };
         skin.textDisabled = babylon::ui::Color{ 0.92f, 0.88f, 0.80f, 0.45f };
-        skin.textShadow  = babylon::ui::Color{ 0.0f, 0.0f, 0.0f, 0.85f };
-        skin.textShadowOffset = 1.5f;
+        skin.textShadow  = kJonesUiTextShadow;
+        skin.textShadowOffset = kJonesUiTextShadowOffset;
         skin.rowAlign    = babylon::ui::TextAlign::Left;
 
         // The Toggle value words follow the menu language of the moment the
@@ -120,8 +120,8 @@ babylon::ui::Skin JonesUiSkin_CreateMainMenu(babylon::ui::FontId menuFont,
     skin.text             = babylon::ui::Color{ 0.92f, 0.88f, 0.80f, 0.90f };
     skin.textFocused      = babylon::ui::Color{ 1.0f, 1.0f, 1.0f, 1.0f };
     skin.textDisabled     = babylon::ui::Color{ 0.92f, 0.88f, 0.80f, 0.45f };
-    skin.textShadow       = babylon::ui::Color{ 0.0f, 0.0f, 0.0f, 0.85f };
-    skin.textShadowOffset = 1.5f;
+    skin.textShadow       = kJonesUiTextShadow;
+    skin.textShadowOffset = kJonesUiTextShadowOffset;
     skin.textFont         = menuFont;
     skin.promptFont       = promptFont;
     skin.rowAlign         = babylon::ui::TextAlign::Left;

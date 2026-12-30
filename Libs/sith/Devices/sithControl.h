@@ -68,16 +68,35 @@ void J3DAPI sithControl_QueueKeyPress(SithControlFunction keyId); // Added
 // after sithControl_FinishRead, for every other key and after a reset or close drops the queue.
 bool J3DAPI sithControl_IsKeyPressQueued(SithControlFunction keyId); // Added
 
-// Added: while muted, the joystick buttons, POV directions and axes bound to the function are
-// skipped in sithControl_GetKey; keyboard and mouse bindings still work. The mute stays until
-// changed, starts off, and reset turns it off. Muted bindings' press counts are not left behind
-// for a later read.
+// Added: the device whose bindings a mute covers. Keyboard is keyboard keys, mouse is mouse
+// buttons and axes, and gamepad is joystick buttons, POV directions and axes.
+typedef enum eSithControlDevice
+{
+    SITHCONTROL_DEVICE_GAMEPAD = 0,
+    SITHCONTROL_DEVICE_KEYBOARD,
+    SITHCONTROL_DEVICE_MOUSE,
+    SITHCONTROL_DEVICE_COUNT
+} SithControlDevice;
+
+// Added: while muted, the bindings of one device for the function are skipped in
+// sithControl_GetKey (the other devices still work). A queued press still gets through. The
+// mute stays until changed, starts off, and startup and reset turn every mute off. Muted
+// bindings' press counts are not left behind for a later read.
+void J3DAPI sithControl_SetDeviceKeyMuted(SithControlFunction keyId,
+    SithControlDevice device, bool bMuted); // Added
+
+// Added: the gamepad case of sithControl_SetDeviceKeyMuted; keyboard and mouse bindings still
+// work while the joystick bindings are muted.
 void J3DAPI sithControl_SetGamepadKeyMuted(SithControlFunction keyId, bool bMuted); // Added
 
 // Added: true when keyId has a joystick binding for this control. For a button or POV key
 // binding controlId is its joystick control id; for an axis binding it is the axis id with its
 // direction flags as passed to sithControl_BindAxis. Keyboard and mouse bindings answer false.
 bool J3DAPI sithControl_IsJoystickControlBound(SithControlFunction keyId, size_t controlId); // Added
+
+// Added: true when keyId has a keyboard binding for the keyboard key controlId (a STDKEY_* id).
+// Joystick controls, mouse buttons, axes and ids outside the keyboard range answer false.
+bool J3DAPI sithControl_IsKeyboardControlBound(SithControlFunction keyId, size_t controlId); // Added
 
 // Added: true when any function has a keyboard binding for the keyboard key controlId (a
 // STDKEY_* id). Joystick controls, mouse buttons, axes and ids outside the keyboard range

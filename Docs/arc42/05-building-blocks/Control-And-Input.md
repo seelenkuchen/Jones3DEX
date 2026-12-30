@@ -304,12 +304,22 @@ not poisoned are dimmed and cannot be used. Pointing at a place and releasing th
 that item on the next tick; a release with nothing marked uses nothing. Pointing at a carried item
 and pressing down sets it as the item the closed wheel's down button uses, and pressing down on the
 item already set returns to Automatic; after a set, a release uses nothing until the mark moves to
-another item. The set item shows the health button's icon. Left and right assign no weapon slot
-while the page is shown. With the wheel closed, down uses the chosen item while Indy carries it and
-can use it, and the automatic order otherwise; a chosen poison kit does nothing while he is not
-poisoned. The pad health and lighter bindings stay muted while a pad-opened wheel is open and until
-each button is released once, also across a cutscene or focus loss. The keyboard health key and a
-keyboard-opened wheel are unchanged.
+another item. The set item shows the health button's icon on a pad-opened wheel. Left and right
+assign no weapon slot while the page is shown. With the wheel closed, down uses the chosen item
+while Indy carries it and can use it, and the automatic order otherwise; a chosen poison kit does
+nothing while he is not poisoned. The pad health and lighter bindings stay muted while a pad-opened
+wheel is open and until each button is released once, also across a cutscene or focus loss.
+
+A keyboard-opened wheel has the same healing page and choice. Holding the Health key (H by default)
+for 200 ms opens the wheel on the healing page, also while climbing and while weapons cannot be
+used; a shorter tap heals at release as before. The mouse wheel switches between the weapons and
+the healing page with a 150 ms lock, the mouse points the places, releasing the Health key on the
+page uses the marked item, and the right mouse button sets or clears it (also after Q opened the
+wheel and the mouse wheel switched to the page). The keyboard health binding is muted while its part
+is active and until it is released once. A keyboard-opened wheel shows the right mouse button on the
+set line and the middle mouse button on the page line; its set item shows the Health key's icon, or
+no badge when the keyboard `HEALTH` binding is unbound. Its opener stays latched through the closing
+fade, so the icons do not swap if another input is used meanwhile.
 
 The Modern style pauses like the original: while the inventory or a pause menu holds the game
 paused, the Modern layer neither turns Indy nor produces movement keys. In the inventory, the
@@ -317,6 +327,17 @@ D-pad and the left stick (past half its travel) move the selection, A selects an
 the keyboard, Activate bindings and the Back button work as in the original. The Modern scheme
 binds no gamepad control to walk and turn, so the inventory reads these directly in the Modern
 style only. Classic reads only its bindings.
+
+The new inventory row of [ADR-0053](../09-decisions/ADR-0053-new-inventory-row.md) uses those same
+live devices directly while it is open: Left/Right or A/D, the mouse wheel and the Modern pad's
+D-pad and left stick move the selection, Enter, keypad Enter, the Activate key and pad A use the
+selected item, and the inventory key, Escape, the right mouse button and pad B close it. A mouse
+click selects the cell under the pointer and uses the selected cell; while the row slides (120 ms
+ease-out), the hit test uses the session's running slide offset so a click hits the cell drawn
+there. Everything held at opening or when the window regains focus waits for release once, input
+is ignored without focus, and the close fade (150 ms) keeps running without focus. The row's hint
+line shows the keyboard/mouse icons or the connected pad set of the last used device for move,
+use and close. Classic styles, the wheel off and Retail keep the original inventory input.
 
 ### Default schemes
 
@@ -370,16 +391,19 @@ and the pad layout of the Classic default.
 | Space | Jump |
 | Left Ctrl / left mouse button | Activate and fire |
 | Left Alt (hold) + direction | Quick-step: a tap steps once; held past 0.4 s it keeps stepping, one whole step after the other |
-| F / right mouse button | Target lock |
+| F / right mouse button | Target lock (the right button sets the marked healing item while a keyboard-opened wheel is on the healing page) |
 | C | Crawl |
 | R | Draw or holster the weapon |
-| Q (when unbound) | Draw or holster the weapon; hold for the weapon wheel |
+| Q (when unbound) | Draw or holster the weapon; hold 200 ms for the weapon wheel on the weapons |
 | E (when unbound) | Quick whip |
-| L / H | Lighter / best health item |
+| L | Toggle the lighter |
+| H | Tap heals with the chosen item; hold 200 ms opens the weapon wheel on the healing page |
 | Tab or I | Inventory |
 | 1-0, P, G | Weapons, satchel, grenade |
 | M | Map |
 | V / middle mouse button | Snap the camera behind Indy |
+| Mouse wheel | While a keyboard-opened wheel is open, switch between the weapons and the healing page |
+| Right mouse button | Sets or clears the marked healing item while a keyboard-opened wheel is on the healing page (otherwise target lock with F) |
 | Left stick | Omnidirectional movement relative to the camera |
 | Right stick | Free camera |
 | A (South) | Jump |
@@ -537,3 +561,8 @@ gamepad button through the removed Win32 controls dialog, so a loaded scheme can
 binding today; Tab and gamepad Back (button 6) then stand in as a fallback while a scheme is active
 (`jonesConfig_HasActiveControlScheme`). The headless run and the Null column have no scheme and keep
 their old bindings. The Controls screen makes the menu binds editable again.
+
+Inside the menus the mouse works in both profiles, and with the Modern keyboard style W/S/A/D act as
+a second set of direction keys beside the arrows, except while a text field has focus; binding capture
+still captures them. Menu navigation and its rules are in
+[In-Game-Menus.md](In-Game-Menus.md#mouse-and-navigation-keys).

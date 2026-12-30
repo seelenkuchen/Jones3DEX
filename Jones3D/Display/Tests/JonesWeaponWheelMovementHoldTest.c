@@ -145,6 +145,14 @@ void J3DAPI sithControl_SetGamepadKeyMuted(SithControlFunction keyId, bool bMute
     (void)bMuted;
 }
 
+void J3DAPI sithControl_SetDeviceKeyMuted(SithControlFunction keyId,
+    SithControlDevice device, bool bMuted)
+{
+    (void)keyId;
+    (void)device;
+    (void)bMuted;
+}
+
 void J3DAPI sithControl_QueueKeyPress(SithControlFunction keyId)
 {
     if ( JonesWeaponWheelMovementHoldTest_numQueued
@@ -187,6 +195,12 @@ int J3DAPI sithInventory_IsInventoryAvailable(const SithThing* pThing, size_t ty
 }
 
 SithWeaponId J3DAPI sithQuickSelect_GetWeaponInHand(const SithThing* pThing)
+{
+    (void)pThing;
+    return JonesWeaponWheelMovementHoldTest_weaponInHand;
+}
+
+SithWeaponId J3DAPI sithQuickSelect_GetDrawWeapon(const SithThing* pThing)
 {
     (void)pThing;
     return JonesWeaponWheelMovementHoldTest_weaponInHand;

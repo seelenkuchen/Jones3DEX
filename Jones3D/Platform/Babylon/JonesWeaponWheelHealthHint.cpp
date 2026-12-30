@@ -9,12 +9,17 @@
 
 #include <sith/Gameplay/sithHealthChoice.h>
 
+#include <std/General/stdControl.h>
+
 #include <cstddef>
 
 namespace
 {
     JonesWeaponWheelHint::Binding g_healthBinding;
     JonesWeaponWheelHint::Binding g_lighterBinding;
+    JonesWeaponWheelHint::Binding g_keyboardHealthBinding;
+    JonesWeaponWheelHint::Binding g_rightButtonBinding;
+    JonesWeaponWheelHint::Binding g_middleButtonBinding;
 
     struct HintLineLayout
     {
@@ -35,15 +40,28 @@ namespace
         HintLineLayout aLines[2];
     };
 
-    bool JonesWeaponWheelHealthHint_BaseShown(void)
+    bool JonesWeaponWheelHealthHint_PadBaseShown(void)
     {
-        if ( !JonesWeaponWheelGame_IsPadActive() )
+        if ( !JonesWeaponWheelHint::OpenedByPad()
+            || !JonesWeaponWheelGame_IsPadActive() )
         {
             return false;
         }
 
         const JonesWeaponWheelState* pState = JonesWeaponWheelGame_GetState();
-        return pState && pState->bOpen && JonesWeaponWheelGame_IsOpenedByPad();
+        return pState && pState->bOpen;
+    }
+
+    bool JonesWeaponWheelHealthHint_KeyboardBaseShown(void)
+    {
+        if ( !JonesWeaponWheelHint::OpenedByKeyboardKey()
+            || !JonesWeaponWheelGame_IsActive() )
+        {
+            return false;
+        }
+
+        const JonesWeaponWheelState* pState = JonesWeaponWheelGame_GetState();
+        return pState && pState->bOpen;
     }
 
     bool JonesWeaponWheelHealthHint_HealingPageShown(void)
@@ -115,8 +133,14 @@ namespace
     void JonesWeaponWheelHealthHint_BuildLayout(const babylon::ui::Painter& painter,
         babylon::ui::FontId font, float canvasWidth, HintLayout* pOut)
     {
-        const bool bBase = JonesWeaponWheelHealthHint_BaseShown();
+        const bool bPad = JonesWeaponWheelHealthHint_PadBaseShown();
+        const bool bKeyboard = JonesWeaponWheelHealthHint_KeyboardBaseShown();
+        const bool bBase = bPad || bKeyboard;
         const bool bHealingPage = JonesWeaponWheelHealthHint_HealingPageShown();
+        const JonesWeaponWheelHint::Binding& setBinding = bKeyboard
+            ? g_rightButtonBinding : g_healthBinding;
+        const JonesWeaponWheelHint::Binding& pageBinding = bKeyboard
+            ? g_middleButtonBinding : g_lighterBinding;
 
         if ( bHealingPage )
         {
@@ -125,34 +149,58 @@ namespace
             const char* pSetText = JonesUiText_Get(bAlreadySet
                 ? "Choose automatically" : "Set for quick healing");
             JonesWeaponWheelHealthHint_BuildLine(painter, font, canvasWidth, 0,
-                g_healthBinding, bBase && bMarkSets, pSetText, &pOut->aLines[0]);
+                setBinding, bBase && bMarkSets, pSetText, &pOut->aLines[0]);
 
             const char* pWeapons = JonesUiText_Get("Weapons");
             JonesWeaponWheelHealthHint_BuildLine(painter, font, canvasWidth, 1,
-                g_lighterBinding, bBase, pWeapons, &pOut->aLines[1]);
+                pageBinding, bBase, pWeapons, &pOut->aLines[1]);
         }
         else
         {
             JonesWeaponWheelHealthHint_BuildLine(painter, font, canvasWidth, 0,
-                g_healthBinding, false, nullptr, &pOut->aLines[0]);
+                setBinding, false, nullptr, &pOut->aLines[0]);
 
             const char* pHealing = JonesUiText_Get("Healing items");
+            const JonesWeaponWheelHint::Binding& healingBinding = bKeyboard
+                ? g_middleButtonBinding : g_healthBinding;
             JonesWeaponWheelHealthHint_BuildLine(painter, font, canvasWidth, 1,
-                g_healthBinding, bBase, pHealing, &pOut->aLines[1]);
+                healingBinding, bBase, pHealing, &pOut->aLines[1]);
         }
     }
 }
 
 void JonesWeaponWheelHealthHint_Prepare(JonesHudWidgetFrame& frame)
 {
+    JonesWeaponWheelHint::LatchOpener();
     const JonesControlsScheme* pScheme = JonesWeaponWheelHint::ActiveScheme();
     const char* pSet = JonesWeaponWheelHint::PromptSet();
     JonesWeaponWheelHint::ResolveBinding(g_healthBinding, JONESCONTROL_ACTION_HEALTH,
-        pScheme, pSet);
+        pScheme, JonesUiButtonLayoutDevice::Controller, pSet);
     JonesWeaponWheelHint::ResolveBinding(g_lighterBinding, JONESCONTROL_ACTION_TOGGLELIGHT,
-        pScheme, pSet);
-    JonesWeaponWheelHint::LoadIcon(frame, g_healthBinding);
-    JonesWeaponWheelHint::LoadIcon(frame, g_lighterBinding);
+        pScheme, JonesUiButtonLayoutDevice::Controller, pSet);
+    JonesWeaponWheelHint::ResolveBinding(g_keyboardHealthBinding, JONESCONTROL_ACTION_HEALTH,
+        pScheme, JonesUiButtonLayoutDevice::KeyboardMouse, pSet);
+    JonesWeaponWheelHint::ResolveControl(g_rightButtonBinding,
+        STDCONTROL_KID_MOUSE_RBUTTON, JonesUiButtonLayoutDevice::KeyboardMouse, pSet);
+    JonesWeaponWheelHint::ResolveControl(g_middleButtonBinding,
+        STDCONTROL_KID_MOUSE_MBUTTON, JonesUiButtonLayoutDevice::KeyboardMouse, pSet);
+
+    if ( JonesWeaponWheelHint::OpenedByKeyboardKey() )
+    {
+        g_healthBinding.icon = 0;
+        g_lighterBinding.icon = 0;
+        JonesWeaponWheelHint::LoadIcon(frame, g_keyboardHealthBinding);
+        JonesWeaponWheelHint::LoadIcon(frame, g_rightButtonBinding);
+        JonesWeaponWheelHint::LoadIcon(frame, g_middleButtonBinding);
+    }
+    else
+    {
+        g_keyboardHealthBinding.icon = 0;
+        g_rightButtonBinding.icon = 0;
+        g_middleButtonBinding.icon = 0;
+        JonesWeaponWheelHint::LoadIcon(frame, g_healthBinding);
+        JonesWeaponWheelHint::LoadIcon(frame, g_lighterBinding);
+    }
 }
 
 void JonesWeaponWheelHealthHint_Draw(JonesHudWidgetFrame& frame, float fade)
@@ -180,10 +228,18 @@ void JonesWeaponWheelHealthHint_Reset(void)
 {
     g_healthBinding = JonesWeaponWheelHint::Binding{};
     g_lighterBinding = JonesWeaponWheelHint::Binding{};
+    g_keyboardHealthBinding = JonesWeaponWheelHint::Binding{};
+    g_rightButtonBinding = JonesWeaponWheelHint::Binding{};
+    g_middleButtonBinding = JonesWeaponWheelHint::Binding{};
+    JonesWeaponWheelHint::ResetOpener();
 }
 
 babylon::ui::ImageId JonesWeaponWheelHealthHint_GetHealthIcon(void)
 {
+    if ( JonesWeaponWheelHint::OpenedByKeyboardKey() )
+    {
+        return g_keyboardHealthBinding.icon;
+    }
     return g_healthBinding.icon;
 }
 

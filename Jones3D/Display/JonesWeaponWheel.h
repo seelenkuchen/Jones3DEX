@@ -31,13 +31,23 @@ typedef struct sJonesWeaponWheelPlace
 // the game's allowed state.
 // bKeyHeld, mouseDeltaX and mouseDeltaY are the raw readers' additions: Q held and the mouse
 // movement since the previous read in mouse units (160 units length 1, Y up positive); the
-// state machine ignores them. bOtherPage is set while the wheel shows another page (the healing
-// page): the weapon places are not pointed at and a normal release returns OTHERPAGE.
+// state machine ignores them. bHealthKeyHeld is true when any keyboard key bound to HEALTH is
+// held, bSetButtonHeld when the right mouse button is held, and pageSteps the whole vertical
+// wheel notches since the previous read (sign kept; fractions stay for the next read). bOtherPage
+// is set while the wheel shows another page (the healing page): the weapon places are not
+// pointed at and a normal release returns OTHERPAGE.
+// bUnopenedReleaseIsTap lets a tracked press released before the wheel opened return TOGGLE
+// even at 200 ms or more, the Health key's tap at a low frame rate; false keeps the 200 ms
+// limit. The game layer sets it only while the Health key owns the press.
 typedef struct sJonesWeaponWheelInput
 {
     uint32_t              msecNow; // real time, milliseconds
     bool                  bButtonHeld;
     bool                  bKeyHeld;
+    bool                  bHealthKeyHeld;
+    bool                  bSetButtonHeld;
+    bool                  bUnopenedReleaseIsTap;
+    int                   pageSteps;
     float                 stickX;
     float                 stickY;
     double                mouseDeltaX;
@@ -91,8 +101,11 @@ void JonesWeaponWheel_Reset(void);
 // set the weapon places are not pointed at and a normal release returns OTHERPAGE; when it
 // clears while open pointing starts again as at opening. A time jump (clock going backwards or
 // a frame long enough that a closed press is released at 200 ms or more) never opens and picks
-// in the same frame. Refusals close with NONE. A NULL pInput changes nothing and returns NONE;
-// pOutput may be NULL.
+// in the same frame; with bUnopenedReleaseIsTap set, a normal release of a tracked press before
+// the wheel opened returns TOGGLE however long the press lasted, while a press that began
+// outside bAllowed/bFocused, a clock going backwards, a refusal, a release with the wheel open
+// and a release on another page still never tap. Refusals close with NONE. A NULL pInput changes
+// nothing and returns NONE; pOutput may be NULL.
 JonesWeaponWheelResult JonesWeaponWheel_Update(const JonesWeaponWheelInput* pInput,
     JonesWeaponWheelOutput* pOutput);
 
@@ -101,15 +114,18 @@ const JonesWeaponWheelState* JonesWeaponWheel_GetState(void);
 bool JonesWeaponWheel_IsOpen(void);
 
 // Added: reads the raw devices for one rendered frame through the platform column. It writes
-// msecNow, bButtonHeld (the pad's WEAPONTOGGLE binding), bKeyHeld (Q held), stickX, stickY (the
-// left stick), mouseDeltaX, mouseDeltaY (mouse motion since the previous read in mouse units,
-// 160 units length 1, Y up positive) and bFocused, and leaves bAllowed, aPlaces, weaponInHand
-// and bButtonHeld's keyboard choice to the game layer. Implemented in
-// Platform/Null (no devices: released, centred, no mouse motion) and Platform/Babylon (the live
-// InputState, the pad used last and every joystick control bound to WEAPONTOGGLE).
+// msecNow, bButtonHeld (the pad's WEAPONTOGGLE binding), bKeyHeld (Q held), bHealthKeyHeld (any
+// keyboard key bound to HEALTH held), bSetButtonHeld (right mouse button), pageSteps (whole
+// wheel notches since the previous read, fractions kept, sign kept), stickX, stickY (the left
+// stick), mouseDeltaX, mouseDeltaY (mouse motion since the previous read in mouse units, 160
+// units length 1, Y up positive) and bFocused, and leaves bAllowed, aPlaces, weaponInHand and
+// bButtonHeld's keyboard choice to the game layer. Implemented in Platform/Null (no devices:
+// released, centred, no mouse motion, no wheel steps) and Platform/Babylon (the live InputState,
+// the pad used last and every joystick control bound to WEAPONTOGGLE).
 void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut);
 
-// Added: forgets mouse motion not yet read, so the next read reports none. Called on a reset.
+// Added: forgets mouse motion and wheel notches not yet read, so the next read reports none.
+// Called on a reset.
 void JonesWeaponWheelInput_Reset(void);
 
 J3D_EXTERN_C_END

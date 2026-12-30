@@ -183,19 +183,26 @@ The important architectural point is that the upper scene-building logic in `sit
 With a gamepad in the Modern style the draw or holster button (Y by default) has a hold action:
 released within 200 ms it acts at the release, while held for 200 ms it opens the twelve-place
 weapon wheel and the left stick points at a place. With the keyboard and mouse in the Modern
-style, when no action is bound to Q, holding Q for 200 ms opens the same wheel and the mouse
-points it through a virtual pointer starting at the centre (160 mouse units length 1, clamped to
-length 1, Y up positive); releasing Q picks, a shorter tap does nothing, and the mouse look is
-held while open and for 100 ms after a normal close while keyboard movement keeps working. One
-device owns a press until its button is released; the other device is ignored meanwhile and only
-the owner points the wheel. A stick already pushed at opening does not point until it has
-returned below 0.5 once or turned more than 20 degrees from its opening direction; until then the
-weapon in hand stays marked and a release changes nothing. Releasing picks that place through the
-same weapon select key as the number keys; picking the whip on the wheel only selects it, because
-the quick-whip target check skips a queued select press while the real key `1` and LB keep their
-quick whip. The state machine (`JonesWeaponWheel`) is pure; the game connection reads the live
-devices from the Babylon input state once per rendered frame on real time, before the fixed tick,
-and hands the simulation one queued key press for that tick.
+style, when no action is bound to Q, holding Q for 200 ms opens the same wheel on the weapons and
+the mouse points it through a virtual pointer starting at the centre (160 mouse units length 1,
+clamped to length 1, Y up positive); releasing Q picks, a shorter tap draws or holsters, and the
+mouse look is held while open and for 100 ms after a normal close while keyboard movement keeps
+working. The Health key part needs only the Modern keyboard style and the fixed tick: holding the
+Health key (any keyboard key bound to `HEALTH`, H by default) for 200 ms opens the wheel on the
+healing page, also while climbing and while weapons cannot be used, and a shorter tap heals at
+release. While a keyboard-opened wheel is open, the mouse wheel switches between the weapons and
+the healing page once per 150 ms and centres the pointer; the right mouse button sets or clears
+the marked healing item on the healing page and mutes the mouse target lock while the wheel is
+open and until the button is released once. Three openers own a press until their button is
+released; the others are ignored meanwhile and only the owner points the wheel. A stick already
+pushed at opening does not point until it has returned below 0.5 once or turned more than 20
+degrees from its opening direction; until then the weapon in hand stays marked and a release
+changes nothing. Releasing picks that place through the same weapon select key as the number
+keys; picking the whip on the wheel only selects it, because the quick-whip target check skips a
+queued select press while the real key `1` and LB keep their quick whip. The state machine
+(`JonesWeaponWheel`) is pure; the game connection reads the live devices from the Babylon input
+state once per rendered frame on real time, before the fixed tick, and hands the simulation one
+queued key press for that tick.
 
 The pad buttons bound to previous and next weapon (D-pad left and right by default) become two
 assigned weapon slots while the wheel's pad part is active. While the wheel is open a press edge
@@ -205,22 +212,30 @@ while open does nothing after closing until released and pressed again. While cl
 slot draws its weapon through the same queued select key as a wheel pick, or puts it away through the
 queued weapon toggle when it is already in hand (waiting up to one second in the air; the whip is not
 a quick whip), while a free slot or one whose weapon is not owned or not available does nothing; the
-pad previous/next keys no longer cycle weapons while active. The slots, their D-pad display, the hint
-lines and the button icons on the ring belong to the pad part only; with only the keyboard part active they
-behave as if the wheel were off. The slots live in `sithWeaponSlots`, are cleared only by a new
+pad previous/next keys no longer cycle weapons while active. The slots, their D-pad display, the
+"Assign using" hint line and the assigned-place button icons on the ring belong to the pad part
+only; with only the keyboard part active they behave as if the wheel were off. A keyboard-opened
+wheel instead hides the assign line and, when Q's part is active, draws the Q icon on the place of
+the weapon a tap of Q draws (the wheel weapon in hand, else the machete under water, else the last
+player weapon the draw key selects); the opener is latched through the closing fade so these icons
+do not swap during it. The slots live in `sithWeaponSlots`, are cleared only by a new
 game's inventory reset, carry across levels, stay assigned but empty while the weapon is not
 owned, and are stored in the save trailer (ADR-0050, `Docs/Formats/NDS-Trailer.md`).
 With the wheel switched off, in the Classic keyboard or Classic gamepad style and in Retail the
 pad buttons stay previous and next as before.
 
 The same wheel has a healing page
-([ADR-0052](../09-decisions/ADR-0052-healing-item-choice.md)). While a pad-opened wheel is open,
-D-pad down shows the five healing items and D-pad up returns to the weapons; the wheel always opens
-on the weapons. Pointing at an item and releasing the draw button queues one use request for the next
-fixed tick, and pressing D-pad down on an item sets it for the closed wheel's health button, or returns
-it to Automatic. The page, the set choice and the poison kit rule belong to the pad part, and the
-choice is stored in the `HEAL` trailer block; the keyboard health key and a keyboard-opened wheel are
-unchanged.
+([ADR-0052](../09-decisions/ADR-0052-healing-item-choice.md)), reached by the pad or the Health
+key. While a pad-opened wheel is open, D-pad down shows the five healing items and D-pad up returns
+to the weapons; the wheel always opens on the weapons. Pointing at an item and releasing the draw
+button queues one use request for the next fixed tick, and pressing D-pad down on an item sets it
+for the closed wheel's health button, or returns it to Automatic. On a keyboard-opened wheel the
+Health key opens the page, the mouse wheel switches pages, the mouse points the items, releasing
+the Health key on the page uses the marked item and the right mouse button sets or clears it; the
+keyboard clues show the right and middle mouse buttons, and the set item carries the Health key's
+icon (on a pad-opened wheel it carries the pad health button's icon). The page, the set choice and
+the poison kit rule work with either the pad part or the Health key part, and the choice is stored
+in the `HEAL` trailer block.
 
 `gameplay.weaponWheel` turns the wheel on in Enhanced and is locked off in the Retail profile and
 QOL-off builds. `gameplay.weaponWheelSlowMotion` is its simulation part: while the wheel is open
@@ -228,16 +243,44 @@ the fixed tick's clock is scaled to 0.25 of real time, so the same 20 ms ticks a
 less often. Both default to on in Enhanced, are locked off in Retail, and missing keys are not
 written until changed in Options. Classic keyboard, Classic gamepad, Retail and the wheel
 switched off keep the original press-time toggle. The wheel's pad part needs the Modern gamepad
-style and a connected gamepad; its keyboard part needs the Modern keyboard style and no action
-bound to Q, and does not need a gamepad. While a pad-opened wheel is open the left stick does not
+style and a connected gamepad; its Q keyboard part needs the Modern keyboard style and no action
+bound to Q, and the Health key part needs the Modern keyboard style, neither needing a gamepad.
+While a pad-opened wheel is open the left stick does not
 move Indy (its X and Y axes are held at zero in `stdControl`); keyboard movement, jumping and the
 other buttons still work, and the right stick still turns the camera. If a pad-opened wheel closes
 normally with the stick still pushed, movement stays held until the stick has been below 0.3 once
 or 400 ms of real time have passed, whichever comes first, without slow motion; a reset, focus
 loss, menu, cutscene, disallowed state, or the feature becoming inactive releases it at once. A
-keyboard-opened wheel holds the camera look while open and for 100 ms after a normal close; style
-change, focus loss, reset or the feature becoming inactive releases it at once. The wheel does
-not open while the game's health HUD is hidden, and an open wheel closes without a pick.
+keyboard-opened wheel (Q or the Health key) holds the camera look while open and for 100 ms after a
+normal close; style change, focus loss, reset or the feature becoming inactive releases it at once.
+The wheel does not open while the game's health HUD is hidden, and an open wheel closes without a
+pick.
+
+## New inventory row
+
+With the weapon wheel option, the fixed tick, `gameplay.newInventory` and the opening device's
+Modern style on, the inventory key opens one horizontal row of carried items instead of the
+slow escape-menu screen (`JonesItemRowMenu`, `JonesItemRowWidget`, ADR-0053). The selected item
+is centred in a bright frame at 1.25 times the normal cell size and the row slides under it over
+120 ms of real time; cells fade at the canvas edges. Counts sit at the lower right of each cell,
+blocked items are dimmed and show the game's `JONES_STR_INV_NOUSE` line below the selected
+name. A small panel in the bottom right, opposite the game's own health gauge, shows the game's
+treasure chest picture, the treasure label with the count and the money in the wheel's palette.
+An empty row shows "No items". The bottom hint line shows the last used device's icons for move,
+use and close. Choosing a hand-held item Indy already holds in hand (a weapon, the lighter, the
+mirror or an Infernal Machine part) puts it away in both the original inventory and the new row
+in Enhanced builds; QOL-off builds select it again. When the selected item is in hand, the row's
+hint says "Put away" instead of "Use".
+
+The row pauses the game like the original inventory, opens with the same pickup wait, thumbnail,
+map hide, pointer release, pause, menu music and close end, and uses the shared item-use
+function. The paused picture stays sharp and gets the weapon wheel's backdrop tint scaled by the
+row's fade. While the row is active it switches off the engine's paused-game half fade so the
+scene is not darkened twice, and the original inventory, pause menu and every other pause keep
+it. With Classic controls, the wheel option off, `gameplay.newInventory` off, Retail or
+a QOL-off build the original inventory runs unchanged. Options > Gameplay has a **New
+inventory** row below the weapon wheel rows, greyed out while the weapon wheel is off or in
+Retail.
 
 ## Easier climbing
 

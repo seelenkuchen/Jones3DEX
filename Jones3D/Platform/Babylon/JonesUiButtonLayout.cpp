@@ -421,6 +421,19 @@ int JonesUiButtonLayout_RunScreen(babylon::ui::Ui& ui, babylon::ui::Painter* pPa
                     resetDevice();
                     return true;
                 default:
+                    // Added: the Modern keyboard style's W/S move the focus like up/down; the
+                    // binding capture above still captures them as keys.
+                    const babylon::ui::NavigationMap& navigation = uiRef.navigationMap();
+                    if ( navigation.altUp != babylon::platform::Key::Unknown
+                        && pKey->key == navigation.altUp )
+                    {
+                        JonesUiButtonLayout_MoveFocus(modelRef, -1);
+                    }
+                    else if ( navigation.altDown != babylon::platform::Key::Unknown
+                        && pKey->key == navigation.altDown )
+                    {
+                        JonesUiButtonLayout_MoveFocus(modelRef, 1);
+                    }
                     return true;
             }
         }

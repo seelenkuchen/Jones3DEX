@@ -73,8 +73,55 @@ void JonesHud_Close(void);
 // TODO: Add function that will discard current state i.e. current item change animation, when loading game
 
 void JonesHud_ToggleMenu(void);
+// Added: toggles the inventory with the device that pressed the menu key (true = gamepad), so
+// the new inventory row's keyboard and gamepad Modern styles are decided on the opener.
+void JonesHud_ToggleMenuFromDevice(bool bFromGamepad);
 void J3DAPI JonesHud_EnableMenu(int bEnable);
 int JonesHud_IsMenuEnabled(void);
+
+// Added: the close end shared by the original inventory and the new row: clear the opened state,
+// close the save restore, stop the menu theme, resume the game and reticle and restore the map.
+void JonesHud_FinishInventoryClose(void);
+
+// Added: the hand-held menu items (the weapons, the lighter, the mirror and the Infernal Machine
+// parts) shared by the original menu and the new row.
+static inline bool JonesHud_IsWeaponMenuItem(int menuId)
+{
+    return menuId <= JONESHUD_MENU_WEAP_BAZOOKA
+        || menuId == JONESHUD_MENU_INVITEM_WEAP_MIRROR
+        || menuId == JONESHUD_MENU_INVITEM_ZIPPO
+        || (menuId >= JONESHUD_MENU_INVITEM_IMP1 && menuId <= JONESHUD_MENU_INVITEM_IMP5);
+}
+
+// Added: true when this menu item is one Indy holds in hand and this inventory id is the weapon
+// id in his hand, not empty. Enhanced builds only; QOL-off builds select it again. Shared by the
+// menu action and the new row's in-hand flag and hint.
+static inline bool JonesHud_IsMenuItemInHand(const SithThing* pThing, int menuId,
+    int inventoryID)
+{
+#ifdef J3D_QOL_IMPROVEMENTS
+    if ( !pThing || !pThing->thingInfo.actorInfo.pPlayer
+        || !JonesHud_IsWeaponMenuItem(menuId) )
+    {
+        return false;
+    }
+
+    const int curWeaponID = pThing->thingInfo.actorInfo.pPlayer->curWeaponID;
+    return curWeaponID != SITHWEAPON_NO_WEAPON && inventoryID == curWeaponID;
+#else
+    J3D_UNUSED(pThing);
+    J3D_UNUSED(menuId);
+    J3D_UNUSED(inventoryID);
+    return false;
+#endif
+}
+
+// Added: uses one inventory item for the original menu and the new row, with the fixed-tick draw
+// guards, weapon mounting wait, raft repair sound and Indy's refusal voice.
+void JonesHud_UseInventoryItem(int menuId, int inventoryID);
+
+// Added: plays the short existing menu sound for a blocked new-row item, which leaves the row open.
+void JonesHud_PlayBlockedItemSound(void);
 
 // Added: reads engine.ui.hud.systemIcons, writes the default (false) when the key is absent, and
 // returns whether the HUD menu should show its system items. JonesHud_Open calls it; tests call it
@@ -124,6 +171,13 @@ void J3DAPI JonesHud_InventoryItemChanged(int typeId);
 
 // Returns menu item by index or NULL if index >= JONESHUD_MAX_MENU_ITEMS
 const JonesHudMenuItem* J3DAPI JonesHud_GetMenuItem(size_t index); // new
+
+// Added: the JONES_STR_ key of a HUD menu item's name, or NULL out of range. Read-only access
+// to the original menu's name table for the new inventory row.
+const char* J3DAPI JonesHud_GetMenuItemNameKey(int menuId);
+
+// Added: the number of treasures found in the current level, shown in the new inventory header.
+int J3DAPI JonesHud_GetNumFoundTreasures(void);
 
 // Added: read-only accessors for the item icon maker. JonesHud_GetMenuItemIcon gives one HUD menu
 // item's icon thing and its default orientation, false when the HUD or item is not open. The HUD

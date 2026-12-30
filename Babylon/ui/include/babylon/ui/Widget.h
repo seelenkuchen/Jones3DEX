@@ -81,11 +81,17 @@ namespace babylon::ui
         bool value = false;    // initial value, used when cvar is empty
     };
 
-    // A numeric row adjusted with left/right, a click on either half, or
-    // the gamepad stick/d-pad. When cvar is non-empty it binds to an int or
-    // float cvar: the row reads the cvar, writes a change and treats the
-    // cvar's range as the outer limit. When cvar is empty the row keeps its
-    // value in the screen.
+    // A numeric row adjusted with left/right, a click on its minus or plus
+    // button, or the gamepad stick/d-pad. The minus (U+2212) sits left of the
+    // value and the plus right of it, laid out like the arrows of a Choice
+    // row; the value column has a fixed width per row so the buttons do not
+    // move while the value changes. Clicking either button focuses the row
+    // and changes the value by one step through the same code as left/right;
+    // holding the left button repeats. A sign is drawn disabled at its end
+    // of the range, and a disabled row draws both that way. When cvar is
+    // non-empty it binds to an int or float cvar: the row reads the cvar,
+    // writes a change and treats the cvar's range as the outer limit. When
+    // cvar is empty the row keeps its value in the screen.
     //
     // min and max are inclusive and in the cvar's units. The effective
     // range is the intersection of [min, max] and the cvar's own range, so
@@ -97,7 +103,9 @@ namespace babylon::ui
     //
     // Every user change reports ValueChanged with a double, even when the
     // bound cvar is an int. A disabled row is skipped by focus and does not
-    // respond to pointer input.
+    // respond to pointer input. When cvar is empty and wholeNumbers is true
+    // the row shows and stores whole numbers ("3", not "3.00"), stepping in
+    // whole increments like an int cvar.
     struct Slider
     {
         std::string text;      // UTF-8 label
@@ -107,12 +115,15 @@ namespace babylon::ui
         double step = 0.0;     // increment per change, 0 = automatic
         bool enabled = true;   // false draws and navigates as disabled
         double value = 0.0;    // initial value, clamped to min..max
+        bool wholeNumbers = false; // unbound slider shows/stores whole numbers
     };
 
-    // One of a fixed list of options, adjusted with left/right. When cvar
-    // is non-empty it binds to an int cvar (the option index) or a string
-    // cvar (the option text); the row reads the cvar and writes the new
-    // selection. An int cvar's range, when present, must contain every
+    // One of a fixed list of options, adjusted with left/right or by
+    // clicking its left or right arrow. The arrow buttons are laid out like
+    // the signs of a Slider row and holding the left button on one repeats.
+    // When cvar is non-empty it binds to an int cvar (the option index) or a
+    // string cvar (the option text); the row reads the cvar and writes the
+    // new selection. An int cvar's range, when present, must contain every
     // option index; Ui::push rejects a screen whose cvar range does not.
     // When cvar is empty the row keeps its index in the screen, starting
     // from selected. Every user change reports ValueChanged with the new

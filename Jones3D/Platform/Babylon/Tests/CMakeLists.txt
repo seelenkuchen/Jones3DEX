@@ -6,6 +6,7 @@ set(JONES3D_UI_TEST_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../..")
 add_executable(Jones3DUiPainterTests
     JonesUiRenderTest.cpp
     JonesUiModalTest.cpp
+    JonesUiNavigationTest.cpp
     JonesDeviceLostTest.cpp
     JonesUiPromptsTest.cpp
     JonesUiSaveLoadTest.cpp
@@ -22,6 +23,7 @@ add_executable(Jones3DUiPainterTests
     JonesUiBrightnessTest.cpp
     JonesUiPauseMenuTest.cpp
     JonesUiStoreTest.cpp
+    JonesUiStoreNavigationTest.cpp
     JonesUiControlsTest.cpp
     JonesUiControlsSchemeTest.cpp
     JonesUiControlsSchemeListTest.cpp
@@ -37,7 +39,12 @@ add_executable(Jones3DUiPainterTests
     JonesPadControlTest.cpp
     JonesWeaponWheelSlotsHintTest.cpp
     JonesWeaponWheelHealthHintTest.cpp
+    JonesWeaponWheelKeyboardBadgeTest.cpp
+    JonesWeaponWheelKeyboardHintsTest.cpp
     JonesWeaponWheelWidgetTest.cpp
+    JonesItemRowWidgetTest.cpp
+    JonesItemRowWidgetTestSupport.cpp
+    JonesItemRowHeaderHintTest.cpp
     JonesHealthPageWidgetTest.cpp
     JonesHealthPageSetIconTest.cpp
     JonesHealthPageSampleTest.cpp
@@ -48,6 +55,7 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiModalMessage.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWindowMode.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiContext.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiNavigation.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiText.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiSaveLoad.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesUiMainMenu.cpp"
@@ -88,6 +96,7 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudShapes.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHudWheelShapes.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesPadControl.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesKeyboardControl.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelLayout.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelCanvas.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesHealthPageWidget.cpp"
@@ -95,6 +104,16 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelHealthHint.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelWidget.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelWidgetFade.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowDraw.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowWidget.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowTreasureView.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowNameView.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowHint.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowShapes.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesItemRow.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesItemRowLayout.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesItemRowMenu.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesNewInventory.c"
     # Added: the two application-layer modules the Gameplay screen calls. The rest of the game
     # layer is not linked, so the test needs only what these two compile units use.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesReticle.c"
@@ -112,6 +131,8 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelCount.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelOwner.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelPointer.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHealthKeyMute.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesWeaponWheelMouse.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Play/jonesInventory.c"
     # Added: the release table the menu language detection reads through JonesMain_GetDataRelease;
     # the test stubs that getter, so only this table module is compiled in.
@@ -293,6 +314,7 @@ set_tests_properties(Jones3D.GogInstaller PROPERTIES
 add_executable(JonesWeaponWheelInputTests
     JonesWeaponWheelInputTest.cpp
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelInput.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesKeyboardControl.cpp"
 )
 target_include_directories(JonesWeaponWheelInputTests PRIVATE
     "${JONES3D_UI_TEST_ROOT}"
@@ -311,6 +333,32 @@ set_target_properties(JonesWeaponWheelInputTests PROPERTIES
 
 add_test(NAME Jones3D.WeaponWheelInput COMMAND JonesWeaponWheelInputTests)
 set_tests_properties(Jones3D.WeaponWheelInput PROPERTIES
+    LABELS "unit;Jones3D"
+    TIMEOUT 60
+)
+
+# Added: the Babylon new inventory row input reader across scripted InputState events.
+add_executable(JonesItemRowDeviceInputTests
+    JonesItemRowDeviceInputTest.cpp
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowDeviceInput.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesKeyboardControl.cpp"
+)
+target_include_directories(JonesItemRowDeviceInputTests PRIVATE
+    "${JONES3D_UI_TEST_ROOT}"
+)
+target_compile_definitions(JonesItemRowDeviceInputTests PRIVATE J3D_TEST)
+target_link_libraries(JonesItemRowDeviceInputTests PRIVATE
+    Libs
+    babylon::input
+    babylon::platform
+    babylon_doctest_main
+)
+set_target_properties(JonesItemRowDeviceInputTests PROPERTIES
+    FOLDER "Tests/Jones3D"
+    LINKER_LANGUAGE CXX
+)
+add_test(NAME Jones3D.ItemRowDeviceInput COMMAND JonesItemRowDeviceInputTests)
+set_tests_properties(Jones3D.ItemRowDeviceInput PROPERTIES
     LABELS "unit;Jones3D"
     TIMEOUT 60
 )

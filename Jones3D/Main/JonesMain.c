@@ -1506,6 +1506,7 @@ static int JonesMain_ReadGamepadButton(unsigned int buttonIndex)
 void JonesMain_ProcessMenu(void)
 {
     int bMenuKeyPressed = 0;
+    int bMenuKeyFromGamepad = 0; // Added: the device that pressed the menu key
     int bSchemeToggleBound = JonesMain_aToggleMenuKeyIds[0] != 0;
     for ( size_t i = 0; i < STD_ARRAYLEN(JonesMain_aToggleMenuKeyIds) && JonesMain_aToggleMenuKeyIds[i]; ++i ) // Fixed: Added bounds check for i < STD_ARRAYLEN(JonesMain_aToggleMenuKeyIds)
     {
@@ -1516,6 +1517,7 @@ void JonesMain_ProcessMenu(void)
             && stdControl_ReadKey(JonesMain_aToggleMenuKeyIds[i], &numPressed) )
         {
             bMenuKeyPressed = 1;
+            bMenuKeyFromGamepad = STDCONTROL_ISJOYSTICKCID(JonesMain_aToggleMenuKeyIds[i]);
             break;
         }
     }
@@ -1528,15 +1530,27 @@ void JonesMain_ProcessMenu(void)
     {
         // Altered: the active control scheme binds no toggle-menu action, so keep Tab and the
         // gamepad Back button as a fallback (M7.13's stopgap).
-        bMenuKeyPressed |= stdControl_ReadKey(STDKEY_TAB, &numPressed);
-        bMenuKeyPressed |= JonesMain_ReadGamepadButton(6); // Back
+        if ( stdControl_ReadKey(STDKEY_TAB, &numPressed) )
+        {
+            bMenuKeyPressed = 1;
+            bMenuKeyFromGamepad = 0;
+        }
+        if ( JonesMain_ReadGamepadButton(6) ) // Back
+        {
+            bMenuKeyPressed = 1;
+            bMenuKeyFromGamepad = 1;
+        }
     }
 
     // Added: in the Modern style the gamepad's B button closes an open inventory, as its prompts
     // show. It never opens it: B is a game control (roll) while the inventory is closed.
     if ( jonesCog_g_bMenuVisible && sithControl_IsModernGamepadStyle() )
     {
-        bMenuKeyPressed |= JonesMain_ReadGamepadButton(1); // B
+        if ( JonesMain_ReadGamepadButton(1) ) // B
+        {
+            bMenuKeyPressed = 1;
+            bMenuKeyFromGamepad = 1;
+        }
     }
 
     int bPauseKeyPressed = stdControl_ReadKey(STDKEY_ESCAPE, &numPressed);
@@ -1569,7 +1583,7 @@ void JonesMain_ProcessMenu(void)
         }
         else
         {
-            JonesHud_ToggleMenu();
+            JonesHud_ToggleMenuFromDevice(bMenuKeyFromGamepad != 0);
             JonesMain_bMenuToggled = true;
         }
     }

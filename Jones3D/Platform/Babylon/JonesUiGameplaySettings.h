@@ -33,6 +33,7 @@ struct JonesUiGameplayValues
     std::size_t dpadDisplay = 1; // ui.hud.dpadDisplay: 0 off, 1 fade, 2 always
     bool bWeaponWheel = false;
     bool bWeaponWheelSlowMotion = false;
+    bool bNewInventory = false; // Added: the new inventory row setting
     bool bQuickWhip = false;
     bool bEasierMoves = false;
     bool bFireFlash = false;
@@ -56,6 +57,7 @@ struct JonesUiGameplayLayout
     std::size_t dpadDisplay = 0; // the D-pad display row
     std::size_t weaponWheel = 0;
     std::size_t weaponWheelSlowMotion = 0;
+    std::size_t newInventory = 0; // Added: the New inventory row, below the wheel rows
     std::size_t quickWhip = 0;
     std::size_t easierMoves = 0;
     std::size_t fireFlash = 0;

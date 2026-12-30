@@ -4,6 +4,7 @@
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Main/jonesString.h>
 #include <Jones3D/Platform/Babylon/JonesUiAssets.h>
+#include <Jones3D/Platform/Babylon/JonesUiNavigation.h>
 #include <Jones3D/Platform/Babylon/JonesUiSkin.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
 
@@ -277,6 +278,8 @@ JonesUiContext* JonesUiContext_Acquire()
     JonesUiText_ApplyConfig();
 
     pState->pUi = std::make_unique<babylon::ui::Ui>(pState->painter, *pContext->pCvars);
+    // Added: hover focus in both profiles and WASD in the Modern keyboard style.
+    static_cast<void>(JonesUiNavigation_Apply(*pState->pUi));
     if ( !pState->pUi->setSkin(JonesUiSkin_Create(pState->titleFont, pState->rowFont,
             &pState->painter, pState->promptFont)) )
     {

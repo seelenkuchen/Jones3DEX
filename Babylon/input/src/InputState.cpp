@@ -117,6 +117,8 @@ namespace
             {
                 m_wheelX += moved.dx;
                 m_wheelY += moved.dy;
+                m_wheelTravelX += moved.dx;
+                m_wheelTravelY += moved.dy;
             },
             [this](const platform::GamepadConnected& connected)
             {
@@ -246,6 +248,16 @@ namespace
     double InputState::mouseTravelY() const
     {
         return m_mouseTravelY;
+    }
+
+    double InputState::wheelTravelX() const
+    {
+        return m_wheelTravelX;
+    }
+
+    double InputState::wheelTravelY() const
+    {
+        return m_wheelTravelY;
     }
 
     float InputState::wheelX() const

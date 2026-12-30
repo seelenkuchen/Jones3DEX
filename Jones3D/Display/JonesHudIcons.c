@@ -1,6 +1,9 @@
 // Added: makes the flat item icons from the HUD menu item models.
 #include "JonesHudIcons.h"
 #include "JonesHud.h"
+#include "JonesHudIconsRow.h"
+#include "JonesHudIconsLayout.h"
+#include "JonesItemRowGame.h"
 
 #include <Jones3D/Display/JonesHudIconImage.h>
 #include <Jones3D/types.h>
@@ -25,11 +28,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#define JONESHUDICONS_NUM 18
-#define JONESHUDICONS_COLUMNS 6u
-#define JONESHUDICONS_ROWS 3u
-#define JONESHUDICONS_ATTEMPTS 64
-#define JONESHUDICONS_RADIUS_ATTEMPTS 32u
 
 typedef struct sJonesHudIconsType
 {
@@ -59,18 +57,10 @@ static const JonesHudIconsType JonesHudIcons_aTypes[JONESHUDICONS_NUM] = {
     { 46,                    JONESHUD_MENU_HEALTH_POISONKIT },
 };
 
-// Added: the trial grid at 4:3: scale factor 2.6 over a 0.02 unit cell gives the 6 x 3 layout
-// around the HUD camera's view. Cells are projected from their plane corners so they tile, and
-// one model radius, shrunk from 0.95 of the cell half-size until every model cube projects
-// inside its own cell, scales all the models.
-static const float JonesHudIcons_kLayoutScale = 2.6f;
-static const float JonesHudIcons_kBaseSpacing = 0.02f;
-static const float JonesHudIcons_kBaseX       = -0.05f;
-static const float JonesHudIcons_kBaseY       = 0.01f;
-static const float JonesHudIcons_kBaseZ       = 0.03f;
-
 static JonesHudIconImage JonesHudIcons_aImages[JONESHUDICONS_NUM];
+static JonesHudIconsRowSet JonesHudIcons_rowSet;
 static bool JonesHudIcons_bRequested = false;
+static bool JonesHudIcons_bRowRequested = false;
 static bool JonesHudIcons_bHaveSet   = false;
 static bool JonesHudIcons_bFailed    = false;
 static uint32_t JonesHudIcons_generation = 0;
@@ -81,6 +71,7 @@ static void JonesHudIcons_DropImages(void)
     {
         JonesHudIconImage_Free(&JonesHudIcons_aImages[i]);
     }
+    JonesHudIconsRow_Clear(&JonesHudIcons_rowSet);
     if ( JonesHudIcons_bHaveSet )
     {
         JonesHudIcons_bHaveSet = false;
@@ -100,240 +91,20 @@ static const JonesHudIconsType* JonesHudIcons_FindType(int inventoryId)
     return NULL;
 }
 
-// Added: projects the four corners of a cell in the plane y = centerY and gives its half-open
-// pixel rectangle. The plane rectangles tile on the screen; false when a corner is behind the
-// HUD camera or off the screen.
-static bool JonesHudIcons_ProjectCell(const rdCamera* pHudCamera, float centerX, float centerY,
-    float centerZ, float halfSize, uint32_t width, uint32_t height, uint32_t aRect[4])
-{
-    float minX = 0.0f;
-    float maxX = 0.0f;
-    float minY = 0.0f;
-    float maxY = 0.0f;
-    bool bFirst = true;
-
-    for ( size_t corner = 0; corner < 4u; ++corner )
-    {
-        rdVector3 point;
-        point.x = centerX + ((corner & 1u) ? halfSize : -halfSize);
-        point.y = centerY;
-        point.z = centerZ + ((corner & 2u) ? halfSize : -halfSize);
-
-        rdVector3 view;
-        rdMatrix_TransformPoint34(&view, &point, &pHudCamera->viewMatrix);
-        if ( view.y <= 0.0f )
-        {
-            return false;
-        }
-
-        rdVector3 screen;
-        pHudCamera->pfProject(&screen, &view);
-        if ( screen.x < 0.0f || screen.y < 0.0f
-            || screen.x > (float)width || screen.y > (float)height )
-        {
-            return false;
-        }
-
-        if ( bFirst )
-        {
-            minX = maxX = screen.x;
-            minY = maxY = screen.y;
-            bFirst = false;
-        }
-        else
-        {
-            if ( screen.x < minX )
-            {
-                minX = screen.x;
-            }
-            if ( screen.x > maxX )
-            {
-                maxX = screen.x;
-            }
-            if ( screen.y < minY )
-            {
-                minY = screen.y;
-            }
-            if ( screen.y > maxY )
-            {
-                maxY = screen.y;
-            }
-        }
-    }
-
-    if ( bFirst )
-    {
-        return false;
-    }
-
-    // Half-open pixel rectangles with floor boundaries; the tiling plane cells share no pixel.
-    const int32_t x0 = (int32_t)floorf(minX);
-    const int32_t y0 = (int32_t)floorf(minY);
-    const int32_t x1 = (int32_t)floorf(maxX);
-    const int32_t y1 = (int32_t)floorf(maxY);
-    if ( x0 < 0 || y0 < 0 || x1 <= x0 || y1 <= y0
-        || x1 > (int32_t)width || y1 > (int32_t)height )
-    {
-        return false;
-    }
-
-    aRect[0] = (uint32_t)x0;
-    aRect[1] = (uint32_t)y0;
-    aRect[2] = (uint32_t)(x1 - x0);
-    aRect[3] = (uint32_t)(y1 - y0);
-    return true;
-}
-
-// Added: true when every cube of this half-size around each cell's centre is in front of the HUD
-// camera and projects inside that cell's pixel rectangle.
-static bool JonesHudIcons_CubeFits(const rdCamera* pHudCamera,
-    const float aCenters[JONESHUDICONS_NUM][3], const uint32_t aRects[JONESHUDICONS_NUM][4],
-    float halfSize)
+static const JonesHudIconsType* JonesHudIcons_FindTypeByMenu(int menuId)
 {
     for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
     {
-        float minX = 0.0f;
-        float maxX = 0.0f;
-        float minY = 0.0f;
-        float maxY = 0.0f;
-        bool bFirst = true;
-        for ( size_t corner = 0; corner < 8u; ++corner )
+        if ( JonesHudIcons_aTypes[i].menuId == menuId )
         {
-            rdVector3 point;
-            point.x = aCenters[i][0] + ((corner & 1u) ? halfSize : -halfSize);
-            point.y = aCenters[i][1] + ((corner & 2u) ? halfSize : -halfSize);
-            point.z = aCenters[i][2] + ((corner & 4u) ? halfSize : -halfSize);
-
-            rdVector3 view;
-            rdMatrix_TransformPoint34(&view, &point, &pHudCamera->viewMatrix);
-            if ( view.y <= 0.0f )
-            {
-                return false;
-            }
-
-            rdVector3 screen;
-            pHudCamera->pfProject(&screen, &view);
-            if ( bFirst )
-            {
-                minX = maxX = screen.x;
-                minY = maxY = screen.y;
-                bFirst = false;
-            }
-            else
-            {
-                if ( screen.x < minX )
-                {
-                    minX = screen.x;
-                }
-                if ( screen.x > maxX )
-                {
-                    maxX = screen.x;
-                }
-                if ( screen.y < minY )
-                {
-                    minY = screen.y;
-                }
-                if ( screen.y > maxY )
-                {
-                    maxY = screen.y;
-                }
-            }
-        }
-
-        if ( bFirst )
-        {
-            return false;
-        }
-
-        const float left   = (float)aRects[i][0];
-        const float top    = (float)aRects[i][1];
-        const float right  = left + (float)aRects[i][2];
-        const float bottom = top + (float)aRects[i][3];
-        if ( minX < left || maxX > right || minY < top || maxY > bottom )
-        {
-            return false;
+            return &JonesHudIcons_aTypes[i];
         }
     }
-
-    return true;
+    return NULL;
 }
 
-static bool JonesHudIcons_ComputeLayout(const rdCamera* pHudCamera, uint32_t width, uint32_t height,
-    float aCenters[JONESHUDICONS_NUM][3], uint32_t aRects[JONESHUDICONS_NUM][4],
-    float* pOutRadius)
-{
-    const float spacing     = JonesHudIcons_kBaseSpacing * JonesHudIcons_kLayoutScale;
-    const float startX      = JonesHudIcons_kBaseX * JonesHudIcons_kLayoutScale;
-    const float startZ      = JonesHudIcons_kBaseZ * JonesHudIcons_kLayoutScale;
-    const float minBaseX    = startX;
-    const float maxBaseX    = startX + spacing * (float)(JONESHUDICONS_COLUMNS - 1u);
-    const float minBaseZ    = startZ - spacing * (float)(JONESHUDICONS_ROWS - 1u);
-    const float maxBaseZ    = startZ;
-    const float centerX     = 0.5f * (minBaseX + maxBaseX);
-    const float centerZ     = 0.5f * (minBaseZ + maxBaseZ);
-    const float centerY     = JonesHudIcons_kBaseY;
-
-    float shrink  = 1.0f;
-    float halfSize = 0.0f;
-    bool bCellsFit = false;
-    for ( size_t attempt = 0; attempt < JONESHUDICONS_ATTEMPTS; ++attempt )
-    {
-        halfSize = 0.5f * spacing * shrink;
-        bool bFit = true;
-        for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
-        {
-            const uint32_t column = (uint32_t)i % JONESHUDICONS_COLUMNS;
-            const uint32_t row    = (uint32_t)i / JONESHUDICONS_COLUMNS;
-            const float baseX = startX + spacing * (float)column;
-            const float baseZ = startZ - spacing * (float)row;
-            const float x     = centerX + shrink * (baseX - centerX);
-            const float z     = centerZ + shrink * (baseZ - centerZ);
-
-            if ( !JonesHudIcons_ProjectCell(pHudCamera, x, centerY, z, halfSize, width, height,
-                    aRects[i]) )
-            {
-                bFit = false;
-                break;
-            }
-
-            aCenters[i][0] = x;
-            aCenters[i][1] = centerY;
-            aCenters[i][2] = z;
-        }
-
-        if ( bFit )
-        {
-            bCellsFit = true;
-            break;
-        }
-
-        shrink *= 0.9f;
-    }
-
-    if ( !bCellsFit )
-    {
-        return false;
-    }
-
-    float radius = 0.95f * halfSize;
-    for ( size_t attempt = 0; attempt < JONESHUDICONS_RADIUS_ATTEMPTS; ++attempt )
-    {
-        if ( radius <= 0.0f )
-        {
-            return false;
-        }
-        if ( JonesHudIcons_CubeFits(pHudCamera, aCenters, aRects, radius) )
-        {
-            *pOutRadius = radius;
-            return true;
-        }
-        radius *= 0.95f;
-    }
-
-    return false;
-}
-
-static void JonesHudIcons_LogOmitted(const bool aOmitted[JONESHUDICONS_NUM])
+static void JonesHudIcons_LogOmitted(const bool aOmitted[JONESHUDICONS_NUM],
+    const int aInventoryIds[JONESHUDICONS_NUM])
 {
     char aIds[128];
     size_t len = 0;
@@ -345,7 +116,7 @@ static void JonesHudIcons_LogOmitted(const bool aOmitted[JONESHUDICONS_NUM])
             continue;
         }
         const int written = snprintf(aIds + len, sizeof(aIds) - len, "%s%d",
-            len ? ", " : "", JonesHudIcons_aTypes[i].inventoryId);
+            len ? ", " : "", aInventoryIds[i]);
         if ( written < 0 )
         {
             break;
@@ -363,10 +134,13 @@ static void JonesHudIcons_LogOmitted(const bool aOmitted[JONESHUDICONS_NUM])
 }
 
 static bool JonesHudIcons_Bake(const rdCamera* pHudCamera, const rdMatrix34* pHudMatrix,
-    rdThing* const aIcons[JONESHUDICONS_NUM], const bool aAvailable[JONESHUDICONS_NUM],
-    const rdVector3 aPyrs[JONESHUDICONS_NUM], bool* pbLogged)
+    rdThing* const aIcons[JONESHUDICONS_NUM], const bool aActive[JONESHUDICONS_NUM],
+    const bool aAvailable[JONESHUDICONS_NUM], const rdVector3 aPyrs[JONESHUDICONS_NUM],
+    const int aInventoryIds[JONESHUDICONS_NUM],
+    JonesHudIconImage aOutCropped[JONESHUDICONS_NUM], bool* pbLogged)
 {
     *pbLogged = false;
+    memset(aOutCropped, 0, sizeof(*aOutCropped) * JONESHUDICONS_NUM);
 
     uint32_t width  = 0;
     uint32_t height = 0;
@@ -395,7 +169,7 @@ static bool JonesHudIcons_Bake(const rdCamera* pHudCamera, const rdMatrix34* pHu
     float aCenters[JONESHUDICONS_NUM][3];
     uint32_t aRects[JONESHUDICONS_NUM][4];
     float radius = 0.0f;
-    const bool bLayout = JonesHudIcons_ComputeLayout(pHudCamera, width, height, aCenters,
+    const bool bLayout = JonesHudIconsLayout_Compute(pHudCamera, width, height, aCenters,
         aRects, &radius);
 
     // Restore the camera state the projection pass borrowed, then make the frame normally.
@@ -449,7 +223,7 @@ static bool JonesHudIcons_Bake(const rdCamera* pHudCamera, const rdMatrix34* pHu
 
         for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
         {
-            if ( !aAvailable[i] || !aIcons[i] || !aIcons[i]->data.pModel3 )
+            if ( !aActive[i] || !aAvailable[i] || !aIcons[i] || !aIcons[i]->data.pModel3 )
             {
                 continue;
             }
@@ -521,16 +295,20 @@ static bool JonesHudIcons_Bake(const rdCamera* pHudCamera, const rdMatrix34* pHu
             sheet.height  = height;
             sheet.pPixels = pPixels;
 
-            JonesHudIconImage aCropped[JONESHUDICONS_NUM];
-            memset(aCropped, 0, sizeof(aCropped));
             bool aOmitted[JONESHUDICONS_NUM];
             memset(aOmitted, 0, sizeof(aOmitted));
+            size_t numActive   = 0;
             size_t numProduced = 0;
             for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
             {
+                if ( !aActive[i] )
+                {
+                    continue;
+                }
+                ++numActive;
                 if ( aAvailable[i]
                     && JonesHudIconImage_Crop(&sheet, aRects[i][0], aRects[i][1], aRects[i][2],
-                        aRects[i][3], &aCropped[i]) )
+                        aRects[i][3], &aOutCropped[i]) )
                 {
                     ++numProduced;
                 }
@@ -542,30 +320,17 @@ static bool JonesHudIcons_Bake(const rdCamera* pHudCamera, const rdMatrix34* pHu
 
             if ( numProduced > 0 )
             {
-                for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
+                if ( numProduced < numActive )
                 {
-                    JonesHudIconImage_Free(&JonesHudIcons_aImages[i]);
-                    JonesHudIcons_aImages[i] = aCropped[i];
-                    memset(&aCropped[i], 0, sizeof(aCropped[i]));
-                }
-                JonesHudIcons_bHaveSet = true;
-                ++JonesHudIcons_generation;
-                if ( numProduced < JONESHUDICONS_NUM )
-                {
-                    JonesHudIcons_LogOmitted(aOmitted);
+                    JonesHudIcons_LogOmitted(aOmitted, aInventoryIds);
                     *pbLogged = true;
                 }
                 bResult = true;
             }
             else
             {
-                JonesHudIcons_LogOmitted(aOmitted);
+                JonesHudIcons_LogOmitted(aOmitted, aInventoryIds);
                 *pbLogged = true;
-            }
-
-            for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
-            {
-                JonesHudIconImage_Free(&aCropped[i]);
             }
         }
     }
@@ -603,9 +368,33 @@ void JonesHudIcons_Request(void)
     JonesHudIcons_bRequested = true;
 }
 
+void JonesHudIcons_RequestRow(void)
+{
+    JonesHudIcons_bRowRequested = true;
+}
+
+static size_t JonesHudIcons_TransferBaseline(JonesHudIconImage aCropped[JONESHUDICONS_NUM])
+{
+    size_t numProduced = 0;
+    for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
+    {
+        if ( aCropped[i].pPixels && aCropped[i].width > 0u && aCropped[i].height > 0u )
+        {
+            ++numProduced;
+        }
+        JonesHudIconImage_Free(&JonesHudIcons_aImages[i]);
+        JonesHudIcons_aImages[i] = aCropped[i];
+        memset(&aCropped[i], 0, sizeof(aCropped[i]));
+    }
+    return numProduced;
+}
+
 void JonesHudIcons_Update(void)
 {
-    if ( !JonesHudIcons_bRequested || JonesHudIcons_bHaveSet || JonesHudIcons_bFailed )
+    const bool bRowRequested = JonesHudIcons_bRowRequested;
+    JonesHudIcons_bRowRequested = false;
+
+    if ( !JonesHudIcons_bRequested || JonesHudIcons_bFailed )
     {
         return;
     }
@@ -622,41 +411,202 @@ void JonesHudIcons_Update(void)
         return;
     }
 
-    rdThing* aIcons[JONESHUDICONS_NUM];
-    rdVector3 aPyrs[JONESHUDICONS_NUM];
-    bool aAvailable[JONESHUDICONS_NUM];
-    memset(aIcons, 0, sizeof(aIcons));
-    memset(aPyrs, 0, sizeof(aPyrs));
-    memset(aAvailable, 0, sizeof(aAvailable));
-    size_t numAvailable = 0;
-    for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
+    if ( !JonesHudIcons_bHaveSet )
     {
-        rdThing* pIcon = NULL;
-        rdVector3 pyr  = { 0 };
-        if ( JonesHud_GetMenuItemIcon(JonesHudIcons_aTypes[i].menuId, &pIcon, &pyr)
-            && pIcon && pIcon->data.pModel3 && pIcon->data.pModel3->size > 0.0f )
+        rdThing* aIcons[JONESHUDICONS_NUM];
+        rdVector3 aPyrs[JONESHUDICONS_NUM];
+        bool aActive[JONESHUDICONS_NUM];
+        bool aAvailable[JONESHUDICONS_NUM];
+        int aInventoryIds[JONESHUDICONS_NUM];
+        memset(aIcons, 0, sizeof(aIcons));
+        memset(aPyrs, 0, sizeof(aPyrs));
+        memset(aAvailable, 0, sizeof(aAvailable));
+        for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
         {
-            aIcons[i]     = pIcon;
-            aPyrs[i]      = pyr;
-            aAvailable[i] = true;
-            ++numAvailable;
+            aActive[i]       = true;
+            aInventoryIds[i] = JonesHudIcons_aTypes[i].inventoryId;
         }
+
+        size_t numAvailable = 0;
+        for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
+        {
+            rdThing* pIcon = NULL;
+            rdVector3 pyr  = { 0 };
+            if ( JonesHud_GetMenuItemIcon(JonesHudIcons_aTypes[i].menuId, &pIcon, &pyr)
+                && pIcon && pIcon->data.pModel3 && pIcon->data.pModel3->size > 0.0f )
+            {
+                aIcons[i]     = pIcon;
+                aPyrs[i]      = pyr;
+                aAvailable[i] = true;
+                ++numAvailable;
+            }
+        }
+
+        // Added: wait while no item at all can be drawn; one missing item does not stop the rest.
+        if ( numAvailable == 0 )
+        {
+            return;
+        }
+
+        bool bLogged = false;
+        JonesHudIconImage aCropped[JONESHUDICONS_NUM];
+        if ( !JonesHudIcons_Bake(pHudCamera, &hudMatrix, aIcons, aActive, aAvailable, aPyrs,
+                aInventoryIds, aCropped, &bLogged) )
+        {
+            for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
+            {
+                JonesHudIconImage_Free(&aCropped[i]);
+            }
+            JonesHudIcons_bFailed = true;
+            if ( !bLogged )
+            {
+                STDLOG_ERROR("JonesHudIcons: could not make the item icon images.\n");
+            }
+            return;
+        }
+
+        if ( JonesHudIcons_TransferBaseline(aCropped) > 0 )
+        {
+            JonesHudIcons_bHaveSet = true;
+            ++JonesHudIcons_generation;
+        }
+        return;
     }
 
-    // Added: wait while no item at all can be drawn; one missing item does not stop the rest.
-    if ( numAvailable == 0 )
+    if ( !bRowRequested )
     {
         return;
     }
 
-    bool bLogged = false;
-    if ( !JonesHudIcons_Bake(pHudCamera, &hudMatrix, aIcons, aAvailable, aPyrs, &bLogged) )
+    // Added: keep the carried row items' extra icons in step with the player's inventory.
+    JonesItemRowItem aCarried[JONESITEMROW_MAX_ITEMS];
+    size_t numCarried = JonesItemRowGame_CollectCarried(aCarried,
+        JONESITEMROW_MAX_ITEMS);
+    if ( numCarried > JONESITEMROW_MAX_ITEMS )
     {
-        JonesHudIcons_bFailed = true;
+        numCarried = JONESITEMROW_MAX_ITEMS;
+    }
+
+    JonesItemRowItem aWanted[JONESHUDICONSROW_MAX_ENTRIES];
+    size_t numWanted = 0;
+    for ( size_t i = 0; i < numCarried; ++i )
+    {
+        // Items already in the fixed set keep their byte-identical image.
+        if ( JonesHudIcons_FindTypeByMenu(aCarried[i].menuId) )
+        {
+            continue;
+        }
+        aWanted[numWanted++] = aCarried[i];
+    }
+
+    // Added: the treasure chest picture is always requested with the row pictures, even with
+    // no money or treasure; it is not an item of the row.
+    if ( numWanted < JONESHUDICONSROW_MAX_ENTRIES )
+    {
+        JonesItemRowItem chest;
+        memset(&chest, 0, sizeof(chest));
+        chest.menuId      = JONESHUD_MENU_TREASURE_CHEST;
+        chest.inventoryId = -1;
+        aWanted[numWanted++] = chest;
+    }
+
+    if ( JonesHudIconsRow_Sync(&JonesHudIcons_rowSet, aWanted, numWanted) )
+    {
+        ++JonesHudIcons_generation;
+    }
+
+    size_t aPassEntries[JONESHUDICONS_NUM];
+    const size_t numPass = JonesHudIconsRow_SelectPending(&JonesHudIcons_rowSet,
+        aPassEntries, JONESHUDICONS_NUM);
+    if ( numPass == 0 )
+    {
+        return;
+    }
+
+    rdThing* aIcons[JONESHUDICONS_NUM];
+    rdVector3 aPyrs[JONESHUDICONS_NUM];
+    bool aActive[JONESHUDICONS_NUM];
+    bool aAvailable[JONESHUDICONS_NUM];
+    int aInventoryIds[JONESHUDICONS_NUM];
+    memset(aIcons, 0, sizeof(aIcons));
+    memset(aPyrs, 0, sizeof(aPyrs));
+    memset(aActive, 0, sizeof(aActive));
+    memset(aAvailable, 0, sizeof(aAvailable));
+    memset(aInventoryIds, 0, sizeof(aInventoryIds));
+
+    size_t numAvailable = 0;
+    for ( size_t slot = 0; slot < numPass; ++slot )
+    {
+        JonesHudIconsRowEntry* pEntry = JonesHudIconsRow_Get(&JonesHudIcons_rowSet,
+            aPassEntries[slot]);
+        aActive[slot]       = true;
+        aInventoryIds[slot] = pEntry->inventoryId;
+
+        rdThing* pIcon = NULL;
+        rdVector3 pyr  = { 0 };
+        if ( JonesHud_GetMenuItemIcon(pEntry->menuId, &pIcon, &pyr)
+            && pIcon && pIcon->data.pModel3 && pIcon->data.pModel3->size > 0.0f )
+        {
+            aIcons[slot]     = pIcon;
+            aPyrs[slot]      = pyr;
+            aAvailable[slot] = true;
+            ++numAvailable;
+        }
+    }
+
+    if ( numAvailable == 0 )
+    {
+        bool aOmitted[JONESHUDICONS_NUM];
+        memset(aOmitted, 0, sizeof(aOmitted));
+        for ( size_t slot = 0; slot < numPass; ++slot )
+        {
+            aOmitted[slot] = true;
+            JonesHudIconsRow_MarkOmitted(&JonesHudIcons_rowSet, aPassEntries[slot]);
+        }
+        JonesHudIcons_LogOmitted(aOmitted, aInventoryIds);
+        return;
+    }
+
+    bool bLogged = false;
+    JonesHudIconImage aCropped[JONESHUDICONS_NUM];
+    if ( !JonesHudIcons_Bake(pHudCamera, &hudMatrix, aIcons, aActive, aAvailable, aPyrs,
+            aInventoryIds, aCropped, &bLogged) )
+    {
+        for ( size_t slot = 0; slot < numPass; ++slot )
+        {
+            JonesHudIconsRow_MarkOmitted(&JonesHudIcons_rowSet, aPassEntries[slot]);
+        }
+        for ( size_t i = 0; i < JONESHUDICONS_NUM; ++i )
+        {
+            JonesHudIconImage_Free(&aCropped[i]);
+        }
         if ( !bLogged )
         {
             STDLOG_ERROR("JonesHudIcons: could not make the item icon images.\n");
         }
+        return;
+    }
+
+    bool bAnyImage = false;
+    for ( size_t slot = 0; slot < numPass; ++slot )
+    {
+        const size_t entryIndex = aPassEntries[slot];
+        if ( aCropped[slot].pPixels && aCropped[slot].width > 0u
+            && aCropped[slot].height > 0u )
+        {
+            JonesHudIconsRow_SetImage(&JonesHudIcons_rowSet, entryIndex,
+                &aCropped[slot]);
+            bAnyImage = true;
+        }
+        else
+        {
+            JonesHudIconsRow_MarkOmitted(&JonesHudIcons_rowSet, entryIndex);
+        }
+        JonesHudIconImage_Free(&aCropped[slot]);
+    }
+    if ( bAnyImage )
+    {
+        ++JonesHudIcons_generation;
     }
 }
 
@@ -674,18 +624,40 @@ const JonesHudIconImage* JonesHudIcons_Get(int inventoryId)
     }
 
     const JonesHudIconsType* pType = JonesHudIcons_FindType(inventoryId);
-    if ( !pType )
+    if ( pType )
+    {
+        const size_t index = (size_t)(pType - JonesHudIcons_aTypes);
+        const JonesHudIconImage* pImage = &JonesHudIcons_aImages[index];
+        if ( !pImage->pPixels || pImage->width == 0u || pImage->height == 0u )
+        {
+            return NULL;
+        }
+        return pImage;
+    }
+
+    return JonesHudIconsRow_GetImageByInventory(&JonesHudIcons_rowSet, inventoryId);
+}
+
+const JonesHudIconImage* JonesHudIcons_GetByMenuId(int menuId)
+{
+    if ( !JonesHudIcons_bHaveSet )
     {
         return NULL;
     }
 
-    const size_t index = (size_t)(pType - JonesHudIcons_aTypes);
-    const JonesHudIconImage* pImage = &JonesHudIcons_aImages[index];
-    if ( !pImage->pPixels || pImage->width == 0u || pImage->height == 0u )
+    const JonesHudIconsType* pType = JonesHudIcons_FindTypeByMenu(menuId);
+    if ( pType )
     {
-        return NULL;
+        const size_t index = (size_t)(pType - JonesHudIcons_aTypes);
+        const JonesHudIconImage* pImage = &JonesHudIcons_aImages[index];
+        if ( !pImage->pPixels || pImage->width == 0u || pImage->height == 0u )
+        {
+            return NULL;
+        }
+        return pImage;
     }
-    return pImage;
+
+    return JonesHudIconsRow_GetImageByMenu(&JonesHudIcons_rowSet, menuId);
 }
 
 uint32_t JonesHudIcons_GetGeneration(void)
@@ -697,5 +669,6 @@ void JonesHudIcons_Shutdown(void)
 {
     JonesHudIcons_DropImages();
     JonesHudIcons_bRequested = false;
+    JonesHudIcons_bRowRequested = false;
     JonesHudIcons_bFailed    = false;
 }

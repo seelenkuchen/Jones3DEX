@@ -37,6 +37,16 @@ namespace JonesWeaponWheelCanvas
     inline constexpr float kUsableIconAlpha   = 1.0f;
     inline constexpr float kUnusableIconAlpha = 0.35f;
 
+    // Added: the segment alphas shared by the weapon wheel, the healing page and the inventory
+    // row. Pointed segments use the brighter outline; unusable segments dim their fill.
+    inline constexpr float kSegmentFillAlphaUsable           = 0.55f;
+    inline constexpr float kSegmentFillAlphaUnusable         = 0.28f;
+    inline constexpr float kSegmentPointedFillAlphaUsable    = 0.55f;
+    inline constexpr float kSegmentPointedFillAlphaUnusable  = 0.18f;
+    inline constexpr float kSegmentOutlineAlpha              = 0.25f;
+    inline constexpr float kSegmentPointedOutlineAlphaUsable = 0.9f;
+    inline constexpr float kSegmentPointedOutlineAlphaUnusable = 0.45f;
+
     inline constexpr babylon::ui::Color kBackdropTint{
         0.0f, 0.0f, 0.0f, 0.35f };
     inline constexpr babylon::ui::Color kDiscTint{
@@ -84,18 +94,27 @@ namespace JonesWeaponWheelCanvas
         int shrunkHeight = 0;
     };
 
+    // Added: the fill tint shared by the wheels and the inventory row; the caller sets alpha.
+    inline babylon::ui::Color SegmentFillTint(bool bPointed)
+    {
+        return bPointed ? kPointedFillTint : kDiscTint;
+    }
+
     inline void SegmentAlphas(bool bPointed, bool bUsable, float& fillAlpha,
         float& outlineAlpha)
     {
         if ( bPointed )
         {
-            fillAlpha = bUsable ? 0.55f : 0.18f;
-            outlineAlpha = bUsable ? 0.9f : 0.45f;
+            fillAlpha = bUsable ? kSegmentPointedFillAlphaUsable
+                : kSegmentPointedFillAlphaUnusable;
+            outlineAlpha = bUsable ? kSegmentPointedOutlineAlphaUsable
+                : kSegmentPointedOutlineAlphaUnusable;
         }
         else
         {
-            fillAlpha = bUsable ? 0.55f : 0.28f;
-            outlineAlpha = 0.25f;
+            fillAlpha = bUsable ? kSegmentFillAlphaUsable
+                : kSegmentFillAlphaUnusable;
+            outlineAlpha = kSegmentOutlineAlpha;
         }
     }
 
@@ -120,9 +139,12 @@ namespace JonesWeaponWheelCanvas
         float stepDegrees, int kind);
 
     // Added: loads the fixed name and count fonts once and the shrunk name font for pName when
-    // the name does not fit in one line. Called from Prepare only.
+    // the name does not fit in one line. Called from Prepare only. The defaults are the wheel's
+    // centre disc width and font sizes; the new inventory row passes its smaller sizes.
     void PrepareCentreFonts(JonesHudWidgetFrame& frame, CentreTextCache& cache,
-        const char* pName);
+        const char* pName, float maxWidth = JonesWeaponWheelLayout::kNameWidth,
+        float nameSize = JonesWeaponWheelLayout::kNameSize,
+        float countSize = JonesWeaponWheelLayout::kCountSize);
 
     // Added: draws the centred item name (one or two lines, shrunk when needed) with the optional
     // count line below it. Caller resolves the name and builds the count text.

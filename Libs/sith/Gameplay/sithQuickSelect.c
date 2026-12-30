@@ -21,6 +21,12 @@ static bool sithQuickSelect_IsPoisoned(const SithThing* pThing)
     return (pThing->thingInfo.actorInfo.flags & SITH_AF_POISONED) != 0;
 }
 
+// Added: the twelve weapons of the weapon wheel sit in one contiguous id range.
+static bool sithQuickSelect_IsWheelWeapon(SithWeaponId weaponID)
+{
+    return weaponID >= SITHWEAPON_FISTS && weaponID <= SITHWEAPON_SATCHEL;
+}
+
 bool J3DAPI sithQuickSelect_CarriesHealthItem(SithThing* pThing, int itemId)
 {
     if ( !sithQuickSelect_IsPlayerThing(pThing)
@@ -158,6 +164,29 @@ SithWeaponId J3DAPI sithQuickSelect_GetWeaponInHand(const SithThing* pThing)
     }
 
     return (SithWeaponId)pWeaponInfo->curWeaponID;
+}
+
+// Added: the weapon a tap of the draw/holster key draws, the SITHCONTROL_WEAPONTOGGLE rule:
+// the wheel weapon in hand, else the machete under water, else the last player weapon.
+SithWeaponId J3DAPI sithQuickSelect_GetDrawWeapon(const SithThing* pThing)
+{
+    if ( !sithQuickSelect_IsPlayerThing(pThing) )
+    {
+        return SITHWEAPON_NO_WEAPON;
+    }
+
+    const SithWeaponId inHand = sithQuickSelect_GetWeaponInHand(pThing);
+    if ( sithQuickSelect_IsWheelWeapon(inHand) )
+    {
+        return inHand;
+    }
+
+    if ( (pThing->flags & SITH_TF_SUBMERGED) != 0 )
+    {
+        return SITHWEAPON_MACHETE;
+    }
+
+    return sithWeapon_GetLastWeapon();
 }
 
 bool J3DAPI sithQuickSelect_IsLighterInHand(const SithThing* pThing)

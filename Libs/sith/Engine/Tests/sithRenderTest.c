@@ -9,7 +9,9 @@
 #include <rdroid/Math/rdMatrix.h>
 #include <rdroid/Math/rdVector.h>
 #include <sith/Engine/sithRender.h>
+#include <sith/Gameplay/sithTime.h>
 #include <sith/World/sithWorld.h>
+#include <std/General/stdEffect.h>
 #include <std/General/stdMemory.h>
 
 #include <math.h>
@@ -184,16 +186,61 @@ TEST_SETUP(sithRender)
     sithRenderTest_world.numVertices = SITHRENDERTEST_NUMVERTS;
 
     rdSetPerPixelLighting(true);
+    sithRender_SetPauseFadeEnabled(true);
+    sithTime_g_bPaused = 0;
+    stdEffect_Reset();
 }
 
 TEST_TEAR_DOWN(sithRender)
 {
+    sithRender_SetPauseFadeEnabled(true);
+    sithTime_g_bPaused = 0;
+    stdEffect_Reset();
     sithRender_FreeSmoothNormalsForTest();
 
     rdSetPerPixelLighting(sithRenderTest_bSavedPerPixelLighting);
     sithWorld_g_pCurrentWorld = sithRenderTest_pSavedWorld;
     sith_g_pHS                = sithRenderTest_pSavedSithHS;
     std_g_pHS                 = sithRenderTest_pSavedStdHS;
+}
+
+TEST(sithRender, PauseFadeIsOnByDefaultWhilePaused)
+{
+    sithRender_SetPauseFadeEnabled(false);
+    sithRender_ResetGlobals();
+    sithTime_g_bPaused = 1;
+    stdEffect_Reset();
+
+    sithRender_ApplyPauseFadeForTest();
+
+    const tStdFadeFactor* pFade = stdEffect_GetFadeFactor();
+    TEST_ASSERT_EQUAL_INT(1, pFade->bEnabled);
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, pFade->factor);
+}
+
+TEST(sithRender, SwitchedOffPauseFadeLeavesTheSceneUndarkened)
+{
+    sithTime_g_bPaused = 1;
+    sithRender_SetPauseFadeEnabled(false);
+    stdEffect_Reset();
+
+    sithRender_ApplyPauseFadeForTest();
+
+    const tStdFadeFactor* pFade = stdEffect_GetFadeFactor();
+    TEST_ASSERT_EQUAL_INT(0, pFade->bEnabled);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, pFade->factor);
+}
+
+TEST(sithRender, RunningSceneNeverAppliesThePauseFade)
+{
+    sithTime_g_bPaused = 0;
+    stdEffect_Reset();
+
+    sithRender_ApplyPauseFadeForTest();
+
+    const tStdFadeFactor* pFade = stdEffect_GetFadeFactor();
+    TEST_ASSERT_EQUAL_INT(0, pFade->bEnabled);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, pFade->factor);
 }
 
 TEST(sithRender, AFlatQuadSplitInTwoSurfacesKeepsTheFaceNormal)

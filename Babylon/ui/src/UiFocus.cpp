@@ -128,6 +128,102 @@ namespace
         return !slider.cvar.empty() && cvars.getInt(slider.cvar).has_value();
     }
 
+    bool Ui::State::sliderUsesWholeNumbers(const Slider& slider) const
+    {
+        return sliderIsInt(slider)
+            || (slider.cvar.empty() && slider.wholeNumbers);
+    }
+
+    void Ui::State::sliderRange(const Slider& slider, double& low, double& high) const
+    {
+        low = slider.min;
+        high = slider.max;
+        if ( !slider.cvar.empty() )
+        {
+            if ( const cvars::Desc* desc = cvars.desc(slider.cvar) )
+            {
+                if ( desc->min.has_value() )
+                {
+                    low = std::max(low, *desc->min);
+                }
+                if ( desc->max.has_value() )
+                {
+                    high = std::min(high, *desc->max);
+                }
+            }
+        }
+    }
+
+    bool Ui::State::computeSliderChange(const detail::ScreenState& state, std::size_t index,
+        int direction, double& stored, std::int64_t& storedInt, bool& isInt) const
+    {
+        const Slider* slider = detail::get<Slider>(state.screen.widgets[index]);
+        if ( slider == nullptr )
+        {
+            return false;
+        }
+        double low = 0.0;
+        double high = 0.0;
+        sliderRange(*slider, low, high);
+        if ( low > high )
+        {
+            return false;
+        }
+        isInt = sliderUsesWholeNumbers(*slider);
+        const double current = clampDouble(currentSlider(state, index), low, high);
+        stored = current;
+        storedInt = 0;
+
+        if ( isInt )
+        {
+            // An int slider moves in whole steps that are at least one, so
+            // a fractional step such as 0.4 still advances by one instead
+            // of rounding back to the current value. The automatic step is
+            // one hundredth of the effective range, but never below one.
+            const double step = slider->step > 0.0
+                ? slider->step
+                : std::max(1.0, std::round((high - low) / 100.0));
+            const long long delta = std::max(1LL, static_cast<long long>(std::llround(step)));
+            const long long currentInt = static_cast<long long>(std::llround(current));
+            const long long lowInt = static_cast<long long>(std::ceil(low));
+            const long long highInt = static_cast<long long>(std::floor(high));
+            if ( lowInt > highInt )
+            {
+                return false;
+            }
+            const long long target = std::clamp(currentInt
+                + static_cast<long long>(direction) * delta, lowInt, highInt);
+            if ( target == currentInt )
+            {
+                return false;
+            }
+            storedInt = static_cast<std::int64_t>(target);
+            stored = static_cast<double>(storedInt);
+        }
+        else
+        {
+            const double step = slider->step > 0.0
+                ? slider->step
+                : std::max((high - low) / 100.0, 0.000001);
+            stored = clampDouble(current + static_cast<double>(direction) * step,
+                low, high);
+            if ( stored == current )
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool Ui::State::sliderAtEnd(const detail::ScreenState& state, std::size_t index,
+        int direction) const
+    {
+        double stored = 0.0;
+        std::int64_t storedInt = 0;
+        bool isInt = false;
+        return !computeSliderChange(state, index, direction, stored, storedInt, isInt);
+    }
+
     double Ui::State::currentSlider(const detail::ScreenState& state, std::size_t index) const
     {
         const Slider* slider = detail::get<Slider>(state.screen.widgets[index]);
@@ -182,7 +278,8 @@ namespace
         return std::min(selected, choice.options.size() - 1);
     }
 
-    void Ui::State::setFocus(detail::ScreenState& state, std::size_t index)
+    void Ui::State::setFocus(detail::ScreenState& state, std::size_t index,
+        bool scrollIntoView)
     {
         if ( state.focus == index )
         {
@@ -204,7 +301,10 @@ namespace
         }
         if ( index != kNoWidget )
         {
-            ensureFocusVisible(state);
+            if ( scrollIntoView )
+            {
+                ensureFocusVisible(state);
+            }
             if ( skin.focusSound != 0 )
             {
                 events.emplace_back(SoundCue{ skin.focusSound });
@@ -286,75 +386,19 @@ namespace
         }
     }
 
-    void Ui::State::adjustSlider(detail::ScreenState& state, std::size_t index, int direction)
+    bool Ui::State::adjustSlider(detail::ScreenState& state, std::size_t index, int direction)
     {
         Slider* slider = detail::get<Slider>(state.screen.widgets[index]);
         if ( slider == nullptr )
         {
-            return;
+            return false;
         }
-        double low = slider->min;
-        double high = slider->max;
-        if ( !slider->cvar.empty() )
-        {
-            if ( const cvars::Desc* desc = cvars.desc(slider->cvar) )
-            {
-                if ( desc->min.has_value() )
-                {
-                    low = std::max(low, *desc->min);
-                }
-                if ( desc->max.has_value() )
-                {
-                    high = std::min(high, *desc->max);
-                }
-            }
-        }
-        if ( low > high )
-        {
-            return;
-        }
-        const bool isInt = sliderIsInt(*slider);
-        const double current = clampDouble(currentSlider(state, index), low, high);
-        double stored = current;
+        double stored = 0.0;
         std::int64_t storedInt = 0;
-
-        if ( isInt )
+        bool isInt = false;
+        if ( !computeSliderChange(state, index, direction, stored, storedInt, isInt) )
         {
-            // An int slider moves in whole steps that are at least one, so
-            // a fractional step such as 0.4 still advances by one instead
-            // of rounding back to the current value. The automatic step is
-            // one hundredth of the effective range, but never below one.
-            const double step = slider->step > 0.0
-                ? slider->step
-                : std::max(1.0, std::round((high - low) / 100.0));
-            const long long delta = std::max(1LL, static_cast<long long>(std::llround(step)));
-            const long long currentInt = static_cast<long long>(std::llround(current));
-            const long long lowInt = static_cast<long long>(std::ceil(low));
-            const long long highInt = static_cast<long long>(std::floor(high));
-            if ( lowInt > highInt )
-            {
-                return;
-            }
-            const long long target = std::clamp(currentInt
-                + static_cast<long long>(direction) * delta, lowInt, highInt);
-            if ( target == currentInt )
-            {
-                return;
-            }
-            storedInt = static_cast<std::int64_t>(target);
-            stored = static_cast<double>(storedInt);
-        }
-        else
-        {
-            const double step = slider->step > 0.0
-                ? slider->step
-                : std::max((high - low) / 100.0, 0.000001);
-            stored = clampDouble(current + static_cast<double>(direction) * step,
-                low, high);
-            if ( stored == current )
-            {
-                return;
-            }
+            return false;
         }
 
         bool applied = true;
@@ -374,21 +418,22 @@ namespace
             }
             events.emplace_back(ValueChanged{ state.id, index, stored });
         }
+        return applied;
     }
 
-    void Ui::State::adjustChoice(detail::ScreenState& state, std::size_t index, int direction)
+    bool Ui::State::adjustChoice(detail::ScreenState& state, std::size_t index, int direction)
     {
         Choice* choice = detail::get<Choice>(state.screen.widgets[index]);
         if ( choice == nullptr || choice->options.empty() )
         {
-            return;
+            return false;
         }
         const std::size_t current = currentChoiceIndex(*choice, state, index);
         const long next = std::clamp(static_cast<long>(current) + direction, 0L,
             static_cast<long>(choice->options.size()) - 1);
         if ( next == static_cast<long>(current) )
         {
-            return;
+            return false;
         }
 
         bool applied = true;
@@ -411,6 +456,7 @@ namespace
             events.emplace_back(ValueChanged{ state.id, index,
                 static_cast<std::int64_t>(next) });
         }
+        return applied;
     }
 
     void Ui::State::adjustHorizontal(detail::ScreenState& state, int direction)
@@ -542,6 +588,7 @@ namespace
         }
         const ScreenId id = state.id;
         const ResultCode result = state.screen.backResult;
+        cancelPointerRepeat();
         screens.pop_back();
         events.emplace_back(ScreenClosed{ id, result });
         if ( skin.backSound != 0 )

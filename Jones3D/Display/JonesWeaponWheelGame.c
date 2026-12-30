@@ -1,13 +1,13 @@
 // Added: the weapon wheel's game connection; see JonesWeaponWheelGame.h. It reads the live
-// devices once per rendered frame, lets one device own the press (the pad's draw button and left
-// stick, or Modern keyboard Q and the mouse pointer), passes the player's twelve places and the
-// game's allowed state to the pure state machine and turns the one action into a queued key
-// press (waiting up to one second of game time while weapons cannot be used, such as in the
-// air). The pad part mutes its draw button and holds left-stick movement while open; the
-// keyboard part holds the camera look while open and for 100 ms after a normal close. An open
-// wheel asks the fixed tick for slow motion, and a pad close while the stick is still pushed
-// keeps the left stick held until the stick is centred or 400 ms of real time pass. The waiting
-// select press is shared with the assigned weapon slots.
+// devices once per rendered frame, lets one opener own the press (the pad's draw button and left
+// stick, Modern keyboard Q, or the Health key, with the mouse pointer), passes the player's
+// twelve places and the game's allowed state to the pure state machine and turns the one action
+// into a queued key press (waiting up to one second of game time while weapons cannot be used,
+// such as in the air). The pad part mutes its draw button and holds left-stick movement while
+// open; the keyboard parts hold the camera look while open and for 100 ms after a normal close.
+// An open wheel asks the fixed tick for slow motion, and a pad close while the stick is still
+// pushed keeps the left stick held until the stick is centred or 400 ms of real time pass. The
+// waiting select press is shared with the assigned weapon slots.
 #include "JonesWeaponWheelGame.h"
 
 #include <Jones3D/Display/JonesWeaponWheelCount.h> // Added: the stack-count rule
@@ -17,6 +17,8 @@
 #include <Jones3D/Display/JonesWeaponWheelAllowed.h> // Added: the shared player and allowed checks
 #include <Jones3D/Display/JonesWeaponWheelOwner.h> // Added: one-device ownership
 #include <Jones3D/Display/JonesWeaponWheelPointer.h> // Added: the keyboard's virtual mouse pointer
+#include <Jones3D/Display/JonesHealthKeyMute.h> // Added: the Health key's keyboard mute
+#include <Jones3D/Display/JonesWeaponWheelMouse.h> // Added: mouse page switching and right button
 
 #include <Jones3D/Main/JonesFixedTick.h>
 
@@ -68,13 +70,17 @@ static uint32_t JonesWeaponWheelGame_msecPostCloseMoveStart;
 // kept for 100 ms after a keyboard close.
 static JonesWeaponWheelOwnerState JonesWeaponWheelGame_owner;
 static JonesWeaponWheelPointer JonesWeaponWheelGame_pointer;
+static JonesHealthKeyMute JonesWeaponWheelGame_healthKeyMute;
+static JonesWeaponWheelMouse JonesWeaponWheelGame_mouse;
 static bool     JonesWeaponWheelGame_bPostCloseLookHold;
 static uint32_t JonesWeaponWheelGame_msecPostCloseLookStart;
+static bool     JonesWeaponWheelGame_bPostCloseLookHealthKey; // Added: which keyboard key closed
 // Added: the widget snapshot, refreshed while open and kept through the closing fade.
 static JonesWeaponWheelSnapshot JonesWeaponWheelGame_snapshot;
 #ifdef J3D_TEST
 static int JonesWeaponWheelGame_activeForTest = -1;
 static int JonesWeaponWheelGame_openedByPadForTest = -1;
+static int JonesWeaponWheelGame_keyboardActiveForTest = -1; // Added: test surface for the Q badge
 #endif
 
 static bool JonesWeaponWheelGame_IsStickBelowCloseThreshold(const JonesWeaponWheelInput* pInput)
@@ -203,6 +209,22 @@ static bool JonesWeaponWheelGame_IsKeyboardActiveInternal(void)
     return !sithControl_IsKeyboardKeyBound(STDKEY_Q);
 }
 
+// Added: the Health key part does not need Q to be unbound.
+static bool JonesWeaponWheelGame_IsHealthKeyActiveInternal(void)
+{
+    if ( !JonesWeaponWheelGame_bEnabled )
+    {
+        return false;
+    }
+
+    if ( !sithControl_IsModernKeyboardStyle() )
+    {
+        return false;
+    }
+
+    return JonesFixedTick_IsEnabled();
+}
+
 // Added: the drawing widget asks this to make its images ahead.
 bool JonesWeaponWheelGame_IsActive(void)
 {
@@ -214,7 +236,39 @@ bool JonesWeaponWheelGame_IsActive(void)
 #endif
 
     return JonesWeaponWheelGame_IsPadActiveInternal()
-        || JonesWeaponWheelGame_IsKeyboardActiveInternal();
+        || JonesWeaponWheelGame_IsKeyboardActiveInternal()
+        || JonesWeaponWheelGame_IsHealthKeyActiveInternal();
+}
+
+// Added: the Health key part is available (setting on, Modern keyboard style, fixed tick on).
+bool JonesWeaponWheelGame_IsHealthKeyActive(void)
+{
+#ifdef J3D_TEST
+    if ( JonesWeaponWheelGame_activeForTest >= 0 )
+    {
+        return JonesWeaponWheelGame_activeForTest != 0;
+    }
+#endif
+
+    return JonesWeaponWheelGame_IsHealthKeyActiveInternal();
+}
+
+// Added: the Q keyboard part is available (setting on, Modern keyboard style, fixed tick on,
+// no action bound to Q).
+bool JonesWeaponWheelGame_IsKeyboardActive(void)
+{
+#ifdef J3D_TEST
+    if ( JonesWeaponWheelGame_keyboardActiveForTest >= 0 )
+    {
+        return JonesWeaponWheelGame_keyboardActiveForTest != 0;
+    }
+    if ( JonesWeaponWheelGame_activeForTest >= 0 )
+    {
+        return JonesWeaponWheelGame_activeForTest != 0;
+    }
+#endif
+
+    return JonesWeaponWheelGame_IsKeyboardActiveInternal();
 }
 
 // Added: the D-pad slots, their display, hint and icons follow the pad part only.
@@ -241,6 +295,12 @@ void JonesWeaponWheelGame_SetActiveForTest(bool bUse, bool bActive)
 void JonesWeaponWheelGame_SetOpenedByPadForTest(bool bUse, bool bOpened)
 {
     JonesWeaponWheelGame_openedByPadForTest = bUse ? (bOpened ? 1 : 0) : -1;
+}
+
+// Added: test surface for the Q badge's part state.
+void JonesWeaponWheelGame_SetKeyboardActiveForTest(bool bUse, bool bActive)
+{
+    JonesWeaponWheelGame_keyboardActiveForTest = bUse ? (bActive ? 1 : 0) : -1;
 }
 #endif
 
@@ -322,8 +382,11 @@ void JonesWeaponWheelGame_Reset(void)
     JonesWeaponWheelGame_msecPostCloseMoveStart = 0u;
     JonesWeaponWheelGame_bPostCloseLookHold  = false;
     JonesWeaponWheelGame_msecPostCloseLookStart = 0u;
+    JonesWeaponWheelGame_bPostCloseLookHealthKey = false;
     JonesWeaponWheelOwner_Reset(&JonesWeaponWheelGame_owner); // Added
     JonesWeaponWheelPointer_Reset(&JonesWeaponWheelGame_pointer); // Added
+    JonesHealthKeyMute_Reset(&JonesWeaponWheelGame_healthKeyMute); // Added
+    JonesWeaponWheelMouse_Reset(&JonesWeaponWheelGame_mouse); // Added
     JonesWeaponWheelInput_Reset(); // Added
     // Added: a reset or a level change hides the wheel at once and releases the held movement.
     memset(&JonesWeaponWheelGame_snapshot, 0, sizeof(JonesWeaponWheelGame_snapshot));
@@ -341,6 +404,9 @@ static void JonesWeaponWheelGame_RefreshSnapshot(const JonesWeaponWheelState* pS
     memset(&snapshot, 0, sizeof(snapshot));
     snapshot.bValid = true;
     snapshot.pointedPlace = pState ? pState->pointedPlace : -1;
+    snapshot.drawWeapon = pThing
+        ? sithQuickSelect_GetDrawWeapon(pThing)
+        : SITHWEAPON_NO_WEAPON; // Added: the Q badge's weapon
 
     const SithPlayer* pPlayer = pThing ? pThing->thingInfo.actorInfo.pPlayer : NULL;
     const bool bElectricWhip = pThing
@@ -422,8 +488,9 @@ static void JonesWeaponWheelGame_UpdateLookHold(const JonesWeaponWheelInput* pIn
     bool bWasOpen, bool bOpen, JonesWeaponWheelDevice owner, bool bOwnerKeyActive,
     bool bOwnerDisconnected, bool bKeyActive, bool bBaseAllowed)
 {
+    const bool bKeyboardOwner = JonesWeaponWheelOwner_IsKeyboardKey(owner);
     const bool bKeyOwnedOpen = bOpen
-        && owner == JONESWEAPONWHEELDEVICE_KEYBOARD
+        && bKeyboardOwner
         && bOwnerKeyActive
         && !bOwnerDisconnected;
     bool bLookHeld = false;
@@ -434,7 +501,7 @@ static void JonesWeaponWheelGame_UpdateLookHold(const JonesWeaponWheelInput* pIn
         JonesWeaponWheelGame_msecPostCloseLookStart = 0u;
     }
     else if ( bWasOpen
-        && owner == JONESWEAPONWHEELDEVICE_KEYBOARD
+        && bKeyboardOwner
         && bOwnerKeyActive
         && !bOwnerDisconnected
         && bBaseAllowed
@@ -463,20 +530,23 @@ void JonesWeaponWheelGame_UpdateFrame(void)
 {
     bool bPadActive;
     bool bKeyActive;
+    bool bHealthKeyActive;
 #ifdef J3D_TEST
     if ( JonesWeaponWheelGame_activeForTest >= 0 )
     {
         bPadActive = JonesWeaponWheelGame_activeForTest != 0;
         bKeyActive = false;
+        bHealthKeyActive = false;
     }
     else
 #endif
     {
         bPadActive = JonesWeaponWheelGame_IsPadActiveInternal();
         bKeyActive = JonesWeaponWheelGame_IsKeyboardActiveInternal();
+        bHealthKeyActive = JonesWeaponWheelGame_IsHealthKeyActiveInternal();
     }
 
-    if ( !bPadActive && !bKeyActive )
+    if ( !bPadActive && !bKeyActive && !bHealthKeyActive )
     {
         JonesWeaponWheelGame_Reset();
         return;
@@ -489,32 +559,42 @@ void JonesWeaponWheelGame_UpdateFrame(void)
     memset(&input, 0, sizeof(input));
     JonesWeaponWheelInput_Read(&input);
 
-    const bool   bRawPadHeld = input.bButtonHeld;
-    const bool   bRawKeyHeld = input.bKeyHeld;
-    const float  rawPadStickX = input.stickX;
-    const float  rawPadStickY = input.stickY;
-    const double rawMouseX   = input.mouseDeltaX;
-    const double rawMouseY   = input.mouseDeltaY;
+    const bool   bRawPadHeld       = input.bButtonHeld;
+    const bool   bRawKeyHeld       = input.bKeyHeld;
+    const bool   bRawHealthKeyHeld = input.bHealthKeyHeld;
+    const bool   bRawSetButtonHeld = input.bSetButtonHeld;
+    const int    pageSteps         = input.pageSteps;
+    const double rawMouseX         = input.mouseDeltaX;
+    const double rawMouseY         = input.mouseDeltaY;
 
     bool bOwnerDisconnected = false;
     const JonesWeaponWheelDevice owner = JonesWeaponWheelOwner_Update(
-        &JonesWeaponWheelGame_owner, bPadActive, bKeyActive, bRawPadHeld, bRawKeyHeld,
+        &JonesWeaponWheelGame_owner, bPadActive, bKeyActive, bHealthKeyActive,
+        bRawPadHeld, bRawKeyHeld, bRawHealthKeyHeld,
         &bOwnerDisconnected); // Added: one holder until its button is released
 
-    const bool bOwnerPadActive = owner == JONESWEAPONWHEELDEVICE_PAD && bPadActive;
-    const bool bOwnerKeyActive = owner == JONESWEAPONWHEELDEVICE_KEYBOARD && bKeyActive;
-    const bool bOwnerHeld = owner == JONESWEAPONWHEELDEVICE_PAD
-        ? (bPadActive && bRawPadHeld)
-        : owner == JONESWEAPONWHEELDEVICE_KEYBOARD
-            ? (bKeyActive && bRawKeyHeld)
-            : false;
+    JonesWeaponWheelOwnerFlags ownerFlags;
+    JonesWeaponWheelOwner_Resolve(owner, bPadActive, bKeyActive, bHealthKeyActive,
+        bRawPadHeld, bRawKeyHeld, bRawHealthKeyHeld, &ownerFlags);
     const bool bWasOpen = JonesWeaponWheel_IsOpen();
+    const bool bPageWasShown = JonesHealthChoiceGame_IsPageShown();
+
+    // Added: a wheel notch on a keyboard-opened wheel switches the page once per 150 ms and
+    // puts the virtual pointer back to the centre.
+    JonesWeaponWheelPageState page;
+    const bool bTogglePage = JonesWeaponWheelMouse_UpdatePage(&JonesWeaponWheelGame_mouse,
+        input.msecNow, owner, bPadActive, bKeyActive, bHealthKeyActive, ownerFlags.bHeld,
+        bOwnerDisconnected, bWasOpen, bPageWasShown, pageSteps, &page);
+    if ( bTogglePage )
+    {
+        JonesWeaponWheelPointer_Reset(&JonesWeaponWheelGame_pointer);
+    }
 
     // Added: only the owner points the wheel; the keyboard points it with the virtual pointer,
     // which starts at the centre each time the wheel opens and ignores movement before it.
-    if ( bOwnerKeyActive )
+    if ( ownerFlags.bKeyboardKeyActive )
     {
-        if ( bWasOpen )
+        if ( bWasOpen && !bTogglePage )
         {
             JonesWeaponWheelPointer_Add(&JonesWeaponWheelGame_pointer, rawMouseX, rawMouseY);
         }
@@ -528,19 +608,25 @@ void JonesWeaponWheelGame_UpdateFrame(void)
 
     if ( bOwnerDisconnected )
     {
-        input.bButtonHeld = owner == JONESWEAPONWHEELDEVICE_PAD ? bRawPadHeld : bRawKeyHeld;
+        input.bButtonHeld = owner == JONESWEAPONWHEELDEVICE_PAD ? bRawPadHeld
+            : owner == JONESWEAPONWHEELDEVICE_KEYBOARD ? bRawKeyHeld : bRawHealthKeyHeld;
     }
     else
     {
-        input.bButtonHeld = bOwnerHeld;
+        input.bButtonHeld = ownerFlags.bHeld;
     }
-    input.bOtherPage   = bPadActive && JonesHealthChoiceGame_IsPageShown(); // Added: the healing page hides the weapon places
+    input.bOtherPage = page.bOtherPage;
+    // Added: a Health key tap is never lost when a slow frame spans the whole press.
+    input.bUnopenedReleaseIsTap = owner == JONESWEAPONWHEELDEVICE_HEALTHKEY;
 
     SithThing* pLivePlayer  = JonesWeaponWheelAllowed_LivePlayer();
     SithThing* pPlayerThing = JonesWeaponWheelGame_PlayerThing();
     JonesWeaponWheelGame_FillPlaces(&input, pPlayerThing);
 
     const bool bBaseAllowed = JonesWeaponWheelAllowed_IsBaseAllowed(pLivePlayer);
+    JonesHealthKeyMute_Update(&JonesWeaponWheelGame_healthKeyMute, bHealthKeyActive,
+        bBaseAllowed, bRawHealthKeyHeld); // Added: the Health key's keyboard mute
+
     const bool bWeaponsUsable = pLivePlayer
         ? (sithWeapon_IsLocalPlayerUnableToUseWeapon() == 0)
         : false;
@@ -549,7 +635,9 @@ void JonesWeaponWheelGame_UpdateFrame(void)
         : false;
 
     // Added: opening needs weapons usable or Indy in the air; once open a jump does not close it.
-    input.bAllowed = bBaseAllowed && (bWasOpen || bWeaponsUsable || bInAir);
+    // The Health key opens on base allowed alone, also while weapons cannot be used.
+    input.bAllowed = bBaseAllowed
+        && (owner == JONESWEAPONWHEELDEVICE_HEALTHKEY || bWasOpen || bWeaponsUsable || bInAir);
     if ( bOwnerDisconnected )
     {
         // Added: the owning part becoming inactive closes without a pick.
@@ -558,7 +646,7 @@ void JonesWeaponWheelGame_UpdateFrame(void)
 
     const bool bNewPress = input.bButtonHeld && !JonesWeaponWheelGame_bLastButtonHeld;
     JonesWeaponWheelGame_bLastButtonHeld = input.bButtonHeld;
-    if ( bNewPress )
+    if ( bNewPress && owner != JONESWEAPONWHEELDEVICE_HEALTHKEY )
     {
         JonesWeaponPendingKey_Clear();
     }
@@ -571,8 +659,8 @@ void JonesWeaponWheelGame_UpdateFrame(void)
     JonesWeaponWheelOutput output;
     JonesWeaponWheel_Update(&input, &output);
 
-    // Added: hand the frame's pad stick and a release on the other page to the healing page.
-    JonesHealthChoiceGame_OfferWheelFrame(rawPadStickX, rawPadStickY,
+    // Added: hand the frame's pointing stick and a release on the other page to the healing page.
+    JonesHealthChoiceGame_OfferWheelFrame(input.stickX, input.stickY,
         output.result == JONESWEAPONWHEEL_RESULT_OTHERPAGE);
 
     // Added: refresh the widget snapshot each open frame; the last one stays while fading out.
@@ -585,21 +673,29 @@ void JonesWeaponWheelGame_UpdateFrame(void)
     if ( output.result == JONESWEAPONWHEEL_RESULT_TOGGLE
         || output.result == JONESWEAPONWHEEL_RESULT_SELECT )
     {
-        SithControlFunction keyId = (SithControlFunction)-1;
-        if ( output.result == JONESWEAPONWHEEL_RESULT_TOGGLE )
+        if ( output.result == JONESWEAPONWHEEL_RESULT_TOGGLE
+            && owner == JONESWEAPONWHEELDEVICE_HEALTHKEY )
         {
-            keyId = SITHCONTROL_WEAPONTOGGLE;
+            sithControl_QueueKeyPress(SITHCONTROL_HEALTH); // Added: a Health key tap heals
         }
         else
         {
-            keyId = sithWeapon_GetControlKeyForWeapon(output.weaponId);
-        }
+            SithControlFunction keyId = (SithControlFunction)-1;
+            if ( output.result == JONESWEAPONWHEEL_RESULT_TOGGLE )
+            {
+                keyId = SITHCONTROL_WEAPONTOGGLE;
+            }
+            else
+            {
+                keyId = sithWeapon_GetControlKeyForWeapon(output.weaponId);
+            }
 
-        if ( (int)keyId >= 0 )
-        {
-            // Added: a pick or tap while weapons cannot be used (in the air) waits for them to
-            // become usable, for at most one second of game time; a newer pick replaces it.
-            JonesWeaponPendingKey_Submit(keyId, bWeaponsUsable);
+            if ( (int)keyId >= 0 )
+            {
+                // Added: a pick or tap while weapons cannot be used (in the air) waits for them
+                // to become usable, for at most one second of game time; a newer pick replaces it.
+                JonesWeaponPendingKey_Submit(keyId, bWeaponsUsable);
+            }
         }
     }
 
@@ -607,6 +703,8 @@ void JonesWeaponWheelGame_UpdateFrame(void)
     if ( bOpen && !bWasOpen )
     {
         JonesWeaponWheelGame_bOpenedByPad = owner == JONESWEAPONWHEELDEVICE_PAD; // Added
+        JonesWeaponWheelGame_bPostCloseLookHealthKey =
+            owner == JONESWEAPONWHEELDEVICE_HEALTHKEY; // Added
         JonesWeaponWheelPointer_Reset(&JonesWeaponWheelGame_pointer); // Added
     }
     if ( !bOpen )
@@ -614,12 +712,18 @@ void JonesWeaponWheelGame_UpdateFrame(void)
         JonesWeaponWheelGame_bOpenedByPad = false; // Added
     }
 
+    const bool bSetPressed = JonesWeaponWheelMouse_UpdateButton(&JonesWeaponWheelGame_mouse,
+        bOpen && !JonesWeaponWheelGame_bOpenedByPad, page.bOtherPage, bRawSetButtonHeld); // Added
+    JonesHealthChoiceGame_OfferPage(page.bShowPage, page.bBackPage, bSetPressed); // Added
+
     JonesWeaponPendingKey_Update(bBaseAllowed, input.bFocused, bWeaponsUsable);
 
-    JonesWeaponWheelGame_UpdateMovementHold(&input, bWasOpen, bOpen, owner, bOwnerPadActive,
-        bOwnerDisconnected, bBaseAllowed);
-    JonesWeaponWheelGame_UpdateLookHold(&input, bWasOpen, bOpen, owner, bOwnerKeyActive,
-        bOwnerDisconnected, bKeyActive, bBaseAllowed);
+    JonesWeaponWheelGame_UpdateMovementHold(&input, bWasOpen, bOpen, owner,
+        ownerFlags.bPadActive, bOwnerDisconnected, bBaseAllowed);
+    JonesWeaponWheelGame_UpdateLookHold(&input, bWasOpen, bOpen, owner,
+        ownerFlags.bKeyboardKeyActive, bOwnerDisconnected,
+        JonesWeaponWheelGame_bPostCloseLookHealthKey ? bHealthKeyActive : bKeyActive,
+        bBaseAllowed);
 
     if ( bOpen && JonesWeaponWheelGame_bSlowMotion )
     {

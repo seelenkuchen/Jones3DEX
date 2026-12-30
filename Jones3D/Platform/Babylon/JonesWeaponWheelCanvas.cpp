@@ -138,13 +138,13 @@ namespace JonesWeaponWheelCanvas
     }
 
     void PrepareCentreFonts(JonesHudWidgetFrame& frame, CentreTextCache& cache,
-        const char* pName)
+        const char* pName, float maxWidth, float nameSize, float countSize)
     {
         if ( !cache.bFixedFontsTried )
         {
             cache.bFixedFontsTried = true;
-            cache.nameFont = frame.LoadFont(static_cast<int>(kNameSize));
-            cache.countFont = frame.LoadFont(static_cast<int>(kCountSize));
+            cache.nameFont = frame.LoadFont(static_cast<int>(nameSize));
+            cache.countFont = frame.LoadFont(static_cast<int>(countSize));
         }
 
         cache.shrunkFont = 0;
@@ -161,7 +161,8 @@ namespace JonesWeaponWheelCanvas
             return;
         }
 
-        const NameLayout layout = MakeNameLayout(frame.painter, baseFont, pName);
+        const NameLayout layout = MakeNameLayoutWidth(frame.painter, baseFont, pName,
+            maxWidth, nameSize);
         if ( layout.bShrunk )
         {
             const int height = static_cast<int>(layout.pixelHeight);

@@ -1,7 +1,7 @@
-// Added: the weapon wheel's healing item choice on the pad. It follows the assigned slots'
-// active state, mutes the pad's health and lighter bindings while a pad-opened wheel is open,
-// drives the pure healing page and queues its one-shot use request. The keyboard H and L keys
-// and a keyboard-opened wheel are untouched.
+// Added: the weapon wheel's healing item choice. It follows the assigned slots' active state
+// or the Health key part, mutes the pad's health and lighter bindings while a pad-opened wheel
+// is open, drives the pure healing page and queues its one-shot use request. A keyboard-opened
+// wheel reaches the page through the page actions the wheel game offers.
 #ifndef JONES3D_DISPLAY_JONESHEALTHCHOICEGAME_H
 #define JONES3D_DISPLAY_JONESHEALTHCHOICEGAME_H
 #include <j3dcore/j3d.h>
@@ -42,23 +42,27 @@ typedef struct sJonesHealthChoiceSnapshot
 // from every reset path of the weapon wheel.
 void JonesHealthChoiceGame_Reset(void);
 
-// Added: offers the wheel frame's pad stick and whether its normal release happened on the
+// Added: offers the wheel frame's pointing stick and whether its normal release happened on the
 // healing page. JonesWeaponWheelGame calls this once per active rendered frame; the next
 // JonesHealthChoiceGame_UpdateFrame consumes it.
 void JonesHealthChoiceGame_OfferWheelFrame(float stickX, float stickY, bool bReleasedOnPage);
+
+// Added: offers the keyboard wheel's page actions for the next update: show the healing page
+// with nothing marked, go back to the weapon page, and a right click that sets or clears the
+// marked item. The pad reaches them through its own health and lighter edges.
+void JonesHealthChoiceGame_OfferPage(bool bShow, bool bBack, bool bSet);
 
 // Added: true while the healing page is shown (the wheel's other page). False when closed, on
 // the weapon page, with the QOL improvements off or with the pad part inactive.
 bool JonesHealthChoiceGame_IsPageShown(void);
 
 // Added: runs one rendered frame, right after JonesWeaponSlotsGame_UpdateFrame. Sets the choice
-// active with the slots' active state (always inactive when the QOL improvements are off). Reads
-// the pad's health and lighter buttons, mutes both bindings while a pad-opened wheel is open
-// (both pages) and keeps each muted until its button reads released once, also in refused states.
-// Drives the healing page with the offered wheel frame and the press edges; a SET applies
-// sithHealthChoice_Set, a USE calls sithHealthChoice_RequestUse for the next tick. Refused frames
-// drop a waiting use request. The keyboard keys H and L and a keyboard-opened wheel are left
-// alone.
+// active with the slots' active state or the Health key part (always inactive when the QOL
+// improvements are off). Reads the pad's health and lighter buttons, mutes both bindings while a
+// pad-opened wheel is open (both pages) and keeps each muted until its button reads released
+// once, also in refused states. Drives the healing page with the offered wheel frame, the pad
+// edges and the offered page actions; a SET applies sithHealthChoice_Set, a USE calls
+// sithHealthChoice_RequestUse for the next tick. Refused frames drop a waiting use request.
 void JonesHealthChoiceGame_UpdateFrame(void);
 
 // Added: the healing page snapshot for the drawing slice; stays valid until Reset.

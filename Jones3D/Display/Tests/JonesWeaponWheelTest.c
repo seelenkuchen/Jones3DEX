@@ -669,6 +669,140 @@ TEST(JonesWeaponWheel, OtherPageRefusalsCloseWithNone)
         JonesWeaponWheelTest_Update(&input, NULL));
 }
 
+TEST(JonesWeaponWheel, UnopenedReleaseIsTapFlagAtAllElapsedTimes)
+{
+    const uint32_t aElapsed[] = { 199u, 200u, 1000u };
+    for ( size_t i = 0; i < sizeof(aElapsed) / sizeof(aElapsed[0]); ++i )
+    {
+        for ( int flag = 0; flag < 2; ++flag )
+        {
+            JonesWeaponWheelTest_ResetReady(0u);
+            JonesWeaponWheelInput input;
+            JonesWeaponWheelOutput output;
+            JonesWeaponWheelTest_FillInput(&input, 0u);
+            input.bUnopenedReleaseIsTap = flag != 0;
+            input.bButtonHeld           = true;
+            TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+                JonesWeaponWheelTest_Update(&input, NULL));
+            TEST_ASSERT_FALSE(JonesWeaponWheel_IsOpen());
+
+            input.bButtonHeld = false;
+            input.msecNow     = aElapsed[i];
+            const JonesWeaponWheelResult expected =
+                (flag != 0 || aElapsed[i] < JONESWEAPONWHEEL_HOLD_MS)
+                    ? JONESWEAPONWHEEL_RESULT_TOGGLE
+                    : JONESWEAPONWHEEL_RESULT_NONE;
+            TEST_ASSERT_EQUAL_INT(expected,
+                JonesWeaponWheelTest_Update(&input, &output));
+            TEST_ASSERT_EQUAL_INT(expected, output.result);
+            TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, output.weaponId);
+            TEST_ASSERT_FALSE(JonesWeaponWheel_IsOpen());
+        }
+    }
+}
+
+TEST(JonesWeaponWheel, UnopenedReleaseIsTapFlagKeepsGuards)
+{
+    JonesWeaponWheelInput input;
+    JonesWeaponWheelOutput output;
+
+    // A press that began while not allowed never taps, even with the flag set.
+    JonesWeaponWheelTest_ResetReady(0u);
+    JonesWeaponWheelTest_FillInput(&input, 0u);
+    input.bAllowed              = false;
+    input.bUnopenedReleaseIsTap = true;
+    input.bButtonHeld           = true;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    input.bAllowed    = true;
+    input.bButtonHeld = false;
+    input.msecNow     = 1000u;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE, output.result);
+
+    // A press that began while unfocused never taps, even with the flag set.
+    JonesWeaponWheelTest_ResetReady(0u);
+    JonesWeaponWheelTest_FillInput(&input, 0u);
+    input.bFocused              = false;
+    input.bUnopenedReleaseIsTap = true;
+    input.bButtonHeld           = true;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    input.bFocused    = true;
+    input.bButtonHeld = false;
+    input.msecNow     = 1000u;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE, output.result);
+
+    // Focus lost while held and released later, with the flag set, never taps.
+    JonesWeaponWheelTest_ResetReady(0u);
+    JonesWeaponWheelTest_FillInput(&input, 0u);
+    input.bUnopenedReleaseIsTap = true;
+    input.bButtonHeld           = true;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    input.msecNow   = 100u;
+    input.bFocused  = false;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    input.msecNow     = 300u;
+    input.bFocused    = true;
+    input.bButtonHeld = false;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+
+    // A clock going backwards never taps, even with the flag set.
+    JonesWeaponWheelTest_ResetReady(0u);
+    JonesWeaponWheelTest_FillInput(&input, 1000u);
+    input.bUnopenedReleaseIsTap = true;
+    input.bButtonHeld           = true;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    input.bButtonHeld = false;
+    input.msecNow     = 500u;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE, output.result);
+
+    // A release with the wheel open never taps, even with the flag set.
+    JonesWeaponWheelTest_ResetReady(0u);
+    JonesWeaponWheelTest_FillInput(&input, 0u);
+    input.bUnopenedReleaseIsTap = true;
+    input.bButtonHeld           = true;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    input.msecNow = JONESWEAPONWHEEL_HOLD_MS;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    TEST_ASSERT_TRUE(JonesWeaponWheel_IsOpen());
+    input.bButtonHeld = false;
+    input.msecNow     = 1000u;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE, output.result);
+    TEST_ASSERT_FALSE(JonesWeaponWheel_IsOpen());
+
+    // A release on another page is still OTHERPAGE, never a tap.
+    JonesWeaponWheelTest_ResetReady(0u);
+    JonesWeaponWheelTest_FillInput(&input, 0u);
+    input.bUnopenedReleaseIsTap = true;
+    input.bButtonHeld           = true;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    input.msecNow     = JONESWEAPONWHEEL_HOLD_MS;
+    input.bOtherPage  = true;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_NONE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    TEST_ASSERT_TRUE(JonesWeaponWheel_IsOpen());
+    input.bButtonHeld = false;
+    input.msecNow     = 1000u;
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_OTHERPAGE,
+        JonesWeaponWheelTest_Update(&input, &output));
+    TEST_ASSERT_EQUAL_INT(JONESWEAPONWHEEL_RESULT_OTHERPAGE, output.result);
+}
+
 TEST_GROUP_RUNNER(JonesWeaponWheel)
 {
     RUN_TEST_CASE(JonesWeaponWheel, TapTogglesOnReleaseInsideTwoHundredMilliseconds);
@@ -691,6 +825,8 @@ TEST_GROUP_RUNNER(JonesWeaponWheel)
     RUN_TEST_CASE(JonesWeaponWheel, OtherPageClearWithCentredStickStartsLikeOpening);
     RUN_TEST_CASE(JonesWeaponWheel, OtherPageClearWithPushedStickWaitsLikeOpening);
     RUN_TEST_CASE(JonesWeaponWheel, OtherPageRefusalsCloseWithNone);
+    RUN_TEST_CASE(JonesWeaponWheel, UnopenedReleaseIsTapFlagAtAllElapsedTimes);
+    RUN_TEST_CASE(JonesWeaponWheel, UnopenedReleaseIsTapFlagKeepsGuards);
 }
 
 static void JonesWeaponWheelTest_RunAllTests(void)

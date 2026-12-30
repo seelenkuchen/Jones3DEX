@@ -25,6 +25,7 @@
 #include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Display/JonesHudIconImage.h>
 #include <Jones3D/Display/JonesHudIcons.h>
+#include <Jones3D/Display/JonesItemRow.h>
 
 #include "stdGeneralTest.h"
 
@@ -32,6 +33,7 @@
 // without a renderer, HUD or world.
 #define JonesHud_GetMenuItemIcon JonesHudIconsTest_GetMenuItemIcon
 #define JonesHud_GetHudCamera JonesHudIconsTest_GetHudCamera
+#define JonesItemRowGame_CollectCarried JonesHudIconsTest_CollectCarried
 #define stdDisplay_GetBackBufferSize JonesHudIconsTest_GetBackBufferSize
 #define std3D_ClearZBuffer JonesHudIconsTest_ClearZBuffer
 #define std3D_StartScene JonesHudIconsTest_StartScene
@@ -70,6 +72,7 @@ void JonesHudIconsTest_Flush(void);
 void J3DAPI JonesHudIconsTest_GetBackBufferSize(uint32_t* pWidth, uint32_t* pHeight);
 bool J3DAPI JonesHudIconsTest_GetHudCamera(rdCamera** ppCamera, rdMatrix34* pOutMatrix);
 bool J3DAPI JonesHudIconsTest_GetMenuItemIcon(int menuId, rdThing** ppIcon, rdVector3* pOutDefaultPyr);
+size_t JonesHudIconsTest_CollectCarried(JonesItemRowItem* aOut, size_t maxCount);
 void J3DAPI JonesHudIconsTest_SetCurrent(rdCamera* pCamera);
 void J3DAPI JonesHudIconsTest_UpdateCamera(const rdMatrix34* pMatrix);
 bool JonesHudIconsTest_GetLitFaces(void);
@@ -86,6 +89,7 @@ extern SithWorld* JonesHudIconsTest_pWorld;
 #include "../JonesHudIcons.c"
 #undef JonesHud_GetMenuItemIcon
 #undef JonesHud_GetHudCamera
+#undef JonesItemRowGame_CollectCarried
 #undef stdDisplay_GetBackBufferSize
 #undef std3D_ClearZBuffer
 #undef std3D_StartScene
@@ -205,6 +209,13 @@ bool J3DAPI JonesHudIconsTest_GetHudCamera(rdCamera** ppCamera, rdMatrix34* pOut
     *ppCamera   = &JonesHudIconsTest_hudCamera;
     *pOutMatrix = JonesHudIconsTest_hudMatrix;
     return true;
+}
+
+size_t JonesHudIconsTest_CollectCarried(JonesItemRowItem* aOut, size_t maxCount)
+{
+    (void)aOut;
+    (void)maxCount;
+    return 0;
 }
 
 bool J3DAPI JonesHudIconsTest_GetMenuItemIcon(int menuId, rdThing** ppIcon, rdVector3* pOutDefaultPyr)

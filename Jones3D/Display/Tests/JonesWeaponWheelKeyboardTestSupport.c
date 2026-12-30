@@ -5,6 +5,7 @@
 #include <unity_fixture.h>
 
 #include <Jones3D/Display/JonesConsole.h>
+#include <Jones3D/Display/JonesHealthChoiceGame.h>
 #include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Display/JonesWeaponSlotsGame.h>
 #include <Jones3D/Display/JonesWeaponWheelGame.h>
@@ -12,6 +13,7 @@
 #include <Jones3D/Play/jonesCog.h>
 
 #include <sith/Engine/sithModernCamera.h>
+#include <sith/Gameplay/sithHealthChoice.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithPlayerControls.h>
 #include <sith/Gameplay/sithQuickSelect.h>
@@ -38,6 +40,9 @@ static SithPlayer JonesWeaponWheelKeyboardTest_player;
 uint32_t JonesWeaponWheelKeyboardTest_msecNow;
 bool     JonesWeaponWheelKeyboardTest_bPadHeld;
 bool     JonesWeaponWheelKeyboardTest_bQHeld;
+bool     JonesWeaponWheelKeyboardTest_bHealthKeyHeld;
+bool     JonesWeaponWheelKeyboardTest_bSetButtonHeld;
+int      JonesWeaponWheelKeyboardTest_pageSteps;
 float    JonesWeaponWheelKeyboardTest_stickX;
 float    JonesWeaponWheelKeyboardTest_stickY;
 double   JonesWeaponWheelKeyboardTest_mouseDeltaX;
@@ -59,12 +64,15 @@ int  JonesWeaponWheelKeyboardTest_bUnableToUseWeapon;
 bool         JonesWeaponWheelKeyboardTest_bOwned[128];
 bool         JonesWeaponWheelKeyboardTest_bAvailable[128];
 float        JonesWeaponWheelKeyboardTest_amounts[128];
+bool         JonesWeaponWheelKeyboardTest_bHealthCarried[128];
+bool         JonesWeaponWheelKeyboardTest_bHealthUsable[128];
 SithWeaponId JonesWeaponWheelKeyboardTest_weaponInHand;
 
 SithControlFunction JonesWeaponWheelKeyboardTest_aQueued[32];
 size_t              JonesWeaponWheelKeyboardTest_numQueued;
 
 bool   JonesWeaponWheelKeyboardTest_aMuted[SITHCONTROL_MAXFUNCTIONS];
+bool   JonesWeaponWheelKeyboardTest_aDeviceMuted[SITHCONTROL_DEVICE_COUNT][SITHCONTROL_MAXFUNCTIONS];
 bool   JonesWeaponWheelKeyboardTest_bLookHeld;
 size_t JonesWeaponWheelKeyboardTest_numHoldLookTrueCalls;
 size_t JonesWeaponWheelKeyboardTest_numTimeScaleCalls;
@@ -78,17 +86,21 @@ bool JonesWeaponWheelKeyboardTest_bConfigSlowMotion;
 void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut)
 {
     ++JonesWeaponWheelKeyboardTest_numReadCalls;
-    pOut->msecNow     = JonesWeaponWheelKeyboardTest_msecNow;
-    pOut->bButtonHeld = JonesWeaponWheelKeyboardTest_bPadHeld;
-    pOut->bKeyHeld    = JonesWeaponWheelKeyboardTest_bQHeld;
-    pOut->stickX      = JonesWeaponWheelKeyboardTest_stickX;
-    pOut->stickY      = JonesWeaponWheelKeyboardTest_stickY;
-    pOut->mouseDeltaX = JonesWeaponWheelKeyboardTest_mouseDeltaX;
-    pOut->mouseDeltaY = JonesWeaponWheelKeyboardTest_mouseDeltaY;
-    pOut->bFocused    = JonesWeaponWheelKeyboardTest_bFocused;
+    pOut->msecNow        = JonesWeaponWheelKeyboardTest_msecNow;
+    pOut->bButtonHeld    = JonesWeaponWheelKeyboardTest_bPadHeld;
+    pOut->bKeyHeld       = JonesWeaponWheelKeyboardTest_bQHeld;
+    pOut->bHealthKeyHeld = JonesWeaponWheelKeyboardTest_bHealthKeyHeld;
+    pOut->bSetButtonHeld = JonesWeaponWheelKeyboardTest_bSetButtonHeld;
+    pOut->pageSteps      = JonesWeaponWheelKeyboardTest_pageSteps;
+    pOut->stickX         = JonesWeaponWheelKeyboardTest_stickX;
+    pOut->stickY         = JonesWeaponWheelKeyboardTest_stickY;
+    pOut->mouseDeltaX    = JonesWeaponWheelKeyboardTest_mouseDeltaX;
+    pOut->mouseDeltaY    = JonesWeaponWheelKeyboardTest_mouseDeltaY;
+    pOut->bFocused       = JonesWeaponWheelKeyboardTest_bFocused;
     // The reader reports motion since the last read, so the next read sees only new motion.
     JonesWeaponWheelKeyboardTest_mouseDeltaX = 0.0;
     JonesWeaponWheelKeyboardTest_mouseDeltaY = 0.0;
+    JonesWeaponWheelKeyboardTest_pageSteps   = 0;
 }
 
 void JonesWeaponWheelInput_Reset(void)
@@ -96,6 +108,7 @@ void JonesWeaponWheelInput_Reset(void)
     ++JonesWeaponWheelKeyboardTest_numInputResets;
     JonesWeaponWheelKeyboardTest_mouseDeltaX = 0.0;
     JonesWeaponWheelKeyboardTest_mouseDeltaY = 0.0;
+    JonesWeaponWheelKeyboardTest_pageSteps   = 0;
 }
 
 void JonesWeaponSlotsInput_Read(JonesWeaponSlotsInput* pOut)
@@ -157,12 +170,23 @@ void JonesFixedTick_RequestTimeScale(float scale)
     ++JonesWeaponWheelKeyboardTest_numTimeScaleCalls;
 }
 
+void J3DAPI sithControl_SetDeviceKeyMuted(SithControlFunction keyId,
+    SithControlDevice device, bool bMuted)
+{
+    if ( (size_t)keyId < SITHCONTROL_MAXFUNCTIONS
+        && (size_t)device < SITHCONTROL_DEVICE_COUNT )
+    {
+        JonesWeaponWheelKeyboardTest_aDeviceMuted[device][keyId] = bMuted;
+        if ( device == SITHCONTROL_DEVICE_GAMEPAD )
+        {
+            JonesWeaponWheelKeyboardTest_aMuted[keyId] = bMuted;
+        }
+    }
+}
+
 void J3DAPI sithControl_SetGamepadKeyMuted(SithControlFunction keyId, bool bMuted)
 {
-    if ( (size_t)keyId < STD_ARRAYLEN(JonesWeaponWheelKeyboardTest_aMuted) )
-    {
-        JonesWeaponWheelKeyboardTest_aMuted[keyId] = bMuted;
-    }
+    sithControl_SetDeviceKeyMuted(keyId, SITHCONTROL_DEVICE_GAMEPAD, bMuted);
 }
 
 void J3DAPI sithControl_QueueKeyPress(SithControlFunction keyId)
@@ -210,18 +234,29 @@ SithWeaponId J3DAPI sithQuickSelect_GetWeaponInHand(const SithThing* pThing)
     return JonesWeaponWheelKeyboardTest_weaponInHand;
 }
 
+SithWeaponId J3DAPI sithQuickSelect_GetDrawWeapon(const SithThing* pThing)
+{
+    (void)pThing;
+    return JonesWeaponWheelKeyboardTest_weaponInHand;
+}
+
 bool J3DAPI sithQuickSelect_CarriesHealthItem(SithThing* pThing, int itemId)
 {
     (void)pThing;
-    (void)itemId;
-    return false;
+    return itemId >= 0 && itemId < (int)STD_ARRAYLEN(JonesWeaponWheelKeyboardTest_bHealthCarried)
+        && JonesWeaponWheelKeyboardTest_bHealthCarried[itemId];
 }
 
 bool J3DAPI sithQuickSelect_CanUseHealthItemNow(SithThing* pThing, int itemId)
 {
-    (void)pThing;
-    (void)itemId;
-    return false;
+    if ( itemId == SITHHEALTHCHOICE_POISONKIT
+        && (itemId >= 0 && itemId < (int)STD_ARRAYLEN(JonesWeaponWheelKeyboardTest_bHealthUsable))
+        && !(pThing && (pThing->thingInfo.actorInfo.flags & SITH_AF_POISONED) != 0) )
+    {
+        return false;
+    }
+    return itemId >= 0 && itemId < (int)STD_ARRAYLEN(JonesWeaponWheelKeyboardTest_bHealthUsable)
+        && JonesWeaponWheelKeyboardTest_bHealthUsable[itemId];
 }
 
 SithControlFunction J3DAPI sithWeapon_GetControlKeyForWeapon(SithWeaponId weaponID)
@@ -278,6 +313,8 @@ void JonesWeaponWheelKeyboardTest_ClearRecording(void)
         sizeof(JonesWeaponWheelKeyboardTest_aQueued));
     memset(JonesWeaponWheelKeyboardTest_aMuted, 0,
         sizeof(JonesWeaponWheelKeyboardTest_aMuted));
+    memset(JonesWeaponWheelKeyboardTest_aDeviceMuted, 0,
+        sizeof(JonesWeaponWheelKeyboardTest_aDeviceMuted));
     JonesWeaponWheelKeyboardTest_bLookHeld            = false;
     JonesWeaponWheelKeyboardTest_numHoldLookTrueCalls = 0;
     JonesWeaponWheelKeyboardTest_numTimeScaleCalls    = 0;
@@ -298,6 +335,13 @@ bool JonesWeaponWheelKeyboardTest_AnyAxisHeld(void)
 void JonesWeaponWheelKeyboardTest_Step(void)
 {
     JonesWeaponWheelGame_UpdateFrame();
+}
+
+void JonesWeaponWheelKeyboardTest_StepAll(void)
+{
+    JonesWeaponWheelGame_UpdateFrame();
+    JonesWeaponSlotsGame_UpdateFrame();
+    JonesHealthChoiceGame_UpdateFrame();
 }
 
 #ifdef J3D_QOL_IMPROVEMENTS
@@ -336,15 +380,20 @@ void JonesWeaponWheelKeyboardTest_SetupActive(void)
     JonesWeaponWheelKeyboardTest_weaponInHand       = SITHWEAPON_NO_WEAPON;
     for ( size_t i = 0; i < STD_ARRAYLEN(JonesWeaponWheelKeyboardTest_bOwned); ++i )
     {
-        JonesWeaponWheelKeyboardTest_bOwned[i]     = true;
-        JonesWeaponWheelKeyboardTest_bAvailable[i] = true;
-        JonesWeaponWheelKeyboardTest_amounts[i]    = 1.0f;
+        JonesWeaponWheelKeyboardTest_bOwned[i]         = true;
+        JonesWeaponWheelKeyboardTest_bAvailable[i]     = true;
+        JonesWeaponWheelKeyboardTest_amounts[i]        = 1.0f;
+        JonesWeaponWheelKeyboardTest_bHealthCarried[i] = true;
+        JonesWeaponWheelKeyboardTest_bHealthUsable[i]  = true;
     }
 
     JonesWeaponWheelKeyboardTest_msecNow      = 1000u;
-    JonesWeaponWheelKeyboardTest_bPadHeld     = false;
-    JonesWeaponWheelKeyboardTest_bQHeld       = false;
-    JonesWeaponWheelKeyboardTest_stickX       = 0.0f;
+    JonesWeaponWheelKeyboardTest_bPadHeld        = false;
+    JonesWeaponWheelKeyboardTest_bQHeld          = false;
+    JonesWeaponWheelKeyboardTest_bHealthKeyHeld  = false;
+    JonesWeaponWheelKeyboardTest_bSetButtonHeld  = false;
+    JonesWeaponWheelKeyboardTest_pageSteps       = 0;
+    JonesWeaponWheelKeyboardTest_stickX          = 0.0f;
     JonesWeaponWheelKeyboardTest_stickY       = 0.0f;
     JonesWeaponWheelKeyboardTest_mouseDeltaX  = 0.0;
     JonesWeaponWheelKeyboardTest_mouseDeltaY  = 0.0;
@@ -357,6 +406,7 @@ void JonesWeaponWheelKeyboardTest_SetupActive(void)
     JonesWeaponWheelKeyboardTest_bConfigSlowMotion  = true;
     JonesWeaponWheelGame_SetEnabled(true);
     JonesWeaponWheelGame_SetSlowMotionEnabled(true);
+    sithHealthChoice_Reset();
     JonesWeaponWheelGame_Reset();
     JonesWeaponWheelKeyboardTest_ClearRecording();
 

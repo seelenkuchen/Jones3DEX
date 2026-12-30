@@ -28,6 +28,7 @@
 
 #include <Jones3D/Display/jonesConfig.h>
 #include <Jones3D/Main/JonesLevel.h>
+#include <Jones3D/Platform/Babylon/JonesUiNavigation.h>
 #include <Jones3D/Platform/Babylon/JonesUiSaveLoad.h>
 
 #include <sith/Dss/sithGamesave.h>
@@ -218,6 +219,11 @@ namespace
                 platform::KeyChanged{ 1, key, false, false } });
         }
 
+        void PushText(const std::string& text)
+        {
+            m_events.push_back(platform::Event{ platform::TextInput{ 1, text } });
+        }
+
     private:
         std::deque<platform::Event> m_events;
         bool m_delivering = false;
@@ -400,6 +406,41 @@ TEST_CASE("the save screen writes the default path without typing")
     JonesUiTest_SetString(nullptr, nullptr);
     CHECK(result == 1);
     CHECK(std::string(aPath) == dir.EngineDir() + "Canyonlands 2026-11-07 13-05-09.nds");
+}
+
+TEST_CASE("typing wasd as a save name works while WASD navigates the menus")
+{
+    ScreenTestContext testContext;
+    SaveTestDir dir;
+    ui::NullPainter painter;
+    ui::Ui ui(painter, testContext.cvars);
+    REQUIRE(ui.setViewport(480, 480));
+    REQUIRE(JonesUiNavigation_ApplyStyle(ui, true));
+    const std::tm timeValue = FixedTime();
+
+    const std::string defaultName = "Test Level 2026-11-07 13-05-09";
+    for ( std::size_t cur = 0; cur < defaultName.size(); ++cur )
+    {
+        testContext.platform.PushKey(platform::Key::Backspace);
+    }
+
+    // Each typed letter arrives as its key change and the platform's committed text, as SDL
+    // sends it; the W/A/S/D keys must type into the save name instead of navigating.
+    testContext.platform.PushKey(platform::Key::W);
+    testContext.platform.PushText("w");
+    testContext.platform.PushKey(platform::Key::A);
+    testContext.platform.PushText("a");
+    testContext.platform.PushKey(platform::Key::S);
+    testContext.platform.PushText("s");
+    testContext.platform.PushKey(platform::Key::D);
+    testContext.platform.PushText("d");
+    testContext.platform.PushKey(platform::Key::Enter);
+
+    char aPath[JONESCONFIG_GAMESAVE_FILEPATHSIZE] = { 0 };
+    const int result = JonesUiSave_RunSaveScreen(ui, &painter, nullptr, *testContext.pFileSystem,
+        dir.EngineDir().c_str(), "Test Level", timeValue, aPath);
+    CHECK(result == 1);
+    CHECK(std::string(aPath) == dir.EngineDir() + "wasd.nds");
 }
 
 TEST_CASE("the save screen asks before overwriting an existing save")

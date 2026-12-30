@@ -1,3 +1,19 @@
+## Jones3D EX (unreleased)
+  - Added: a new inventory row (Options > Gameplay, New inventory, #65). With the weapon wheel option and
+    Modern controls, the inventory key opens a fast row of carried items over the darkened paused game;
+    the original inventory stays for Classic controls, with the wheel off and in Retail.
+  - Changed: choosing an item Indy already holds in hand (a weapon, the lighter, the mirror or an Infernal
+    Machine part) now puts it away again in both the original inventory and the new row, in Enhanced builds;
+    QOL-off builds select it again. The new row's hint says "Put away" ("Wegstecken") for that item.
+  - Added: with Modern keyboard controls the healing items are now on the weapon wheel too. Hold the Health key
+    (H by default) to open them, a tap still heals; the mouse wheel switches between weapons and healing items, a
+    right click sets the item for quick healing (#63).
+  - Added: the menus work with the mouse. Moving the pointer over a row highlights it, clicking chooses it,
+    and the plus and minus signs on quantities and the arrows on choices can be clicked and held. With the
+    Modern keyboard style W, A, S and D also move through the menus like the arrow keys, while the save
+    name and scheme name fields still type those letters. The setup window follows the mouse too.
+  - Fixed: quantities in the store were shown as "0.00"; they now show whole numbers.
+
 ## Jones3D EX 0.10.4
   - Fixed: Indy could no longer use switches, buttons and doors for a while after loading a save,
     restarting or entering a new level (#70).

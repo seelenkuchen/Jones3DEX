@@ -1,6 +1,8 @@
-// Added: the weapon wheel's slot hint line and assigned-place button icons. The hint sits below
-// the ring and names the bound previous/next weapon buttons; assigned places show their button
-// icon. Both use the icons loaded in Prepare, so Draw loads nothing.
+// Added: the weapon wheel's slot hint line and assigned-place button icons. On a pad-opened wheel
+// the hint sits below the ring and names the bound previous/next weapon buttons, and assigned
+// places show their button icon. On a keyboard-opened wheel the assign line is hidden and, while
+// the Q part is active on the weapon page, the Q icon marks the place of the weapon a tap of Q
+// draws. Both use the icons loaded in Prepare, so Draw loads nothing.
 #ifndef JONES3D_PLATFORM_BABYLON_JONESWEAPONWHEELSLOTSHINT_H
 #define JONES3D_PLATFORM_BABYLON_JONESWEAPONWHEELSLOTSHINT_H
 #ifndef __cplusplus
@@ -14,18 +16,21 @@
 #include <cstddef>
 #include <string>
 
-// Resolves the bound previous/next weapon buttons for the last used pad and loads their icons.
+// Resolves the buttons of the current opener's side and loads their icons: the bound
+// previous/next weapon buttons for the pad, or Q for a keyboard-opened wheel.
 void JonesWeaponWheelSlotsHint_Prepare(JonesHudWidgetFrame& frame);
 
-// Draws the button icon on each place whose weapon is assigned to a slot.
+// Draws the button icon on each assigned place, or the Q icon on the place the draw weapon
+// occupies on a keyboard-opened wheel.
 void JonesWeaponWheelSlotsHint_DrawAssignedIcons(JonesHudWidgetFrame& frame, float scale,
     float fade);
 
-// Draws the "Assign using <icon> or <icon>" line below the ring when the marked place holds a
-// found weapon and at least one button is bound.
+// Draws the "Assign using <icon> or <icon>" line below the ring when a pad-opened wheel has the
+// marked place holding a found weapon and at least one button is bound.
 void JonesWeaponWheelSlotsHint_Draw(JonesHudWidgetFrame& frame, float fade);
 
-// Forgets the cached icons and bindings when the host drops its painter and icon cache.
+// Forgets the cached icons, bindings and latched opener when the host drops its painter and
+// icon cache.
 void JonesWeaponWheelSlotsHint_Reset(void);
 
 #ifdef J3D_TEST
@@ -57,6 +62,7 @@ struct JonesWeaponWheelAssignedIconForTest
     int place = 0;
     int slot = 0;
     int weaponId = 0;
+    bool bQBadge = false;
     bool bHasIcon = false;
     babylon::ui::Rect rect;
 };

@@ -1219,30 +1219,37 @@ The weapon wheel is presentation, opened by the game layer in
 [`JonesWeaponWheelGame.c`](../../../Jones3D/Display/JonesWeaponWheelGame.c) with the twelve fixed places,
 and drawn last (on top) by [`JonesWeaponWheelWidget.cpp`](../../../Jones3D/Platform/Babylon/JonesWeaponWheelWidget.cpp).
 `JonesWeaponWheelGame` keeps a small snapshot refreshed each frame while the wheel is open: per place whether it
-was found, is usable (owned and available), is disabled and the stack count to show. The count follows the
-inventory menu's rule in [`JonesWeaponWheelCount.c`](../../../Jones3D/Display/JonesWeaponWheelCount.c): fists
-and machete show none, the whip only as the electric whip, the others when above 1, and a found weapon at 0
-shows 0. The snapshot is kept while the wheel fades out and cleared by a level change, a load or a reset.
-While a pad-opened wheel is open the pad's left stick points at a place and holds Indy still; the right
-stick keeps turning the camera. A keyboard-opened wheel is pointed by the mouse through
-`JonesWeaponWheelPointer` (a virtual pointer starting at the centre, 160 mouse units length 1, clamped to
-length 1, Y up positive); the camera look is held while it is open and for 100 ms after a normal close,
-and keyboard movement still works. One device owns a press until its button is released; the other device
-is ignored meanwhile. While the pad part is active, a place whose weapon is assigned to the left or right
-slot shows that button's icon (12 units at radius 97 on the place's middle line) only when the place is
-found; an empty place shows no icon, while the slot itself stays assigned. Two hint lines sit below the
-ring at y 432 and 452 in the 14-unit HUD font, each with a bound button's icon and text and hidden when
-its button is unbound. On the weapon page the first line reads "Assign using" with the bound left and
-right slot icons (and "or" between them) when the marked place holds a found weapon and at least one of
-the two buttons is bound; the second shows the health icon and "Healing items". On the healing page the
-first shows the health icon and "Set for quick healing" (or "Choose automatically" on the item already
-set) when the marked place can be set, and the second the lighter icon and "Weapons". Text comes through
-`JonesUiText_Get`, icons follow the active scheme and last pad type like the interaction prompt, and the
-lines fade with the wheel and load their icons in `pfPrepare`. The slot hint and assigned icons stay in
+was found, is usable (owned and available), is disabled and the stack count to show, and the weapon a tap of
+the draw key would draw. The count follows the inventory menu's rule in
+[`JonesWeaponWheelCount.c`](../../../Jones3D/Display/JonesWeaponWheelCount.c): fists and machete show none,
+the whip only as the electric whip, the others when above 1, and a found weapon at 0 shows 0. The snapshot is
+kept while the wheel fades out and cleared by a level change, a load or a reset. While a pad-opened wheel is
+open the pad's left stick points at a place and holds Indy still; the right stick keeps turning the camera.
+A keyboard-opened wheel is opened by Q on the weapons or the Health key on the healing page, pointed by the
+mouse through `JonesWeaponWheelPointer` (a virtual pointer starting at the centre, 160 mouse units length 1,
+clamped to length 1, Y up positive), and switched between pages by the mouse wheel with a 150 ms lock; the
+right mouse button sets or clears the marked healing item on the healing page. The camera look is held while
+it is open and for 100 ms after a normal close, and keyboard movement still works. Three openers (pad, Q and
+the Health key) own a press until their button is released; the others are ignored meanwhile. The opener is
+latched through the closing fade, so the icons and badges do not swap if the live opener changes meanwhile.
+On a pad-opened wheel a place whose weapon is assigned to the left or right slot shows that button's icon
+(12 units at radius 97 on the place's middle line) only when the place is found; an empty place shows no
+icon, while the slot itself stays assigned. On a keyboard-opened wheel with the Q part active, the Q icon
+sits at that same place and size when the drawn weapon is on the wheel and found. Two hint lines sit below
+the ring at y 422 and 442 in the 14-unit HUD font, each with a button's icon and text. On a pad-opened wheel
+the weapon page's first line reads "Assign using" with the bound left and right slot icons (and "or" between
+them) when the marked place holds a found weapon and at least one of the two buttons is bound; the second
+shows the pad health icon and "Healing items". On the healing page the first shows the pad health icon and
+"Set for quick healing" (or "Choose automatically" on the item already set) when the marked place can be
+set, and the second the pad lighter icon and "Weapons". A keyboard-opened wheel hides the assign line and
+uses the right mouse icon on the set line and the middle mouse icon for "Weapons" / "Healing items"; a line
+whose button is unbound is hidden. Text comes through `JonesUiText_Get`, pad icons follow the active scheme
+and last pad type like the interaction prompt, and the lines fade with the wheel and load their icons in
+`pfPrepare`. The slot hint, assigned icons and Q badge stay in
 [`JonesWeaponWheelSlotsHint.cpp`](../../../Jones3D/Platform/Babylon/JonesWeaponWheelSlotsHint.cpp); the
-health and lighter lines stay in
+health, lighter and mouse lines stay in
 [`JonesWeaponWheelHealthHint.cpp`](../../../Jones3D/Platform/Babylon/JonesWeaponWheelHealthHint.cpp),
-sharing geometry, icon lookup and drawing through
+sharing geometry, icon lookup, the latched opener and drawing through
 [`JonesWeaponWheelHint.h`](../../../Jones3D/Platform/Babylon/JonesWeaponWheelHint.h).
 
 The wheel is centred at (canvasWidth / 2, 233) in canvas units: the whole screen is dimmed black at 0.35, twelve
@@ -1272,9 +1279,11 @@ The healing page uses the same centre and backdrop with five ring segments (plac
 clockwise, 72 degrees each with the same gap, same inner and outer radii). Each place carries a shaded
 item icon on radius 130.7 in the same 53.3 box (63.3 pointed) with its count below, dimmed when the item
 is not carried, unavailable, or (for the poison kit) Indy is not poisoned. The count of the marked,
-usable item is drawn in the name colour, the others in gold. The set item shows the health button's
-icon (18 units, on the count's line, 24 units from the count's centre on the side facing the wheel's
-middle: left of the count on the top and the two right places, right of it on the two left places).
+usable item is drawn in the name colour, the others in gold. The set item shows the Health key's icon
+on a keyboard-opened wheel or the pad health button's icon on a pad-opened one (18 units, on the
+count's line, 24 units from the count's centre on the side facing the wheel's middle: left of the
+count on the top and the two right places, right of it on the two left places); Automatic and an
+unbound Health key show no badge.
 The 77.3 radius centre disc shows the marked item's name (28) and its count (21, gold), or the
 "Not poisoned" / no-use text. The two widgets share the palette, segment-shape and shaded-icon
 caches and centre text layout through
@@ -1285,7 +1294,8 @@ Opening fades in and grows from 0.94 to 1 over 120 ms of real time; closing fade
 was last there. Real time matters because the game runs at a quarter speed while the wheel is open. A level
 change, a load or a reset hides it at once. The widget's `pfWantsPrepare` is true whenever either part of the
 wheel is active for the player (setting on, fixed tick on, and either the Modern gamepad style with a
-connected gamepad or the Modern keyboard style with no action bound to Q), even while closed; the host
+connected gamepad or the Modern keyboard style for the Health key part or with no action bound to Q
+for Q), even while closed; the host
 calls its `pfPrepare` then and the widget asks for the item icons with `JonesHudIcons_Request` and makes
 the disc, segment and shaded icon images for both pages a few per frame and loads its fonts ahead of
 opening, so opening does not hitch. If the wheel opens

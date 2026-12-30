@@ -374,6 +374,7 @@ TEST(sithQuickSelect, GettersHandleNullAndNonPlayer)
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetNextWeapon(NULL));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetPreviousWeapon(NULL));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetWeaponInHand(NULL));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetDrawWeapon(NULL));
     TEST_ASSERT_FALSE(sithQuickSelect_IsLighterInHand(NULL));
     TEST_ASSERT_FALSE(sithQuickSelect_HasLighter(NULL));
     TEST_ASSERT_FALSE(sithQuickSelect_CarriesLighter(NULL));
@@ -385,6 +386,7 @@ TEST(sithQuickSelect, GettersHandleNullAndNonPlayer)
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetNextWeapon(&actor));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetPreviousWeapon(&actor));
     TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetWeaponInHand(&actor));
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetDrawWeapon(&actor));
     TEST_ASSERT_FALSE(sithQuickSelect_IsLighterInHand(&actor));
     TEST_ASSERT_FALSE(sithQuickSelect_HasLighter(&actor));
     TEST_ASSERT_FALSE(sithQuickSelect_CarriesLighter(&actor));
@@ -1219,6 +1221,52 @@ TEST(sithQuickSelect, UseRequestSendsItsItemOnceAndWinsOverTheHealthKey)
     TEST_ASSERT_EQUAL_INT(39, sithQuickSelectTest_lastSenderIdx);
 }
 
+TEST(sithQuickSelect, DrawWeaponIsInHandWhenWheelWeaponElseLastOrMachete)
+{
+    sithQuickSelectTest_ResetState();
+
+    // Empty hands: the last player weapon is what the draw key would select.
+    sithWeapon_SetLastWeapon(SITHWEAPON_PISTOL);
+    sithQuickSelectTest_Snapshot();
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_PISTOL, sithQuickSelect_GetDrawWeapon(PLAYER));
+    sithQuickSelectTest_AssertSnapshotUnchanged();
+
+    // A wheel weapon in hand wins over the last weapon and over the water.
+    sithQuickSelectTest_SetCurrentWeapon(SITHWEAPON_MAUSER);
+    sithQuickSelectTest_Snapshot();
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_MAUSER, sithQuickSelect_GetDrawWeapon(PLAYER));
+    sithQuickSelectTest_AssertSnapshotUnchanged();
+    PLAYER->flags |= SITH_TF_SUBMERGED;
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_MAUSER, sithQuickSelect_GetDrawWeapon(PLAYER));
+    PLAYER->flags &= ~SITH_TF_SUBMERGED;
+
+    // A change in progress answers with the weapon being drawn.
+    PLAYER->thingInfo.actorInfo.weaponInfo.curWeaponID   = SITHWEAPON_MAUSER;
+    PLAYER->thingInfo.actorInfo.weaponInfo.selectedWeaponID = SITHWEAPON_SHOTGUN;
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_SHOTGUN, sithQuickSelect_GetDrawWeapon(PLAYER));
+    PLAYER->thingInfo.actorInfo.weaponInfo.selectedWeaponID = SITHWEAPON_NOWEAPONSELECTED;
+
+    // The lighter is not a wheel weapon: the draw key would select the last weapon.
+    sithQuickSelectTest_SetCurrentWeapon(SITHWEAPON_ZIPPO);
+    sithWeapon_SetLastWeapon(SITHWEAPON_MAUSER);
+    sithQuickSelectTest_Snapshot();
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_MAUSER, sithQuickSelect_GetDrawWeapon(PLAYER));
+    sithQuickSelectTest_AssertSnapshotUnchanged();
+
+    // Under water the draw key selects the machete, even with empty hands and another last.
+    sithQuickSelectTest_SetCurrentWeapon(SITHWEAPON_NO_WEAPON);
+    sithWeapon_SetLastWeapon(SITHWEAPON_PISTOL);
+    PLAYER->flags |= SITH_TF_SUBMERGED;
+    sithQuickSelectTest_Snapshot();
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_MACHETE, sithQuickSelect_GetDrawWeapon(PLAYER));
+    sithQuickSelectTest_AssertSnapshotUnchanged();
+    PLAYER->flags &= ~SITH_TF_SUBMERGED;
+
+    // An unset last weapon answers with no weapon.
+    sithWeapon_SetLastWeapon(SITHWEAPON_NO_WEAPON);
+    TEST_ASSERT_EQUAL_INT(SITHWEAPON_NO_WEAPON, sithQuickSelect_GetDrawWeapon(PLAYER));
+}
+
 TEST(sithQuickSelect, UnusableUseRequestIsDroppedAtTheTick)
 {
     sithQuickSelectTest_SetAllHealthItems();
@@ -1284,5 +1332,6 @@ TEST_GROUP_RUNNER(sithQuickSelect)
     RUN_TEST_CASE(sithQuickSelect,
         CanUseHealthItemNowChecksIdCarriedAvailableAndPoison);
     RUN_TEST_CASE(sithQuickSelect, UseRequestSendsItsItemOnceAndWinsOverTheHealthKey);
+    RUN_TEST_CASE(sithQuickSelect, DrawWeaponIsInHandWhenWheelWeaponElseLastOrMachete);
     RUN_TEST_CASE(sithQuickSelect, UnusableUseRequestIsDroppedAtTheTick);
 }
