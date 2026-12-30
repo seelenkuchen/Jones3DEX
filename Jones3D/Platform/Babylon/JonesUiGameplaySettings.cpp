@@ -23,6 +23,7 @@
 
 #include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Display/JonesHudDpad.h>
+#include <Jones3D/Display/JonesNewInventory.h>
 #include <Jones3D/Display/JonesWeaponWheelGame.h>
 #include <Jones3D/Display/JonesReticle.h>
 #include <Jones3D/Display/jonesConfig.h>
@@ -57,6 +58,7 @@
 #include <cstring>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace
@@ -93,6 +95,7 @@ namespace
     constexpr const char* kJonesGameplayWeaponWheelText = "Weapon wheel"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayWeaponWheelSlowMotionText =
         "Weapon wheel slow motion"; // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayNewInventoryText = "New inventory"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayQuickWhipText = "Quick whip"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayEasierMovesText = "Easier climbing"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayFireFlashText      =
@@ -313,6 +316,14 @@ namespace
             JonesUiGameplay_RowLabel(kJonesGameplayWeaponWheelSlowMotionText), std::string(),
             bEnhancedProfile, values.bWeaponWheelSlowMotion });
 
+        // Added: the new inventory row sits below the wheel rows and is greyed out while the
+        // wheel is off or in Retail.
+        layout.newInventory = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Toggle{
+            JonesUiGameplay_RowLabel(kJonesGameplayNewInventoryText), std::string(),
+            bEnhancedProfile && values.bWeaponWheel && J3D_QOL_VALUE(true, false),
+            values.bNewInventory });
+
         layout.quickWhip = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
             JonesUiGameplay_RowLabel(kJonesGameplayQuickWhipText), std::string(),
@@ -397,6 +408,7 @@ JonesUiGameplayValues JonesUiGameplay_LoadValues(bool bEnhancedProfile)
     values.bWeaponWheel = bEnhancedProfile && JonesWeaponWheelGame_IsEnabled();
     values.bWeaponWheelSlowMotion = bEnhancedProfile
         && JonesWeaponWheelGame_IsSlowMotionEnabled();
+    values.bNewInventory      = bEnhancedProfile && JonesNewInventory_IsEnabled();
     values.bQuickWhip         = bEnhancedProfile && sithWeapon_IsQuickWhipEnabled();
     values.bEasierMoves       = bEnhancedProfile && sithMoveAssist_IsEnabled();
     values.bFireFlash         = bEnhancedProfile && JonesUiGameplay_ReadConfigBool(
@@ -447,6 +459,8 @@ void JonesUiGameplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId
         values.bWeaponWheel));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.weaponWheelSlowMotion,
         values.bWeaponWheelSlowMotion));
+    static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.newInventory,
+        values.bNewInventory));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.quickWhip,
         values.bQuickWhip));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.easierMoves,
@@ -523,6 +537,7 @@ int JonesUiGameplay_Apply(const JonesUiGameplayValues& values, bool bEnhancedPro
     JonesWeaponWheelGame_SetEnabled(bEnhancedProfile && values.bWeaponWheel);
     JonesWeaponWheelGame_SetSlowMotionEnabled(bEnhancedProfile
         && values.bWeaponWheelSlowMotion);
+    JonesNewInventory_SetEnabled(bEnhancedProfile && values.bNewInventory);
     sithWeapon_SetQuickWhipEnabled(values.bQuickWhip ? 1 : 0);
     JonesUiGameplay_SetConfigBool(SITHWEAPON_CFG_GAMEPLAY_QUICKWHIP, values.bQuickWhip);
     sithMoveAssist_SetEnabled(bEnhancedProfile && values.bEasierMoves ? 1 : 0);
@@ -565,6 +580,27 @@ int JonesUiGameplay_RunGameplayScreen(babylon::ui::Ui& ui, babylon::ui::Painter*
     const JonesUiModalEventHandler handler = [&](babylon::ui::Ui& uiRef,
         babylon::ui::ScreenId screenId, const babylon::ui::UiEvent& event) -> bool
     {
+        // Added: the New inventory row follows the Weapon wheel row at once, so turning the
+        // wheel off greys it out while the screen stays open.
+        if ( const babylon::ui::ValueChanged* pChanged =
+                std::get_if<babylon::ui::ValueChanged>(&event) )
+        {
+            if ( pChanged->screen == screenId && pChanged->widget == layout.weaponWheel
+                && std::holds_alternative<bool>(pChanged->value) )
+            {
+                const bool bWheelOn = std::get<bool>(pChanged->value);
+                bool bNewInventory = values.bNewInventory;
+                static_cast<void>(JonesUiGameplay_ReadToggle(uiRef, screenId,
+                    layout.newInventory, bNewInventory));
+                babylon::ui::Toggle updated{
+                    JonesUiGameplay_RowLabel(kJonesGameplayNewInventoryText), std::string(),
+                    bEnhancedProfile && bWheelOn && J3D_QOL_VALUE(true, false), bNewInventory };
+                static_cast<void>(uiRef.setWidget(screenId, layout.newInventory,
+                    std::move(updated)));
+                return true;
+            }
+        }
+
         const babylon::ui::ActionPressed* pAction =
             std::get_if<babylon::ui::ActionPressed>(&event);
         if ( !pAction || pAction->screen != screenId || pAction->action != kJonesGameplayActionOk )

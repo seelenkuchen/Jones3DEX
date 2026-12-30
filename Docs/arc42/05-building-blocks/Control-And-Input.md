@@ -328,6 +328,17 @@ the keyboard, Activate bindings and the Back button work as in the original. The
 binds no gamepad control to walk and turn, so the inventory reads these directly in the Modern
 style only. Classic reads only its bindings.
 
+The new inventory row of [ADR-0053](../09-decisions/ADR-0053-new-inventory-row.md) uses those same
+live devices directly while it is open: Left/Right or A/D, the mouse wheel and the Modern pad's
+D-pad and left stick move the selection, Enter, keypad Enter, the Activate key and pad A use the
+selected item, and the inventory key, Escape, the right mouse button and pad B close it. A mouse
+click selects the cell under the pointer and uses the selected cell; while the row slides (120 ms
+ease-out), the hit test uses the session's running slide offset so a click hits the cell drawn
+there. Everything held at opening or when the window regains focus waits for release once, input
+is ignored without focus, and the close fade (150 ms) keeps running without focus. The row's hint
+line shows the keyboard/mouse icons or the connected pad set of the last used device for move,
+use and close. Classic styles, the wheel off and Retail keep the original inventory input.
+
 ### Default schemes
 
 A new install picks the `JONES_STR_DFLTMODERN` ("Modern keyboard and gamepad") scheme when either

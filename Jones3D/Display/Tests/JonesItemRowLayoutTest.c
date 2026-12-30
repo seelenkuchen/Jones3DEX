@@ -114,51 +114,74 @@ TEST(JonesItemRowLayout, SelectionFirstMiddleAndLastAtThreeAspectRatios)
     }
 }
 
-TEST(JonesItemRowLayout, GapsHitNothingAndSlideOffsetShiftsOnlyPositions)
+TEST(JonesItemRowLayout, GapsHitNothingAndFractionalSlideUsesTheDrawnRectangles)
 {
     const int count = 5;
     const int selected = 2;
     const float width = 640.0f;
     const float height = JONESITEMROWLAYOUT_CANVAS_HEIGHT;
-    JonesItemRowRect aLeft[5];
-    JonesItemRowRect aRight[5];
-    JonesItemRowRect aSlide[5];
+    JonesItemRowRect aRest[5];
+    JonesItemRowRect aHalf[5];
 
     for ( int i = 0; i < count; ++i )
     {
-        TEST_ASSERT_TRUE(JonesItemRowLayout_GetRect(count, selected, -1.0f, i, width,
-            height, &aLeft[i]));
         TEST_ASSERT_TRUE(JonesItemRowLayout_GetRect(count, selected, 0.0f, i, width,
-            height, &aRight[i]));
-        TEST_ASSERT_TRUE(JonesItemRowLayout_GetRect(count, selected, 1.0f, i, width,
-            height, &aSlide[i]));
+            height, &aRest[i]));
+        TEST_ASSERT_TRUE(JonesItemRowLayout_GetRect(count, selected, 0.5f, i, width,
+            height, &aHalf[i]));
     }
 
-    const float step = JONESITEMROWLAYOUT_CELL_STEP * (height / JONESITEMROWLAYOUT_CANVAS_HEIGHT);
     for ( int i = 0; i < count; ++i )
     {
-        TEST_ASSERT_EQUAL_FLOAT(aRight[i].width, aSlide[i].width);
-        TEST_ASSERT_EQUAL_FLOAT(aRight[i].width, aLeft[i].width);
-        TEST_ASSERT_FLOAT_WITHIN(0.001f, aRight[i].x + step, aSlide[i].x);
-        TEST_ASSERT_FLOAT_WITHIN(0.001f, aRight[i].x - step, aLeft[i].x);
-        TEST_ASSERT_EQUAL_FLOAT(aRight[i].y, aSlide[i].y);
-        TEST_ASSERT_EQUAL_FLOAT(aRight[i].y, aLeft[i].y);
-
-        const float centerX = aSlide[i].x + aSlide[i].width * 0.5f;
-        const float centerY = aSlide[i].y + aSlide[i].height * 0.5f;
-        TEST_ASSERT_EQUAL_INT(i, JonesItemRowLayout_HitTest(count, selected, 1.0f,
+        TEST_ASSERT_EQUAL_FLOAT(aRest[i].y + aRest[i].height * 0.5f,
+            aHalf[i].y + aHalf[i].height * 0.5f);
+        const float centerX = aHalf[i].x + aHalf[i].width * 0.5f;
+        const float centerY = aHalf[i].y + aHalf[i].height * 0.5f;
+        TEST_ASSERT_EQUAL_INT(i, JonesItemRowLayout_HitTest(count, selected, 0.5f,
             width, height, centerX, centerY));
     }
 
-    // The selected cell stays the larger one at offset zero and with a slide.
-    TEST_ASSERT_EQUAL_FLOAT(JONESITEMROWLAYOUT_SELECTED_SIZE, aSlide[selected].width);
-    TEST_ASSERT_EQUAL_FLOAT(JONESITEMROWLAYOUT_CELL_SIZE, aSlide[selected - 1].width);
+    // At rest the selected cell is 80 and its first neighbours are 64, 84 away.
+    TEST_ASSERT_EQUAL_FLOAT(JONESITEMROWLAYOUT_SELECTED_SIZE, aRest[selected].width);
+    TEST_ASSERT_EQUAL_FLOAT(JONESITEMROWLAYOUT_CELL_SIZE, aRest[selected - 1].width);
+    TEST_ASSERT_EQUAL_FLOAT(JONESITEMROWLAYOUT_CELL_SIZE, aRest[selected + 1].width);
+    const float restCenter = width * 0.5f;
+    TEST_ASSERT_EQUAL_FLOAT(restCenter,
+        aRest[selected].x + aRest[selected].width * 0.5f);
+    TEST_ASSERT_EQUAL_FLOAT(restCenter + JONESITEMROWLAYOUT_NEIGHBOR_DISTANCE,
+        aRest[selected + 1].x + aRest[selected + 1].width * 0.5f);
+    TEST_ASSERT_EQUAL_FLOAT(restCenter + JONESITEMROWLAYOUT_NEIGHBOR_DISTANCE
+        + JONESITEMROWLAYOUT_CELL_STEP,
+        aRest[selected + 2].x + aRest[selected + 2].width * 0.5f);
 
     // The gap between the selected cell and its right neighbour hits nothing.
-    const float gapX = (aRight[selected].x + aRight[selected].width + aRight[selected + 1].x) * 0.5f;
-    const float centerY = aRight[selected].y + aRight[selected].height * 0.5f;
+    const float gapX = (aRest[selected].x + aRest[selected].width + aRest[selected + 1].x) * 0.5f;
+    const float centerY = aRest[selected].y + aRest[selected].height * 0.5f;
     TEST_ASSERT_EQUAL_INT(-1, JonesItemRowLayout_HitTest(count, selected, 0.0f,
         width, height, gapX, centerY));
+}
+
+TEST(JonesItemRowLayout, SlideOffsetOneWithTheNextSelectionEqualsThePreviousRest)
+{
+    const int count = 7;
+    const float width = 480.0f * 16.0f / 9.0f;
+    const float height = JONESITEMROWLAYOUT_CANVAS_HEIGHT;
+    for ( int selected = 0; selected < count - 1; ++selected )
+    {
+        for ( int i = 0; i < count; ++i )
+        {
+            JonesItemRowRect rest;
+            JonesItemRowRect slid;
+            TEST_ASSERT_TRUE(JonesItemRowLayout_GetRect(count, selected, 0.0f, i, width,
+                height, &rest));
+            TEST_ASSERT_TRUE(JonesItemRowLayout_GetRect(count, selected + 1, 1.0f, i, width,
+                height, &slid));
+            TEST_ASSERT_FLOAT_WITHIN(0.001f, rest.x, slid.x);
+            TEST_ASSERT_FLOAT_WITHIN(0.001f, rest.y, slid.y);
+            TEST_ASSERT_FLOAT_WITHIN(0.001f, rest.width, slid.width);
+            TEST_ASSERT_FLOAT_WITHIN(0.001f, rest.height, slid.height);
+        }
+    }
 }
 
 TEST(JonesItemRowLayout, InvalidInputsAndOutsideCanvasAreRejected)
@@ -197,7 +220,8 @@ TEST(JonesItemRowLayout, InvalidInputsAndOutsideCanvasAreRejected)
 TEST_GROUP_RUNNER(JonesItemRowLayout)
 {
     RUN_TEST_CASE(JonesItemRowLayout, SelectionFirstMiddleAndLastAtThreeAspectRatios);
-    RUN_TEST_CASE(JonesItemRowLayout, GapsHitNothingAndSlideOffsetShiftsOnlyPositions);
+    RUN_TEST_CASE(JonesItemRowLayout, GapsHitNothingAndFractionalSlideUsesTheDrawnRectangles);
+    RUN_TEST_CASE(JonesItemRowLayout, SlideOffsetOneWithTheNextSelectionEqualsThePreviousRest);
     RUN_TEST_CASE(JonesItemRowLayout, InvalidInputsAndOutsideCanvasAreRejected);
 }
 

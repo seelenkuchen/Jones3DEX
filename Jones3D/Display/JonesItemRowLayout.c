@@ -52,19 +52,18 @@ bool JonesItemRowLayout_GetRect(int itemCount, int selectedIndex, float slideOff
         return false;
     }
 
-    const float centerX = canvasWidth * 0.5f
-        + slideOffset * (metrics.cellSize + metrics.gap);
-    const int relative = itemIndex - selectedIndex;
-    const float size = relative == 0 ? metrics.selectedSize : metrics.cellSize;
-    float x = centerX;
-
-    if ( relative != 0 )
-    {
-        const int absRelative = relative > 0 ? relative : -relative;
-        float distance = (metrics.selectedSize + metrics.cellSize) * 0.5f + metrics.gap;
-        distance += (float)(absRelative - 1) * (metrics.cellSize + metrics.gap);
-        x += relative > 0 ? distance : -distance;
-    }
+    const float r = (float)(itemIndex - selectedIndex) + slideOffset;
+    const float absR = fabsf(r);
+    const float sizeBoost = absR < 1.0f ? 1.0f - absR : 0.0f;
+    const float size = metrics.cellSize
+        + (metrics.selectedSize - metrics.cellSize) * sizeBoost;
+    const float neighborDistance = (metrics.selectedSize + metrics.cellSize) * 0.5f
+        + metrics.gap;
+    const float step = metrics.cellSize + metrics.gap;
+    const float distance = absR <= 1.0f ? neighborDistance * absR
+        : neighborDistance + step * (absR - 1.0f);
+    const float sign = r > 0.0f ? 1.0f : (r < 0.0f ? -1.0f : 0.0f);
+    const float x = canvasWidth * 0.5f + sign * distance;
 
     if ( pRect )
     {

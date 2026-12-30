@@ -42,6 +42,9 @@ add_executable(Jones3DUiPainterTests
     JonesWeaponWheelKeyboardBadgeTest.cpp
     JonesWeaponWheelKeyboardHintsTest.cpp
     JonesWeaponWheelWidgetTest.cpp
+    JonesItemRowWidgetTest.cpp
+    JonesItemRowWidgetTestSupport.cpp
+    JonesItemRowHeaderHintTest.cpp
     JonesHealthPageWidgetTest.cpp
     JonesHealthPageSetIconTest.cpp
     JonesHealthPageSampleTest.cpp
@@ -101,6 +104,16 @@ add_executable(Jones3DUiPainterTests
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelHealthHint.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelWidget.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../JonesWeaponWheelWidgetFade.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowWidget.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowHeaderView.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowNameView.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowHint.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowShapes.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../JonesItemRowBackdrop.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesItemRow.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesItemRowLayout.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesItemRowMenu.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesNewInventory.c"
     # Added: the two application-layer modules the Gameplay screen calls. The rest of the game
     # layer is not linked, so the test needs only what these two compile units use.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesReticle.c"

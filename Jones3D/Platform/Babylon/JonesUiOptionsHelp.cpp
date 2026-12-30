@@ -31,6 +31,9 @@ void JonesUiOptionsHelp_Gameplay(babylon::ui::Screen& screen,
             "with Modern keyboard controls. D-pad assigns.");
     screen.help[layout.weaponWheelSlowMotion] =
         JonesUiText_Get("Slow the game down while the weapon wheel is open.");
+    screen.help[layout.newInventory] = JonesUiText_Get(
+        "Show carried items in one fast row instead of the original inventory menu. Needs the "
+        "weapon wheel and Modern controls.");
     screen.help[layout.quickWhip] =
         JonesUiText_Get("Swing the whip without putting your weapon away.");
     screen.help[layout.easierMoves] =

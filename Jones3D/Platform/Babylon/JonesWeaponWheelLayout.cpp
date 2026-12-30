@@ -230,18 +230,18 @@ namespace JonesWeaponWheelLayout
         return -1;
     }
 
-    NameLayout MakeNameLayout(const babylon::ui::Painter& painter, babylon::ui::FontId font,
-        const char* pName)
+    NameLayout MakeNameLayoutWidth(const babylon::ui::Painter& painter,
+        babylon::ui::FontId font, const char* pName, float maxWidth)
     {
         NameLayout layout;
-        if ( !pName || pName[0] == '\0' )
+        if ( !pName || pName[0] == '\0' || !(maxWidth > 0.0f) )
         {
             return layout;
         }
 
         const std::string name(pName);
         const float fullWidth = painter.measureText(font, name).width;
-        if ( fullWidth <= kNameWidth )
+        if ( fullWidth <= maxWidth )
         {
             layout.numLines = 1;
             layout.aLines[0] = name;
@@ -279,10 +279,10 @@ namespace JonesWeaponWheelLayout
             layout.numLines = 2;
             layout.aLines[0] = bestLeft;
             layout.aLines[1] = bestRight;
-            if ( bestWidth > kNameWidth )
+            if ( bestWidth > maxWidth )
             {
                 layout.pixelHeight = std::max(1.0f, std::floor(
-                    kNameSize * kNameWidth / bestWidth));
+                    kNameSize * maxWidth / bestWidth));
                 layout.bShrunk = true;
             }
             return layout;
@@ -291,9 +291,15 @@ namespace JonesWeaponWheelLayout
         layout.numLines = 1;
         layout.aLines[0] = name;
         layout.pixelHeight = std::max(1.0f, std::floor(
-            kNameSize * kNameWidth / fullWidth));
+            kNameSize * maxWidth / fullWidth));
         layout.bShrunk = layout.pixelHeight < kNameSize;
         return layout;
+    }
+
+    NameLayout MakeNameLayout(const babylon::ui::Painter& painter, babylon::ui::FontId font,
+        const char* pName)
+    {
+        return MakeNameLayoutWidth(painter, font, pName, kNameWidth);
     }
 
     float TextBlockHeight(int numNameLines, float nameLineHeight, bool bHasCount,

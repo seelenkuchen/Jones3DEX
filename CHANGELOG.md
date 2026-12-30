@@ -1,4 +1,7 @@
 ## Jones3D EX (unreleased)
+  - Added: a new inventory row (Options > Gameplay, New inventory, #65). With the weapon wheel option and
+    Modern controls, the inventory key opens one fast row of carried items over the blurred paused picture;
+    the original inventory stays for Classic controls, with the wheel off and in Retail.
   - Added: with Modern keyboard controls the healing items are now on the weapon wheel too. Hold the Health key
     (H by default) to open them, a tap still heals; the mouse wheel switches between weapons and healing items, a
     right click sets the item for quick healing (#63).

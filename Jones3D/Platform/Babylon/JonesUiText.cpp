@@ -109,6 +109,7 @@ namespace
             "Klassisch: Die Kamera folgt Indy. Modern: freie Kamera mit der Maus." },
         { "Climb", "Klettern" },
         { "Climb up", "Hochklettern" },
+        { "Close", "Schlie\xC3\x9F" "en" },
         { "Colour grading", "Farbgebung" },
         { "Contact shadows", "Kontaktschatten" },
         { "Continue", "Fortsetzen" },
@@ -246,8 +247,10 @@ namespace
             "N\xC3\xB6tig f\xC3\xBCr Per-Pixel-Licht. Ben\xC3\xB6tigt Neustart." },
         { "New", "Neu" },
         { "New Game", "Neues Spiel" },
+        { "New inventory", "Neues Inventar" },
         { "New save", "Neuer Spielstand" },
         { "No", "Nein" },
+        { "No items", "Keine Gegenst\xC3\xA4nde" },
         { "None", "Kein" },
         { "Not bound", "Nicht belegt" },
         { "Not enough memory for the control scheme.",
@@ -324,6 +327,11 @@ namespace
             "Einen Hinweis zeigen, wenn das Spiel einen f\xC3\xBCr deinen Fortschritt hat." },
         { "Show blood splatter effects when enemies are hit.",
             "Blutspritzer zeigen, wenn Gegner getroffen werden." },
+        { "Show carried items in one fast row instead of the original inventory menu. Needs the "
+            "weapon wheel and Modern controls.",
+            "Zeigt mitgenommene Gegenst\xC3\xA4nde in einer schnellen Reihe statt im "
+            "urspr\xC3\xBCnglichen Inventarmen\xC3\xBC. Braucht Waffenrad und moderne "
+            "Steuerung." },
         { "Show spoken dialogue as text on screen.", "Gesprochene Dialoge als Text anzeigen." },
         { "Show the flash at the weapon muzzle when firing.",
             "M\xC3\xBCndungsfeuer beim Schie\xC3\x9F" "en zeigen." },
@@ -373,6 +381,7 @@ namespace
         { "To: %s", "Nach: %s" },
         { "Tone mapping", "Tonemapping" },
         { "Torch shadows", "Fackelschatten" },
+        { "Treasure", "Schatz" },
         { "Turn gamepad vibration on or off.", "Gamepad-Vibration ein- oder ausschalten." },
         { "Turn the camera with the mouse.", "Die Kamera mit der Maus drehen." },
         { "Unknown", "Unbekannt" },

@@ -4,6 +4,7 @@
 
 #include <Jones3D/Platform/Babylon/JonesHudDpadWidget.h>
 #include <Jones3D/Platform/Babylon/JonesHudPromptWidget.h>
+#include <Jones3D/Platform/Babylon/JonesItemRowWidget.h>
 #include <Jones3D/Platform/Babylon/JonesWeaponWheelWidget.h>
 #include <Jones3D/Platform/Babylon/JonesUiAssets.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
@@ -61,7 +62,7 @@ namespace
     JonesHudOverlayResources g_resources;
 
     // The fixed widget table. The D-pad display draws first, then the interaction prompt, then
-    // the weapon wheel on top.
+    // the weapon wheel and the new inventory row on top.
     const JonesHudWidget g_aJonesHudWidgets[] = {
         { &JonesHudDpadWidget_WantsDraw, &JonesHudDpadWidget_Draw, &JonesHudDpadWidget_Reset,
             &JonesHudDpadWidget_Prepare },
@@ -69,6 +70,9 @@ namespace
         { &JonesWeaponWheelWidget_WantsDraw, &JonesWeaponWheelWidget_Draw,
             &JonesWeaponWheelWidget_Reset, &JonesWeaponWheelWidget_Prepare,
             &JonesWeaponWheelWidget_WantsPrepare },
+        { &JonesItemRowWidget_WantsDraw, &JonesItemRowWidget_Draw,
+            &JonesItemRowWidget_Reset, &JonesItemRowWidget_Prepare,
+            &JonesItemRowWidget_WantsPrepare },
     };
 
     // Prepares the painter and font for the target height. Recreates everything when the render

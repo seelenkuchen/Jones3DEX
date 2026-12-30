@@ -229,6 +229,11 @@ extern "C" void JonesHudIcons_Request(void)
     ++JonesUiSettingsTest::g_iconStub.requests;
 }
 
+extern "C" void JonesHudIcons_RequestRow(void)
+{
+    ++JonesUiSettingsTest::g_iconStub.requests;
+}
+
 extern "C" const JonesHudIconImage* JonesHudIcons_Get(int inventoryId)
 {
     if ( JonesUiSettingsTest::g_iconStub.ids.find(inventoryId)
@@ -237,6 +242,12 @@ extern "C" const JonesHudIconImage* JonesHudIcons_Get(int inventoryId)
         return nullptr;
     }
     return &JonesUiSettingsTest::g_iconStub.image;
+}
+
+extern "C" const JonesHudIconImage* JonesHudIcons_GetByMenuId(int menuId)
+{
+    // The stub maps menu ids the same way the row tests add them: inventory id 100 + menu id.
+    return JonesHudIcons_Get(100 + menuId);
 }
 
 extern "C" std::uint32_t JonesHudIcons_GetGeneration(void)

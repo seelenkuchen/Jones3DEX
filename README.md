@@ -124,6 +124,11 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   down on it or right-click it to set the quick-heal item, and again on that item for Automatic. Items Indy does not
   have and the poison kit while he is not poisoned are dimmed and cannot be used. With the wheel closed D-pad down or
   the Health key uses the set item or the automatic order, and the choice is saved with the game. Off in Retail.
+- **New inventory:** with the weapon wheel option and Modern controls, the inventory key opens one fast row
+  of your items instead of the slow original menu. Left/right, the mouse wheel or the pad stick/D-pad chooses
+  an item, Enter or pad A uses it, and the inventory key, Escape or B closes it. The paused picture is blurred
+  behind the row, with money, treasures and health in the corners and a hint line for the last used device.
+  Off in Retail; the original inventory stays for Classic controls and when the wheel is off.
 - **D-pad display:** a small cross at the bottom right shows what the D-pad does: lighter up, health item with its count
   down, the two weapon slots left and right, and the weapon in hand in the middle. The icons stay the same while Indy
   climbs, swings or swims and cannot use them. **Options > Gameplay** shows it always at full strength, dims it like

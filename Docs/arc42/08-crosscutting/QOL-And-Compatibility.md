@@ -256,6 +256,27 @@ normal close; style change, focus loss, reset or the feature becoming inactive r
 The wheel does not open while the game's health HUD is hidden, and an open wheel closes without a
 pick.
 
+## New inventory row
+
+With the weapon wheel option, the fixed tick, `gameplay.newInventory` and the opening device's
+Modern style on, the inventory key opens one horizontal row of carried items instead of the
+slow escape-menu screen (`JonesItemRowMenu`, `JonesItemRowWidget`, ADR-0053). The selected item
+is centred in a bright frame at 1.25 times the normal cell size and the row slides under it over
+120 ms of real time; cells fade at the canvas edges. Counts sit at the lower right of each cell,
+blocked items are dimmed and show the game's `JONES_STR_INV_NOUSE` line below the selected
+name, and the top left shows money and treasures found while the top right shows the health bar
+in the weapon wheel's colours. An empty row shows "No items". The bottom hint line shows the
+last used device's icons for move, use and close.
+
+The row pauses the game like the original inventory, opens with the same pickup wait, thumbnail,
+map hide, pointer release, pause, menu music and close end, and uses the shared item-use
+function. The paused frame is read once at opening, reduced and blurred once on the CPU into a
+small picture and drawn stretched and darkened; if it cannot be read only the darkening is
+drawn. The picture is freed on close and on a render device change. With Classic controls, the
+wheel option off, `gameplay.newInventory` off, Retail or a QOL-off build the original inventory
+runs unchanged. Options > Gameplay has a **New inventory** row below the weapon wheel rows,
+greyed out while the weapon wheel is off or in Retail.
+
 ## Easier climbing
 
 `gameplay.easierMoves` turns on the easier pushing, pulling and air ledge grabs in Enhanced; it is

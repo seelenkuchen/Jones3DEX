@@ -78,6 +78,14 @@ void JonesItemRowDeviceInput_SetPointerFree(bool bFree)
     ++JonesItemRowMenuTest_numPointerFreeCalls;
 }
 
+void JonesItemRowBackdrop_CaptureRequest(void)
+{
+}
+
+void JonesItemRowBackdrop_Release(void)
+{
+}
+
 bool J3DAPI sithControl_IsModernKeyboardStyle(void)
 {
     return JonesItemRowMenuTest_bModernKeyboard;
@@ -346,7 +354,7 @@ TEST(JonesItemRowMenu, WheelStepsAndPointerClicksUseTheSharedLayout)
 
     JonesItemRowRect rect;
     TEST_ASSERT_TRUE(JonesItemRowLayout_GetRect(5, JonesItemRowMenu_GetRow()->selectedIndex,
-        0.0f, 3, 640.0f, 480.0f, &rect));
+        JonesItemRowMenu_GetSlideOffset(), 3, 640.0f, 480.0f, &rect));
     JonesItemRowMenuTest_input.pointerX = rect.x + rect.width * 0.5f;
     JonesItemRowMenuTest_input.pointerY = rect.y + rect.height * 0.5f;
     JonesItemRowMenuTest_input.bMouseLeftPressed = true;
@@ -354,13 +362,15 @@ TEST(JonesItemRowMenu, WheelStepsAndPointerClicksUseTheSharedLayout)
     TEST_ASSERT_EQUAL_INT(3, JonesItemRowMenu_GetRow()->selectedIndex);
     TEST_ASSERT_EQUAL_INT(0, JonesItemRowMenuTest_numUseCalls);
 
-    // Clicking the selected item uses it.
+    // Once the slide settles, clicking the selected item uses it.
+    JonesItemRowMenuTest_Step(1140u);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesItemRowMenu_GetSlideOffset());
     TEST_ASSERT_TRUE(JonesItemRowLayout_GetRect(5, JonesItemRowMenu_GetRow()->selectedIndex,
-        0.0f, 3, 640.0f, 480.0f, &rect));
+        JonesItemRowMenu_GetSlideOffset(), 3, 640.0f, 480.0f, &rect));
     JonesItemRowMenuTest_input.pointerX = rect.x + rect.width * 0.5f;
     JonesItemRowMenuTest_input.pointerY = rect.y + rect.height * 0.5f;
     JonesItemRowMenuTest_input.bMouseLeftPressed = true;
-    JonesItemRowMenuTest_Step(1030u);
+    JonesItemRowMenuTest_Step(1150u);
     TEST_ASSERT_EQUAL_INT(1, JonesItemRowMenuTest_numUseCalls);
     TEST_ASSERT_EQUAL_INT(JonesItemRowMenuTest_menuIds[3],
         JonesItemRowMenuTest_lastUseMenu);
@@ -624,6 +634,63 @@ TEST(JonesItemRowMenu, WithoutFocusInputIsIgnoredAndHeldCountsAfterRelease)
     TEST_ASSERT_EQUAL_INT(3, JonesItemRowMenu_GetRow()->selectedIndex);
 }
 
+TEST(JonesItemRowMenu, CloseProgressRisesOverTheFade)
+{
+    JonesItemRowMenuTest_Prepare(3);
+    JonesItemRowMenu_Open();
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesItemRowMenu_GetCloseProgress());
+    JonesItemRowMenuTest_input.bKeyEscape = true;
+    JonesItemRowMenuTest_Step(1000u);
+    TEST_ASSERT_TRUE(JonesItemRowMenu_IsClosing());
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesItemRowMenu_GetCloseProgress());
+    JonesItemRowMenuTest_Step(1075u);
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.5f, JonesItemRowMenu_GetCloseProgress());
+    JonesItemRowMenuTest_Step(1149u);
+    TEST_ASSERT_TRUE(JonesItemRowMenu_GetCloseProgress() > 0.99f);
+    TEST_ASSERT_TRUE(JonesItemRowMenu_IsClosing());
+    JonesItemRowMenuTest_Step(1150u);
+    TEST_ASSERT_FALSE(JonesItemRowMenu_IsActive());
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesItemRowMenu_GetCloseProgress());
+}
+
+TEST(JonesItemRowMenu, SlideOffsetEasesOutAndHitTestUsesTheDrawnOffset)
+{
+    JonesItemRowMenuTest_Prepare(5);
+    JonesItemRowMenu_Open();
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesItemRowMenu_GetSlideOffset());
+
+    JonesItemRowMenuTest_input.bKeyRight = true;
+    JonesItemRowMenuTest_Step(1000u);
+    TEST_ASSERT_EQUAL_INT(1, JonesItemRowMenu_GetRow()->selectedIndex);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, JonesItemRowMenu_GetSlideOffset());
+
+    // Halfway through the slide the offset has eased toward zero.
+    JonesItemRowMenuTest_input.bKeyRight = false;
+    JonesItemRowMenuTest_Step(1060u);
+    TEST_ASSERT_TRUE(JonesItemRowMenu_GetSlideOffset() > 0.0f);
+    TEST_ASSERT_TRUE(JonesItemRowMenu_GetSlideOffset() < 0.5f);
+    JonesItemRowMenuTest_Step(1120u);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, JonesItemRowMenu_GetSlideOffset());
+
+    // A click during a slide hits the cell at the current slide offset.
+    JonesItemRowMenuTest_input.bKeyRight = true;
+    JonesItemRowMenuTest_Step(1200u);
+    TEST_ASSERT_EQUAL_INT(2, JonesItemRowMenu_GetRow()->selectedIndex);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, JonesItemRowMenu_GetSlideOffset());
+    JonesItemRowMenuTest_input.bKeyRight = false;
+
+    JonesItemRowRect rect;
+    const int clickedIndex = 4;
+    TEST_ASSERT_TRUE(JonesItemRowLayout_GetRect(5, 2, 1.0f, clickedIndex, 640.0f, 480.0f,
+        &rect));
+    JonesItemRowMenuTest_input.pointerX = rect.x + rect.width * 0.5f;
+    JonesItemRowMenuTest_input.pointerY = rect.y + rect.height * 0.5f;
+    JonesItemRowMenuTest_input.bMouseLeftPressed = true;
+    JonesItemRowMenuTest_Step(1200u);
+    TEST_ASSERT_EQUAL_INT(clickedIndex, JonesItemRowMenu_GetRow()->selectedIndex);
+    TEST_ASSERT_EQUAL_INT(0, JonesItemRowMenuTest_numUseCalls);
+}
+
 TEST(JonesItemRowMenu, CloseFadeKeepsRunningWithoutFocus)
 {
     JonesItemRowMenuTest_Prepare(5);
@@ -655,6 +722,8 @@ TEST_GROUP_RUNNER(JonesItemRowMenu)
     RUN_TEST_CASE(JonesItemRowMenu, HeldUseAndCloseInputsWaitForRelease);
     RUN_TEST_CASE(JonesItemRowMenu, HeldDAtOpeningDoesNotBlockPressingA);
     RUN_TEST_CASE(JonesItemRowMenu, WithoutFocusInputIsIgnoredAndHeldCountsAfterRelease);
+    RUN_TEST_CASE(JonesItemRowMenu, CloseProgressRisesOverTheFade);
+    RUN_TEST_CASE(JonesItemRowMenu, SlideOffsetEasesOutAndHitTestUsesTheDrawnOffset);
     RUN_TEST_CASE(JonesItemRowMenu, CloseFadeKeepsRunningWithoutFocus);
 }
 

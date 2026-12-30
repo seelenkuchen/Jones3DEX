@@ -3,6 +3,7 @@
 
 #include <Jones3D/Display/JonesHud.h>
 #include <Jones3D/Display/JonesItemRowDeviceInput.h>
+#include <Jones3D/Display/JonesItemRowBackdrop.h> // Added: paused picture for the row drawing
 #include <Jones3D/Display/JonesItemRowLayout.h>
 
 #include <sith/Devices/sithControl.h>
@@ -42,6 +43,12 @@ static bool JonesItemRowMenu_bPadAAwaitRelease;
 static bool JonesItemRowMenu_bPadBAwaitRelease;
 static bool JonesItemRowMenu_bEscapeAwaitRelease;
 static bool JonesItemRowMenu_bFocusLatchPending;
+// Added: the close fade progress and the running selection slide.
+static float JonesItemRowMenu_closeProgress;
+static float JonesItemRowMenu_slideOffset;
+static float JonesItemRowMenu_slideFrom;
+static uint32_t JonesItemRowMenu_msecSlideStart;
+static bool JonesItemRowMenu_bSliding;
 
 static void JonesItemRowMenu_ResetInputState(void)
 {
@@ -127,14 +134,57 @@ static void JonesItemRowMenu_StartClose(uint32_t msecNow, bool bHaveStart)
     STDLOG_DEBUG("JonesItemRowMenu: closing\n");
 }
 
+static float JonesItemRowMenu_EaseOut(float t)
+{
+    if ( t <= 0.0f )
+    {
+        return 0.0f;
+    }
+    if ( t >= 1.0f )
+    {
+        return 1.0f;
+    }
+    const float u = 1.0f - t;
+    return 1.0f - u * u * u;
+}
+
+// Added: advances the selection slide from its start offset to rest over the slide duration.
+static void JonesItemRowMenu_UpdateSlide(uint32_t msecNow)
+{
+    if ( !JonesItemRowMenu_bSliding )
+    {
+        JonesItemRowMenu_slideOffset = 0.0f;
+        return;
+    }
+
+    const uint32_t elapsed = msecNow - JonesItemRowMenu_msecSlideStart;
+    if ( elapsed >= JONESITEMROWMENU_SLIDE_MS )
+    {
+        JonesItemRowMenu_slideOffset = 0.0f;
+        JonesItemRowMenu_slideFrom   = 0.0f;
+        JonesItemRowMenu_bSliding    = false;
+        return;
+    }
+
+    const float t = (float)elapsed / (float)JONESITEMROWMENU_SLIDE_MS;
+    JonesItemRowMenu_slideOffset =
+        JonesItemRowMenu_slideFrom * (1.0f - JonesItemRowMenu_EaseOut(t));
+}
+
 void JonesItemRowMenu_Reset(void)
 {
     JonesItemRowMenu_state = JONESITEMROWMENU_STATE_NONE;
     JonesItemRowMenu_bCloseStartPending = false;
+    JonesItemRowMenu_closeProgress      = 0.0f;
+    JonesItemRowMenu_slideOffset        = 0.0f;
+    JonesItemRowMenu_slideFrom          = 0.0f;
+    JonesItemRowMenu_msecSlideStart     = 0u;
+    JonesItemRowMenu_bSliding           = false;
     JonesItemRow_Clear(&JonesItemRowMenu_row);
     memset(&JonesItemRowMenu_header, 0, sizeof(JonesItemRowMenu_header));
     JonesItemRowMenu_ResetInputState();
     JonesItemRowDeviceInput_Reset();
+    JonesItemRowBackdrop_Release();
 }
 
 void JonesItemRowMenu_Open(void)
@@ -142,9 +192,15 @@ void JonesItemRowMenu_Open(void)
     JonesItemRowGame_Fill(&JonesItemRowMenu_row, &JonesItemRowMenu_header);
     JonesItemRowMenu_state = JONESITEMROWMENU_STATE_OPEN;
     JonesItemRowMenu_bCloseStartPending = false;
+    JonesItemRowMenu_closeProgress      = 0.0f;
+    JonesItemRowMenu_slideOffset        = 0.0f;
+    JonesItemRowMenu_slideFrom          = 0.0f;
+    JonesItemRowMenu_msecSlideStart     = 0u;
+    JonesItemRowMenu_bSliding           = false;
     JonesItemRowMenu_ResetInputState();
     JonesItemRowDeviceInput_Reset();
     JonesItemRowDeviceInput_SetPointerFree(true);
+    JonesItemRowBackdrop_CaptureRequest(); // Added: take the paused picture once at opening
 
     // Added: everything held at opening waits for release once. A key or pad direction held from
     // before does not latch the other directions or the other device.
@@ -177,6 +233,17 @@ bool JonesItemRowMenu_IsOpen(void)
 bool JonesItemRowMenu_IsClosing(void)
 {
     return JonesItemRowMenu_state == JONESITEMROWMENU_STATE_CLOSING;
+}
+
+float JonesItemRowMenu_GetCloseProgress(void)
+{
+    return JonesItemRowMenu_state == JONESITEMROWMENU_STATE_CLOSING
+        ? JonesItemRowMenu_closeProgress : 0.0f;
+}
+
+float JonesItemRowMenu_GetSlideOffset(void)
+{
+    return JonesItemRowMenu_slideOffset;
 }
 
 void JonesItemRowMenu_RequestClose(void)
@@ -310,13 +377,17 @@ void JonesItemRowMenu_UpdateFrame(void)
             JonesItemRowMenu_bCloseStartPending = false;
         }
 
-        if ( (uint32_t)(input.msecNow - JonesItemRowMenu_msecCloseStart)
-            < JONESITEMROWMENU_CLOSE_FADE_MS )
+        const uint32_t elapsed = input.msecNow - JonesItemRowMenu_msecCloseStart;
+        if ( elapsed < JONESITEMROWMENU_CLOSE_FADE_MS )
         {
+            JonesItemRowMenu_closeProgress =
+                (float)elapsed / (float)JONESITEMROWMENU_CLOSE_FADE_MS;
             return;
         }
+        JonesItemRowMenu_closeProgress = 1.0f;
 
         JonesItemRowMenu_state = JONESITEMROWMENU_STATE_NONE;
+        JonesItemRowMenu_closeProgress = 0.0f;
         JonesItemRow_Clear(&JonesItemRowMenu_row);
         JonesItemRowDeviceInput_SetPointerFree(false);
         JonesHud_FinishInventoryClose();
@@ -328,6 +399,7 @@ void JonesItemRowMenu_UpdateFrame(void)
     // release once when the focus returns.
     if ( !input.bFocused )
     {
+        JonesItemRowMenu_UpdateSlide(input.msecNow);
         JonesItemRowMenu_bFocusLatchPending = true;
         JonesItemRowMenu_lastDir = 0;
         return;
@@ -382,6 +454,9 @@ void JonesItemRowMenu_UpdateFrame(void)
     const bool bPadBPressed = bPadBHeld && !JonesItemRowMenu_bPadBWasHeld;
     JonesItemRowMenu_bPadBWasHeld = bPadBHeld;
 
+    JonesItemRowMenu_UpdateSlide(input.msecNow);
+    const int previousSelected = JonesItemRowMenu_row.selectedIndex;
+
     int clickedIndex = -1;
     if ( input.bMouseLeftPressed )
     {
@@ -396,8 +471,8 @@ void JonesItemRowMenu_UpdateFrame(void)
             canvasHeight = JONESITEMROWLAYOUT_CANVAS_HEIGHT;
         }
         clickedIndex = JonesItemRowLayout_HitTest(JonesItemRowMenu_row.numItems,
-            JonesItemRowMenu_row.selectedIndex, 0.0f, canvasWidth, canvasHeight,
-            input.pointerX, input.pointerY);
+            JonesItemRowMenu_row.selectedIndex, JonesItemRowMenu_slideOffset, canvasWidth,
+            canvasHeight, input.pointerX, input.pointerY);
     }
 
     JonesItemRowInput pureInput;
@@ -410,6 +485,18 @@ void JonesItemRowMenu_UpdateFrame(void)
     JonesItemRowOutput output;
     const JonesItemRowResult result = JonesItemRowGame_Update(&JonesItemRowMenu_row,
         &pureInput, &output);
+
+    // Added: a changed selection starts the row sliding under the centred selected cell.
+    if ( JonesItemRowMenu_row.numItems > 0
+        && JonesItemRowMenu_row.selectedIndex != previousSelected
+        && previousSelected >= 0 )
+    {
+        const float delta = (float)(JonesItemRowMenu_row.selectedIndex - previousSelected);
+        JonesItemRowMenu_slideFrom      = JonesItemRowMenu_slideOffset + delta;
+        JonesItemRowMenu_msecSlideStart = input.msecNow;
+        JonesItemRowMenu_bSliding       = true;
+        JonesItemRowMenu_UpdateSlide(input.msecNow);
+    }
 
     switch ( result )
     {

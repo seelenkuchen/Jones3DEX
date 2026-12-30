@@ -138,7 +138,7 @@ namespace JonesWeaponWheelCanvas
     }
 
     void PrepareCentreFonts(JonesHudWidgetFrame& frame, CentreTextCache& cache,
-        const char* pName)
+        const char* pName, float maxWidth)
     {
         if ( !cache.bFixedFontsTried )
         {
@@ -161,7 +161,8 @@ namespace JonesWeaponWheelCanvas
             return;
         }
 
-        const NameLayout layout = MakeNameLayout(frame.painter, baseFont, pName);
+        const NameLayout layout = MakeNameLayoutWidth(frame.painter, baseFont, pName,
+            maxWidth);
         if ( layout.bShrunk )
         {
             const int height = static_cast<int>(layout.pixelHeight);

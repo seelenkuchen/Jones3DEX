@@ -364,6 +364,7 @@ TEST_CASE("the weapon wheel help names Q and the Health key in both languages")
     layout.dpadDisplay = 1;
     layout.weaponWheel = 0;
     layout.weaponWheelSlowMotion = 1;
+    layout.newInventory = 3;
     layout.quickWhip = 1;
     layout.easierMoves = 1;
     layout.fireFlash = 1;
@@ -374,7 +375,7 @@ TEST_CASE("the weapon wheel help names Q and the Health key in both languages")
     layout.ok = 2;
 
     ui::Screen screen;
-    screen.widgets.resize(3);
+    screen.widgets.resize(4);
 
     JonesUiText_SetLanguage(JonesUiLanguage::English);
     JonesUiOptionsHelp_Gameplay(screen, layout);

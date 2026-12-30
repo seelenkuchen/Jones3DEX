@@ -120,9 +120,10 @@ namespace JonesWeaponWheelCanvas
         float stepDegrees, int kind);
 
     // Added: loads the fixed name and count fonts once and the shrunk name font for pName when
-    // the name does not fit in one line. Called from Prepare only.
+    // the name does not fit in one line. Called from Prepare only. maxWidth defaults to the
+    // wheel's centre disc width.
     void PrepareCentreFonts(JonesHudWidgetFrame& frame, CentreTextCache& cache,
-        const char* pName);
+        const char* pName, float maxWidth = JonesWeaponWheelLayout::kNameWidth);
 
     // Added: draws the centred item name (one or two lines, shrunk when needed) with the optional
     // count line below it. Caller resolves the name and builds the count text.

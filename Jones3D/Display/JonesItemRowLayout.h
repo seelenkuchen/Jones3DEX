@@ -1,7 +1,10 @@
-// Added: the new inventory item row's one-line layout. The selected item sits centred on the
-// canvas width and every item is placed relative to it on one horizontal line; cells beyond the
-// edges are simply outside the canvas. The row input and the future drawing use the same
-// rectangles.
+// Added: the new inventory item row's one-line layout. Every item sits relative to the selected
+// item on one horizontal line; cells beyond the edges are simply outside the canvas. A fractional
+// slide offset moves the row continuously: with r = itemIndex - selectedIndex + slideOffset the
+// cell size grows from 64 to 80 as |r| falls from 1 to 0, and the neighbour distance is 84 at |r| = 1
+// plus 76 for every further cell. The selected cell's big size becomes the normal neighbour size,
+// so offset 1 with the next selection is the same picture as the previous selection at rest.
+// The row input and drawing use the same rectangles.
 #ifndef JONES3D_DISPLAY_JONESITEMROWLAYOUT_H
 #define JONES3D_DISPLAY_JONESITEMROWLAYOUT_H
 #include <j3dcore/j3d.h>
@@ -9,8 +12,9 @@
 
 J3D_EXTERN_C_START
 
-// Added: sizes in 480-high canvas units. The selected cell is 1.25 times the normal cell (80)
-// with the same 12-unit gap to its neighbours, and every cell is centred on y = 240.
+// Added: sizes in 480-high canvas units. At rest the selected cell is 1.25 times the normal cell
+// (80) with the same 12-unit gap to its neighbours, the first neighbour centre is 84 away and
+// each further cell adds 76 (cell plus gap). Every cell is centred on y = 240.
 #define JONESITEMROWLAYOUT_CANVAS_HEIGHT    480.0f
 #define JONESITEMROWLAYOUT_ROW_CENTER_Y     240.0f
 #define JONESITEMROWLAYOUT_CELL_SIZE         64.0f
@@ -18,6 +22,8 @@ J3D_EXTERN_C_START
 #define JONESITEMROWLAYOUT_SELECTED_SCALE     1.25f
 #define JONESITEMROWLAYOUT_SELECTED_SIZE     (JONESITEMROWLAYOUT_CELL_SIZE * JONESITEMROWLAYOUT_SELECTED_SCALE)
 #define JONESITEMROWLAYOUT_CELL_STEP         (JONESITEMROWLAYOUT_CELL_SIZE + JONESITEMROWLAYOUT_GAP)
+#define JONESITEMROWLAYOUT_NEIGHBOR_DISTANCE \
+    ((JONESITEMROWLAYOUT_SELECTED_SIZE + JONESITEMROWLAYOUT_CELL_SIZE) * 0.5f + JONESITEMROWLAYOUT_GAP)
 
 // Added: a half-open rectangle in canvas units: x <= point.x < x + width.
 typedef struct sJonesItemRowRect
@@ -29,8 +35,9 @@ typedef struct sJonesItemRowRect
 } JonesItemRowRect;
 
 // Added: the rectangle of itemIndex when selectedIndex is the selected item and the row is slid
-// by slideOffset cells (0 at rest; the selected cell keeps its size and shifts with the row).
-// False for invalid counts, indices, non-finite values or a non-positive canvas; pRect may be NULL.
+// continuously by slideOffset cells (0 at rest). The cell size and distance interpolate with
+// r = itemIndex - selectedIndex + slideOffset as the header describes. False for invalid counts,
+// indices, non-finite values or a non-positive canvas; pRect may be NULL.
 bool JonesItemRowLayout_GetRect(int itemCount, int selectedIndex, float slideOffset,
     int itemIndex, float canvasWidth, float canvasHeight, JonesItemRowRect* pRect);
 

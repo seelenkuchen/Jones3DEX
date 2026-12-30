@@ -12,6 +12,8 @@
 J3D_EXTERN_C_START
 
 #define JONESITEMROWMENU_CLOSE_FADE_MS   150u
+// Added: the row slide duration in real time milliseconds.
+#define JONESITEMROWMENU_SLIDE_MS        120u
 #define JONESITEMROWMENU_REPEAT_DELAY_MS 350u
 #define JONESITEMROWMENU_REPEAT_RATE_MS  100u
 #define JONESITEMROWMENU_STICK_THRESHOLD 0.5f
@@ -33,6 +35,15 @@ bool JonesItemRowMenu_IsOpen(void);
 
 // Added: true during the 150 ms real-time close fade.
 bool JonesItemRowMenu_IsClosing(void);
+
+// Added: progress of the close fade in 0..1: 0 while open and rising to 1 over the 150 ms.
+// Stays at 0 when inactive.
+float JonesItemRowMenu_GetCloseProgress(void);
+
+// Added: the current slide offset of the row in cells (0 at rest). A selection change starts
+// the row at the selection delta and eases it to 0 over 120 ms of real time; the drawing and
+// the pointer hit test both use this offset.
+float JonesItemRowMenu_GetSlideOffset(void);
 
 // Added: requests the close fade; safe when already closing or inactive. External closes (the
 // inventory key, the pad's B through the menu key) start their 150 ms at the next rendered frame.
