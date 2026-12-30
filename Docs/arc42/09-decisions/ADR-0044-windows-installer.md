@@ -27,6 +27,11 @@ Linux AppImage could.
    the executable is never committed. Its licence files ship in `licenses/innoextract/`.
 5. **No code signing yet** (owner decision pending). Until the binaries are signed, Windows SmartScreen may
    show "Windows protected your PC"; the docs tell players to choose **More info**, then **Run anyway**.
+6. **The setup is not compressed and carries version details:** it uses `Compression=none`, and sets
+   `VersionInfoVersion` and `VersionInfoProductTextVersion` from the app version. On 2026-12-31 Microsoft
+   Defender flagged the unsigned LZMA2 setup of v0.10.4 on VirusTotal, while an uncompressed test build with
+   version details was not flagged by it; some other engines still flag it. The setup grows from about 6 MB
+   to about 13 MB.
 
 ## Alternatives considered
 

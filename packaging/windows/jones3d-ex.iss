@@ -29,6 +29,14 @@
 ; staging root, so look for the real path and set LicenseFile only if present.
 #define LicenseSrc AddBackslash(SourceDir) + "licenses\LICENSE"
 
+; VersionInfoVersion takes only numbers, so cut off any "-" suffix
+; (for example 0.8.0-experimental-1 becomes 0.8.0).
+#if Pos("-", AppVersion) > 0
+  #define NumericVersion Copy(AppVersion, 1, Pos("-", AppVersion) - 1)
+#else
+  #define NumericVersion AppVersion
+#endif
+
 [Setup]
 ; Fixed application identity. Never change it once a release is published,
 ; or upgrades and uninstall entries break.
@@ -49,8 +57,14 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 WizardStyle=modern
-Compression=lzma2/max
-SolidCompression=yes
+; Not compressed on purpose: Microsoft Defender flagged the unsigned LZMA2
+; setup of v0.10.4 as a false positive but not an uncompressed test build.
+; Scan on VirusTotal before changing this.
+Compression=none
+SolidCompression=no
+VersionInfoVersion={#NumericVersion}
+VersionInfoProductTextVersion={#AppVersion}
+VersionInfoCopyright=Copyright (C) OpenJones3D contributors. Licensed under the GNU AGPL v3.
 OutputDir={#OutputDir}
 OutputBaseFilename=Jones3D_EX-{#AppVersion}-windows-x64-setup
 UninstallDisplayIcon={app}\Jones3D.exe
