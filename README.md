@@ -36,10 +36,11 @@ This repository does **not** include any game assets. You need a legal copy of t
 ## Playing
 
 Jones3D EX is not a standalone game: you need your own copy of *Indiana Jones and the Infernal Machine*.
-Release packages are available for Linux (AppImage) and Windows (setup or zip, 64-bit). On first start a setup
-wizard copies the game files from an installed Steam or GOG copy, a GOG installer file, the CDs, or a
-folder you choose. The [install guide](Docs/Install.md) covers downloading, updating, the setup wizard, where saves
-go, and troubleshooting.
+Release packages are available for Linux (AppImage) and Windows (installer or zip, 64-bit). From the next
+release on, the Windows installer is an MSI that updates an existing install in place and keeps saves and
+settings. On first start a setup wizard copies the game files from an installed Steam or GOG copy, a GOG
+installer file, the CDs, or a folder you choose. The [install guide](Docs/Install.md) covers downloading,
+updating, the setup wizard, where saves go, and troubleshooting.
 
 ## Status
 
@@ -149,10 +150,21 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
 
 The small D-pad signs on the wheel mark what is on the D-pad. Indy got all twelve weapons and healing items for these test shots ([details](Docs/References/controls/README.md)).
 
+<p align="center"><img src="Docs/References/controls/inventory-clip.webp" width="720" alt="The inventory row opens, the choice moves along the items, Azerim's Part is taken in hand, and the row is opened again to put it away"></p>
+
+| Inventory row | Put away |
+|---|---|
+| ![The inventory row with fourteen items, the stowed raft marked, and the panel with seven treasures and $4250](Docs/References/controls/inventory-row.webp) | ![Azerim's Part in Indy's hand and marked in the row, the hint line says Put away](Docs/References/controls/inventory-put-away.webp) |
+
+Indy got the items, treasures and money for these test shots ([details](Docs/References/controls/README.md)).
+
 ### Menus, setup and saving
 
 - In-game menus replace the original Windows dialogs: a main menu, a pause menu, one tabbed Options screen,
   save and load screens with thumbnails, statistics and the store.
+- **Mouse in the menus:** pointing at a row highlights it, and clicking chooses it. The plus and minus signs
+  on quantities and the arrows on choices can be clicked and held. With the Modern keyboard style, W, A, S
+  and D move through the menus too.
 - A **setup wizard** on first start copies the game files from an installed Steam or GOG copy, a GOG installer
   file, the two CDs or any folder. **Options > Game data** runs it again later.
 - Settings and saves go to a per-user folder, so the game runs from a read-only install. Linux AppImage and
