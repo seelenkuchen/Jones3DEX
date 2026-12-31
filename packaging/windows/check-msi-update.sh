@@ -65,20 +65,6 @@ allusers_installed="$program_files/Jones3D EX"
 work=$(mktemp -d "${TMPDIR:-/tmp}/jones3d-ex-msi-update.XXXXXX")
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 
-require_clean()
-{
-    if [ -e "$default_installed" ]; then
-        echo "error: $default_installed already exists; remove it before running this check" >&2
-        exit 1
-    fi
-}
-
-cleanup_installed_dir()
-{
-    rm -rf "$1"
-    rm -f "$shortcut"
-}
-
 # Checks the tree after the MSI takeover and prints files not in staging.
 check_updated_tree()
 {

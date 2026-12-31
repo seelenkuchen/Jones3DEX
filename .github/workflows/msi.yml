@@ -33,10 +33,21 @@ jobs:
           echo "3d9edf5a01a2bf5146586e3466666860ea64e958801b763c9fd25bd416a70bee  build/Jones3D_EX-0.10.0-windows-x64-setup.exe" | sha256sum -c -
       - name: Build the MSI
         run: packaging/windows/build-msi.sh 0.10.4 staging build/msi
+      - name: Build the upgrade MSIs
+        run: |
+          rm -rf staging-new
+          cp -r staging staging-new
+          printf '\nMSI upgrade check line.\n' >> staging-new/README.md
+          rm staging-new/Data/ui/prompts/xbox/XboxSeriesX_Left_Stick.png
+          printf 'new file\n' > staging-new/NEW.txt
+          packaging/windows/build-msi.sh 0.10.4 staging-new build/msi-same
+          packaging/windows/build-msi.sh 0.10.5 staging-new build/msi-new
       - name: Check the MSI
         run: packaging/windows/check-msi.sh build/msi/Jones3D_EX-0.10.4-windows-x64.msi staging
       - name: Check the MSI update
         run: packaging/windows/check-msi-update.sh build/msi/Jones3D_EX-0.10.4-windows-x64.msi staging build/Jones3D_EX-0.10.0-windows-x64-setup.exe
+      - name: Check the MSI upgrade
+        run: packaging/windows/check-msi-upgrade.sh build/msi/Jones3D_EX-0.10.4-windows-x64.msi staging build/msi-same/Jones3D_EX-0.10.4-windows-x64.msi build/msi-new/Jones3D_EX-0.10.5-windows-x64.msi staging-new build/Jones3D_EX-0.10.0-windows-x64-setup.exe
       - uses: actions/upload-artifact@v4
         with:
           name: Jones3D_EX-Windows-msi

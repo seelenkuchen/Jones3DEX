@@ -75,11 +75,25 @@
                       Type="raw"
                       Win64="yes" />
     </Property>
+    <Property Id="PREVIOUSINSTALLDIR">
+      <RegistrySearch Id="PreviousInstallDirSearch"
+                      Root="HKCU"
+                      Key="Software\Jones3D EX\Installer"
+                      Name="InstallDir"
+                      Type="raw"
+                      Win64="yes" />
+    </Property>
     <Condition Message="Jones3D EX is installed for all users. Please uninstall it under Settings > Apps first, then run this installer again. Saved games are kept.">Installed OR NOT INNOALLUSERS</Condition>
     <SetProperty Id="INSTALLDIR"
-                 Value="[INNOINSTALLDIR]"
+                 Value="[PREVIOUSINSTALLDIR]"
                  After="AppSearch"
-                 Sequence="first">INNOINSTALLDIR AND NOT INSTALLDIR AND NOT Installed</SetProperty>
+                 Sequence="first"
+                 Action="SetInstallDirFromPrevious">PREVIOUSINSTALLDIR AND NOT INSTALLDIR AND NOT Installed</SetProperty>
+    <SetProperty Id="INSTALLDIR"
+                 Value="[INNOINSTALLDIR]"
+                 After="SetInstallDirFromPrevious"
+                 Sequence="first"
+                 Action="SetInstallDirFromInno">INNOINSTALLDIR AND NOT INSTALLDIR AND NOT Installed</SetProperty>
     <!-- Always replace our own files like the Inno script's ignoreversion did;
          all files are private to the install folder. -->
     <Property Id="REINSTALLMODE" Value="amus" />
@@ -104,6 +118,15 @@
                                  Root="HKCU"
                                  Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\[\{]598E10D7-6FD7-4BB2-AB85-F3B340E285F3[\}]_is1"
                                  Action="removeOnInstall" />
+            </Component>
+            <!-- The next MSI installs into the same folder. -->
+            <Component Id="InstallSettings" Guid="C6E1A8B2-3D4F-4C7A-9B5E-1F2A6C8D0E3B">
+              <RegistryValue Root="HKCU"
+                             Key="Software\Jones3D EX\Installer"
+                             Name="InstallDir"
+                             Type="string"
+                             Value="[INSTALLDIR]"
+                             KeyPath="yes" />
             </Component>
           </Directory>
         </Directory>
@@ -133,6 +156,7 @@
       <ComponentGroupRef Id="GameFiles" />
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="InnoTakeover" />
+      <ComponentRef Id="InstallSettings" />
     </Feature>
 
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
@@ -153,12 +177,12 @@
                Control="Next"
                Event="NewDialog"
                Value="VerifyReadyDlg"
-               Order="5">LicenseAccepted = "1" AND INNOINSTALLDIR</Publish>
+               Order="5">LicenseAccepted = "1" AND (INNOINSTALLDIR OR PREVIOUSINSTALLDIR)</Publish>
       <Publish Dialog="VerifyReadyDlg"
                Control="Back"
                Event="NewDialog"
                Value="LicenseAgreementDlg"
-               Order="5">INNOINSTALLDIR AND NOT Installed</Publish>
+               Order="5">(INNOINSTALLDIR OR PREVIOUSINSTALLDIR) AND NOT Installed</Publish>
     </UI>
 
     <CustomAction Id="LaunchGame"

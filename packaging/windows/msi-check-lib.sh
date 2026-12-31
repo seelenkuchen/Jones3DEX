@@ -38,6 +38,20 @@ dump_uninstall_diagnostics()
     fi
 }
 
+require_clean()
+{
+    if [ -e "$default_installed" ]; then
+        echo "error: $default_installed already exists; remove it before running this check" >&2
+        exit 1
+    fi
+}
+
+cleanup_installed_dir()
+{
+    rm -rf "$1"
+    rm -f "$shortcut"
+}
+
 check_uninstall_entries()
 {
     expected=$1
