@@ -73,9 +73,18 @@ if [ ! -f "$shortcut" ]; then
     exit 1
 fi
 
-uninstall_count=$(reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /v DisplayName 2>/dev/null | tr -d '\r' | grep -cE '^[[:space:]]*DisplayName[[:space:]]+REG_SZ[[:space:]]+Jones3D EX[[:space:]]*$' || true)
-if [ "$uninstall_count" -ne 1 ]; then
-    echo "error: expected exactly one Jones3D EX uninstall entry, found $uninstall_count" >&2
+# Windows Installer registers the per-user product under
+# HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{ProductCode} on
+# the runner, not HKCU, so count both hives (64-bit view).
+count_uninstall_entries()
+{
+    hkcu=$(reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /v DisplayName 2>/dev/null | tr -d '\r' | grep -cE '^[[:space:]]*DisplayName[[:space:]]+REG_SZ[[:space:]]+Jones3D EX[[:space:]]*$' || true)
+    hklm=$(reg query "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /v DisplayName 2>/dev/null | tr -d '\r' | grep -cE '^[[:space:]]*DisplayName[[:space:]]+REG_SZ[[:space:]]+Jones3D EX[[:space:]]*$' || true)
+    echo $((hkcu + hklm))
+}
+
+dump_uninstall_diagnostics()
+{
     echo "--- reg query HKCU Uninstall ---" >&2
     reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /f "Jones3D EX" /d >&2 2>&1 || true
     echo "--- reg query HKLM Uninstall ---" >&2
@@ -84,8 +93,20 @@ if [ "$uninstall_count" -ne 1 ]; then
     reg query "HKLM\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /f "Jones3D EX" /d >&2 2>&1 || true
     echo "--- install log lines ---" >&2
     iconv -f UTF-16LE -t UTF-8 "$install_log" 2>&1 | grep -E 'ALLUSERS|MSIINSTALLPERUSER|ProductCode|RegisterProduct|Uninstall' | head -n 60 >&2 || true
-    exit 1
-fi
+}
+
+check_uninstall_entries()
+{
+    expected=$1
+    found=$(count_uninstall_entries)
+    if [ "$found" -ne "$expected" ]; then
+        echo "error: expected $expected Jones3D EX uninstall entries, found $found" >&2
+        dump_uninstall_diagnostics
+        exit 1
+    fi
+}
+
+check_uninstall_entries 1
 
 "$installed/Jones3D.exe" --version
 
@@ -96,6 +117,8 @@ if ! msiexec /x "$msi_win" /qn /norestart; then
     echo "error: silent uninstall failed" >&2
     exit 1
 fi
+
+check_uninstall_entries 0
 
 if [ -e "$shortcut" ]; then
     echo "error: Start-menu shortcut still exists after uninstall: $shortcut" >&2

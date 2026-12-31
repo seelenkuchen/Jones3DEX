@@ -34,7 +34,6 @@ jobs:
       - name: Check the MSI
         run: packaging/windows/check-msi.sh build/msi/Jones3D_EX-0.10.4-windows-x64.msi staging
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: Jones3D_EX-Windows-msi
           path: build/msi/*.msi
