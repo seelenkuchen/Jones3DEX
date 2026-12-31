@@ -48,7 +48,7 @@ context, decision, consequences. Decisions aren't edited after the fact; a new A
 | [ADR-0041](ADR-0041-shadows.md) | Shadows | Proposed |
 | [ADR-0042](ADR-0042-babylon-second-game.md) | Babylon serves a second game | Accepted |
 | [ADR-0043](ADR-0043-babylon-postfx-module.md) | The Babylon post-processing module | Accepted |
-| [ADR-0044](ADR-0044-windows-installer.md) | The Windows installer and bundled innoextract | Accepted |
+| [ADR-0044](ADR-0044-windows-installer.md) | The Windows installer and bundled innoextract | Superseded by [ADR-0054](ADR-0054-msi-installer.md) |
 | [ADR-0045](ADR-0045-menu-language.md) | The menu language follows the game data | Accepted |
 | [ADR-0046](ADR-0046-hdr-once-per-frame-ldr-per-output.md) | HDR effects run once per frame, LDR effects once per output | Accepted |
 | [ADR-0047](ADR-0047-per-particle-effects-and-firelight.md) | Particles and firelight are restyled while drawing | Accepted |
@@ -58,3 +58,4 @@ context, decision, consequences. Decisions aren't edited after the fact; a new A
 | [ADR-0051](ADR-0051-weapon-wheel.md) | The weapon wheel sends the same key presses as the number keys | Accepted |
 | [ADR-0052](ADR-0052-healing-item-choice.md) | The healing item choice is picked on a healing page of the weapon wheel and kept in the save game | Accepted |
 | [ADR-0053](ADR-0053-new-inventory-row.md) | The new inventory is one fast row beside the original menu | Accepted |
+| [ADR-0054](ADR-0054-msi-installer.md) | The Windows MSI installer | Accepted |
