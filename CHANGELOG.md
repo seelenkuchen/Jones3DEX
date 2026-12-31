@@ -1,4 +1,4 @@
-## Jones3D EX (unreleased)
+## Jones3D EX 0.11.0
   - Added: a new inventory row (Options > Gameplay, New inventory, #65). With the weapon wheel option and
     Modern controls, the inventory key opens a fast row of carried items over the darkened paused game;
     the original inventory stays for Classic controls, with the wheel off and in Retail.
@@ -8,7 +8,7 @@
   - Added: with Modern keyboard controls the healing items are now on the weapon wheel too. Hold the Health key
     (H by default) to open them, a tap still heals; the mouse wheel switches between weapons and healing items, a
     right click sets the item for quick healing (#63).
-  - Added: the menus work with the mouse. Moving the pointer over a row highlights it, clicking chooses it,
+  - Added: the menus work with the mouse (#69). Moving the pointer over a row highlights it, clicking chooses it,
     and the plus and minus signs on quantities and the arrows on choices can be clicked and held. With the
     Modern keyboard style W, A, S and D also move through the menus like the arrow keys, while the save
     name and scheme name fields still type those letters. The setup window follows the mouse too.
@@ -17,6 +17,9 @@
   - Changed: on Windows an MSI installer replaces the setup program. It updates an existing install in place
     and keeps saves and settings. Installs made for all users have to be uninstalled first. The old setup was
     wrongly flagged by some virus scanners.
+  - Known issue: the ship level (Pudovkin) and the Aetherium level can crash on Linux systems without a working
+    graphics driver, where the software driver (lavapipe) is used. Real graphics cards are not expected to be
+    affected.
 
 ## Jones3D EX 0.10.4
   - Fixed: Indy could no longer use switches, buttons and doors for a while after loading a save,
