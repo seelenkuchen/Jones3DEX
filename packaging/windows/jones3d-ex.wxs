@@ -59,10 +59,53 @@
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/seelenkuchen/Jones3DEX" />
     <Property Id="ARPHELPLINK" Value="https://github.com/seelenkuchen/Jones3DEX" />
 
+    <Property Id="INNOINSTALLDIR">
+      <RegistrySearch Id="InnoInstallDirSearch"
+                      Root="HKCU"
+                      Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\[\{]598E10D7-6FD7-4BB2-AB85-F3B340E285F3[\}]_is1"
+                      Name="InstallLocation"
+                      Type="raw"
+                      Win64="yes" />
+    </Property>
+    <Property Id="INNOALLUSERS">
+      <RegistrySearch Id="InnoAllUsersSearch"
+                      Root="HKLM"
+                      Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\[\{]598E10D7-6FD7-4BB2-AB85-F3B340E285F3[\}]_is1"
+                      Name="InstallLocation"
+                      Type="raw"
+                      Win64="yes" />
+    </Property>
+    <Condition Message="Jones3D EX is installed for all users. Please uninstall it under Settings > Apps first, then run this installer again. Saved games are kept.">Installed OR NOT INNOALLUSERS</Condition>
+    <SetProperty Id="INSTALLDIR"
+                 Value="[INNOINSTALLDIR]"
+                 After="AppSearch"
+                 Sequence="first">INNOINSTALLDIR AND NOT INSTALLDIR AND NOT Installed</SetProperty>
+    <!-- Always replace our own files like the Inno script's ignoreversion did;
+         all files are private to the install folder. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="LocalAppDataFolder">
         <Directory Id="ProgramsDir" Name="Programs">
-          <Directory Id="INSTALLDIR" Name="Jones3D EX" />
+          <Directory Id="INSTALLDIR" Name="Jones3D EX">
+            <!-- Replaces the Inno uninstaller, so one entry stays under Apps;
+                 user data is never touched. -->
+            <Component Id="InnoTakeover" Guid="A4C8E2F1-6B3D-4F9A-8E7C-2D1B5A9F3C6E">
+              <RegistryValue Root="HKCU"
+                             Key="Software\Jones3D EX\Installer"
+                             Name="InnoTakeover"
+                             Type="integer"
+                             Value="1"
+                             KeyPath="yes" />
+              <RemoveFile Id="RemoveInnoUninstallerExe" Name="unins???.exe" On="install" />
+              <RemoveFile Id="RemoveInnoUninstallerDat" Name="unins???.dat" On="install" />
+              <RemoveFile Id="RemoveInnoUninstallerMsg" Name="unins???.msg" On="install" />
+              <RemoveRegistryKey Id="RemoveInnoUninstallKey"
+                                 Root="HKCU"
+                                 Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\[\{]598E10D7-6FD7-4BB2-AB85-F3B340E285F3[\}]_is1"
+                                 Action="removeOnInstall" />
+            </Component>
+          </Directory>
         </Directory>
       </Directory>
       <Directory Id="ProgramMenuFolder">
@@ -89,6 +132,7 @@
     <Feature Id="Main" Title="Jones3D EX" Level="1">
       <ComponentGroupRef Id="GameFiles" />
       <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="InnoTakeover" />
     </Feature>
 
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
@@ -103,6 +147,18 @@
                Control="Finish"
                Event="DoAction"
                Value="LaunchGame">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed</Publish>
+      <!-- When INNOINSTALLDIR is set the folder dialog is skipped, so the
+           update cannot go to a different folder. -->
+      <Publish Dialog="LicenseAgreementDlg"
+               Control="Next"
+               Event="NewDialog"
+               Value="VerifyReadyDlg"
+               Order="5">LicenseAccepted = "1" AND INNOINSTALLDIR</Publish>
+      <Publish Dialog="VerifyReadyDlg"
+               Control="Back"
+               Event="NewDialog"
+               Value="LicenseAgreementDlg"
+               Order="5">INNOINSTALLDIR AND NOT Installed</Publish>
     </UI>
 
     <CustomAction Id="LaunchGame"

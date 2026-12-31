@@ -40,6 +40,9 @@ fi
 # Keep Windows-style switches (/i, /qn, /norestart, /l*v) intact.
 export MSYS2_ARG_CONV_EXCL="*"
 
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+. "$script_dir/msi-check-lib.sh"
+
 msi=$(CDPATH= cd -- "$(dirname -- "$msi")" && pwd)/$(basename -- "$msi")
 staging_dir=$(CDPATH= cd -- "$staging_dir" && pwd)
 msi_win=$(cygpath -w "$msi")
@@ -56,12 +59,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/jones3d-ex-msi-check.XXXXXX")
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 
 install_log="$work/install.log"
-install_log_win=$(cygpath -w "$install_log")
-if ! msiexec /i "$msi_win" /qn /norestart /l*v "$install_log_win"; then
-    echo "Silent install failed, install log:" >&2
-    cat "$install_log" >&2 || echo "(no install log)" >&2
-    exit 1
-fi
+run_msiexec "$install_log" ok /i "$msi_win" /qn /norestart
 
 if ! diff -r "$installed" "$staging_dir"; then
     echo "error: installed tree differs from $staging_dir" >&2
@@ -73,52 +71,17 @@ if [ ! -f "$shortcut" ]; then
     exit 1
 fi
 
-# Windows Installer registers the per-user product under
-# HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{ProductCode} on
-# the runner, not HKCU, so count both hives (64-bit view).
-count_uninstall_entries()
-{
-    hkcu=$(reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /v DisplayName 2>/dev/null | tr -d '\r' | grep -cE '^[[:space:]]*DisplayName[[:space:]]+REG_SZ[[:space:]]+Jones3D EX[[:space:]]*$' || true)
-    hklm=$(reg query "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /v DisplayName 2>/dev/null | tr -d '\r' | grep -cE '^[[:space:]]*DisplayName[[:space:]]+REG_SZ[[:space:]]+Jones3D EX[[:space:]]*$' || true)
-    echo $((hkcu + hklm))
-}
-
-dump_uninstall_diagnostics()
-{
-    echo "--- reg query HKCU Uninstall ---" >&2
-    reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /f "Jones3D EX" /d >&2 2>&1 || true
-    echo "--- reg query HKLM Uninstall ---" >&2
-    reg query "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /f "Jones3D EX" /d >&2 2>&1 || true
-    echo "--- reg query HKLM WOW6432Node Uninstall ---" >&2
-    reg query "HKLM\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /f "Jones3D EX" /d >&2 2>&1 || true
-    echo "--- install log lines ---" >&2
-    iconv -f UTF-16LE -t UTF-8 "$install_log" 2>&1 | grep -E 'ALLUSERS|MSIINSTALLPERUSER|ProductCode|RegisterProduct|Uninstall' | head -n 60 >&2 || true
-}
-
-check_uninstall_entries()
-{
-    expected=$1
-    found=$(count_uninstall_entries)
-    if [ "$found" -ne "$expected" ]; then
-        echo "error: expected $expected Jones3D EX uninstall entries, found $found" >&2
-        dump_uninstall_diagnostics
-        exit 1
-    fi
-}
-
-check_uninstall_entries 1
+check_uninstall_entries 1 "$install_log"
 
 "$installed/Jones3D.exe" --version
 
 mkdir -p "$installed/GameData"
 printf 'keep\n' > "$installed/GameData/keep.txt"
 
-if ! msiexec /x "$msi_win" /qn /norestart; then
-    echo "error: silent uninstall failed" >&2
-    exit 1
-fi
+uninstall_log="$work/uninstall.log"
+run_msiexec "$uninstall_log" ok /x "$msi_win" /qn /norestart
 
-check_uninstall_entries 0
+check_uninstall_entries 0 "$install_log"
 
 if [ -e "$shortcut" ]; then
     echo "error: Start-menu shortcut still exists after uninstall: $shortcut" >&2

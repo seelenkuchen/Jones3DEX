@@ -29,10 +29,14 @@ jobs:
           echo "2f39680f679059f696c4e73ebc3eba478ba0a89f5ea895280e07a835ae32e522  build/Jones3D_EX-0.10.4-windows-x64.zip" | sha256sum -c -
           # Windows' own tar reads zip files.
           /c/Windows/System32/tar.exe -xf build/Jones3D_EX-0.10.4-windows-x64.zip -C staging
+          curl -fsSL -o build/Jones3D_EX-0.10.0-windows-x64-setup.exe https://github.com/seelenkuchen/Jones3DEX/releases/download/v0.10.0/Jones3D_EX-0.10.0-windows-x64-setup.exe
+          echo "3d9edf5a01a2bf5146586e3466666860ea64e958801b763c9fd25bd416a70bee  build/Jones3D_EX-0.10.0-windows-x64-setup.exe" | sha256sum -c -
       - name: Build the MSI
         run: packaging/windows/build-msi.sh 0.10.4 staging build/msi
       - name: Check the MSI
         run: packaging/windows/check-msi.sh build/msi/Jones3D_EX-0.10.4-windows-x64.msi staging
+      - name: Check the MSI update
+        run: packaging/windows/check-msi-update.sh build/msi/Jones3D_EX-0.10.4-windows-x64.msi staging build/Jones3D_EX-0.10.0-windows-x64-setup.exe
       - uses: actions/upload-artifact@v4
         with:
           name: Jones3D_EX-Windows-msi
