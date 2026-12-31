@@ -1,0 +1,39 @@
+# Packs the released v0.10.4 files so installer changes are checked without
+# building the game; remove before merging.
+name: "MSI (fast check)"
+
+on:
+  push:
+    branches: ["msi-installer"]
+    paths:
+      - "packaging/windows/**"
+      - ".github/workflows/msi.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  msi:
+    name: Windows MSI
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the released files
+        run: |
+          mkdir -p build/msi staging
+          curl -fsSL -o build/Jones3D_EX-0.10.4-windows-x64.zip https://github.com/seelenkuchen/Jones3DEX/releases/download/v0.10.4/Jones3D_EX-0.10.4-windows-x64.zip
+          echo "2f39680f679059f696c4e73ebc3eba478ba0a89f5ea895280e07a835ae32e522  build/Jones3D_EX-0.10.4-windows-x64.zip" | sha256sum -c -
+          unzip -q build/Jones3D_EX-0.10.4-windows-x64.zip -d staging
+      - name: Build the MSI
+        run: packaging/windows/build-msi.sh 0.10.4 staging build/msi
+      - name: Check the MSI
+        run: packaging/windows/check-msi.sh build/msi/Jones3D_EX-0.10.4-windows-x64.msi staging
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jones3D_EX-Windows-msi
+          path: build/msi/*.msi
+          if-no-files-found: error
