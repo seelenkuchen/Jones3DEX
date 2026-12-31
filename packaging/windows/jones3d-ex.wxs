@@ -58,7 +58,6 @@
     <Property Id="ARPPRODUCTICON" Value="Jones3DEX.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/seelenkuchen/Jones3DEX" />
     <Property Id="ARPHELPLINK" Value="https://github.com/seelenkuchen/Jones3DEX" />
-    <Property Id="ARPNOMODIFY" Value="1" />
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="LocalAppDataFolder">
