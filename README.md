@@ -113,6 +113,17 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   and mouse style. Off by default.
 - **Quick save:** F5 saves and F8 loads, as in the original game, and the pause menu has a Quick Save row. A key
   bound to an action stays that action's.
+- **D-pad display:** a small cross at the bottom right shows what the D-pad does: lighter up, health item with its count
+  down, the two weapon slots left and right, and the weapon in hand in the middle. The icons stay the same while Indy
+  climbs, swings or swims and cannot use them. **Options > Gameplay** shows it always at full strength, dims it like
+  the health indicator when unused (the default) or turns it off. Off in Retail.
+
+| D-pad display | Button Layout |
+|---|---|
+| ![Indy with the revolver and the D-pad display cross at the bottom right](Docs/References/controls/dpad-display.webp) | ![The Button Layout screen for the controller, each button joined by a line to its action](Docs/References/controls/button-layout.webp) |
+
+### Weapon wheel and healing items
+
 - **Weapon wheel:** hold Y on a gamepad in the Modern style and point with the left stick, or in the Modern keyboard
   style hold Q (when Q is unbound) for the weapons and hold the Health key (H) for the healing page, and point with
   the mouse. Release to pick. The mouse wheel switches between the weapons and the healing page, and the right mouse
@@ -128,17 +139,6 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
   down on it or right-click it to set the quick-heal item, and again on that item for Automatic. Items Indy does not
   have and the poison kit while he is not poisoned are dimmed and cannot be used. With the wheel closed D-pad down or
   the Health key uses the set item or the automatic order, and the choice is saved with the game. Off in Retail.
-- **New inventory:** with the weapon wheel option and Modern controls, the inventory key opens one fast row
-  of your items instead of the slow original menu. Left/right, the mouse wheel or the pad stick/D-pad chooses
-  an item, Enter or pad A uses it, and the inventory key, Escape or B closes it. The paused picture stays
-  sharp with the wheel's dark tint, a small panel in the bottom right shows the treasure chest picture, the
-  treasure count and your money, and a hint line shows the last used device's buttons; choosing a hand-held
-  item Indy already holds puts it away. Off in Retail; the original inventory stays for Classic controls and
-  when the wheel is off.
-- **D-pad display:** a small cross at the bottom right shows what the D-pad does: lighter up, health item with its count
-  down, the two weapon slots left and right, and the weapon in hand in the middle. The icons stay the same while Indy
-  climbs, swings or swims and cannot use them. **Options > Gameplay** shows it always at full strength, dims it like
-  the health indicator when unused (the default) or turns it off. Off in Retail.
 
 <p align="center"><img src="Docs/References/controls/weapon-wheel-clip.webp" width="720" alt="The wheel opens, the revolver is put on D-pad left and drawn, then the healing page opens, First Aid is set for quick healing and the Trauma Kit is used"></p>
 
@@ -146,11 +146,21 @@ the simulation, and the headless traces stay identical. The [changelog](CHANGELO
 |---|---|
 | ![The weapon wheel with the revolver marked, D-pad signs on the two assigned weapons and the hint lines](Docs/References/controls/weapon-wheel.webp) | ![The healing page with First Aid marked and set and the poison kit dimmed because Indy is not poisoned](Docs/References/controls/healing-page.webp) |
 
-| D-pad display | Button Layout |
-|---|---|
-| ![Indy with the revolver and the D-pad display cross at the bottom right](Docs/References/controls/dpad-display.webp) | ![The Button Layout screen for the controller, each button joined by a line to its action](Docs/References/controls/button-layout.webp) |
-
 The small D-pad signs on the wheel mark what is on the D-pad. Indy got all twelve weapons and healing items for these test shots ([details](Docs/References/controls/README.md)).
+
+### Inventory
+
+The inventory key now opens one quick row with the items Indy carries, instead of the slow original menu. The game is paused
+and dimmed behind it.
+
+- **Choose and use:** go through the row with left and right, the mouse wheel, the stick or the D-pad. Enter or A uses the
+  marked item. The inventory key, Escape or B closes the row.
+- **Put away:** choosing an item Indy already holds, such as the lighter or an Infernal Machine part, puts it away again.
+- **Treasures and money:** a small panel at the bottom right shows how many treasures Indy has found and his money.
+- **When it is on:** the row needs the weapon wheel and Modern controls. **Options > Gameplay > New inventory** turns it off.
+  With Classic controls, without the wheel and in Retail the original inventory opens.
+
+In the clip, Indy opens the row, takes Azerim's Part in hand and then puts it away again.
 
 <p align="center"><img src="Docs/References/controls/inventory-clip.webp" width="720" alt="The inventory row opens, the choice moves along the items, Azerim's Part is taken in hand, and the row is opened again to put it away"></p>
 
@@ -160,17 +170,20 @@ The small D-pad signs on the wheel mark what is on the D-pad. Indy got all twelv
 
 Indy got the items, treasures and money for these test shots ([details](Docs/References/controls/README.md)).
 
-### Menus, setup and saving
+### Menus
 
 - In-game menus replace the original Windows dialogs: a main menu, a pause menu, one tabbed Options screen,
   save and load screens with thumbnails, statistics and the store.
 - **Mouse in the menus:** pointing at a row highlights it, and clicking chooses it. The plus and minus signs
   on quantities and the arrows on choices can be clicked and held. With the Modern keyboard style, W, A, S
   and D move through the menus too.
+
+### Setup and saving
+
 - A **setup wizard** on first start copies the game files from an installed Steam or GOG copy, a GOG installer
   file, the two CDs or any folder. **Options > Game data** runs it again later.
-- Settings and saves go to a per-user folder, so the game runs from a read-only install. Linux AppImage and
-  Windows zip releases need nothing else installed.
+- Settings and saves go to a per-user folder, so the game runs from a read-only install. The Linux AppImage and the
+  Windows packages need nothing else installed.
 
 ### Platform
 
