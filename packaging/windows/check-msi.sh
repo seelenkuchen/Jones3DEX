@@ -49,6 +49,7 @@ msi_win=$(cygpath -w "$msi")
 
 installed="$LOCALAPPDATA/Programs/Jones3D EX"
 shortcut="$APPDATA/Microsoft/Windows/Start Menu/Programs/Jones3D EX.lnk"
+desktop_shortcut="$USERPROFILE/Desktop/Jones3D EX.lnk"
 
 if [ -e "$installed" ]; then
     echo "error: $installed already exists; remove it before running this check" >&2
@@ -68,6 +69,11 @@ fi
 
 if [ ! -f "$shortcut" ]; then
     echo "error: Start-menu shortcut missing: $shortcut" >&2
+    exit 1
+fi
+
+if [ -e "$desktop_shortcut" ]; then
+    echo "error: default install created a desktop shortcut: $desktop_shortcut" >&2
     exit 1
 fi
 

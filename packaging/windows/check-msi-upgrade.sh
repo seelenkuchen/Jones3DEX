@@ -78,6 +78,7 @@ new_msi_win=$(cygpath -w "$new_msi")
 
 default_installed="$LOCALAPPDATA/Programs/Jones3D EX"
 shortcut="$APPDATA/Microsoft/Windows/Start Menu/Programs/Jones3D EX.lnk"
+desktop_shortcut="$USERPROFILE/Desktop/Jones3D EX.lnk"
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/jones3d-ex-msi-upgrade.XXXXXX")
 trap 'rm -rf "$work"' EXIT HUP INT TERM
@@ -200,6 +201,84 @@ scenario_inno_folder()
     cleanup_installed_dir "$target"
 }
 
+scenario_desktop_shortcut_msi()
+{
+    echo "--- Scenario d: MSI desktop shortcut option ---"
+    require_clean
+    if [ -e "$desktop_shortcut" ]; then
+        echo "error: $desktop_shortcut already exists; remove it before running this check" >&2
+        exit 1
+    fi
+
+    log="$work/old-d.log"
+    run_msiexec "$log" ok /i "$old_msi_win" /qn /norestart "INSTALLDESKTOPSHORTCUT=1"
+    if [ ! -f "$desktop_shortcut" ]; then
+        echo "error: old MSI did not create desktop shortcut: $desktop_shortcut" >&2
+        exit 1
+    fi
+    mkdir -p "$default_installed/GameData"
+    printf 'keep\n' > "$default_installed/GameData/keep.txt"
+    check_installed_tree "$default_installed" "$old_staging" "$log"
+
+    log="$work/new-d.log"
+    run_msiexec "$log" ok /i "$new_msi_win" /qn /norestart
+    check_installed_tree "$default_installed" "$new_staging" "$log"
+    if [ ! -f "$desktop_shortcut" ]; then
+        echo "error: new MSI did not keep desktop shortcut: $desktop_shortcut" >&2
+        exit 1
+    fi
+
+    log="$work/uninstall-d.log"
+    run_msiexec "$log" ok /x "$new_msi_win" /qn /norestart
+    check_uninstall_entries 0 "$log"
+    if [ -e "$desktop_shortcut" ]; then
+        echo "error: uninstall did not remove desktop shortcut: $desktop_shortcut" >&2
+        exit 1
+    fi
+    cleanup_installed_dir "$default_installed"
+}
+
+scenario_desktop_shortcut_inno()
+{
+    echo "--- Scenario e: Inno desktop shortcut task ---"
+    require_clean
+    if [ -e "$desktop_shortcut" ]; then
+        echo "error: $desktop_shortcut already exists; remove it before running this check" >&2
+        exit 1
+    fi
+
+    "$setup" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART /TASKS=desktopicon
+    if [ ! -f "$default_installed/Jones3D.exe" ]; then
+        echo "error: Inno setup did not install to $default_installed" >&2
+        exit 1
+    fi
+    if [ ! -f "$desktop_shortcut" ]; then
+        echo "error: Inno setup did not create desktop shortcut: $desktop_shortcut" >&2
+        exit 1
+    fi
+
+    log="$work/old-e.log"
+    run_msiexec "$log" ok /i "$old_msi_win" /qn /norestart
+    mkdir -p "$default_installed/GameData"
+    printf 'keep\n' > "$default_installed/GameData/keep.txt"
+    check_installed_tree "$default_installed" "$old_staging" "$log"
+    if [ ! -f "$desktop_shortcut" ]; then
+        echo "error: old MSI did not keep desktop shortcut: $desktop_shortcut" >&2
+        exit 1
+    fi
+
+    log="$work/uninstall-e.log"
+    run_msiexec "$log" ok /x "$old_msi_win" /qn /norestart
+    check_uninstall_entries 0 "$log"
+    if [ -e "$desktop_shortcut" ]; then
+        echo "error: uninstall did not remove desktop shortcut: $desktop_shortcut" >&2
+        exit 1
+    fi
+    cleanup_installed_dir "$default_installed"
+}
+
 scenario_default_folder
 scenario_custom_folder
 scenario_inno_folder
+scenario_desktop_shortcut_msi
+scenario_desktop_shortcut_inno

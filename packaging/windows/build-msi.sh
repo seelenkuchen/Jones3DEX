@@ -55,6 +55,16 @@ if [ ! -f "$icon_file" ]; then
     echo "error: icon not found: $icon_file" >&2
     exit 1
 fi
+dialog_bmp="$script_dir/installer-dialog.bmp"
+if [ ! -f "$dialog_bmp" ]; then
+    echo "error: installer dialog bitmap not found: $dialog_bmp" >&2
+    exit 1
+fi
+banner_bmp="$script_dir/installer-banner.bmp"
+if [ ! -f "$banner_bmp" ]; then
+    echo "error: installer banner bitmap not found: $banner_bmp" >&2
+    exit 1
+fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/jones3d-ex-msi.XXXXXX")
 trap 'rm -rf "$work"' EXIT HUP INT TERM
@@ -104,6 +114,8 @@ fi
 staging_win=$(cygpath -w "$staging_dir")
 icon_win=$(cygpath -w "$icon_file")
 license_win=$(cygpath -w "$license_rtf")
+dialog_bmp_win=$(cygpath -w "$dialog_bmp")
+banner_bmp_win=$(cygpath -w "$banner_bmp")
 files_wxs="$work/files.wxs"
 files_wxs_win=$(cygpath -w "$files_wxs")
 work_win=$(cygpath -w "$work")
@@ -132,6 +144,8 @@ wixobj_dir="${work_win}\\"
     -dSourceDir="$staging_win" \
     -dIconFile="$icon_win" \
     -dLicenseRtf="$license_win" \
+    -dDialogBmp="$dialog_bmp_win" \
+    -dBannerBmp="$banner_bmp_win" \
     -out "$wixobj_dir" \
     "$(cygpath -w "$script_dir/jones3d-ex.wxs")" \
     "$files_wxs_win"

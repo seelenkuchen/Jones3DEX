@@ -7,9 +7,11 @@
   Jones3D.exe, Data/, README.md, CHANGELOG.md, licenses/ and, when
   JONES3D_INNOEXTRACT_DIR is set, innoextract.exe plus licenses/innoextract/).
 
-  Usage (all five defines are required):
+  Usage (all seven defines are required):
     candle -dAppVersion=0.7.1 -dNumericVersion=0.7.1 -dSourceDir=C:\path\staging
            -dIconFile=C:\path\jones3d-ex.ico -dLicenseRtf=C:\path\license.rtf
+           -dDialogBmp=C:\path\installer-dialog.bmp
+           -dBannerBmp=C:\path\installer-banner.bmp
            jones3d-ex.wxs files.wxs
     light ...
 
@@ -30,6 +32,12 @@
 <?endif ?>
 <?ifndef LicenseRtf ?>
   <?error LicenseRtf is not defined; pass -dLicenseRtf=<license rtf> ?>
+<?endif ?>
+<?ifndef DialogBmp ?>
+  <?error DialogBmp is not defined; pass -dDialogBmp=<dialog bitmap> ?>
+<?endif ?>
+<?ifndef BannerBmp ?>
+  <?error BannerBmp is not defined; pass -dBannerBmp=<banner bitmap> ?>
 <?endif ?>
 
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
@@ -83,6 +91,16 @@
                       Type="raw"
                       Win64="yes" />
     </Property>
+    <Property Id="INSTALLDESKTOPSHORTCUT" Secure="yes" />
+    <Property Id="EXISTINGDESKTOPLINK">
+      <DirectorySearch Id="ExistingDesktopLinkDirSearch"
+                       Path="[DesktopFolder]"
+                       Depth="0">
+        <FileSearch Id="ExistingDesktopLinkFileSearch"
+                    Name="Jones3D EX.lnk"
+                    ShortName="JONES3~1.LNK" />
+      </DirectorySearch>
+    </Property>
     <Condition Message="Jones3D EX is installed for all users. Please uninstall it under Settings > Apps first, then run this installer again. Saved games are kept.">Installed OR NOT INNOALLUSERS</Condition>
     <SetProperty Id="INSTALLDIR"
                  Value="[PREVIOUSINSTALLDIR]"
@@ -94,6 +112,10 @@
                  After="SetInstallDirFromPrevious"
                  Sequence="first"
                  Action="SetInstallDirFromInno">INNOINSTALLDIR AND NOT INSTALLDIR AND NOT Installed</SetProperty>
+    <SetProperty Id="INSTALLDESKTOPSHORTCUT"
+                 Value="1"
+                 After="AppSearch"
+                 Sequence="first">EXISTINGDESKTOPLINK AND NOT Installed</SetProperty>
     <!-- Always replace our own files like the Inno script's ignoreversion did;
          all files are private to the install folder. -->
     <Property Id="REINSTALLMODE" Value="amus" />
@@ -150,6 +172,22 @@
                          KeyPath="yes" />
         </Component>
       </Directory>
+      <Directory Id="DesktopFolder">
+        <Component Id="DesktopShortcut" Guid="D8F2B4C6-5A1E-4B9D-8C3F-6E2A1D4B7C90">
+          <Condition>INSTALLDESKTOPSHORTCUT</Condition>
+          <Shortcut Id="DesktopShortcutLink"
+                    Name="Jones3D EX"
+                    Target="[INSTALLDIR]Jones3D.exe"
+                    WorkingDirectory="INSTALLDIR"
+                    Icon="Jones3DEX.ico" />
+          <RegistryValue Root="HKCU"
+                         Key="Software\Jones3D EX\Installer"
+                         Name="DesktopShortcut"
+                         Type="integer"
+                         Value="1"
+                         KeyPath="yes" />
+        </Component>
+      </Directory>
     </Directory>
 
     <Feature Id="Main" Title="Jones3D EX" Level="1">
@@ -157,31 +195,104 @@
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="InnoTakeover" />
       <ComponentRef Id="InstallSettings" />
+      <ComponentRef Id="DesktopShortcut" />
     </Feature>
 
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
     <UIRef Id="WixUI_InstallDir" />
     <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.DialogBmp)" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.BannerBmp)" />
 
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Jones3D EX" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
 
     <UI>
+      <Dialog Id="OptionsDlg"
+              Width="370"
+              Height="270"
+              Title="[ProductName] Setup">
+        <Control Id="BannerBitmap"
+                 Type="Bitmap"
+                 X="0" Y="0" Width="370" Height="44"
+                 TabSkip="no"
+                 Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine"
+                 Type="Line"
+                 X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine"
+                 Type="Line"
+                 X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title"
+                 Type="Text"
+                 X="15" Y="6" Width="200" Height="15"
+                 Transparent="yes" NoPrefix="yes"
+                 Text="{\WixUI_Font_Title}Shortcuts" />
+        <Control Id="Description"
+                 Type="Text"
+                 X="25" Y="23" Width="280" Height="15"
+                 Transparent="yes" NoPrefix="yes"
+                 Text="Choose where to add shortcuts." />
+        <Control Id="StartMenuText"
+                 Type="Text"
+                 X="25" Y="80" Width="320" Height="18"
+                 Text="A Start menu entry is always added." />
+        <Control Id="DesktopShortcutCheckBox"
+                 Type="CheckBox"
+                 X="25" Y="105" Width="320" Height="18"
+                 Property="INSTALLDESKTOPSHORTCUT"
+                 CheckBoxValue="1"
+                 Text="Add a desktop shortcut" />
+        <Control Id="Back"
+                 Type="PushButton"
+                 X="180" Y="243" Width="56" Height="17"
+                 Text="!(loc.WixUIBack)" />
+        <Control Id="Next"
+                 Type="PushButton"
+                 X="236" Y="243" Width="56" Height="17"
+                 Default="yes"
+                 Text="!(loc.WixUINext)" />
+        <Control Id="Cancel"
+                 Type="PushButton"
+                 X="304" Y="243" Width="56" Height="17"
+                 Cancel="yes"
+                 Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+      </Dialog>
       <Publish Dialog="ExitDialog"
                Control="Finish"
                Event="DoAction"
                Value="LaunchGame">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed</Publish>
-      <!-- When INNOINSTALLDIR is set the folder dialog is skipped, so the
-           update cannot go to a different folder. -->
       <Publish Dialog="LicenseAgreementDlg"
                Control="Next"
                Event="NewDialog"
-               Value="VerifyReadyDlg"
-               Order="5">LicenseAccepted = "1" AND (INNOINSTALLDIR OR PREVIOUSINSTALLDIR)</Publish>
-      <Publish Dialog="VerifyReadyDlg"
+               Value="OptionsDlg"
+               Order="5">LicenseAccepted = "1"</Publish>
+      <Publish Dialog="OptionsDlg"
                Control="Back"
                Event="NewDialog"
                Value="LicenseAgreementDlg"
+               Order="5">1</Publish>
+      <Publish Dialog="OptionsDlg"
+               Control="Next"
+               Event="NewDialog"
+               Value="InstallDirDlg"
+               Order="5">NOT (INNOINSTALLDIR OR PREVIOUSINSTALLDIR)</Publish>
+      <Publish Dialog="OptionsDlg"
+               Control="Next"
+               Event="NewDialog"
+               Value="VerifyReadyDlg"
+               Order="5">INNOINSTALLDIR OR PREVIOUSINSTALLDIR</Publish>
+      <Publish Dialog="InstallDirDlg"
+               Control="Back"
+               Event="NewDialog"
+               Value="OptionsDlg"
+               Order="5">1</Publish>
+      <Publish Dialog="VerifyReadyDlg"
+               Control="Back"
+               Event="NewDialog"
+               Value="OptionsDlg"
                Order="5">(INNOINSTALLDIR OR PREVIOUSINSTALLDIR) AND NOT Installed</Publish>
     </UI>
 
