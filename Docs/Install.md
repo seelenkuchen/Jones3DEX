@@ -28,26 +28,26 @@ The AppImage needs a Vulkan driver from your distribution. If the game does not 
 
 ## Windows
 
-From 0.7.1-beta there are two packages. The setup is the recommended one:
+There are two packages. The MSI is the recommended one:
 
-Download `Jones3D_EX-<version>-windows-x64-setup.exe` and run it. It is a regular Inno Setup installer.
-By default it installs for the current user only, without an administrator prompt, into
-`%LOCALAPPDATA%\Programs\Jones3D EX`. Its first page lets you choose to install for all users instead;
-that needs administrator rights and installs into `C:\Program Files\Jones3D EX`. The setup shows the
-project licence (`licenses/LICENSE`, the AGPL text), adds a Start-menu entry and an uninstall entry under
-Settings > Apps, offers a desktop shortcut as a tick on the "Additional tasks" page, and a
-"Launch Jones3D EX" tick on the last page.
+Download `Jones3D_EX-<version>-windows-x64.msi` and run it. It installs for the current user only,
+without an administrator prompt, into `%LOCALAPPDATA%\Programs\Jones3D EX`. It shows the project licence
+(`licenses/LICENSE`, the AGPL text), adds a Start-menu entry and an uninstall entry under Settings > Apps,
+offers a desktop shortcut as an option, and a "Launch Jones3D EX" tick on the last page.
+
+If you installed an earlier release with the setup program, run the MSI directly: it installs over the old
+install in the same folder and removes the old uninstall entry. If that setup was installed for all users,
+uninstall it first under Settings > Apps; your saves stay.
 
 Or download `Jones3D_EX-<version>-windows-x64.zip` and extract it into any folder. Run `Jones3D.exe` from
 there.
 
 The program is not code-signed yet. Windows SmartScreen may show "Windows protected your PC" for the
-setup and for the zip's `Jones3D.exe`. Choose **More info**, then **Run anyway**.
+MSI and for the zip's `Jones3D.exe`. Choose **More info**, then **Run anyway**.
 
 The first start opens the setup wizard (below), which copies the game files next to your settings or
-next to the program. With the default per-user install the program folder is writable, so the wizard
-offers **Next to the game**. With an all-users install in Program Files it is not writable, so the
-wizard does not offer that option.
+next to the program. The MSI installs for the current user, so the program folder is writable and the
+wizard offers **Next to the game**.
 
 ### Uninstalling
 
@@ -65,8 +65,9 @@ you update.
 - **Linux AppImage:** replace the old `.AppImage` file with the new one and make it executable
   (`chmod +x`). If you chose **Next to the game** in the setup wizard, put the new file in the same folder,
   beside `GameData`.
-- **Windows setup:** run the new `Jones3D_EX-<version>-windows-x64-setup.exe`. It upgrades the existing
-  install in place, in the same folder and for the same users, so you can skip the old one's uninstall.
+- **Windows MSI:** run the new `Jones3D_EX-<version>-windows-x64.msi`. It replaces the existing install or
+  the old setup install in place, in the same folder. If the old setup was installed for all users, uninstall
+  it first under Settings > Apps; your saves stay.
 - **Windows zip:** extract the new zip into the same folder and replace the existing files. Files that a
   newer release no longer ships stay behind; they are unused.
 
@@ -225,4 +226,4 @@ The old `--install-data` option and `portable.txt` are gone. The setup wizard re
 - [`Jones.cfg` reference](Jones.cfg.md)
 - [ADR-0034: the setup wizard](arc42/09-decisions/ADR-0034-setup-wizard.md)
 - [ADR-0032: packages and game data location](arc42/09-decisions/ADR-0032-packages-and-game-data-location.md)
-- [ADR-0044: the Windows installer](arc42/09-decisions/ADR-0044-windows-installer.md)
+- [ADR-0054: the Windows MSI installer](arc42/09-decisions/ADR-0054-msi-installer.md)

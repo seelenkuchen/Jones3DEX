@@ -1,6 +1,9 @@
 # ADR-0044: The Windows installer and bundled innoextract
 
-- **Status:** Accepted
+> **Note:** Superseded by [ADR-0054](ADR-0054-msi-installer.md). The Windows installer is now a WiX 3 MSI;
+> the bundled innoextract decision remains.
+
+- **Status:** Superseded by [ADR-0054](ADR-0054-msi-installer.md)
 - **Date:** 2026-12-01
 - **Relates to:** [ADR-0032](ADR-0032-packages-and-game-data-location.md), [ADR-0034](ADR-0034-setup-wizard.md)
 
