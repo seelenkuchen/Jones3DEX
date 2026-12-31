@@ -36,9 +36,9 @@ This repository does **not** include any game assets. You need a legal copy of t
 ## Playing
 
 Jones3D EX is not a standalone game: you need your own copy of *Indiana Jones and the Infernal Machine*.
-Release packages are available for Linux (AppImage) and Windows (installer or zip, 64-bit). From the next
-release on, the Windows installer is an MSI that updates an existing install in place and keeps saves and
-settings. On first start a setup wizard copies the game files from an installed Steam or GOG copy, a GOG
+Release packages are available for Linux (AppImage) and Windows (installer or zip, 64-bit). The Windows installer
+is an MSI that updates an existing install in place and keeps saves and settings. On first start a setup wizard
+copies the game files from an installed Steam or GOG copy, a GOG
 installer file, the CDs, or a folder you choose. The [install guide](Docs/Install.md) covers downloading,
 updating, the setup wizard, where saves go, and troubleshooting.
 
@@ -53,8 +53,10 @@ Jones3D EX is at the start of its own road. See the [roadmap](Docs/Roadmap.md).
 - **Playable:** the windowed Babylon build plays with sound (through miniaudio), saving with thumbnails and
   the in-game menus. The Win32 and DirectX 9 build inherited from OpenJones3D is gone
   ([ADR-0011](Docs/arc42/09-decisions/ADR-0011-retire-win32-directx.md)).
-- **Released:** `v0.10.4` (2026-12-30), which keeps switches, buttons and doors usable after loading a save, restarting
-  or entering a new level. `v0.10.3` (2026-12-29) no longer overloads the graphics driver while large levels load.
+- **Released:** `v0.11.0` (2026-12-31), which adds a quick inventory row, healing items on the weapon wheel for the
+  keyboard, mouse control in the menus and an MSI installer for Windows. `v0.10.4` (2026-12-30) keeps switches,
+  buttons and doors usable after loading a save, restarting or entering a new level. `v0.10.3` (2026-12-29) no longer
+  overloads the graphics driver while large levels load.
   `v0.10.2` (2026-12-29) writes a log of every run, says so when the graphics card stops
   responding, and fixes the raft's wake and several graphics errors. `v0.10.0` (2026-12-27) added a weapon wheel with a
   healing page, easier climbing, a D-pad display, inverted camera axes and working quick save and quick load. `v0.9.1` (2026-12-26) fixed level intros that hung
