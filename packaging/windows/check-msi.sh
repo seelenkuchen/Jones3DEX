@@ -76,6 +76,14 @@ fi
 uninstall_count=$(reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /v DisplayName 2>/dev/null | tr -d '\r' | grep -cE '^[[:space:]]*DisplayName[[:space:]]+REG_SZ[[:space:]]+Jones3D EX[[:space:]]*$' || true)
 if [ "$uninstall_count" -ne 1 ]; then
     echo "error: expected exactly one Jones3D EX uninstall entry, found $uninstall_count" >&2
+    echo "--- reg query HKCU Uninstall ---" >&2
+    reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /f "Jones3D EX" /d >&2 2>&1 || true
+    echo "--- reg query HKLM Uninstall ---" >&2
+    reg query "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /f "Jones3D EX" /d >&2 2>&1 || true
+    echo "--- reg query HKLM WOW6432Node Uninstall ---" >&2
+    reg query "HKLM\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall" /s /f "Jones3D EX" /d >&2 2>&1 || true
+    echo "--- install log lines ---" >&2
+    iconv -f UTF-16LE -t UTF-8 "$install_log" 2>&1 | grep -E 'ALLUSERS|MSIINSTALLPERUSER|ProductCode|RegisterProduct|Uninstall' | head -n 60 >&2 || true
     exit 1
 fi
 
