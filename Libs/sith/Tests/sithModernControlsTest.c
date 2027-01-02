@@ -702,6 +702,8 @@ TEST_GROUP_RUNNER(sithModernControls)
     RUN_TEST_CASE(sithModernControls, UpdateRotatesSmallChangesAt1080);
     RUN_TEST_CASE(sithModernControls, UpdateLeavesRealKeysWhenClassic);
     RUN_TEST_CASE(sithModernControls, UpdateQuickStepCountsOnlyThePressEdge);
+    RUN_TEST_CASE(sithModernControls, UpdateQuickStepModifierTakesOneStepPerPress);
+    RUN_TEST_CASE(sithModernControls, UpdateQuickStepModifierSuppressesMovementWithoutADirection);
     RUN_TEST_CASE(sithModernControls, UpdateLeavesQuickStepHoldInClassic);
     RUN_TEST_CASE(sithModernControls, UpdateAppliesStickDeadzone);
     RUN_TEST_CASE(sithModernControls, StartModernMoveSkipsTransitionStatus);
