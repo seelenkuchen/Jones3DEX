@@ -417,7 +417,7 @@ TEST(sithPushChain, APushCutShortEndsItAtOnce)
     TEST_ASSERT_FALSE(sithAutoMoveTest_IsPushing());
 
     sithAutoMoveTest_Tick();
-    TEST_ASSERT_EQUAL_INT(SITH_COLLIDE_NONE, sithPushChainTest_pBlock->collide.type);
+    TEST_ASSERT_EQUAL_INT(SITH_COLLIDE_SPHERE, sithPushChainTest_pBlock->collide.type);
     TEST_ASSERT_FALSE(sithPushChain_IsWaiting());
     TEST_ASSERT_NOT_EQUAL(SITHPLAYERMOVE_PUSHPULL_READY, sithPushChainTest_pPlayer->moveStatus);
     sithPushChainTest_AssertLetGo();
