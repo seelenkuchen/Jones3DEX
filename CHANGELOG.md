@@ -1,4 +1,6 @@
 ## Jones3D EX (unreleased)
+  - Fixed: the game ignored the `--data <folder>` start option and opened the setup window, even when the folder
+    held the game files. `--data` or `--load` without a value now ends with an error message.
   - Fixed: the D-pad display and the button prompts no longer stay on the map while a level or a save loads.
   - Known issue: the ship level (Pudovkin) and the Aetherium level can crash on Linux systems without a working
     graphics driver, where the software driver (lavapipe) is used. Real graphics cards are not expected to be

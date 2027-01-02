@@ -448,6 +448,49 @@ size_t JonesDataLocate_BuildCandidates(const JonesDataLocateEnv* pEnv,
     return numOut;
 }
 
+// Added: the windowed root reads --data before the data probe, so the probe sees the option
+// without running the game first. Validation is complete before anything is stored.
+bool JonesDataLocate_ReadDataOption(int argc, char** argv)
+{
+    const char* pDataPath = NULL;
+
+    if ( !argv )
+    {
+        return true;
+    }
+
+    for ( int i = 1; i < argc; ++i )
+    {
+        if ( strcmp(argv[i], "--load") != 0
+          && strcmp(argv[i], "--data") != 0
+          && strcmp(argv[i], "--hash-data") != 0 )
+        {
+            continue;
+        }
+
+        if ( i + 1 >= argc )
+        {
+            return false;
+        }
+
+        if ( strcmp(argv[i], "--data") == 0 )
+        {
+            pDataPath = argv[++i];
+        }
+        else
+        {
+            ++i;
+        }
+    }
+
+    if ( pDataPath )
+    {
+        JonesDataLocate_SetDataPath(pDataPath);
+    }
+
+    return true;
+}
+
 void JonesDataLocate_SetDataPath(const char* pPath)
 {
     JonesDataLocate_pDataPath = pPath;
