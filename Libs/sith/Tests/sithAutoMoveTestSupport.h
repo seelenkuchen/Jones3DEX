@@ -32,6 +32,9 @@ SithSector* sithAutoMoveTest_GetSector(void);
 // A wall across the way at y, facing the player. Climbable with SITH_SURFACE_CLIMBABLE.
 SithSurface* sithAutoMoveTest_AddWall(float y, SithSurfaceFlag flags);
 
+// Another wall beside or above the first one. Call after AddWall.
+SithSurface* sithAutoMoveTest_AddSecondWall(float y, float zMin, float zMax, SithSurfaceFlag flags);
+
 // Puts the block in front of the player, touching him.
 SithThing* sithAutoMoveTest_AddBlock(void);
 

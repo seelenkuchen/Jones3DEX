@@ -135,9 +135,17 @@ typedef struct sSithModernMoveRequest
 // in water, in the tank-style states and when the translator is off.
 bool J3DAPI sithModernControls_GetMoveRequest(SithModernMoveRequest* pOut);
 
-// Added: the FORWARD and BACK keys the tank-style states would get from the held input. Sets no
-// virtual key. Call while the virtual keys are cleared.
-void J3DAPI sithModernControls_ReadTankKeys(bool* pbForward, bool* pbBack);
+// Added: the direction keys the tank-style states would get from the held input. Sets no virtual key.
+// Call while the virtual keys are cleared, which they also are during a forced move.
+typedef struct sSithModernTankKeys
+{
+    bool bForward;
+    bool bBack;
+    bool bTurnLeft;
+    bool bTurnRight;
+} SithModernTankKeys;
+
+void J3DAPI sithModernControls_ReadTankKeys(SithModernTankKeys* pKeys);
 
 // Added: true while any movement key or the stick is held. Call while the virtual keys are cleared.
 bool sithModernControls_IsMoveInputHeld(void);

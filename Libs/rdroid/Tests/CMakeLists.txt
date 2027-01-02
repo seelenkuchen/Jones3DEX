@@ -6,6 +6,7 @@ add_executable(rdroidTests
     ../Math/Tests/rdMatrixTest.c
     ../Engine/Tests/rdClipTest.c
     ../Engine/Tests/rdCameraTest.c
+    ../Engine/Tests/rdPuppetRewindTest.c
     ../Raster/Tests/rdCacheTest.c
     ../Raster/Tests/rdCacheTestSupport.c
     ../Raster/Tests/rdCacheSmoothTest.c

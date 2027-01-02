@@ -42,6 +42,8 @@ void JonesUiOptionsHelp_Gameplay(babylon::ui::Screen& screen,
         "Indy grabs ladders by himself when he walks straight into them.");
     screen.help[layout.keepPushing] =
         JonesUiText_Get("Keep holding to push or pull again without a pause.");
+    screen.help[layout.fasterMoves] =
+        JonesUiText_Get("Draw weapons, crouch and move along ledges faster.");
     screen.help[layout.profile] = JonesUiText_Get("Set by this build.");
     screen.help[layout.fireFlash] =
         JonesUiText_Get("Show the flash at the weapon muzzle when firing.");

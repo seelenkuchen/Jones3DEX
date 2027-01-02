@@ -263,6 +263,8 @@ Two automatic moves read the movement input from this translator and decide on t
 `sithLadderGrab.c` (Auto-grab ladders) through `sithModernControls_GetMoveRequest`, and `sithPushChain.c` (Keep
 pushing blocks) through `sithModernControls_ReadTankKeys`. See
 [QOL and compatibility](../08-crosscutting/QOL-And-Compatibility.md#auto-grab-ladders-and-keep-pushing-blocks).
+`sithLedgeStep.c` ([Faster moves](../08-crosscutting/QOL-And-Compatibility.md#faster-moves)) reads the held direction
+of a ledge step the same way, because no virtual key is set while a move plays.
 
 The free camera is world-anchored in `sithModernCamera`: right-stick motion orbits it in the Modern
 gamepad style and mouse motion in the Modern keyboard and mouse style (where the mouse X/Y axes are

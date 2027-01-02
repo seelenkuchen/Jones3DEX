@@ -7,6 +7,7 @@ void TEST_rdVector_GROUP_RUNNER(void);
 void TEST_rdMatrix_GROUP_RUNNER(void);
 void TEST_rdClip_GROUP_RUNNER(void);
 void TEST_rdCamera_GROUP_RUNNER(void);
+void TEST_rdPuppetRewind_GROUP_RUNNER(void);
 void TEST_rdCache_GROUP_RUNNER(void);
 void TEST_rdCacheSmooth_GROUP_RUNNER(void);
 void TEST_rdPolySmooth_GROUP_RUNNER(void);
@@ -18,6 +19,7 @@ static void RdroidTest_RunAllTests(void)
     TEST_rdMatrix_GROUP_RUNNER();
     TEST_rdClip_GROUP_RUNNER();
     TEST_rdCamera_GROUP_RUNNER();
+    TEST_rdPuppetRewind_GROUP_RUNNER();
     TEST_rdCache_GROUP_RUNNER();
     TEST_rdCacheSmooth_GROUP_RUNNER();
     TEST_rdPolySmooth_GROUP_RUNNER();
