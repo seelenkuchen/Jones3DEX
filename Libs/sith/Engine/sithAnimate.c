@@ -1621,6 +1621,12 @@ SithAnimationSlot* sithAnimate_NewAnim(void)
     return pAnim;
 }
 
+// Added: True while the actor is still in the push or pull this animation belongs to.
+static bool sithAnimate_IsInPushOrPull(const SithAnimationSlot* pAnim, SithThingMoveStatus moveStatus)
+{
+    return pAnim->pThing->thingInfo.actorInfo.bForceMovePlay != 0 && pAnim->pThing->moveStatus == moveStatus;
+}
+
 void J3DAPI sithAnimate_UpdatePushItemAnim(SithAnimationSlot* pAnim)
 {
     float curFrame = sithAnimate_GetPuppetTrackCurFrame(pAnim->pThing, pAnim->trackNum);
@@ -1690,6 +1696,12 @@ void J3DAPI sithAnimate_UpdatePushItemAnim(SithAnimationSlot* pAnim)
                 }
             }
         }
+    }
+
+    // Fixed: If Indy is no longer in this push, finish it here so the block gets its collision back; the track frame can stand still when something behind him stopped him.
+    if ( !sithAnimate_IsInPushOrPull(pAnim, SITHPLAYERMOVE_PUSHING) )
+    {
+        bFinish = true;
     }
 
     if ( pAnim->endVector.x >= (double)pAnim->endValue || bFinish )// endVector.x holds current distance item was pushed for 
@@ -1774,6 +1786,12 @@ void J3DAPI sithAnimate_UpdatePullItemAnim(SithAnimationSlot* pAnim)
                 }
             }
         }
+    }
+
+    // Fixed: If Indy is no longer in this pull, finish it here so the block gets its collision back; the track frame can stand still when something behind him stopped him.
+    if ( !sithAnimate_IsInPushOrPull(pAnim, SITHPLAYERMOVE_PULLING) )
+    {
+        bFinish = true;
     }
 
     if ( pAnim->endVector.x >= (double)pAnim->endValue || bFinish ) // endVector.x holds current distance item was pulled for 

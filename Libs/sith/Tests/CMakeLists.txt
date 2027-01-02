@@ -424,6 +424,7 @@ add_executable(sithAutoMoveTests
     sithLadderClimbUpTest.c
     sithModernKeyboardTestSupport.c
     sithPushChainTest.c
+    sithPushCutShortTest.c
     $<TARGET_OBJECTS:sithAutoMoveControls>
 )
 
@@ -449,6 +450,7 @@ source_group("Tests" FILES
     sithLadderClimbUpTest.c
     sithModernKeyboardTestSupport.c
     sithPushChainTest.c
+    sithPushCutShortTest.c
 )
 
 add_test(NAME sith.AutoMove COMMAND sithAutoMoveTests)

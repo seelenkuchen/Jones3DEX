@@ -5,6 +5,7 @@
 
 void TEST_sithLadderGrab_GROUP_RUNNER(void);
 void TEST_sithPushChain_GROUP_RUNNER(void);
+void TEST_sithPushCutShort_GROUP_RUNNER(void);
 
 #ifndef J3D_TEST_RUNNER_ENTRY
 #define J3D_TEST_RUNNER_ENTRY main
@@ -15,6 +16,7 @@ static void sithAutoMoveTest_RunAll(void)
     RUN_TEST_GROUP(sithLadderGrab);
     RUN_TEST_GROUP(sithLadderClimbUp);
     RUN_TEST_GROUP(sithPushChain);
+    RUN_TEST_GROUP(sithPushCutShort);
 }
 
 int J3D_TEST_RUNNER_ENTRY(int argc, const char* argv[])
