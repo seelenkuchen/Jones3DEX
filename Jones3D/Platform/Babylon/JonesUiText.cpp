@@ -59,6 +59,7 @@ namespace
         { "Anti-aliasing", "Kantengl\xC3\xA4ttung" },
         { "Apply", "\xC3\x9C" "bernehmen" },
         { "Assign using", "Zuweisen mit" },
+        { "Auto-grab ladders", "Leitern automatisch greifen" },
         { "Automatic", "Automatisch" },
         { "Available from the main menu. Your settings and saves are kept.",
             "Im Hauptmen\xC3\xBC verf\xC3\xBCgbar. Einstellungen und Spielst\xC3\xA4nde "
@@ -196,6 +197,8 @@ namespace
         { "How thick the fog is.", "Wie dicht der Nebel ist." },
         { "How wide the view is.", "Wie weit das Sichtfeld ist." },
         { "Indy and other characters cast shadows.", "Indy und andere Figuren werfen Schatten." },
+        { "Indy grabs ladders by himself when he walks straight into them.",
+            "Indy greift Leitern von selbst, wenn er gerade auf sie zul\xC3\xA4uft." },
         { "Indy runs by default; hold Left Shift to walk.",
             "Indy rennt standardm\xC3\xA4\xC3\x9Fig; halte die linke Umschalttaste zum Gehen "
             "gedr\xC3\xBC" "ckt." },
@@ -210,6 +213,9 @@ namespace
             "Jones3D EX beendet das Spiel und \xC3\xB6" "ffnet die Einrichtung." },
         { "KEYBOARD & MOUSE", "TASTATUR & MAUS" },
         { "Keep and close.", "\xC3\x9C" "bernehmen und schlie\xC3\x9F" "en." },
+        { "Keep holding to push or pull again without a pause.",
+            "Gedr\xC3\xBC" "ckt halten, um ohne Pause weiterzuschieben oder weiterzuziehen." },
+        { "Keep pushing blocks", "Bl\xC3\xB6" "cke weiterschieben" },
         { "Keyboard & Mouse", "Tastatur & Maus" },
         { "Keyboard & mouse style", "Stil Tastatur & Maus" },
         { "Language of the menus. Automatic follows the game data.",

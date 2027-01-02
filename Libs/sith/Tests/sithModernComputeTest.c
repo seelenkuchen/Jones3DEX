@@ -327,9 +327,10 @@ TEST(sithModernCompute, ComputeQuickStepRotatesWithTheCamera)
     out = sithModernComputeTest_ComputeQuickStep(1.0f, 0.0f, 90.0f, 0.0f, true);
     TEST_ASSERT_EQUAL_INT(SITHMODERNSTEP_FORWARD, out.quickStep);
 
-    // Indy facing right relative to the camera: stick forward is his right.
+    // Yaw grows to the left, so at -90 Indy faces the camera's right. Away from the camera is then
+    // on his left hand.
     out = sithModernComputeTest_ComputeQuickStep(0.0f, 1.0f, 0.0f, -90.0f, true);
-    TEST_ASSERT_EQUAL_INT(SITHMODERNSTEP_RIGHT, out.quickStep);
+    TEST_ASSERT_EQUAL_INT(SITHMODERNSTEP_LEFT, out.quickStep);
 }
 
 TEST(sithModernCompute, ComputeQuickStepNeedsThresholdAndTheEdge)
@@ -444,6 +445,9 @@ TEST_GROUP_RUNNER(sithModernCompute)
     RUN_TEST_CASE(sithModernCompute, ComputeSwimNeutralSetsNothing);
     RUN_TEST_CASE(sithModernCompute, ComputeRelativeModeMapsAxesLikeClassic);
     RUN_TEST_CASE(sithModernCompute, ComputeNoneSetsNothing);
+    RUN_TEST_CASE(sithModernCompute, ComputeQuickStepRotatesWithTheCamera);
+    RUN_TEST_CASE(sithModernCompute, ComputeQuickStepNeedsThresholdAndTheEdge);
+    RUN_TEST_CASE(sithModernCompute, ComputeQuickStepLockedUsesIndysFacing);
     RUN_TEST_CASE(sithModernCompute, ComputeLockFacesTargetWithoutTurnKeys);
     RUN_TEST_CASE(sithModernCompute, ComputeLockHoldsSidestepKeys);
     RUN_TEST_CASE(sithModernCompute, ComputeLockedBackWalksBack);

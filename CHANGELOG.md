@@ -1,4 +1,8 @@
 ## Jones3D EX (unreleased)
+  - Added: Indy grabs ladders and climbable walls by himself when he walks straight into them (Options >
+    Gameplay, Auto-grab ladders, #67). A fully pushed stick grabs at once, keys after a moment; Jump still works.
+  - Added: Indy keeps pushing or pulling a block without a pause while Activate and the direction stay held
+    (Options > Gameplay, Keep pushing blocks, #67).
   - Fixed: the game ignored the `--data <folder>` start option and opened the setup window, even when the folder
     held the game files. `--data` or `--load` without a value now ends with an error message.
   - Fixed: the D-pad display and the button prompts no longer stay on the map while a level or a save loads.

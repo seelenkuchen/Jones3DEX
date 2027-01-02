@@ -36,6 +36,8 @@ struct JonesUiGameplayValues
     bool bNewInventory = false; // Added: the new inventory row setting
     bool bQuickWhip = false;
     bool bEasierMoves = false;
+    bool bAutoGrabLadders = false;
+    bool bKeepPushing = false;
     bool bFireFlash = false;
     bool bExternalMaterials = false;
     bool bExternalKeyframes = false;
@@ -60,6 +62,8 @@ struct JonesUiGameplayLayout
     std::size_t newInventory = 0; // Added: the New inventory row, below the wheel rows
     std::size_t quickWhip = 0;
     std::size_t easierMoves = 0;
+    std::size_t autoGrabLadders = 0;
+    std::size_t keepPushing = 0;
     std::size_t fireFlash = 0;
     std::size_t externalMaterials = 0;
     std::size_t externalKeyframes = 0;
