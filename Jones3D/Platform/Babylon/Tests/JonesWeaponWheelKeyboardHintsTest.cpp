@@ -369,6 +369,7 @@ TEST_CASE("the weapon wheel help names Q and the Health key in both languages")
     layout.easierMoves = 1;
     layout.autoGrabLadders = 1;
     layout.keepPushing = 1;
+    layout.fasterMoves = 1;
     layout.fireFlash = 1;
     layout.externalMaterials = 1;
     layout.externalKeyframes = 1;

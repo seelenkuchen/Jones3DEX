@@ -215,7 +215,7 @@ void J3DAPI rdPuppet_SetPlaybackSpeed(rdPuppet* pPuppet, int32_t track, float sp
 {
     RD_ASSERTREL(pPuppet != NULL);
     RD_ASSERTREL((track >= 0) && (track < STD_ARRAYLEN(pPuppet->aTracks)));
-    RD_ASSERTREL(speed > 0.0f);
+    RD_ASSERTREL(speed != 0.0f); // Altered: below zero plays backward
 
     pPuppet->aTracks[track].playbackSpeed = speed;
 }
@@ -362,6 +362,22 @@ void J3DAPI rdPuppet_AdvanceTrack(rdPuppet* pPuppet, int32_t track, float frames
     }
 }
 
+// Added: one step of a track that plays backward. It ends at the first frame, whatever its loop mode, as
+// a track without a loop ends at the last one. Markers aren't sent.
+static void rdPuppet_RewindTrack(rdPuppet* pPuppet, int32_t track, float frames)
+{
+    rdPuppetTrack* pTrack = &pPuppet->aTracks[track];
+    const float frame     = J3DMAX(pTrack->prevFrame - frames, 0.0f);
+
+    rdPuppet_SetTrackDrawSample(pPuppet, track, frame, pTrack->blendWeight);
+    pTrack->prevFrame = frame;
+
+    if ( frame == 0.0f )
+    {
+        rdPuppet_RemoveTrack(pPuppet, track);
+    }
+}
+
 void J3DAPI rdPuppet_SetTrackDrawSample(rdPuppet* pPuppet, int32_t track, float frame, float blendWeight)
 {
     // Added: M9.22. A drawn frame may sample between the last two ticks. BuildJointMatrices only
@@ -405,7 +421,14 @@ int J3DAPI rdPuppet_UpdateTracks(rdPuppet* pPuppet, float secDeltaTime)
             if ( (pTrack->status & RDPUPPET_TRACK_PAUSED) == 0 )
             {
                 float frames = pTrack->fps * secDeltaTime * pTrack->playbackSpeed; // Altered: Added multiplication by playbackSpeed
-                rdPuppet_AdvanceTrack(pPuppet, trackNum, frames);
+                if ( frames < 0.0f ) // Added: backward
+                {
+                    rdPuppet_RewindTrack(pPuppet, trackNum, -frames);
+                }
+                else
+                {
+                    rdPuppet_AdvanceTrack(pPuppet, trackNum, frames);
+                }
             }
 
             if ( (pTrack->status & RDPUPPET_TRACK_FADEIN) != 0 )

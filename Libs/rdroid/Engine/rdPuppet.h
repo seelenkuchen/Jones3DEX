@@ -23,7 +23,10 @@ int J3DAPI rdPuppet_PlayTrack(rdPuppet* pPuppet, int32_t track);
 int J3DAPI rdPuppet_FadeInTrack(rdPuppet* pPuppet, int32_t track, float fadeDuration);
 int J3DAPI rdPuppet_FadeOutTrack(rdPuppet* pPuppet, int32_t track, float fadeDuration);
 void J3DAPI rdPuppet_SetTrackSpeed(rdPuppet* pPuppet, int32_t track, float fps);
-void J3DAPI rdPuppet_SetPlaybackSpeed(rdPuppet* pPuppet, int32_t track, float speed); // Added new
+
+// Added new: how much faster than its fps the track plays. Below zero it plays backward from its current
+// frame, sends no markers and ends at the first frame like a track without a loop at its last one.
+void J3DAPI rdPuppet_SetPlaybackSpeed(rdPuppet* pPuppet, int32_t track, float speed);
 void J3DAPI rdPuppet_SetTrackNoise(rdPuppet* pPuppet, int32_t track, float noise); // Added from debug
 void J3DAPI rdPuppet_SetTrackPriority(rdPuppet* pPuppet, int32_t track, int lowPri, int heighPri); // Added from debug
 

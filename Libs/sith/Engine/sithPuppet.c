@@ -14,6 +14,9 @@
 #include <sith/Engine/sithCollision.h>
 #include <sith/Engine/sithPhysics.h>
 #include <sith/Gameplay/sithClimbAlign.h> // Added
+#include <sith/Gameplay/sithCrouchTurn.h> // Added
+#include <sith/Gameplay/sithFastMount.h> // Added
+#include <sith/Gameplay/sithLedgeStep.h> // Added
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithPlayer.h>
@@ -372,6 +375,8 @@ void J3DAPI sithPuppet_UpdatePuppet(SithThing* pThing, float secDeltaTime)
             }
         }
 
+        sithCrouchTurn_UpdateTrack(pThing); // Added: Faster moves; a turned crouch plays backward
+
         int majorMode     = pThing->pPuppetState->majorMode;
         size_t numUpdated = rdPuppet_UpdateTracks(pThing->renderData.pPuppet, secDeltaTime);
         if ( pThing->pPuppetState->majorMode != majorMode )
@@ -413,6 +418,7 @@ void J3DAPI sithPuppet_UpdatePuppet(SithThing* pThing, float secDeltaTime)
             pThing->renderData.bSkipBuildingJoints = 0;
             rdPuppet_BuildJointMatrices(&pThing->renderData, &pThing->orient);
             pThing->renderData.bSkipBuildingJoints = 1;
+            sithLedgeStep_HoldStop(pThing); // Added: Faster moves; a stopped ledge step stays in place
 
             // Calculate new velocity based on force move start pos, current mesh position, and current thing position
             rdVector3 newVel;
@@ -2479,7 +2485,9 @@ void J3DAPI sithPuppet_DefaultCallback(SithThing* pThing, int track, rdKeyMarker
             }
             else
             {
+                sithFastMount_BeginMarker(pThing, track); // Added: Faster moves
                 sithCog_ThingSendMessageEx(pThing, NULL, SITHCOG_MSG_CALLBACK, track, markerType, 0, 0);
+                sithFastMount_EndMarker(); // Added
             }
 
             break;

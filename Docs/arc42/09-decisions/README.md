@@ -60,3 +60,4 @@ context, decision, consequences. Decisions aren't edited after the fact; a new A
 | [ADR-0053](ADR-0053-new-inventory-row.md) | The new inventory is one fast row beside the original menu | Accepted |
 | [ADR-0054](ADR-0054-msi-installer.md) | The Windows MSI installer | Accepted |
 | [ADR-0055](ADR-0055-moves-that-start-by-themselves.md) | Moves that start by themselves repeat the key press's own checks | Accepted |
+| [ADR-0056](ADR-0056-faster-and-turned-animations.md) | A faster or turned animation takes everything timed with it along | Accepted |

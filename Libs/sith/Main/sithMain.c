@@ -21,6 +21,7 @@
 #include <sith/Gameplay/sithEvent.h>
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithInventory.h>
+#include <sith/Gameplay/sithFasterMoves.h> // Added
 #include <sith/Gameplay/sithLadderGrab.h> // Added
 #include <sith/Gameplay/sithOverlayMap.h>
 #include <sith/Gameplay/sithMoveAssist.h> // Added
@@ -487,6 +488,7 @@ int J3DAPI sithOpen(const wchar_t* pwPlayerName)
     sithMoveAssist_LoadConfig(); // Added: gameplay.easierMoves
     sithLadderGrab_LoadConfig(); // Added: gameplay.autoGrabLadders
     sithPushChain_LoadConfig(); // Added: gameplay.keepPushing
+    sithFasterMoves_LoadConfig(); // Added: gameplay.fasterMoves
 
     if ( sithOverlayMap_Open(0) )
     {

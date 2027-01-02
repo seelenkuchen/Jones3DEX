@@ -19,6 +19,7 @@
 #include <sith/Engine/sithCollision.h>
 #include <sith/Engine/sithPhysics.h>
 #include <sith/Engine/sithPuppet.h>
+#include <sith/Gameplay/sithFastMount.h> // Added
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerActions.h>
@@ -305,7 +306,9 @@ void J3DAPI sithWeapon_UpdateActorWeapon(SithThing* pThing)
                 if ( (pItem->flags & SITHINVENTORY_TYPE_WEAPON) != 0 && pItem->pCog )
                 {
                     pThing->thingInfo.actorInfo.weaponInfo.secLastRapidFireTime = SITHWEAPON_TIMENOTSET;
+                    sithFastMount_BeginChange(pThing); // Added: Faster moves
                     sithCog_SendMessage(pItem->pCog, SITHCOG_MSG_SELECTED, SITHCOG_SYM_REF_NONE, 0, SITHCOG_SYM_REF_THING, pThing->idx, 0);
+                    sithFastMount_EndChange(); // Added
                 }
 
                 if ( pThing->type == SITH_THING_PLAYER )
@@ -328,7 +331,9 @@ void J3DAPI sithWeapon_UpdateActorWeapon(SithThing* pThing)
                 SithInventoryType* pItem = sithInventory_GetType(pThing->thingInfo.actorInfo.weaponInfo.deselectedWeaponID);
                 if ( pItem->pCog )
                 {
+                    sithFastMount_BeginChange(pThing); // Added: Faster moves
                     sithCog_SendMessage(pItem->pCog, SITHCOG_MSG_DESELECTED, SITHCOG_SYM_REF_INT, pThing->thingInfo.actorInfo.weaponInfo.selectedWeaponID, SITHCOG_SYM_REF_THING, pThing->idx, 0);
+                    sithFastMount_EndChange(); // Added
                 }
 
                 if ( pThing->type == SITH_THING_PLAYER )

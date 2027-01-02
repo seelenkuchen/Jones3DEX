@@ -325,6 +325,34 @@ passes the original checks. A refused push ends the chain without a voice line, 
 before its block arrived, because something in Indy's way cut it short. A save between two pushes ends the
 chain; a save during a push holds the same state as without the option.
 
+## Faster moves
+
+`gameplay.fasterMoves` (`sithFasterMoves.c`) makes drawing weapons, crouching and moving on a ledge faster and lets
+the last two react at once. One option and one row in Options > Gameplay, on by default in Enhanced and off in the
+Retail profile, QOL-off builds and speedrun builds; off runs the original code path. The speed is 1.6 times the
+original everywhere. The shared rules are in [ADR-0056](../09-decisions/ADR-0056-faster-and-turned-animations.md).
+
+**Weapons and the lighter** (`sithFastMount.c`). The item's script plays the animation and sets the mount time, which
+blocks firing, climbing, pushing and the next change, and which the level scripts, the weapon wheel and the item row
+wait for. While the weapon update sends the script its select or deselect message, the animation it starts gets
+faster and the mount time it sets gets shorter by the same factor. The model in the hand, the sounds and the
+lighter's flame come from markers in the animation, so they follow. A change without an animation (after a thrown
+grenade) keeps its time, and a `Sleep` inside a pull or put marker (the relics' hum) is shortened like the animation.
+The quick whip and enemies aren't touched.
+
+**Ledges** (`sithLedgeStep.c`). Moving sideways and pulling up play faster while Indy runs, with the run or walk
+decision of a climbing wall, tick by tick. A sideways step ends as soon as its direction is released or the other one
+is pressed: Indy is put on the ledge in front of his hands with the original grab, and his arms blend into the hanging
+pose for 0.1 s before the next move can start. The ledge is looked for the way the original step looks for its target.
+Without one, or when a grab would move him more than 0.01 (0.1 m), the step goes on. A new step still needs the ledge
+0.1 (1 m) further on, so short steps never get him nearer to its end than whole ones.
+
+**Crouching** (`sithCrouchTurn.c`). Another press of the crouch key during the move plays the same animation backward
+from the current pose. The move status is turned with it, and the original code that ends the move restores the
+collision size, height and move mode from that status. Turning up needs the room above that standing up from the crawl
+needs; turning down is refused in shallow water or with a weapon in the hand, like a normal crouch. A key that is held
+past the shorter move doesn't undo it.
+
 ## Compatibility Philosophy
 
 OpenJones3D generally follows one of these patterns when introducing improvements:

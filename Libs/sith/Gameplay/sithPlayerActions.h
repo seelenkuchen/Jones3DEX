@@ -135,6 +135,11 @@ float J3DAPI sithPlayerActions_FindLedgeEx(SithThing* pThing, const rdVector3* p
     SithSurface** ppLedgeSurf, rdFace** ppLedgeThingFace, rdModel3Mesh** ppLedgeThingMesh,
     SithThing** ppLedgeThing, SithPlayerActionsLedgeProbe* pProbe);
 
+// Added: the height of a ledge's top edge: of a surface in the world, of a thing's face relative to
+// the thing's position.
+float J3DAPI sithPlayerActions_GetLedgeSurfaceGrabPosZ(const SithSurface* pLedgeSurf);
+float J3DAPI sithPlayerActions_GetLedgeThingGrabPosZ(const SithThing* pThing, const rdFace* pFace, const rdModel3Mesh* pMesh);
+
 int J3DAPI sithPlayerActions_GrabLedge(SithThing* pThing, float distance, SithSurface* pLedgeSurf, rdFace* pLedgeThingFace, const rdModel3Mesh* pLedgeThingMesh, SithThing* pLedgeThing);
 
 void J3DAPI sithPlayerActions_Jump(SithThing* pThing, float speedFactor, int jumpDirection);
@@ -183,6 +188,10 @@ void J3DAPI sithPlayerActions_JumpStart(SithThing* pThing);
 
 void J3DAPI sithPlayerActions_Stand2Crawl(SithThing* pThing);
 void J3DAPI sithPlayerActions_Crawl2Stand(SithThing* pThing);
+
+// Added: whether nothing is in the way of distance above pThing, with its own collision size.
+// Crawl2Stand asks for 0.115 from the crawl position.
+bool J3DAPI sithPlayerActions_HasRoomToStand(SithThing* pThing, float distance);
 void J3DAPI sithPlayerActions_MoveToCrawlPosition(SithThing* pThing);
 
 /**

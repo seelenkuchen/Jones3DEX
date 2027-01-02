@@ -13,6 +13,7 @@
 #include <sith/Engine/sithPathMove.h>
 #include <sith/Engine/sithPhysics.h>
 #include <sith/Engine/sithPuppet.h>
+#include <sith/Gameplay/sithFastMount.h> // Added
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithLadderGrab.h> // Added
@@ -2279,6 +2280,7 @@ void J3DAPI sithCogFunctionThing_PlayMode(SithCog* pCog)
     }
 
     int trackNum = sithPuppet_PlayMode(pThing, mode, /*pCallback=*/NULL);
+    sithFastMount_TrackStarted(pThing, trackNum); // Added: Faster moves; only while a weapon changes
     if ( trackNum == -1 )
     {
         STDLOG_ERROR("Cog %s: No space to add keyframe mode %d to thing %s in PlayMode().\n", pCog->aName, mode, pThing->aName);

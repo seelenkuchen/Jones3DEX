@@ -16,6 +16,7 @@
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithClimbAlign.h> // Added: reset the climb alignment with the player actions
+#include <sith/Gameplay/sithCrouchTurn.h> // Added
 #include <sith/Gameplay/sithModernControls.h>
 #include <sith/Gameplay/sithMoveAssist.h> // Added: shared ledge constant
 #include <sith/Gameplay/sithPlayer.h>
@@ -71,9 +72,6 @@ float J3DAPI sithPlayerActions_GetSidestepPlaybackSpeed(const SithThing* pThing)
 
     return 1.0f;
 }
-
-float J3DAPI sithPlayerActions_GetLedgeSurfaceGrabPosZ(const SithSurface* pLedgeSurf); // Added
-float J3DAPI sithPlayerActions_GetLedgeThingGrabPosZ(const SithThing* pThing, const rdFace* pFace, const rdModel3Mesh* pMesh);
 
 static void sithPlayerActions_ResetTimedStep(void); // Added
 
@@ -2071,13 +2069,15 @@ void J3DAPI sithPlayerActions_Stand2Crawl(SithThing* pThing)
 
     sithPuppet_SetMoveMode(pThing, SITHPUPPET_MOVEMODE_CRAWL);
     sithPuppet_PlayForceMoveMode(pThing, SITHPUPPETSUBMODE_STAND2CRAWL, NULL);
+    sithCrouchTurn_Begin(pThing, SITHPUPPETSUBMODE_STAND2CRAWL); // Added: Faster moves
     sithSoundClass_PlayModeFirst(pThing, SITHSOUNDCLASS_CLIMBDOWNONTO);
 }
 
-void J3DAPI sithPlayerActions_Crawl2Stand(SithThing* pThing)
+// Added: the room check of sithPlayerActions_Crawl2Stand, moved out of it.
+bool J3DAPI sithPlayerActions_HasRoomToStand(SithThing* pThing, float distance)
 {
     rdVector3 moveNorm = rdroid_g_zVector3;
-    sithCollision_SearchForCollisions(pThing->pInSector, pThing, &pThing->pos, &moveNorm, 0.115f, pThing->collide.movesize, 0x200);
+    sithCollision_SearchForCollisions(pThing->pInSector, pThing, &pThing->pos, &moveNorm, distance, pThing->collide.movesize, 0x200);
 
     bool bCanMove = true;
     SithCollision* pCollision;
@@ -2097,8 +2097,12 @@ void J3DAPI sithPlayerActions_Crawl2Stand(SithThing* pThing)
     }
 
     sithCollision_DecreaseStackLevel();
+    return bCanMove;
+}
 
-    if ( bCanMove )
+void J3DAPI sithPlayerActions_Crawl2Stand(SithThing* pThing)
+{
+    if ( sithPlayerActions_HasRoomToStand(pThing, 0.115f) ) // Altered: the check is a function of its own
     {
         sithInventory_SetSwimmingInventory(pThing, /*bItemsAvailable=*/0); // Fixed: Disable inventory items when crawling to stand. Re-enabled in sithPuppet_FinishForceMove
         sithPuppet_ClearMode(pThing, SITHPUPPETSUBMODE_WALK);
@@ -2109,6 +2113,7 @@ void J3DAPI sithPlayerActions_Crawl2Stand(SithThing* pThing)
         pThing->moveStatus        = SITHPLAYERMOVE_CRAWL_TO_STAND;
 
         sithPuppet_PlayForceMoveMode(pThing, SITHPUPPETSUBMODE_CRAWL2STAND, NULL);
+        sithCrouchTurn_Begin(pThing, SITHPUPPETSUBMODE_CRAWL2STAND); // Added: Faster moves
         sithSoundClass_PlayModeFirst(pThing, SITHSOUNDCLASS_CLIMBONTO);
     }
 }

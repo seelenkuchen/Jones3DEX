@@ -17,6 +17,7 @@
 #include <sith/Engine/sithCollision.h>
 #include <sith/Engine/sithPuppet.h>
 #include <sith/Gameplay/sithEvent.h>
+#include <sith/Gameplay/sithFastMount.h> // Added
 #include <sith/Gameplay/sithInventory.h>
 #include <sith/Gameplay/sithOverlayMap.h>
 #include <sith/Gameplay/sithPlayer.h>
@@ -121,6 +122,8 @@ void J3DAPI sithCogFunction_Sleep(SithCog* pCog)
         SITHLOG_ERROR("Cog %s: Wait time less than 0 in Sleep(); assuming .1 seconds\n", pCog->aName);
         secWait = 0.1f;
     }
+
+    secWait = sithFastMount_ScaleSleep(secWait); // Added: Faster moves; only inside a pull or put marker
 
     if ( (pCog->flags & SITHCOG_DEBUG) != 0 )
     {

@@ -453,12 +453,12 @@ static void sithModernControls_ApplyFacing(SithThing* pPlayer, SithModernControl
     }
 }
 
-void J3DAPI sithModernControls_ReadTankKeys(bool* pbForward, bool* pbBack)
+void J3DAPI sithModernControls_ReadTankKeys(SithModernTankKeys* pKeys)
 {
     if ( !sithControl_IsModernMovementEnabled() )
     {
-        *pbForward = sithControl_GetKey(SITHCONTROL_FORWARD, NULL) != 0;
-        *pbBack    = sithControl_GetKey(SITHCONTROL_BACK, NULL) != 0;
+        *pKeys = (SithModernTankKeys){ sithControl_GetKey(SITHCONTROL_FORWARD, NULL), sithControl_GetKey(SITHCONTROL_BACK, NULL),
+            sithControl_GetKey(SITHCONTROL_TURNLEFT, NULL), sithControl_GetKey(SITHCONTROL_TURNRIGHT, NULL) };
         return;
     }
 
@@ -469,8 +469,7 @@ void J3DAPI sithModernControls_ReadTankKeys(bool* pbForward, bool* pbBack)
 
     SithModernOutput out;
     sithModernControls_Compute(&in, &out);
-    *pbForward = out.forward.bPressed;
-    *pbBack    = out.back.bPressed;
+    *pKeys = (SithModernTankKeys){ out.forward.bPressed, out.back.bPressed, out.turnLeft.bPressed, out.turnRight.bPressed };
 }
 
 void J3DAPI sithModernControls_ReadMoveInput(float* pX, float* pY)

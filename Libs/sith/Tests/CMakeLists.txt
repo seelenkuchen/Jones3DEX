@@ -457,6 +457,60 @@ set_tests_properties(sith.AutoMove PROPERTIES
     TIMEOUT 60
 )
 
+# Added: Faster moves. On the world, input and tick of the automatic moves above, with the script
+# messages of the weapon update and of the animation markers renamed to recorders that act like the
+# game's weapon scripts.
+add_library(sithFasterMovesScripted OBJECT ../World/sithWeapon.c ../Engine/sithPuppet.c)
+target_compile_definitions(sithFasterMovesScripted PRIVATE
+    J3D_TEST
+    sithCog_SendMessage=sithFastMountTest_SendMessage
+    sithCog_ThingSendMessageEx=sithFastMountTest_ThingSendMessageEx
+)
+target_link_libraries(sithFasterMovesScripted PRIVATE sith)
+
+add_executable(sithFasterMovesTests
+    sithFasterMovesTestRunner.c
+    sithFasterMovesTestSupport.c
+    sithFasterMovesTestSupport.h
+    sithAutoMoveTestSupport.c
+    sithAutoMoveTestSupport.h
+    sithModernKeyboardTestSupport.c
+    sithFastMountTest.c
+    sithCrouchTurnTest.c
+    sithLedgeStepTest.c
+    $<TARGET_OBJECTS:sithAutoMoveControls>
+    $<TARGET_OBJECTS:sithFasterMovesScripted>
+)
+
+target_compile_definitions(sithFasterMovesTests PRIVATE J3D_TEST)
+target_link_libraries(sithFasterMovesTests PRIVATE
+    sith
+    sound
+    unity
+    w32util
+)
+
+std_use_babylon_test_main(sithFasterMovesTests "${CMAKE_CURRENT_SOURCE_DIR}/sithFasterMovesTestRunner.c")
+
+set_target_properties(sithFasterMovesTests PROPERTIES
+    FOLDER "Tests/Libs/sith"
+)
+
+source_group("Tests" FILES
+    sithFasterMovesTestRunner.c
+    sithFasterMovesTestSupport.c
+    sithFasterMovesTestSupport.h
+    sithFastMountTest.c
+    sithCrouchTurnTest.c
+    sithLedgeStepTest.c
+)
+
+add_test(NAME sith.FasterMoves COMMAND sithFasterMovesTests)
+set_tests_properties(sith.FasterMoves PROPERTIES
+    LABELS "unit;sith"
+    TIMEOUT 60
+)
+
 # Added: the HUD quick-select getters. The suite compiles the real player controls alone, with the
 # COG send renamed to a recorder, so the health getter and the real health key path are compared.
 add_library(sithQuickSelectControls OBJECT ../Gameplay/sithPlayerControls.c)

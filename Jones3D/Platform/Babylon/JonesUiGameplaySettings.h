@@ -38,6 +38,7 @@ struct JonesUiGameplayValues
     bool bEasierMoves = false;
     bool bAutoGrabLadders = false;
     bool bKeepPushing = false;
+    bool bFasterMoves = false;
     bool bFireFlash = false;
     bool bExternalMaterials = false;
     bool bExternalKeyframes = false;
@@ -64,6 +65,7 @@ struct JonesUiGameplayLayout
     std::size_t easierMoves = 0;
     std::size_t autoGrabLadders = 0;
     std::size_t keepPushing = 0;
+    std::size_t fasterMoves = 0;
     std::size_t fireFlash = 0;
     std::size_t externalMaterials = 0;
     std::size_t externalKeyframes = 0;

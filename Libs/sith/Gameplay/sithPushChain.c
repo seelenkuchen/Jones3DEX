@@ -139,10 +139,9 @@ static bool sithPushChain_IsInputHeld(void)
         return false;
     }
 
-    bool bForward = false;
-    bool bBack    = false;
-    sithModernControls_ReadTankKeys(&bForward, &bBack);
-    return sithPushChain_chain.bPull ? (bBack && !bForward) : bForward;
+    SithModernTankKeys keys;
+    sithModernControls_ReadTankKeys(&keys);
+    return sithPushChain_chain.bPull ? (keys.bBack && !keys.bForward) : keys.bForward;
 }
 
 // Nothing else has taken Indy over, neither during the push nor after it.

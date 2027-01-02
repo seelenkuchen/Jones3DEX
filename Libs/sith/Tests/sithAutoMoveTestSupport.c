@@ -34,9 +34,9 @@
 
 static SithWorld sithAutoMoveTest_world;
 static SithSector sithAutoMoveTest_sector;
-static SithSurface sithAutoMoveTest_aSurfaces[2];
-static int sithAutoMoveTest_aFaceVerts[2][4];
-static rdVector3 sithAutoMoveTest_aVertices[8];
+static SithSurface sithAutoMoveTest_aSurfaces[3];
+static int sithAutoMoveTest_aFaceVerts[3][4];
+static rdVector3 sithAutoMoveTest_aVertices[12];
 static SithThing sithAutoMoveTest_block;
 static SithPlayer sithAutoMoveTest_playerInfo;
 
@@ -302,6 +302,13 @@ SithSurface* sithAutoMoveTest_AddWall(float y, SithSurfaceFlag flags)
     const rdVector3 aWall[4] = { { -5.0f, y, 0.0f }, { 5.0f, y, 0.0f }, { 5.0f, y, 1.0f }, { -5.0f, y, 1.0f } };
     const rdVector3 normal   = { 0.0f, -1.0f, 0.0f };
     return sithAutoMoveTest_SetSurface(1, aWall, &normal, flags | SITH_SURFACE_COLLISION);
+}
+
+SithSurface* sithAutoMoveTest_AddSecondWall(float y, float zMin, float zMax, SithSurfaceFlag flags)
+{
+    const rdVector3 aWall[4] = { { -5.0f, y, zMin }, { 5.0f, y, zMin }, { 5.0f, y, zMax }, { -5.0f, y, zMax } };
+    const rdVector3 normal   = { 0.0f, -1.0f, 0.0f };
+    return sithAutoMoveTest_SetSurface(2, aWall, &normal, flags | SITH_SURFACE_COLLISION);
 }
 
 SithThing* sithAutoMoveTest_AddBlock(void)

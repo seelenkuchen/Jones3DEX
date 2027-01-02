@@ -23,6 +23,7 @@
 #include <sith/Gameplay/sithTime.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerActions.h>
+#include <sith/Gameplay/sithLedgeStep.h> // Added
 #include <sith/Gameplay/sithPushChain.h> // Added
 #include <sith/Gameplay/sithWhip.h>
 #include <sith/Main/sithString.h>
@@ -192,6 +193,7 @@ int J3DAPI sithGamesave_SaveCurrentWorld(SithMessageStream outstream)
     sithModernHeldStep_Reset(); // Added: the held-step state is not in the saved state either
     sithClimbAlign_Reset(); // Added: the climb alignment is not in the saved state either
     sithPushChain_PrepareSave(sithPlayer_g_pLocalPlayerThing); // Added: never save the wait between two pushes
+    sithLedgeStep_PrepareSave(sithPlayer_g_pLocalPlayerThing); // Added: never save the end of a stopped ledge step
 
     // Write things state
     for ( size_t i = 0; i < pWorld->numThings; i++ )

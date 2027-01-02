@@ -17,7 +17,9 @@
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithHealthChoice.h> // Added
 #include <sith/Gameplay/sithInventory.h>
+#include <sith/Gameplay/sithCrouchTurn.h> // Added
 #include <sith/Gameplay/sithLadderGrab.h> // Added
+#include <sith/Gameplay/sithLedgeStep.h> // Added
 #include <sith/Gameplay/sithModernControls.h>
 #include <sith/Gameplay/sithModernHeldStep.h>
 #include <sith/Gameplay/sithMoveAssist.h> // Added
@@ -164,6 +166,7 @@ static bool J3DAPI sithPlayerControls_CanStrafeMove(SithThing* pThing, int bMove
 static bool sithPlayerControls_CanClimbOn1m(SithThing* pThing);
 static bool sithPlayerControls_CanClimbOn2m(SithThing* pThing);
 static void sithPlayerControls_UpdateClimbingSpeed(SithThing* pThing, bool bFastClimb);
+static bool sithPlayerControls_IsFastClimb(void); // Added
 static SithThing* sithPlayerControls_FindBoardableVehicle(SithThing* pThing, int* pVehicleType,
     size_t* pVehiclePlayerNum, SithThing** ppVehiclePlayer); // Added
 
@@ -206,6 +209,7 @@ void sithPlayerControls_Reset(void)
     sithClimbAlign_Reset(); // Added: a level or save load drops any running climb alignment
     sithLadderGrab_Reset(); // Added
     sithPushChain_Reset(); // Added
+    sithCrouchTurn_Reset(); // Added
 }
 
 void sithPlayerControls_StopMovementEx(SithThing* pThing, SithPuppetSubMode mode, rdPuppetTrackCallback pfCallback) // New
@@ -715,6 +719,7 @@ int J3DAPI sithPlayerControls_Process(SithThing* pPlayerThing, float secDeltaTim
     // Added: advance an active Modern timed step before the original movement switch reads the
     // status. The step owns the walking state while it runs.
     sithPlayerActions_UpdateTimedStep(pPlayerThing, secDeltaTime);
+    sithCrouchTurn_Update(pPlayerThing); // Added: Faster moves; another press turns the crouch around
 
     switch ( pPlayerThing->moveStatus )
     {
@@ -797,6 +802,8 @@ int J3DAPI sithPlayerControls_Process(SithThing* pPlayerThing, float secDeltaTim
         default:
             break;
     }
+
+    sithLedgeStep_Update(pPlayerThing, sithPlayerControls_IsFastClimb()); // Added: Faster moves
 
     // Added: after the move code set this frame's thrust, shorten the Modern ground accel to the
     // original target speed; the physics step that follows reads the raised velocity.
@@ -2039,10 +2046,9 @@ static bool J3DAPI sithPlayerControls_StopClimbing(SithThing* pThing)
     return false;
 }
 
-void J3DAPI sithPlayerControls_ProcessClimbMove(SithThing* pThing, float secDeltaTime)
+// Added: the run/walk decision of sithPlayerControls_ProcessClimbMove, moved out of it.
+static bool sithPlayerControls_IsFastClimb(void)
 {
-    J3D_UNUSED(secDeltaTime);
-
     bool bFastClimb= false;
     if ( (sithControl_g_controlOptions & 2) != 0
         || sithControl_GetKey(SITHCONTROL_RUNFWD, NULL)
@@ -2056,6 +2062,15 @@ void J3DAPI sithPlayerControls_ProcessClimbMove(SithThing* pThing, float secDelt
     {
         bFastClimb = false;
     }
+
+    return bFastClimb;
+}
+
+void J3DAPI sithPlayerControls_ProcessClimbMove(SithThing* pThing, float secDeltaTime)
+{
+    J3D_UNUSED(secDeltaTime);
+
+    bool bFastClimb = sithPlayerControls_IsFastClimb(); // Altered: the decision is a function of its own
 
     if ( pThing->thingInfo.actorInfo.bControlsDisabled
         || pThing->thingInfo.actorInfo.bForceMovePlay == 1
@@ -5482,6 +5497,7 @@ void J3DAPI sithPlayerControls_ProcessStillMove(SithThing* pThing, float secDelt
         // Handle crawling
         //
         if ( sithControl_GetKey(SITHCONTROL_CRAWLTOGGLE, NULL)
+            && sithCrouchTurn_IsKeyFree() // Added: Faster moves
             && !pThing->thingInfo.actorInfo.bForceMovePlay
             && !sithPlayerActions_HasActiveWeapon(pThing) )
         {
@@ -6346,7 +6362,9 @@ void J3DAPI sithPlayerControls_ProcessCrawlMove(SithThing* pThing, float secDelt
     //
     // Handle crawl to stand toggle
     //
-    if ( sithControl_GetKey(SITHCONTROL_CRAWLTOGGLE, NULL) && !pThing->thingInfo.actorInfo.bForceMovePlay )
+    if ( sithControl_GetKey(SITHCONTROL_CRAWLTOGGLE, NULL)
+        && sithCrouchTurn_IsKeyFree() // Added: Faster moves
+        && !pThing->thingInfo.actorInfo.bForceMovePlay )
     {
         // Stand up from crawl
         sithPlayerActions_Crawl2Stand(pThing);
