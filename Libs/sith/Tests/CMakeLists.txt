@@ -6,6 +6,12 @@ set(SITH_TEST_SOURCES
     sithHealthChoiceTest.c
     sithControlTest.c
     sithModernControlsTest.c
+    sithModernControlsTestSupport.c
+    sithModernComputeTest.c
+    sithModernModeTest.c
+    sithModernLockTest.c
+    sithModernClimbDownTest.c
+    sithModernTimedStepTest.c
     sithModernSlowWalkTest.c
     sithModernRunKeyTest.c
     sithModernSlowWalkUpdateTest.c

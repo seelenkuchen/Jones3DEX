@@ -156,7 +156,7 @@ These change value or cadence when the step changes. Most are harmless but must 
 | `Libs/sith/Engine/sithPhysics.c:590-5180` (excluding the fixed-substep block) | All physics updaters | Integrate with the frame delta; drag, gravity, clamps and per-8th-frame normalize change with the step | The fixed 50 Hz substep exists only for the detached player (`sithPhysics.c:1118-1174`); move every path onto the tick step or keep the variable delta and accept the trace change |
 | `Libs/sith/World/sithThing.c:1674-1844` | `sithThing_Update`, `UpdateMove` | Per-frame lifetime (`msecLifeLeft`), path scroll, dispatch to every updater | Runs once per tick; extra draw frames must not call it |
 | `Libs/sith/Gameplay/sithVehicleControls.c` (all delta hits) | Jeep/minecar/raft control | Thrust, turn and state timers scaled by delta | Review at the new step; timers already accumulate |
-| `Libs/sith/Gameplay/sithModernControls.c` (all delta hits) | Modern movement/lock | Turn and acceleration steps scaled by delta | Review at the new step |
+| `Libs/sith/Gameplay/sithModernControls.c`, `sithModernFacing.c`, `sithModernLock.c`, `sithModernClimbDown.c` (all delta hits) | Modern movement/lock | Turn and acceleration steps scaled by delta | Review at the new step |
 | `Libs/sith/Engine/sithModernCamera.c` (all delta hits) | Camera input | Yaw/pitch step scaled by delta | Keep on tick with the camera |
 | `Libs/sith/Gameplay/sithPlayerActions.c:1920-1984` | `UpdateTimedStep` | Distributes a fixed move over remaining time | Step-dependent; review |
 | `Libs/sith/World/sithWeapon.c:761` | Projectile spawn | Runs an extra physics step when `secDeltaTime > 0.02f` | A fixed 16.7 ms step disables this branch; verify projectiles |
