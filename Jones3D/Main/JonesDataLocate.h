@@ -82,6 +82,20 @@ size_t JonesDataLocate_BuildCandidates(const JonesDataLocateEnv* pEnv,
 void JonesDataLocate_SetDataPath(const char* pPath);
 
 /**
+ * @brief Reads --data from argv before any engine code runs.
+ *
+ * Scans argv[1..argc-1]. --load, --data and --hash-data each consume the next argument as
+ * their value, so a value is never mistaken for an option; all other arguments are skipped.
+ * The last --data wins and is stored with JonesDataLocate_SetDataPath. The stored pointer is
+ * argv's own string and must stay valid while the data search uses it;
+ * Jones3D_ResetAllGlobals clears it through JonesDataLocate_Reset.
+ *
+ * @return false when one of those options has no value after it, true otherwise (including
+ *         when there is no --data). On false nothing is stored.
+ */
+bool JonesDataLocate_ReadDataOption(int argc, char** argv);
+
+/**
  * @brief Provides the executable and working directories the host already knows.
  *
  * Set by the host before JonesMain_Startup. NULL or "" means unknown, and that rule is skipped.

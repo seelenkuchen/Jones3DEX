@@ -6,19 +6,27 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include <Jones3D/Display/JonesDisplay.h>
 #include <Jones3D/Display/JonesHudPrompt.h>
 #include <Jones3D/Platform/Babylon/JonesHudOverlay.h>
 #include <Jones3D/Platform/Babylon/JonesHudPadIcons.h>
 #include <Jones3D/Platform/Babylon/JonesHudWidget.h>
 
+#include <rdroid/Main/rdroid.h>
+
+#include <sith/Main/sithMain.h>
+
 #include <std/Babylon/stdBabylon.h>
 #include <std/Babylon/stdRenderBabylon.h>
+#include <std/General/std.h>
 
 #include <babylon/cvars/Registry.h>
 #include <babylon/files/FileSystem.h>
@@ -38,6 +46,44 @@ namespace
     using babylon::input::DeviceClass;
     using babylon::input::LastDevice;
     using babylon::platform::GamepadType;
+
+    int J3DAPI TestPrint(const char* pFormat, ...)
+    {
+        (void)pFormat;
+        return 0;
+    }
+
+    tHostServices g_hostServices;
+
+    // The load-screen open reads a missing material through the host services, so the fixture
+    // installs the same print, memory and file hooks as the other Babylon tests.
+    void SetupHostServices()
+    {
+        std::memset(&g_hostServices, 0, sizeof(g_hostServices));
+        g_hostServices.pStatusPrint  = TestPrint;
+        g_hostServices.pMessagePrint = TestPrint;
+        g_hostServices.pWarningPrint = TestPrint;
+        g_hostServices.pErrorPrint   = TestPrint;
+        g_hostServices.pDebugPrint   = TestPrint;
+        g_hostServices.pMalloc       = malloc;
+        g_hostServices.pFree         = free;
+        g_hostServices.pRealloc      = realloc;
+        g_hostServices.pFileOpen     = stdFileOpen;
+        g_hostServices.pFileClose    = stdFileClose;
+        g_hostServices.pFileRead     = stdFileRead;
+        g_hostServices.pFileGets     = stdFileGets;
+        g_hostServices.pFileWrite    = stdFileWrite;
+        g_hostServices.pFileEOF      = stdFileEof;
+        g_hostServices.pFileTell     = stdFileTell;
+        g_hostServices.pFileSeek     = stdFileSeek;
+        g_hostServices.pFileSize     = stdFileSize;
+        g_hostServices.pFilePrintf   = stdFilePrintf;
+        g_hostServices.pFileGetws    = stdFileGetws;
+
+        std_g_pHS    = &g_hostServices;
+        sith_g_pHS   = &g_hostServices;
+        rdroid_g_pHS = &g_hostServices;
+    }
 
     constexpr std::uint32_t kTargetWidth  = 640u;
     constexpr std::uint32_t kTargetHeight = 480u;
@@ -106,12 +152,15 @@ namespace
             context.pAudioDevice    = nullptr;
 
             stdBabylon_SetContext(&context);
+            SetupHostServices();
             JonesHudPrompt_SetInteraction(JONESHUD_INTERACTIONPROMPT_NONE,
                 JONESCONTROL_ACTION_ACTIVATE);
         }
 
         ~OverlayTestContext()
         {
+            // A failed check unwinds through here, so the load screen always closes.
+            JonesDisplay_CloseLoadScreen();
             JonesHudOverlay_Shutdown();
             stdRenderBabylon_SetPresentOverlay(nullptr, nullptr);
             stdBabylon_SetContext(nullptr);
@@ -130,6 +179,7 @@ namespace
     {
         std::vector<std::string> order;
         int resets = 0;
+        int wants  = 0;
 
         DrawLog()
         {
@@ -144,6 +194,10 @@ namespace
 
     bool WantsTrue()
     {
+        if ( g_pLog )
+        {
+            ++g_pLog->wants;
+        }
         return true;
     }
 
@@ -236,6 +290,49 @@ TEST_CASE("the prompt draws one pass and hides behind a menu overlay")
     CHECK_FALSE(JonesHudOverlay_DrawForTest(widgets, menuList, MakeTarget()));
     CHECK(menuList.commands().empty());
     stdRenderBabylon_SetPresentOverlay(nullptr, nullptr);
+}
+
+TEST_CASE("the HUD overlay hides while the load screen is open")
+{
+    OverlayTestContext test;
+    JonesHudPrompt_SetInteraction(JONESHUD_INTERACTIONPROMPT_USE,
+        JONESCONTROL_ACTION_ACTIVATE);
+
+    const std::span<const JonesHudWidget> widgets = JonesHudOverlay_WidgetsForTest();
+    REQUIRE_FALSE(widgets.empty());
+
+    // The prompt is visible during gameplay.
+    render::CommandList list = test.device.beginFrame();
+    REQUIRE(JonesHudOverlay_DrawForTest(widgets, list, MakeTarget()));
+    CHECK(CountCommands<render::BeginPass>(list) == 1u);
+
+    // A real load screen hides it, even with a widget pair that always wants to draw: no widget
+    // callback runs and no command reaches the list or the device.
+    JonesDisplay_OpenLoadScreen("mat\\jones_hud_overlay_test_missing",
+        0.0f, 0.0f, 10.0f, 10.0f, 0);
+    CHECK(JonesDisplay_IsLoadScreenOpen());
+
+    DrawLog log;
+    const JonesHudWidget fakeWidgets[] = {
+        { &WantsTrue, &DrawAlpha, &ResetWidgets },
+    };
+    test.device.clearRecorded();
+    render::CommandList loadList = test.device.beginFrame();
+    CHECK_FALSE(JonesHudOverlay_DrawForTest(fakeWidgets, loadList, MakeTarget()));
+    CHECK(loadList.commands().empty());
+    CHECK(test.device.recorded().empty());
+    CHECK(log.wants == 0);
+    CHECK(log.order.empty());
+    CHECK(log.resets == 0);
+
+    // Once the load screen closes, the prompt draws again.
+    JonesDisplay_CloseLoadScreen();
+    CHECK_FALSE(JonesDisplay_IsLoadScreenOpen());
+
+    render::CommandList afterList = test.device.beginFrame();
+    REQUIRE(JonesHudOverlay_DrawForTest(widgets, afterList, MakeTarget()));
+    CHECK(CountCommands<render::BeginPass>(afterList) == 1u);
+    CHECK(CountCommands<render::Draw>(afterList) >= 1u);
 }
 
 TEST_CASE("the host draws wanting widgets in table order in one pass")

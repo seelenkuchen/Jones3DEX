@@ -273,6 +273,22 @@ extern "C" void JonesFixedTick_RequestTimeScale(float scale)
     (void)scale;
 }
 
+// Added: JonesDisplay.c is compiled into this executable for the HUD load-screen test; these are
+// the game-layer helpers its other entry points name, which the test never calls. The release
+// helper already lives in the Babylon UI layer (JonesUiContext.cpp).
+extern "C" size_t J3DAPI JonesMain_FindClosestVideoMode(const StdDisplayEnvironment* pList,
+    const StdVideoMode* pVideoMode, size_t deviceNum)
+{
+    (void)pList;
+    (void)pVideoMode;
+    (void)deviceNum;
+    return 0;
+}
+
+extern "C" void JonesMain_RestartGame(void)
+{
+}
+
 // Added: the game connection reads live input in the real game; the settings and widget tests
 // never call it, so this stub only satisfies the link.
 extern "C" void JonesWeaponWheelInput_Read(JonesWeaponWheelInput* pOut)

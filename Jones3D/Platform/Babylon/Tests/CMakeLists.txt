@@ -118,6 +118,7 @@ add_executable(Jones3DUiPainterTests
     # Added: the two application-layer modules the Gameplay screen calls. The rest of the game
     # layer is not linked, so the test needs only what these two compile units use.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesReticle.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesDisplay.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHudPrompt.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHudDpad.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../Display/JonesHudIconImage.c"

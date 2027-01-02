@@ -2,6 +2,7 @@
 // the fixed table of HUD widgets inside one painter frame at the window's pixel scale (ADR-0035).
 #include <Jones3D/Platform/Babylon/JonesHudOverlay.h>
 
+#include <Jones3D/Display/JonesDisplay.h>
 #include <Jones3D/Platform/Babylon/JonesHudDpadWidget.h>
 #include <Jones3D/Platform/Babylon/JonesHudPromptWidget.h>
 #include <Jones3D/Platform/Babylon/JonesItemRowWidget.h>
@@ -171,6 +172,14 @@ namespace
 
         // A menu owns the present overlay while it is open; the HUD stays under it and hidden.
         if ( stdRenderBabylon_HasPresentOverlay() )
+        {
+            return false;
+        }
+
+        // Fixed: the gameplay HUD state is not refreshed while a level or save loads, so hide the
+        // HUD widgets on the load screen instead of keeping the last gameplay frame's prompt and
+        // D-pad display on it.
+        if ( JonesDisplay_IsLoadScreenOpen() )
         {
             return false;
         }
