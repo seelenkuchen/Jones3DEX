@@ -46,6 +46,7 @@ static size_t JonesDisplay_openLoadScreenCounter = 0;
 static int JonesDisplay_bUpdateLoadScreen;
 static int JonesDisplay_loadScreenState;
 static bool JonesDisplay_bPrimaryLoadMusic = false;
+static bool JonesDisplay_bLoadScreenOpen    = false; // Added: true between OpenLoadScreen and CloseLoadScreen
 
 rdVector4 JonesDisplay_wallLineColor = { 1.0f , 0.0f , 0.0f , 1.0f };
 
@@ -54,7 +55,9 @@ static int JonesDisplay_dword_553328;
 static int JonesDisplay_dword_55332C;
 
 void JonesDisplay_ResetGlobals(void)
-{}
+{
+    JonesDisplay_bLoadScreenOpen = false; // Added: see JonesDisplay_IsLoadScreenOpen
+}
 
 void J3DAPI JonesDisplay_SetPerPixelLighting(int bEnable)
 {
@@ -408,6 +411,8 @@ int J3DAPI JonesDisplay_UpdateDualScreenWindowSize(const JonesDisplaySettings* p
 
 void J3DAPI JonesDisplay_OpenLoadScreen(const char* pMatFilePath, float wlStartX, float wlStartY, float wlEndX, float wlEndY, int bPrimaryMusicTheme)
 {
+    JonesDisplay_bLoadScreenOpen = true; // Added: the HUD overlay stays hidden while the load screen shows
+
     if ( JonesDisplay_openLoadScreenCounter > 2 ) // Greater than 2 is when loading saved game within existing game
     {
         sithSoundMixer_StopAll();
@@ -429,6 +434,8 @@ void J3DAPI JonesDisplay_OpenLoadScreen(const char* pMatFilePath, float wlStartX
 
 void JonesDisplay_CloseLoadScreen(void)
 {
+    JonesDisplay_bLoadScreenOpen = false; // Added: the HUD overlay may draw again once the load screen closes
+
     if ( JonesDisplay_pWallpaper )
     {
         rdWallpaper_Free(JonesDisplay_pWallpaper);
@@ -445,6 +452,12 @@ void JonesDisplay_CloseLoadScreen(void)
     {
         stdDisplay_DisableVSync(false); // Added, re-enable VSync after finish loading level (state 2 or 3)
     }
+}
+
+bool JonesDisplay_IsLoadScreenOpen(void)
+{
+    // Added: lets the HUD overlay hide on the load screen, where JonesMain_Process does not run.
+    return JonesDisplay_bLoadScreenOpen;
 }
 
 void J3DAPI JonesDisplay_UpdateLoadProgress(float progress)

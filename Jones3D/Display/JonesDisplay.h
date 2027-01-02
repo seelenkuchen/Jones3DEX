@@ -91,6 +91,11 @@ void J3DAPI JonesDisplay_OpenLoadScreen(const char* pMatFilePath, float wlStartX
 void JonesDisplay_CloseLoadScreen(void);
 void J3DAPI JonesDisplay_UpdateLoadProgress(float progress);
 
+// Added: true from JonesDisplay_OpenLoadScreen until JonesDisplay_CloseLoadScreen, even when the
+// load-screen picture or progress line could not be loaded. The HUD overlay draws nothing while it
+// is true, because the gameplay HUD state is not refreshed during a level load.
+bool JonesDisplay_IsLoadScreenOpen(void);
+
 int JonesDisplay_ShowSplashDemo(void); // Added
 
 void JonesDisplay_ResetGlobals(void);
