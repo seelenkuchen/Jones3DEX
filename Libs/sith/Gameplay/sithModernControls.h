@@ -126,6 +126,8 @@ typedef struct sSithModernMoveRequest
     float yaw;            // Degrees, in the same convention as cameraYaw; not yet Indy's facing.
     bool bFromStick;      // The stick is out of its dead zone, also when its axes are bound as keys.
     float stickMagnitude; // The stick's raw way from its centre, 0..1; 0 for keys.
+    float inputX;         // The input itself, before the camera turns it: right and
+    float inputY;         // up, 0..1 long.
 } SithModernMoveRequest;
 
 // Added: true when the last sithModernControls_Update moved Indy forward on the ground, and then
@@ -139,6 +141,11 @@ void J3DAPI sithModernControls_ReadTankKeys(bool* pbForward, bool* pbBack);
 
 // Added: true while any movement key or the stick is held. Call while the virtual keys are cleared.
 bool sithModernControls_IsMoveInputHeld(void);
+
+// Added: the held movement input as the ground movement reads it, whatever state Indy is in: right
+// and up, 0..1 long, both 0 without one. Sets no virtual key. Call before this frame's virtual
+// movement keys are set.
+void J3DAPI sithModernControls_ReadMoveInput(float* pX, float* pY);
 
 // Added: the target lock state (ADR-0029). GetLockedTarget stays valid for a held lock even in
 // states that ignore movement; IsLockActive is false outside the camera-relative states.

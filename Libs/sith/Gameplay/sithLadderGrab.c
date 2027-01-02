@@ -12,6 +12,8 @@
 #include <std/General/stdConfig.h>
 #include <std/General/stdMath.h>
 
+#include <math.h>
+
 #if defined J3D_QOL_IMPROVEMENTS && !defined J3D_SPEEDRUN_BUILD
 #define SITHLADDERGRAB_SUPPORTED 1
 #else
@@ -21,6 +23,7 @@
 #define SITHLADDERGRAB_STICK_FULL   0.95f        // part of the stick's way
 #define SITHLADDERGRAB_SECKEYHOLD   0.2f
 #define SITHLADDERGRAB_FACING_DOT   0.80000001f  // the Jump key's limit for Indy's facing
+#define SITHLADDERGRAB_CLIMBUP_DOT  0.70710678f  // 45 degrees
 #define SITHLADDERGRAB_EPSILON      0.0001f
 
 static int sithLadderGrab_bEnabled = SITHLADDERGRAB_SUPPORTED;
@@ -30,6 +33,9 @@ static float sithLadderGrab_secHeld;       // for this long
 static bool sithLadderGrab_bCheckedFrame;  // the last tick got as far as the surface check
 static bool sithLadderGrab_bLeftWall;      // he left a wall and the input hasn't let go since
 static rdVector3 sithLadderGrab_leftDir;   // toward that wall
+static bool sithLadderGrab_bClimbUp;       // the input of the grab is still held and climbs up
+static float sithLadderGrab_climbUpX;      // its direction at the grab, right and up, not normalized
+static float sithLadderGrab_climbUpY;
 
 void sithLadderGrab_LoadConfig(void)
 {
@@ -79,6 +85,21 @@ void sithLadderGrab_Reset(void)
     sithLadderGrab_bCheckedFrame = false;
     sithLadderGrab_bLeftWall     = false;
     rdVector_Zero3(&sithLadderGrab_leftDir);
+    sithLadderGrab_bClimbUp = false;
+    sithLadderGrab_climbUpX = 0.0f;
+    sithLadderGrab_climbUpY = 0.0f;
+}
+
+// The input still points where it did at the grab. No input points nowhere.
+static bool sithLadderGrab_IsClimbUpInputHeld(void)
+{
+    float x, y;
+    sithModernControls_ReadMoveInput(&x, &y);
+
+    const float dot     = x * sithLadderGrab_climbUpX + y * sithLadderGrab_climbUpY;
+    const float lengths = sqrtf((x * x + y * y)
+        * (sithLadderGrab_climbUpX * sithLadderGrab_climbUpX + sithLadderGrab_climbUpY * sithLadderGrab_climbUpY));
+    return lengths > 0.0f && dot >= lengths * (SITHLADDERGRAB_CLIMBUP_DOT - SITHLADDERGRAB_EPSILON);
 }
 
 static bool sithLadderGrab_IsOnWall(const SithThing* pThing)
@@ -119,7 +140,10 @@ void J3DAPI sithLadderGrab_BeginFrame(const SithThing* pThing)
     }
     sithLadderGrab_bCheckedFrame = false;
 
-    if ( sithLadderGrab_IsOnWall(pThing) )
+    const bool bOnWall      = sithLadderGrab_IsOnWall(pThing);
+    sithLadderGrab_bClimbUp = sithLadderGrab_bClimbUp && bOnWall && sithLadderGrab_IsClimbUpInputHeld();
+
+    if ( bOnWall )
     {
         // He faces the wall while he climbs it.
         sithLadderGrab_bLeftWall  = true;
@@ -231,4 +255,20 @@ bool J3DAPI sithLadderGrab_ShouldGrab(const SithSurface* pSurf, float secDeltaTi
 
     sithLadderGrab_secHeld += secDeltaTime;
     return sithLadderGrab_secHeld >= SITHLADDERGRAB_SECKEYHOLD - SITHLADDERGRAB_EPSILON;
+}
+
+void sithLadderGrab_StartClimbUp(void)
+{
+    SithModernMoveRequest request;
+    if ( sithModernControls_GetMoveRequest(&request) )
+    {
+        sithLadderGrab_bClimbUp = true;
+        sithLadderGrab_climbUpX = request.inputX;
+        sithLadderGrab_climbUpY = request.inputY;
+    }
+}
+
+bool sithLadderGrab_IsClimbUpHeld(void)
+{
+    return sithLadderGrab_bClimbUp;
 }

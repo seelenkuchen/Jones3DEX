@@ -9,6 +9,7 @@
 #define SITHAUTOMOVETEST_TICK       0.02f
 #define SITHAUTOMOVETEST_PUSHFRAMES 170
 #define SITHAUTOMOVETEST_FPS        100.0f // a push takes 1.7 s here
+#define SITHAUTOMOVETEST_BLOCKFRAME 150    // the game's push has moved the block its whole way here
 #define SITHAUTOMOVETEST_KEY_ACTIVATE STDKEY_X
 #define SITHAUTOMOVETEST_KEY_ROLL     STDKEY_R
 
@@ -38,6 +39,7 @@ SithThing* sithAutoMoveTest_AddBlock(void);
 void sithAutoMoveTest_SetStick(float x, float y);
 
 void sithAutoMoveTest_FaceYaw(float yawDeg);
+void sithAutoMoveTest_SetCameraYaw(float yawDeg);
 void sithAutoMoveTest_SetWeapon(int weaponId);
 
 // Called at the end of every tick, where the level scripts run. NULL for none.
@@ -46,6 +48,9 @@ void sithAutoMoveTest_SetScripts(SithAutoMoveTestScripts pfScripts);
 // One tick with the keys as they are.
 void sithAutoMoveTest_Tick(void);
 void sithAutoMoveTest_Ticks(int numTicks);
+
+// Gives the next pushes an animation of this length over the same way.
+void sithAutoMoveTest_SetPushFrames(size_t numFrames);
 
 // True while the push or pull animation moves the block and the player.
 bool sithAutoMoveTest_IsPushing(void);

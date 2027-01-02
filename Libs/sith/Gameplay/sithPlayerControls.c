@@ -5327,8 +5327,14 @@ static bool sithPlayerControls_AutoGrabLadder(SithThing* pThing, float secDeltaT
     sithCollision_EndReadOnlySearch();
 
     // The Jump press mounts faster from a walk or a run, whatever the run key says.
-    return sithLadderGrab_ShouldGrab(pClimbSurf, secDeltaTime)
-        && sithPlayerControls_TryMountClimbWall(pThing, bRun || pThing->moveStatus != SITHPLAYERMOVE_STILL);
+    if ( !sithLadderGrab_ShouldGrab(pClimbSurf, secDeltaTime)
+        || !sithPlayerControls_TryMountClimbWall(pThing, bRun || pThing->moveStatus != SITHPLAYERMOVE_STILL) )
+    {
+        return false;
+    }
+
+    sithLadderGrab_StartClimbUp();
+    return true;
 }
 
 // Added: Modern swim steering keeps the original underwater code's pitch limit.

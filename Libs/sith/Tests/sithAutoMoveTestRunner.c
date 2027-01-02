@@ -13,6 +13,7 @@ void TEST_sithPushChain_GROUP_RUNNER(void);
 static void sithAutoMoveTest_RunAll(void)
 {
     RUN_TEST_GROUP(sithLadderGrab);
+    RUN_TEST_GROUP(sithLadderClimbUp);
     RUN_TEST_GROUP(sithPushChain);
 }
 

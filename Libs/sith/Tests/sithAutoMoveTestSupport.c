@@ -89,15 +89,21 @@ static void sithAutoMoveTest_SetKeyframe(rdKeyframe* pKeyframe, size_t numFrames
 }
 
 // A push or pull animation: its root goes straight along by way units.
-static void sithAutoMoveTest_SetMoveKeyframe(rdKeyframe* pKeyframe, rdKeyframeNode* aNodes, rdKeyframeNodeEntry* aEntries, float way)
+static void sithAutoMoveTest_SetMoveKeyframe(rdKeyframe* pKeyframe, size_t numFrames, rdKeyframeNode* aNodes, rdKeyframeNodeEntry* aEntries, float way)
 {
     memset(aNodes, 0, sizeof(*aNodes));
     memset(aEntries, 0, sizeof(*aEntries));
     aEntries[0].flags    = 1;
-    aEntries[0].dpos.y   = way / (float)SITHAUTOMOVETEST_PUSHFRAMES;
+    aEntries[0].dpos.y   = way / (float)numFrames;
     aNodes[0].numEntries = 1;
     aNodes[0].aEntries   = aEntries;
-    sithAutoMoveTest_SetKeyframe(pKeyframe, SITHAUTOMOVETEST_PUSHFRAMES, SITHAUTOMOVETEST_FPS, aNodes);
+    sithAutoMoveTest_SetKeyframe(pKeyframe, numFrames, SITHAUTOMOVETEST_FPS, aNodes);
+}
+
+void sithAutoMoveTest_SetPushFrames(size_t numFrames)
+{
+    sithAutoMoveTest_SetMoveKeyframe(&sithAutoMoveTest_pushKf, numFrames, sithAutoMoveTest_aPushNodes, sithAutoMoveTest_aPushEntries,
+        SITHAUTOMOVETEST_PUSHLENGTH);
 }
 
 static void sithAutoMoveTest_SetUpPuppet(SithThing* pPlayer)
@@ -113,9 +119,8 @@ static void sithAutoMoveTest_SetUpPuppet(SithThing* pPlayer)
 
     sithAutoMoveTest_SetKeyframe(&sithAutoMoveTest_loopKf, 20, 25.0f, sithAutoMoveTest_aStillNodes);
     sithAutoMoveTest_SetKeyframe(&sithAutoMoveTest_onceKf, 20, 25.0f, sithAutoMoveTest_aStillNodes);
-    sithAutoMoveTest_SetMoveKeyframe(&sithAutoMoveTest_pushKf, sithAutoMoveTest_aPushNodes, sithAutoMoveTest_aPushEntries,
-        SITHAUTOMOVETEST_PUSHLENGTH);
-    sithAutoMoveTest_SetMoveKeyframe(&sithAutoMoveTest_pullKf, sithAutoMoveTest_aPullNodes, sithAutoMoveTest_aPullEntries,
+    sithAutoMoveTest_SetPushFrames(SITHAUTOMOVETEST_PUSHFRAMES);
+    sithAutoMoveTest_SetMoveKeyframe(&sithAutoMoveTest_pullKf, SITHAUTOMOVETEST_PUSHFRAMES, sithAutoMoveTest_aPullNodes, sithAutoMoveTest_aPullEntries,
         -SITHAUTOMOVETEST_PUSHLENGTH);
 
     const rdKeyframeFlags once = RDKEYFRAME_NOLOOP | RDKEYFRAME_DISABLE_FADEIN;
@@ -125,6 +130,10 @@ static void sithAutoMoveTest_SetUpPuppet(SithThing* pPlayer)
     sithAutoMoveTest_SetMode(SITHPUPPETSUBMODE_RUN, &sithAutoMoveTest_loopKf, RDKEYFRAME_DISABLE_FADEIN);
     sithAutoMoveTest_SetMode(SITHPUPPETSUBMODE_MOUNTWALL, &sithAutoMoveTest_onceKf, once);
     sithAutoMoveTest_SetMode(SITHPUPPETSUBMODE_CLIMBWALLIDLE, &sithAutoMoveTest_loopKf, RDKEYFRAME_DISABLE_FADEIN);
+    sithAutoMoveTest_SetMode(SITHPUPPETSUBMODE_CLIMBWALLUP, &sithAutoMoveTest_onceKf, move);
+    sithAutoMoveTest_SetMode(SITHPUPPETSUBMODE_CLIMBWALLDOWN, &sithAutoMoveTest_onceKf, move);
+    sithAutoMoveTest_SetMode(SITHPUPPETSUBMODE_CLIMBWALLLEFT, &sithAutoMoveTest_onceKf, move);
+    sithAutoMoveTest_SetMode(SITHPUPPETSUBMODE_CLIMBWALLRIGHT, &sithAutoMoveTest_onceKf, move);
     sithAutoMoveTest_SetMode(SITHPUPPETSUBMODE_PUSHPULLREADY, &sithAutoMoveTest_onceKf, once);
     sithAutoMoveTest_SetMode(SITHPUPPETSUBMODE_PUSHITEM, &sithAutoMoveTest_pushKf, move);
     sithAutoMoveTest_SetMode(SITHPUPPETSUBMODE_PULLITEM, &sithAutoMoveTest_pullKf, move);
@@ -316,14 +325,23 @@ SithThing* sithAutoMoveTest_AddBlock(void)
     return pBlock;
 }
 
-void sithAutoMoveTest_FaceYaw(float yawDeg)
+static void sithAutoMoveTest_SetYaw(rdMatrix34* pOrient, float yawDeg)
 {
     float sinYaw, cosYaw;
     stdMath_SinCos(yawDeg, &sinYaw, &cosYaw);
-    SithThing* pPlayer = sithAutoMoveTest_GetPlayer();
-    pPlayer->orient.lvec = (rdVector3){ -sinYaw, cosYaw, 0.0f };
-    pPlayer->orient.rvec = (rdVector3){ cosYaw, sinYaw, 0.0f };
-    pPlayer->orient.uvec = (rdVector3){ 0.0f, 0.0f, 1.0f };
+    pOrient->lvec = (rdVector3){ -sinYaw, cosYaw, 0.0f };
+    pOrient->rvec = (rdVector3){ cosYaw, sinYaw, 0.0f };
+    pOrient->uvec = (rdVector3){ 0.0f, 0.0f, 1.0f };
+}
+
+void sithAutoMoveTest_FaceYaw(float yawDeg)
+{
+    sithAutoMoveTest_SetYaw(&sithAutoMoveTest_GetPlayer()->orient, yawDeg);
+}
+
+void sithAutoMoveTest_SetCameraYaw(float yawDeg)
+{
+    sithAutoMoveTest_SetYaw(&sithCamera_g_pCurCamera->orient, yawDeg);
 }
 
 void sithAutoMoveTest_SetWeapon(int weaponId)

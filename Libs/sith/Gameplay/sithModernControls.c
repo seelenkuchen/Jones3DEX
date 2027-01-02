@@ -9,6 +9,7 @@
 #include <sith/Gameplay/sithTime.h>
 #include <sith/Engine/sithCamera.h>
 #include <sith/Engine/sithModernCamera.h>
+#include <sith/Gameplay/sithLadderGrab.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerActions.h>
 #include <sith/Gameplay/sithPlayerControls.h>
@@ -181,7 +182,7 @@ static void sithModernControls_UpdateModeNone(SithThing* pPlayer, bool bQuickSte
     sithModernClimbDown_Reset();
 }
 
-// Added: reads the translator's movement and run keys. The A/D keys it takes over are suppressed.
+// Added: reads the translator's movement and run keys.
 static void sithModernControls_ReadKeys(SithModernControlMode mode, bool bKeyboardModern, SithModernControlsKeys* pKeys)
 {
     pKeys->bForward   = sithControl_GetKey(SITHCONTROL_FORWARD, NULL) != 0;
@@ -198,14 +199,6 @@ static void sithModernControls_ReadKeys(SithModernControlMode mode, bool bKeyboa
     {
         pKeys->bLeft  = sithControl_GetKey(SITHCONTROL_LEFT, NULL) != 0;
         pKeys->bRight = sithControl_GetKey(SITHCONTROL_RIGHT, NULL) != 0;
-        if ( pKeys->bLeft )
-        {
-            sithControl_SuppressKey(SITHCONTROL_LEFT);
-        }
-        if ( pKeys->bRight )
-        {
-            sithControl_SuppressKey(SITHCONTROL_RIGHT);
-        }
     }
 
     bool bRunOption = (sithControl_g_controlOptions & 2) != 0;
@@ -261,6 +254,19 @@ static void sithModernControls_ReadMove(SithModernControlMode mode, bool bKeyboa
     {
         pIn->x = keyXOut;
         pIn->y = keyYOut;
+    }
+}
+
+// Added: keeps the real A/D keys the translator took over off for this frame.
+static void sithModernControls_SuppressLateralKeys(const SithModernControlsKeys* pKeys)
+{
+    if ( pKeys->bLeft )
+    {
+        sithControl_SuppressKey(SITHCONTROL_LEFT);
+    }
+    if ( pKeys->bRight )
+    {
+        sithControl_SuppressKey(SITHCONTROL_RIGHT);
     }
 }
 
@@ -467,6 +473,15 @@ void J3DAPI sithModernControls_ReadTankKeys(bool* pbForward, bool* pbBack)
     *pbBack    = out.back.bPressed;
 }
 
+void J3DAPI sithModernControls_ReadMoveInput(float* pX, float* pY)
+{
+    SithModernControlsKeys keys = { 0 };
+    SithModernInput in          = { 0 };
+    sithModernControls_ReadMove(SITHMODERNCONTROL_MODE_CAMERA_RELATIVE, sithControl_IsModernKeyboardStyle(), &keys, &in);
+    *pX = in.x;
+    *pY = in.y;
+}
+
 bool sithModernControls_IsMoveInputHeld(void)
 {
     float stickX, stickY, stickMagnitude;
@@ -509,6 +524,8 @@ static void sithModernControls_StoreMoveRequest(const SithThing* pPlayer, const 
         : pOut->targetYaw;
     sithModernControls_moveRequest.bFromStick     = pKeys->stickWay > 0.0f;
     sithModernControls_moveRequest.stickMagnitude = pKeys->stickWay;
+    sithModernControls_moveRequest.inputX         = pIn->x;
+    sithModernControls_moveRequest.inputY         = pIn->y;
 }
 
 void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
@@ -577,6 +594,15 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime)
     SithModernControlsKeys keys = { 0 };
     SithModernInput in          = { 0 };
     sithModernControls_ReadMove(mode, bKeyboardModern, &keys, &in);
+    sithModernControls_SuppressLateralKeys(&keys);
+
+    // Added: Auto-grab ladders; the input that walked him into the wall means up while it stays held
+    if ( mode == SITHMODERNCONTROL_MODE_RELATIVE && sithLadderGrab_IsClimbUpHeld() )
+    {
+        sithModernControls_ReadMoveInput(&in.x, &in.y);
+        in.y = sqrtf(in.x * in.x + in.y * in.y);
+        in.x = 0.0f;
+    }
 
     in.cameraYaw      = cameraYaw;
     in.cameraPitch    = cameraPitch;

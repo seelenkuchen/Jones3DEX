@@ -312,11 +312,17 @@ everything else (keys, D-pad, buttons) as keys. A side step, a step back, a quic
 pulls him elsewhere never grab. After he leaves a wall, he grabs again once the input was released or pointed
 away from that wall.
 
+On the wall the directions change from camera-relative to tank-style. So that the input he walked in with doesn't
+climb him down again, it climbs up as long as it stays held, whatever its direction on the screen. This ends when
+the input is released, turns more than 45 degrees from where it was at the grab, or Indy leaves the wall, and it
+isn't saved. A grab with Jump keeps the normal directions.
+
 `gameplay.keepPushing` (`sithPushChain.c`): while Activate and the direction stay held, the next push or pull
 starts one or two ticks after the current one. It waits for the block's arrival scripts on the floor, at most
 1.4 s, which is how long the left-out "get into position" animation takes, and a block without floor contact
-waits 0.05 s to show whether it falls. Push length, speed and script messages are unchanged, and every push passes
-the original checks. A refused push ends the chain without a voice line. A save between two pushes ends the
+waits 0.05 s to show whether it falls. Push length, speed and script messages are unchanged, and every push
+passes the original checks. A refused push ends the chain without a voice line, and so does a push that ends
+before its block arrived, because something in Indy's way cut it short. A save between two pushes ends the
 chain; a save during a push holds the same state as without the option.
 
 ## Compatibility Philosophy

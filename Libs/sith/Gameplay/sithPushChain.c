@@ -305,6 +305,14 @@ void J3DAPI sithPushChain_Update(SithThing* pThing, float secDeltaTime)
         return;
     }
 
+    // The block is done at the latest in this tick, on the last frame of Indy's animation. One that
+    // isn't never will be: something in Indy's way cut his push short.
+    if ( !pChain->bBlockDone )
+    {
+        sithPushChain_Stop(pThing);
+        return;
+    }
+
     if ( pChain->bWaiting )
     {
         // The longest wait was already over on the last tick and still no push started.
@@ -333,7 +341,7 @@ bool J3DAPI sithPushChain_IsNextDue(const SithThing* pThing)
     const SithPushChain* pChain = &sithPushChain_chain;
 
     // The tick after the block's last one has run its physics and the level scripts.
-    if ( !pChain->bWaiting || !pChain->bBlockDone || pChain->numTicksSinceDone < 1 )
+    if ( !pChain->bWaiting || pChain->numTicksSinceDone < 1 )
     {
         return false;
     }

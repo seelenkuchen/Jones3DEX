@@ -407,6 +407,33 @@ TEST(sithPushChain, ASaveDuringAPushChangesNothing)
     TEST_ASSERT_GREATER_THAN_INT(0, sithPushChainTest_TicksToNextPush(10));
 }
 
+// As in the ship level: something in Indy's way ends his push, and the block's animation stays where it
+// was. He lets go at once instead of waiting for a block that is never done.
+TEST(sithPushChain, APushCutShortEndsItAtOnce)
+{
+    sithPushChainTest_StartPush(STDKEY_W);
+    sithAutoMoveTest_Ticks(20);
+    sithPuppet_FinishForceMove(sithPushChainTest_pPlayer, /*bStopTracks=*/1);
+    TEST_ASSERT_FALSE(sithAutoMoveTest_IsPushing());
+
+    sithAutoMoveTest_Tick();
+    TEST_ASSERT_EQUAL_INT(SITH_COLLIDE_NONE, sithPushChainTest_pBlock->collide.type);
+    TEST_ASSERT_FALSE(sithPushChain_IsWaiting());
+    TEST_ASSERT_NOT_EQUAL(SITHPLAYERMOVE_PUSHPULL_READY, sithPushChainTest_pPlayer->moveStatus);
+    sithPushChainTest_AssertLetGo();
+}
+
+// The latest a normal push lets the block be done: on the animation's last frame, in the tick after
+// Indy's move ended. The chain goes on, but only after that tick's scripts have run.
+TEST(sithPushChain, ABlockDoneOnTheLastFrameStillGetsATickForItsScripts)
+{
+    sithAutoMoveTest_SetPushFrames(SITHAUTOMOVETEST_BLOCKFRAME);
+    sithPushChainTest_StartPush(STDKEY_W);
+    TEST_ASSERT_GREATER_THAN_INT(0, sithAutoMoveTest_FinishPush(SITHPUSHCHAINTEST_MAXPUSH));
+    TEST_ASSERT_EQUAL_INT(SITH_COLLIDE_NONE, sithPushChainTest_pBlock->collide.type);
+    TEST_ASSERT_EQUAL_INT(2, sithPushChainTest_TicksToNextPush(10));
+}
+
 // The controls' reset stands for a level or save load: the restored push finishes and he lets go.
 TEST(sithPushChain, ALoadDropsTheChain)
 {
@@ -482,6 +509,8 @@ TEST_GROUP_RUNNER(sithPushChain)
     RUN_TEST_CASE(sithPushChain, ASaveWhileWaitingLeavesHimStanding);
     RUN_TEST_CASE(sithPushChain, ATeleportEndsIt);
     RUN_TEST_CASE(sithPushChain, ASaveDuringAPushChangesNothing);
+    RUN_TEST_CASE(sithPushChain, APushCutShortEndsItAtOnce);
+    RUN_TEST_CASE(sithPushChain, ABlockDoneOnTheLastFrameStillGetsATickForItsScripts);
     RUN_TEST_CASE(sithPushChain, ALoadDropsTheChain);
     RUN_TEST_CASE(sithPushChain, DeathEndsIt);
     RUN_TEST_CASE(sithPushChain, APauseWhileWaitingEndsIt);
