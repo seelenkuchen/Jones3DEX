@@ -615,6 +615,122 @@ TEST(JonesDataLocate, TestStartupFindsExecutableGameDataRule)
     TEST_ASSERT_TRUE(JonesDataLocateTest_PathsEqual(aResourceDir, result.aResourceDir));
 }
 
+TEST(JonesDataLocate, TestReadDataOptionStoresDataPath)
+{
+    char aUserDir[JONESDATALOCATE_MAX_PATH];
+    char aDataDir[JONESDATALOCATE_MAX_PATH];
+    char aResourceDir[JONESDATALOCATE_MAX_PATH];
+    JonesDataLocateTest_BuildPath(aUserDir, sizeof(aUserDir), g_aTempDir, "user");
+    JonesDataLocateTest_BuildPath(aDataDir, sizeof(aDataDir), g_aTempDir, "data-option");
+    JonesDataLocateTest_BuildPath(aResourceDir, sizeof(aResourceDir), aDataDir, "Resource");
+    JonesDataLocateTest_MakeDirs(aUserDir);
+    JonesDataLocateTest_MakeDirs(aResourceDir);
+    JonesDataLocateTest_WriteRequiredSet(aResourceDir);
+    TEST_ASSERT_TRUE(stdUserDir_Set(aUserDir));
+
+    char aProgram[] = "Jones3D";
+    char aOption[] = "--data";
+    char* aArgv[] = { aProgram, aOption, aDataDir };
+    TEST_ASSERT_TRUE(JonesDataLocate_ReadDataOption((int)(sizeof(aArgv) / sizeof(aArgv[0])), aArgv));
+
+    JonesDataLocateResult result;
+    TEST_ASSERT_TRUE(JonesDataLocate_Startup("", &result));
+    TEST_ASSERT_TRUE(result.bFound);
+    TEST_ASSERT_EQUAL_INT(JONESDATALOCATE_RULE_DATA_OPTION, result.rule);
+    TEST_ASSERT_TRUE(JonesDataLocateTest_PathsEqual(aDataDir, result.aInstallPath));
+    TEST_ASSERT_TRUE(JonesDataLocateTest_PathsEqual(aResourceDir, result.aResourceDir));
+}
+
+TEST(JonesDataLocate, TestReadDataOptionLoadValueIsNotData)
+{
+    char aUserDir[JONESDATALOCATE_MAX_PATH];
+    char aDataDir[JONESDATALOCATE_MAX_PATH];
+    char aResourceDir[JONESDATALOCATE_MAX_PATH];
+    JonesDataLocateTest_BuildPath(aUserDir, sizeof(aUserDir), g_aTempDir, "user");
+    JonesDataLocateTest_BuildPath(aDataDir, sizeof(aDataDir), g_aTempDir, "data-option");
+    JonesDataLocateTest_BuildPath(aResourceDir, sizeof(aResourceDir), aDataDir, "Resource");
+    JonesDataLocateTest_MakeDirs(aUserDir);
+    JonesDataLocateTest_MakeDirs(aResourceDir);
+    JonesDataLocateTest_WriteRequiredSet(aResourceDir);
+    TEST_ASSERT_TRUE(stdUserDir_Set(aUserDir));
+
+    char aProgram[] = "Jones3D";
+    char aLoadOption[] = "--load";
+    char aDataOption[] = "--data";
+    char* aArgv[] = { aProgram, aLoadOption, aDataOption, aDataDir };
+    TEST_ASSERT_TRUE(JonesDataLocate_ReadDataOption((int)(sizeof(aArgv) / sizeof(aArgv[0])), aArgv));
+
+    JonesDataLocateResult result;
+    TEST_ASSERT_FALSE(JonesDataLocate_Startup("", &result));
+    TEST_ASSERT_FALSE(result.bFound);
+}
+
+TEST(JonesDataLocate, TestReadDataOptionRejectsMissingValue)
+{
+    char aUserDir[JONESDATALOCATE_MAX_PATH];
+    JonesDataLocateTest_BuildPath(aUserDir, sizeof(aUserDir), g_aTempDir, "user");
+    JonesDataLocateTest_MakeDirs(aUserDir);
+    TEST_ASSERT_TRUE(stdUserDir_Set(aUserDir));
+
+    char aProgram[] = "Jones3D";
+    char aDataOption[] = "--data";
+    char* aArgv[] = { aProgram, aDataOption };
+    TEST_ASSERT_FALSE(JonesDataLocate_ReadDataOption((int)(sizeof(aArgv) / sizeof(aArgv[0])), aArgv));
+
+    JonesDataLocateResult result;
+    TEST_ASSERT_FALSE(JonesDataLocate_Startup("", &result));
+    TEST_ASSERT_FALSE(result.bFound);
+}
+
+TEST(JonesDataLocate, TestReadDataOptionLastWins)
+{
+    char aUserDir[JONESDATALOCATE_MAX_PATH];
+    char aFirstDir[JONESDATALOCATE_MAX_PATH];
+    char aFirstResource[JONESDATALOCATE_MAX_PATH];
+    char aSecondDir[JONESDATALOCATE_MAX_PATH];
+    char aSecondResource[JONESDATALOCATE_MAX_PATH];
+    JonesDataLocateTest_BuildPath(aUserDir, sizeof(aUserDir), g_aTempDir, "user");
+    JonesDataLocateTest_BuildPath(aFirstDir, sizeof(aFirstDir), g_aTempDir, "first");
+    JonesDataLocateTest_BuildPath(aFirstResource, sizeof(aFirstResource), aFirstDir, "Resource");
+    JonesDataLocateTest_BuildPath(aSecondDir, sizeof(aSecondDir), g_aTempDir, "second");
+    JonesDataLocateTest_BuildPath(aSecondResource, sizeof(aSecondResource), aSecondDir, "Resource");
+    JonesDataLocateTest_MakeDirs(aUserDir);
+    JonesDataLocateTest_MakeDirs(aFirstResource);
+    JonesDataLocateTest_MakeDirs(aSecondResource);
+    JonesDataLocateTest_WriteRequiredSet(aFirstResource);
+    JonesDataLocateTest_WriteRequiredSet(aSecondResource);
+    TEST_ASSERT_TRUE(stdUserDir_Set(aUserDir));
+
+    char aProgram[] = "Jones3D";
+    char aDataOption[] = "--data";
+    char* aArgv[] = { aProgram, aDataOption, aFirstDir, aDataOption, aSecondDir };
+    TEST_ASSERT_TRUE(JonesDataLocate_ReadDataOption((int)(sizeof(aArgv) / sizeof(aArgv[0])), aArgv));
+
+    JonesDataLocateResult result;
+    TEST_ASSERT_TRUE(JonesDataLocate_Startup("", &result));
+    TEST_ASSERT_TRUE(result.bFound);
+    TEST_ASSERT_EQUAL_INT(JONESDATALOCATE_RULE_DATA_OPTION, result.rule);
+    TEST_ASSERT_TRUE(JonesDataLocateTest_PathsEqual(aSecondDir, result.aInstallPath));
+    TEST_ASSERT_TRUE(JonesDataLocateTest_PathsEqual(aSecondResource, result.aResourceDir));
+}
+
+TEST(JonesDataLocate, TestReadDataOptionWithoutDataStoresNothing)
+{
+    char aUserDir[JONESDATALOCATE_MAX_PATH];
+    JonesDataLocateTest_BuildPath(aUserDir, sizeof(aUserDir), g_aTempDir, "user");
+    JonesDataLocateTest_MakeDirs(aUserDir);
+    TEST_ASSERT_TRUE(stdUserDir_Set(aUserDir));
+
+    char aProgram[] = "Jones3D";
+    char aOther[] = "--fullscreen";
+    char* aArgv[] = { aProgram, aOther };
+    TEST_ASSERT_TRUE(JonesDataLocate_ReadDataOption((int)(sizeof(aArgv) / sizeof(aArgv[0])), aArgv));
+
+    JonesDataLocateResult result;
+    TEST_ASSERT_FALSE(JonesDataLocate_Startup("", &result));
+    TEST_ASSERT_FALSE(result.bFound);
+}
+
 TEST_GROUP_RUNNER(JonesDataLocate)
 {
     RUN_TEST_CASE(JonesDataLocate, TestLinuxCandidateOrderAndContent);
@@ -623,4 +739,9 @@ TEST_GROUP_RUNNER(JonesDataLocate)
     RUN_TEST_CASE(JonesDataLocate, TestSearchSkipsIncompleteCandidate);
     RUN_TEST_CASE(JonesDataLocate, TestStartupFindsUserDataRule);
     RUN_TEST_CASE(JonesDataLocate, TestStartupFindsExecutableGameDataRule);
+    RUN_TEST_CASE(JonesDataLocate, TestReadDataOptionStoresDataPath);
+    RUN_TEST_CASE(JonesDataLocate, TestReadDataOptionLoadValueIsNotData);
+    RUN_TEST_CASE(JonesDataLocate, TestReadDataOptionRejectsMissingValue);
+    RUN_TEST_CASE(JonesDataLocate, TestReadDataOptionLastWins);
+    RUN_TEST_CASE(JonesDataLocate, TestReadDataOptionWithoutDataStoresNothing);
 }
