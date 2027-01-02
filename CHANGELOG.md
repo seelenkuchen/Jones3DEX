@@ -6,6 +6,8 @@
   - Fixed: the game ignored the `--data <folder>` start option and opened the setup window, even when the folder
     held the game files. `--data` or `--load` without a value now ends with an error message.
   - Fixed: the D-pad display and the button prompts no longer stay on the map while a level or a save loads.
+  - Fixed: when something behind Indy cut a push or pull short, the block lost its collision and Indy could walk
+    through it.
   - Known issue: the ship level (Pudovkin) and the Aetherium level can crash on Linux systems without a working
     graphics driver, where the software driver (lavapipe) is used. Real graphics cards are not expected to be
     affected.
