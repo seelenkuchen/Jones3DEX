@@ -35,8 +35,10 @@
 
 #include <sith/Devices/sithControl.h>
 #include <sith/Engine/sithPuppet.h>
+#include <sith/Gameplay/sithLadderGrab.h>
 #include <sith/Gameplay/sithMoveAssist.h>
 #include <sith/Gameplay/sithOverlayMap.h>
+#include <sith/Gameplay/sithPushChain.h>
 #include <sith/Main/sithMain.h>
 #include <sith/World/sithMaterial.h>
 #include <sith/World/sithVoice.h>
@@ -98,6 +100,8 @@ namespace
     constexpr const char* kJonesGameplayNewInventoryText = "New inventory"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayQuickWhipText = "Quick whip"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayEasierMovesText = "Easier climbing"; // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayAutoGrabLaddersText = "Auto-grab ladders"; // TODO: [COMPAT]
+    constexpr const char* kJonesGameplayKeepPushingText = "Keep pushing blocks"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayFireFlashText      =
         "Weapon fire flash"; // TODO: [COMPAT]
     constexpr const char* kJonesGameplayExternalMaterialsText =
@@ -334,6 +338,16 @@ namespace
             JonesUiGameplay_RowLabel(kJonesGameplayEasierMovesText), std::string(),
             bEnhancedProfile, values.bEasierMoves });
 
+        layout.autoGrabLadders = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Toggle{
+            JonesUiGameplay_RowLabel(kJonesGameplayAutoGrabLaddersText), std::string(),
+            bEnhancedProfile, values.bAutoGrabLadders });
+
+        layout.keepPushing = screen.widgets.size();
+        screen.widgets.emplace_back(babylon::ui::Toggle{
+            JonesUiGameplay_RowLabel(kJonesGameplayKeepPushingText), std::string(),
+            bEnhancedProfile, values.bKeepPushing });
+
         layout.fireFlash = screen.widgets.size();
         screen.widgets.emplace_back(babylon::ui::Toggle{
             JonesUiGameplay_RowLabel(kJonesGameplayFireFlashText), std::string(),
@@ -411,6 +425,8 @@ JonesUiGameplayValues JonesUiGameplay_LoadValues(bool bEnhancedProfile)
     values.bNewInventory      = bEnhancedProfile && JonesNewInventory_IsEnabled();
     values.bQuickWhip         = bEnhancedProfile && sithWeapon_IsQuickWhipEnabled();
     values.bEasierMoves       = bEnhancedProfile && sithMoveAssist_IsEnabled();
+    values.bAutoGrabLadders   = bEnhancedProfile && sithLadderGrab_IsEnabled();
+    values.bKeepPushing       = bEnhancedProfile && sithPushChain_IsEnabled();
     values.bFireFlash         = bEnhancedProfile && JonesUiGameplay_ReadConfigBool(
         SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, true);
     values.bExternalMaterials = bEnhancedProfile && JonesUiGameplay_ReadConfigBool(
@@ -465,6 +481,10 @@ void JonesUiGameplay_ReadValues(const babylon::ui::Ui& ui, babylon::ui::ScreenId
         values.bQuickWhip));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.easierMoves,
         values.bEasierMoves));
+    static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.autoGrabLadders,
+        values.bAutoGrabLadders));
+    static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.keepPushing,
+        values.bKeepPushing));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.fireFlash,
         values.bFireFlash));
     static_cast<void>(JonesUiGameplay_ReadToggle(ui, screen, layout.externalMaterials,
@@ -541,6 +561,8 @@ int JonesUiGameplay_Apply(const JonesUiGameplayValues& values, bool bEnhancedPro
     sithWeapon_SetQuickWhipEnabled(values.bQuickWhip ? 1 : 0);
     JonesUiGameplay_SetConfigBool(SITHWEAPON_CFG_GAMEPLAY_QUICKWHIP, values.bQuickWhip);
     sithMoveAssist_SetEnabled(bEnhancedProfile && values.bEasierMoves ? 1 : 0);
+    sithLadderGrab_SetEnabled(bEnhancedProfile && values.bAutoGrabLadders ? 1 : 0);
+    sithPushChain_SetEnabled(bEnhancedProfile && values.bKeepPushing ? 1 : 0);
     JonesUiGameplay_SetConfigBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED,
         values.bFireFlash);
     JonesUiGameplay_SetConfigBool(SITHMATERIAL_CFG_CNDWORLDMATERIALS_LOADEXTERNAL,

@@ -297,6 +297,28 @@ refusal remembers the ledge like the original. A ground climb-on turns Indy squa
 moves his start position over its first 0.15 s. Options > Gameplay has an **Easier climbing** row,
 and a missing key is written only when the option changes.
 
+## Auto-grab ladders and Keep pushing blocks
+
+Two moves that start without a new key press, as in the N64 version. Each has its own option and row in
+Options > Gameplay, on by default in Enhanced and off in the Retail profile, QOL-off builds and speedrun builds;
+off runs the original code path. The shared rules are in
+[ADR-0055](../09-decisions/ADR-0055-moves-that-start-by-themselves.md).
+
+`gameplay.autoGrabLadders` (`sithLadderGrab.c`): on the ground, when the movement input points at a climbable
+wall, Indy mounts it through the Jump key's own search and mount. Only a stick pushed at least 95 % of its way
+grabs, and it grabs at once; keys need 0.2 s of game time straight into the wall, and releasing, turning away or
+losing the wall starts the time over. A stick out of its dead zone counts as the stick in both control styles,
+everything else (keys, D-pad, buttons) as keys. A side step, a step back, a quick-step and a locked target that
+pulls him elsewhere never grab. After he leaves a wall, he grabs again once the input was released or pointed
+away from that wall.
+
+`gameplay.keepPushing` (`sithPushChain.c`): while Activate and the direction stay held, the next push or pull
+starts one or two ticks after the current one. It waits for the block's arrival scripts on the floor, at most
+1.4 s, which is how long the left-out "get into position" animation takes, and a block without floor contact
+waits 0.05 s to show whether it falls. Push length, speed and script messages are unchanged, and every push passes
+the original checks. A refused push ends the chain without a voice line. A save between two pushes ends the
+chain; a save during a push holds the same state as without the option.
+
 ## Compatibility Philosophy
 
 OpenJones3D generally follows one of these patterns when introducing improvements:

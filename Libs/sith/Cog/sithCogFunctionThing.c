@@ -15,9 +15,11 @@
 #include <sith/Engine/sithPuppet.h>
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithInventory.h>
+#include <sith/Gameplay/sithLadderGrab.h> // Added
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerActions.h>
 #include <sith/Gameplay/sithPlayerControls.h>
+#include <sith/Gameplay/sithPushChain.h> // Added
 #include <sith/Gameplay/sithTime.h>
 #include <sith/World/sithActor.h>
 #include <sith/World/sithItem.h>
@@ -3037,6 +3039,8 @@ void J3DAPI sithCogFunctionThing_TeleportThing(SithCog* pCog)
 
     if ( pDestThing == sithPlayer_g_pLocalPlayerThing )
     {
+        sithLadderGrab_Reset(); // Added: the wall and the block stay behind
+        sithPushChain_Stop(pDestThing); // Added
         sithCamera_Update(sithCamera_g_pCurCamera);
     }
 

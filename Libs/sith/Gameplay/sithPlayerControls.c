@@ -17,12 +17,14 @@
 #include <sith/Gameplay/sithFX.h>
 #include <sith/Gameplay/sithHealthChoice.h> // Added
 #include <sith/Gameplay/sithInventory.h>
+#include <sith/Gameplay/sithLadderGrab.h> // Added
 #include <sith/Gameplay/sithModernControls.h>
 #include <sith/Gameplay/sithModernHeldStep.h>
 #include <sith/Gameplay/sithMoveAssist.h> // Added
 #include <sith/Gameplay/sithOverlayMap.h>
 #include <sith/Gameplay/sithPlayer.h>
 #include <sith/Gameplay/sithPlayerActions.h>
+#include <sith/Gameplay/sithPushChain.h> // Added
 #include <sith/Gameplay/sithQuickSelect.h> // Added
 #include <sith/Gameplay/sithTime.h>
 #include <sith/Gameplay/sithVehicleControls.h>
@@ -143,6 +145,7 @@ static void J3DAPI sithPlayerControls_ProcessRunMove(SithThing* pThing, float se
 static void J3DAPI sithPlayerControls_ProcessCrawlMove(SithThing* pThing, float secDeltaTime, float moveFactor);
 static void J3DAPI sithPlayerControls_ProcessPushPullMove(SithThing* pThing, float secDeltaTime);
 static void J3DAPI sithPlayerControls_ProcessSlideDownMove(SithThing* pThing, float secDeltaTime);
+static bool sithPlayerControls_AutoGrabLadder(SithThing* pThing, float secDeltaTime, bool bRun); // Added
 
 /**
  * Check for ledge when in water
@@ -201,6 +204,8 @@ void sithPlayerControls_Reset(void)
     sithPlayerControls_curOrbCamDist          = 0.2f;
 
     sithClimbAlign_Reset(); // Added: a level or save load drops any running climb alignment
+    sithLadderGrab_Reset(); // Added
+    sithPushChain_Reset(); // Added
 }
 
 void sithPlayerControls_StopMovementEx(SithThing* pThing, SithPuppetSubMode mode, rdPuppetTrackCallback pfCallback) // New
@@ -470,6 +475,8 @@ int J3DAPI sithPlayerControls_Process(SithThing* pPlayerThing, float secDeltaTim
     // Added: drop the Modern control style's virtual keys of the previous frame before any early
     // return, so none of them outlives a cutscene, a death or an editor frame.
     sithControl_ClearKeyOverrides();
+    sithLadderGrab_BeginFrame(pPlayerThing); // Added: Auto-grab ladders
+    sithPushChain_Update(pPlayerThing, secDeltaTime); // Added: Keep pushing blocks; a push sets the cutscene mode
 
     if ( sithPlayerControls_g_bCutsceneMode )
     {
@@ -1937,6 +1944,12 @@ void J3DAPI sithPlayerControls_ProcessGeneralMove(SithThing* pThing, float secDe
         && (pThing->attach.attachedToStructure.pSurfaceAttached->flags & (SITH_SURFACE_WEB | SITH_SURFACE_SHALLOWWATER | SITH_SURFACE_WATER)) != 0 )
     {
         moveFactor *= 0.80000001f;
+    }
+
+    // Added: Auto-grab ladders mounts like the Jump key, which still goes through the moves below
+    if ( sithLadderGrab_WantsWall(pThing) && sithPlayerControls_AutoGrabLadder(pThing, secDeltaTime, bRun) )
+    {
+        return;
     }
 
     switch ( pThing->moveStatus )
@@ -5300,6 +5313,24 @@ bool J3DAPI sithPlayerControls_TryMountClimbWall(SithThing* pThing, bool bQuickM
     return true;
 }
 
+// Added: Auto-grab ladders. Asks for the Jump key's wall without leaving a trace in the collision
+// scratch, and mounts it the same way when the movement input has been pointing at it long enough.
+// Returns true when Indy grabbed it.
+static bool sithPlayerControls_AutoGrabLadder(SithThing* pThing, float secDeltaTime, bool bRun)
+{
+    if ( !sithCollision_BeginReadOnlySearch() )
+    {
+        return false;
+    }
+
+    const SithSurface* pClimbSurf = sithPlayerControls_FindClimbWall(pThing);
+    sithCollision_EndReadOnlySearch();
+
+    // The Jump press mounts faster from a walk or a run, whatever the run key says.
+    return sithLadderGrab_ShouldGrab(pClimbSurf, secDeltaTime)
+        && sithPlayerControls_TryMountClimbWall(pThing, bRun || pThing->moveStatus != SITHPLAYERMOVE_STILL);
+}
+
 // Added: Modern swim steering keeps the original underwater code's pitch limit.
 float J3DAPI sithPlayerControls_GetSwimMaxPitchAngle(void)
 {
@@ -6427,6 +6458,44 @@ static void sithPlayerControls_ClearPushPullGrab(SithThing* pThing)
     pThing->thingInfo.actorInfo.bControlsDisabled = 0;
 }
 
+// Added: Keep pushing blocks. The next push or pull with the press's own search and checks, but
+// without a word when it fails: the player didn't ask anew.
+static void sithPlayerControls_ContinuePushChain(SithThing* pThing)
+{
+    if ( !sithPushChain_IsNextDue(pThing) )
+    {
+        // Stand in the meantime; the push animation is gone and nothing else would play.
+        if ( pThing->pPuppetState && !sithPuppet_GetModeTrack(pThing, SITHPUPPETSUBMODE_STAND) )
+        {
+            sithPuppet_PlayMode(pThing, SITHPUPPETSUBMODE_STAND, NULL);
+        }
+        return;
+    }
+
+    const bool bPull = sithPushChain_IsPull();
+    rdVector3 moveNorm;
+    SithThing* pMovableThing = sithPlayerControls_FindPushPullThing(pThing, &moveNorm);
+    if ( !pMovableThing
+        || !sithPushChain_Matches(pMovableThing, &moveNorm)
+        || (bPull ? sithPlayerControls_CheckPullObject(pThing, pMovableThing, &moveNorm)
+                  : sithPlayerControls_CheckPushObject(pThing, pMovableThing, &moveNorm)) != SITHPLAYERCONTROLS_PUSHPULL_OK )
+    {
+        sithPushChain_Stop(pThing);
+        sithPlayerControls_pMovableThing = NULL;
+        return;
+    }
+
+    sithPushChain_Begin(pThing, pMovableThing, &moveNorm, bPull);
+    if ( bPull )
+    {
+        sithPlayerActions_PullItem(pThing, pMovableThing, &moveNorm);
+    }
+    else
+    {
+        sithPlayerActions_PushItem(pThing, pMovableThing, &moveNorm);
+    }
+}
+
 void J3DAPI sithPlayerControls_ProcessPushPullMove(SithThing* pThing, float secDeltaTime)
 {
     J3D_UNUSED(secDeltaTime);
@@ -6436,6 +6505,13 @@ void J3DAPI sithPlayerControls_ProcessPushPullMove(SithThing* pThing, float secD
 
     if ( pThing->thingInfo.actorInfo.bForceMovePlay )
     {
+        return;
+    }
+
+    // Added: between two pushes of a held key
+    if ( sithPushChain_IsWaiting() )
+    {
+        sithPlayerControls_ContinuePushChain(pThing);
         return;
     }
 
@@ -6497,6 +6573,7 @@ void J3DAPI sithPlayerControls_ProcessPushPullMove(SithThing* pThing, float secD
         //
         sithPuppet_ClearMode(pThing, SITHPUPPETSUBMODE_PUSHPULLREADY);
         pThing->thingInfo.actorInfo.bControlsDisabled = 0;
+        sithPushChain_Begin(pThing, sithPlayerControls_pMovableThing, &pushPullMoveNorm, /*bPull=*/true); // Added
         sithPlayerActions_PullItem(pThing, sithPlayerControls_pMovableThing, &pushPullMoveNorm); // Note, don't negate pushPullMoveNorm as sithPlayerActions_PullItem will negate direction
     }
     //
@@ -6530,6 +6607,7 @@ void J3DAPI sithPlayerControls_ProcessPushPullMove(SithThing* pThing, float secD
         //
         sithPuppet_ClearMode(pThing, SITHPUPPETSUBMODE_PUSHPULLREADY);
         pThing->thingInfo.actorInfo.bControlsDisabled = 0;
+        sithPushChain_Begin(pThing, sithPlayerControls_pMovableThing, &pushPullMoveNorm, /*bPull=*/false); // Added
         sithPlayerActions_PushItem(pThing, sithPlayerControls_pMovableThing, &pushPullMoveNorm);
     }
 }

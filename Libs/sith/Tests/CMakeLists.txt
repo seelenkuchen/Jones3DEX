@@ -407,6 +407,54 @@ set_tests_properties(sith.MoveAssist PROPERTIES
     TIMEOUT 60
 )
 
+# Added: Auto-grab ladders and Keep pushing blocks. The suite drives the real player controls with real
+# key and stick input in a small world, with the "I can't" voice renamed to a recorder.
+add_library(sithAutoMoveControls OBJECT ../Gameplay/sithPlayerControls.c)
+target_compile_definitions(sithAutoMoveControls PRIVATE
+    J3D_TEST
+    sithSoundClass_PlayVoiceModeRandom=sithAutoMoveTest_PlayVoiceModeRandom
+)
+target_link_libraries(sithAutoMoveControls PRIVATE sith)
+
+add_executable(sithAutoMoveTests
+    sithAutoMoveTestRunner.c
+    sithAutoMoveTestSupport.c
+    sithAutoMoveTestSupport.h
+    sithLadderGrabTest.c
+    sithModernKeyboardTestSupport.c
+    sithPushChainTest.c
+    $<TARGET_OBJECTS:sithAutoMoveControls>
+)
+
+target_compile_definitions(sithAutoMoveTests PRIVATE J3D_TEST)
+target_link_libraries(sithAutoMoveTests PRIVATE
+    sith
+    sound
+    unity
+    w32util
+)
+
+std_use_babylon_test_main(sithAutoMoveTests "${CMAKE_CURRENT_SOURCE_DIR}/sithAutoMoveTestRunner.c")
+
+set_target_properties(sithAutoMoveTests PROPERTIES
+    FOLDER "Tests/Libs/sith"
+)
+
+source_group("Tests" FILES
+    sithAutoMoveTestRunner.c
+    sithAutoMoveTestSupport.c
+    sithAutoMoveTestSupport.h
+    sithLadderGrabTest.c
+    sithModernKeyboardTestSupport.c
+    sithPushChainTest.c
+)
+
+add_test(NAME sith.AutoMove COMMAND sithAutoMoveTests)
+set_tests_properties(sith.AutoMove PROPERTIES
+    LABELS "unit;sith"
+    TIMEOUT 60
+)
+
 # Added: the HUD quick-select getters. The suite compiles the real player controls alone, with the
 # COG send renamed to a recorder, so the health getter and the real health key path are compared.
 add_library(sithQuickSelectControls OBJECT ../Gameplay/sithPlayerControls.c)

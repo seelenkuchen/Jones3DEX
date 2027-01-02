@@ -3,7 +3,9 @@
 
 #include <Jones3D/Display/JonesHudDpad.h>
 #include <Jones3D/Display/JonesWeaponWheelGame.h>
+#include <sith/Gameplay/sithLadderGrab.h>
 #include <sith/Gameplay/sithMoveAssist.h>
+#include <sith/Gameplay/sithPushChain.h>
 #include <Jones3D/Platform/Babylon/JonesUiText.h>
 #include <sith/Devices/sithControl.h>
 
@@ -379,6 +381,8 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     sithWeapon_EnableBloodSplatter(false);
     sithWeapon_SetQuickWhipEnabled(true);
     sithMoveAssist_LoadConfig(); // Added: the missing key starts at the build default
+    sithLadderGrab_LoadConfig();
+    sithPushChain_LoadConfig();
 
     // The simulation tick row reads the stored Off; Enter turns it on, which writes 50 Hz.
     REQUIRE(stdConfig_SetInt(JONESFIXEDTICK_CFG_ENGINE_SIM_FIXEDTICK, 0));
@@ -406,8 +410,9 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     // 0 show text, 1 show hints, 2 rotate map, 3 difficulty, 4 default to run, 5 reticle,
     // 6 blood, 7 profile (disabled), 8 profile note, 9 enhancements heading,
     // 10 interaction prompts, 11 D-pad display, 12 weapon wheel, 13 weapon wheel slow motion,
-    // 14 quick whip, 15 easier climbing, 16 fire flash, 17 external materials,
-    // 18 external keyframes, 19 simulation tick, 20 menu language, 21 OK, 22 back.
+    // 14 quick whip, 15 easier climbing, 16 auto-grab ladders, 17 keep pushing blocks,
+    // 18 fire flash, 19 external materials, 20 external keyframes, 21 simulation tick,
+    // 22 menu language, 23 OK, 24 back.
     testContext.platform.PushKey(platform::Key::Enter); // show text on
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter); // show hints on
@@ -433,6 +438,10 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
     testContext.platform.PushKey(platform::Key::Enter); // quick whip off
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter); // easier climbing off
+    testContext.platform.PushKey(platform::Key::Down);
+    testContext.platform.PushKey(platform::Key::Enter); // auto-grab ladders off
+    testContext.platform.PushKey(platform::Key::Down);
+    testContext.platform.PushKey(platform::Key::Enter); // keep pushing blocks off
     testContext.platform.PushKey(platform::Key::Down);
     testContext.platform.PushKey(platform::Key::Enter); // fire flash off
     testContext.platform.PushKey(platform::Key::Down);
@@ -488,6 +497,10 @@ TEST_CASE("the gameplay screen OK writes the original options and the enhancemen
 #endif
     CHECK_FALSE(sithMoveAssist_IsEnabled());
     CHECK_FALSE(stdConfig_GetBool(SITHMOVEASSIST_CFG_GAMEPLAY_EASIERMOVES, false));
+    CHECK_FALSE(sithLadderGrab_IsEnabled());
+    CHECK_FALSE(stdConfig_GetBool(SITHLADDERGRAB_CFG_GAMEPLAY_AUTOGRABLADDERS, false));
+    CHECK_FALSE(sithPushChain_IsEnabled());
+    CHECK_FALSE(stdConfig_GetBool(SITHPUSHCHAIN_CFG_GAMEPLAY_KEEPPUSHING, false));
     CHECK_FALSE(stdConfig_GetBool(SITHWEAPON_CFG_ENGINERENDERER_VFX_WEAPONFIREFLASH_ENABLED, true));
     CHECK_FALSE(stdConfig_GetBool(SITHMATERIAL_CFG_CNDWORLDMATERIALS_LOADEXTERNAL, true));
     CHECK_FALSE(stdConfig_GetBool(SITHPUPPET_CFG_CNDWORLDKEYFRAMES_LOADEXTERNAL, true));

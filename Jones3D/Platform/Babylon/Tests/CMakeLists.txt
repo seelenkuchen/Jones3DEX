@@ -19,6 +19,7 @@ add_executable(Jones3DUiPainterTests
     JonesUiGameplaySettingsTest.cpp
     JonesUiDefaultRunTest.cpp
     JonesMoveAssistOptionTest.cpp
+    JonesAutoMoveOptionsTest.cpp
     JonesUiOptionsTest.cpp
     JonesUiBrightnessTest.cpp
     JonesUiPauseMenuTest.cpp

@@ -120,6 +120,26 @@ void J3DAPI sithModernControls_Update(SithThing* pPlayer, float secDeltaTime);
 // the original movement code sets this frame's thrust, before the physics step.
 void J3DAPI sithModernControls_ApplyGroundAcceleration(SithThing* pPlayer, float secDeltaTime);
 
+// Added: where this frame's movement input asks Indy to walk or run on the ground.
+typedef struct sSithModernMoveRequest
+{
+    float yaw;            // Degrees, in the same convention as cameraYaw; not yet Indy's facing.
+    bool bFromStick;      // The stick is out of its dead zone, also when its axes are bound as keys.
+    float stickMagnitude; // The stick's raw way from its centre, 0..1; 0 for keys.
+} SithModernMoveRequest;
+
+// Added: true when the last sithModernControls_Update moved Indy forward on the ground, and then
+// fills pOut. False for a neutral input, a step to the side or back, a quick-step, a climb-down,
+// in water, in the tank-style states and when the translator is off.
+bool J3DAPI sithModernControls_GetMoveRequest(SithModernMoveRequest* pOut);
+
+// Added: the FORWARD and BACK keys the tank-style states would get from the held input. Sets no
+// virtual key. Call while the virtual keys are cleared.
+void J3DAPI sithModernControls_ReadTankKeys(bool* pbForward, bool* pbBack);
+
+// Added: true while any movement key or the stick is held. Call while the virtual keys are cleared.
+bool sithModernControls_IsMoveInputHeld(void);
+
 // Added: the target lock state (ADR-0029). GetLockedTarget stays valid for a held lock even in
 // states that ignore movement; IsLockActive is false outside the camera-relative states.
 SithThing* J3DAPI sithModernControls_GetLockedTarget(void);

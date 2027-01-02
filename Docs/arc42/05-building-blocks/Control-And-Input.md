@@ -259,6 +259,11 @@ headers are private to these files:
 | `sithModernFacing.c` | Yaw readout, floor and swim turns, turning the horizontal velocity |
 | `sithModernHeldStep.c`, `sithModernStepHold.c`, `sithModernSlowWalk.c` | Held quick-step and tap state, its pure timing, the slow-walk steps |
 
+Two automatic moves read the movement input from this translator and decide on their own when to act:
+`sithLadderGrab.c` (Auto-grab ladders) through `sithModernControls_GetMoveRequest`, and `sithPushChain.c` (Keep
+pushing blocks) through `sithModernControls_ReadTankKeys`. See
+[QOL and compatibility](../08-crosscutting/QOL-And-Compatibility.md#auto-grab-ladders-and-keep-pushing-blocks).
+
 The free camera is world-anchored in `sithModernCamera`: right-stick motion orbits it in the Modern
 gamepad style and mouse motion in the Modern keyboard and mouse style (where the mouse X/Y axes are
 bound to `MOUSETURN`/`PITCH`), the original camera collision stays, and a camera set by a COG script
