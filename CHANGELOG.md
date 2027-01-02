@@ -3,6 +3,9 @@
     Gameplay, Auto-grab ladders, #67). A fully pushed stick grabs at once, keys after a moment; Jump still works.
   - Added: Indy keeps pushing or pulling a block without a pause while Activate and the direction stay held
     (Options > Gameplay, Keep pushing blocks, #67).
+  - Added: Faster moves (Options > Gameplay, #66). Indy draws and puts away weapons and the lighter, crouches and
+    stands up faster, and moves and pulls himself up on ledges faster while running. Pressing crouch again turns
+    the move around halfway, and on a ledge he stops as soon as the direction is released.
   - Fixed: the game ignored the `--data <folder>` start option and opened the setup window, even when the folder
     held the game files. `--data` or `--load` without a value now ends with an error message.
   - Fixed: the D-pad display and the button prompts no longer stay on the map while a level or a save loads.
