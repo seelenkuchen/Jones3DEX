@@ -319,6 +319,15 @@ int main(int argc, char** argv)
         return 1;
     }
 
+    // Fixed: the data probe below runs before JonesBabylon_Run parses --data, so read the option
+    // here first. Otherwise --data with the game data present still opened the setup window.
+    if ( !JonesDataLocate_ReadDataOption(tourArgc, argv) )
+    {
+        fprintf(stderr, "ERROR: Jones3D: --load and --data need a value\n");
+        PrintUsage(argv[0]);
+        return 1;
+    }
+
     // Added: the log file of this run (stdRunLog.h). It collects from here on, before anything that
     // can fail, and outlives everything below, so it ends with the last message.
     StdRunLogSession runLog(*pFileSystem);
