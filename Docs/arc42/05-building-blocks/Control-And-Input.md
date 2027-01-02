@@ -246,6 +246,19 @@ heading to face. The classifier returns three modes:
   the real keys keep their original meaning.
 - **None**: jump, fall and forced-move states; the real keys pass through untouched.
 
+The translator is split by job in `Libs/sith/Gameplay/`. `sithModernControls.h` is the public header; the other
+headers are private to these files:
+
+| File | Job |
+|---|---|
+| `sithModernControls.c` | Reading the stick and keys, the per-frame update, applying the keys and the facing, ground acceleration |
+| `sithModernCompute.c` | The pure computation and the quick-step direction |
+| `sithModernMode.c` | The move-status classifier |
+| `sithModernLock.c` | The target lock |
+| `sithModernClimbDown.c` | The climb-down gestures and the running edge |
+| `sithModernFacing.c` | Yaw readout, floor and swim turns, turning the horizontal velocity |
+| `sithModernHeldStep.c`, `sithModernStepHold.c`, `sithModernSlowWalk.c` | Held quick-step and tap state, its pure timing, the slow-walk steps |
+
 The free camera is world-anchored in `sithModernCamera`: right-stick motion orbits it in the Modern
 gamepad style and mouse motion in the Modern keyboard and mouse style (where the mouse X/Y axes are
 bound to `MOUSETURN`/`PITCH`), the original camera collision stays, and a camera set by a COG script
